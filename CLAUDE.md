@@ -154,5 +154,16 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
 - Offen: FFmpeg ins Release-Bundle legen (Tauri `externalBin`) – beim ersten Release-Build.
 - Offen aus Aufgabe 10: Autosave (in den Backup-Ordner, nicht in die Nutzerdatei) – später ergänzen.
 - Weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
-- IN ARBEIT 20/21 – Wiedergabe: Code fertig (Ton-WAV-Extraktion `request_preview_audio`, `src/engine/playback.ts` mit Audio-Uhr, `VideoSource.playFrame` fortlaufend, Leertaste/K/L/Pfeile/Pos1/Ende), `npm run check` grün, ABER NOCH NICHT IM FENSTER GETESTET. Nächster Schritt: E2E-Test (Wiedergabe flüssig? lippensynchron? Ende stoppt?), dann Fehler beheben.
+  Aufgabe 20/21 (Wiedergabe, im Fenster gemessen: Dauerwiedergabe 30 fps, max. 1 Bild Verzug, Uhr = Echtzeit;
+  Start/Scrub ~0,15–0,25 s bei 1-s-GOP. Takt = Audio-Uhr (`src/engine/playback.ts`), Ton als Vorschau-WAV
+  (`request_preview_audio`), Clips sample-genau geplant (Gain, Speed). `VideoSource.playFrame`: eigener
+  Wiedergabe-Decoder, hält max. 1 Bild voraus, verwirft überholte Bilder schon im `output`-Callback, Aufholen
+  in enger Schleife mit 30-ms-Budget, Neustart nur wenn näherer Keyframe existiert, `flush` am Dateiende nicht
+  blockierend; veraltete Bilder werden nicht gezeigt (Engine lässt vorheriges Bild stehen). Vorwärmen der Clips
+  der nächsten Sekunde. Tasten: Leertaste, K, L, ←/→ (Umschalt = 1 s), Pos1/Ende. Jede Bearbeitung pausiert.
+  `PanelErrorBoundary` um jedes Panel: ein Fehler legt nicht mehr die ganze App lahm.)
+- Offen (Vorschau-Tempo): Scrub/Start ~0,2 s → Decoder wiederverwenden, Byte-Vorabruf, Worker; für Profi-Scrubbing
+  Proxys mit kurzem GOP (Aufgabe 14).
+- Nächste Aufgabe: 14 – Proxys (ProRes/MKV/… nicht abspielbar, VFR, schweres 4K) + Status-Badge; danach 15 Waveforms,
+  dann Export (28–30).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

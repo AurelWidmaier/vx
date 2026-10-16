@@ -23,12 +23,17 @@ const INDEX_CHUNK = 1024 * 1024;
 const BYTE_CACHE_LIMIT = 48 * 1024 * 1024;
 /** So viele decodierte Bilder bleiben für schnelles Hin- und Herspringen erhalten. */
 const FRAME_CACHE = 6;
-/** Wiedergabe: höchstens so viele Bilder im Voraus halten (Hardware-Decoder haben wenige Puffer). */
-const PLAY_AHEAD_FRAMES = 3;
+/**
+ * Wiedergabe: höchstens so viele Bilder im Voraus halten. Hardware-Decoder haben nur wenige
+ * Puffer; jedes festgehaltene Bild fehlt dem Decoder – zu viele und er (bzw. `flush`) blockiert.
+ */
+const PLAY_AHEAD_FRAMES = 1;
 /** Wiedergabe: so weit (µs) über das aktuelle Bild hinaus füttern wir den Decoder höchstens. */
 const PLAY_AHEAD_US = 500_000;
-/** Springt die Wiedergabe weiter als das (µs) nach vorn, wird neu ab Keyframe begonnen. */
-const PLAY_RESTART_GAP_US = 1_000_000;
+/** Höchstens so lange (ms) arbeitet ein Wiedergabe-Aufruf am Aufholen, dann kommt das nächste Bild dran. */
+const PLAY_CATCHUP_BUDGET_MS = 30;
+/** Bilder, die mehr als das (µs) hinter dem Ziel liegen, gelten als veraltet. */
+const PLAY_STALE_US = 100_000;
 
 /** Fortlaufender Wiedergabe-Decoder (getrennt vom Scrub-Decoder, der mit `flush` arbeitet). */
 interface PlayState {
@@ -41,6 +46,8 @@ interface PlayState {
   frames: VideoFrame[];
   flushed: boolean;
   wake: (() => void) | null;
+  /** Aktuelles Ziel (µs): ältere Bilder werden schon bei der Ausgabe verworfen. */
+  targetTs: number;
 }
 
 export interface VideoSourceInfo {
@@ -261,6 +268,9 @@ export class VideoSource {
           let i = frames.length;
           while (i > 0 && frames[i - 1].timestamp > frame.timestamp) i--;
           frames.splice(i, 0, frame);
+          // Überholte Bilder sofort freigeben: nur das neueste Bild ≤ Ziel bleibt (plus Vorlauf).
+          while (frames.length > 1 && frames[1].timestamp <= state.targetTs)
+            frames.shift()?.close();
           state.wake?.();
         },
         error: (e) => console.error("Video-Decoder-Fehler (Wiedergabe)", e),
@@ -270,6 +280,7 @@ export class VideoSource {
       frames: [],
       flushed: false,
       wake: null,
+      targetTs: -Infinity,
     };
     state.decoder.configure(this.config);
     this.play = state;
@@ -285,54 +296,65 @@ export class VideoSource {
     let p = this.play;
     const oldest = p?.frames[0]?.timestamp ?? Infinity;
     const jumpedBack = p !== null && targetTs < Math.min(oldest, p.fedUntil);
-    const jumpedAhead = p !== null && targetTs > p.fedUntil + PLAY_RESTART_GAP_US;
+    // Nach vorn neu beginnen lohnt nur, wenn zwischen Decoder-Position und Ziel ein Keyframe liegt –
+    // sonst muss ohnehin ab hier weiterdecodiert werden (nachholen statt endlos neu starten).
+    let keyframe = target;
+    while (keyframe > 0 && !this.samples[keyframe].is_sync) keyframe--;
+    const jumpedAhead = p !== null && keyframe > p.next;
     if (!p || jumpedBack || jumpedAhead) p = this.startPlayback(target);
     const state = p;
+    state.targetTs = targetTs;
 
     const hasTarget = () => state.frames.some((f) => f.timestamp >= targetTs);
     const ahead = () => state.frames.filter((f) => f.timestamp > targetTs).length;
 
     // Füttern, bis das Zielbild da ist bzw. genug Vorlauf besteht.
-    while (
-      state.next < this.samples.length &&
-      ahead() < PLAY_AHEAD_FRAMES &&
-      (!hasTarget() || state.fedUntil < targetTs + PLAY_AHEAD_US) &&
-      state.decoder.decodeQueueSize < 8
-    ) {
-      await this.loadBytes(state.next, Math.min(state.next + 30, this.samples.length - 1));
-      if (this.play !== state) return null;
-      const s = this.samples[state.next];
-      const data = this.bytes.get(state.next);
-      if (!data) break;
-      const ts = this.toTimestamp(s.cts);
-      state.decoder.decode(
-        new EncodedVideoChunk({
-          type: s.is_sync ? "key" : "delta",
-          timestamp: ts,
-          duration: Math.round((s.duration / this.timescale) * 1e6),
-          data,
-        }),
-      );
-      state.fedUntil = Math.max(state.fedUntil, ts);
-      state.next++;
-    }
-    // Dateiende: restliche Bilder aus dem Decoder holen.
-    if (state.next >= this.samples.length && !state.flushed && !hasTarget()) {
-      state.flushed = true;
-      await state.decoder.flush();
-    }
-    // Kurz auf das Zielbild warten (Hardware braucht wenige ms); sonst das beste vorhandene zeigen.
-    if (!hasTarget()) {
+    const feed = async (): Promise<boolean> => {
+      while (
+        state.next < this.samples.length &&
+        ahead() < PLAY_AHEAD_FRAMES &&
+        (!hasTarget() || state.fedUntil < targetTs + PLAY_AHEAD_US) &&
+        state.decoder.decodeQueueSize < 8
+      ) {
+        await this.loadBytes(state.next, Math.min(state.next + 30, this.samples.length - 1));
+        if (this.play !== state) return false;
+        const s = this.samples[state.next];
+        const data = this.bytes.get(state.next);
+        if (!data) break;
+        const ts = this.toTimestamp(s.cts);
+        state.decoder.decode(
+          new EncodedVideoChunk({
+            type: s.is_sync ? "key" : "delta",
+            timestamp: ts,
+            duration: Math.round((s.duration / this.timescale) * 1e6),
+            data,
+          }),
+        );
+        state.fedUntil = Math.max(state.fedUntil, ts);
+        state.next++;
+      }
+      // Dateiende: restliche Bilder aus dem Decoder holen (nicht blockierend).
+      if (state.next >= this.samples.length && !state.flushed && !hasTarget()) {
+        state.flushed = true;
+        state.decoder.flush().catch(() => undefined);
+      }
+      return true;
+    };
+
+    // Aufholen (z. B. nach Start mitten im GOP): in enger Schleife füttern und bei jeder
+    // Decoder-Ausgabe weitermachen, bis das Ziel da ist oder das Zeitbudget aufgebraucht ist.
+    const deadline = performance.now() + PLAY_CATCHUP_BUDGET_MS;
+    if (!(await feed())) return null;
+    while (!hasTarget() && performance.now() < deadline) {
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, 40);
+        const timer = setTimeout(resolve, 4);
         state.wake = () => {
-          if (hasTarget()) {
-            clearTimeout(timer);
-            resolve();
-          }
+          clearTimeout(timer);
+          resolve();
         };
       });
       state.wake = null;
+      if (!(await feed())) return null;
     }
 
     // Neuestes Bild ≤ Ziel zeigen, ältere freigeben.
@@ -341,7 +363,10 @@ export class VideoSource {
       if (state.frames[i].timestamp <= targetTs) best = i;
     for (const f of state.frames.splice(0, Math.max(0, best))) f.close();
     const frame = best >= 0 ? state.frames[0] : undefined;
-    return frame ? frame.clone() : null;
+    // Beim Aufholen kein veraltetes Bild zeigen (sähe aus wie ein Sprung zurück):
+    // dann lieber nichts liefern, die Vorschau behält das letzte Bild.
+    if (!frame || targetTs - frame.timestamp > PLAY_STALE_US) return null;
+    return frame.clone();
   }
 
   private takeResult(): VideoFrame | null {

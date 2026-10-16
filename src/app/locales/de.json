@@ -4,7 +4,9 @@
     "export": "Exportieren",
     "comingSoon": "Kommt in einer späteren Aufgabe",
     "backgroundJobs_one": "{{count}} Hintergrundaufgabe läuft",
-    "backgroundJobs_other": "{{count}} Hintergrundaufgaben laufen"
+    "backgroundJobs_other": "{{count}} Hintergrundaufgaben laufen",
+    "panelCrashed": "Dieses Panel ist auf einen Fehler gestoßen. Dein Projekt ist nicht betroffen.",
+    "retry": "Erneut versuchen"
   },
   "panels": {
     "mediaPool": "Medien",

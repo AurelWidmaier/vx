@@ -12,5 +12,6 @@ interface TransportState {
 
 export const useTransport = create<TransportState>()((set) => ({
   playhead: 0,
-  setPlayhead: (playhead) => set({ playhead: Math.max(0, playhead) }),
+  // Flicks sind Ganzzahlen; Rechenreste (z. B. 9.8 × 705600000) hier abfangen.
+  setPlayhead: (playhead) => set({ playhead: Math.max(0, Math.round(playhead)) }),
 }));

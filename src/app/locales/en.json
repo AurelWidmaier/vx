@@ -4,7 +4,9 @@
     "export": "Export",
     "comingSoon": "Coming in a later task",
     "backgroundJobs_one": "{{count}} background task running",
-    "backgroundJobs_other": "{{count}} background tasks running"
+    "backgroundJobs_other": "{{count}} background tasks running",
+    "panelCrashed": "This panel ran into an error. Your project is not affected.",
+    "retry": "Try again"
   },
   "panels": {
     "mediaPool": "Media",

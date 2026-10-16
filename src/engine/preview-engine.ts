@@ -6,6 +6,8 @@ import type { Timeline } from "./core-wasm/vx_core_wasm";
 import { VideoSource } from "./video-source";
 
 const FLICKS_PER_SECOND = 705_600_000;
+/** Wiedergabe: so weit voraus werden kommende Clips geöffnet und vordecodiert. */
+const PREWARM_FLICKS = FLICKS_PER_SECOND;
 
 /** Liefert Bilder einer Mediendatei (Video oder Standbild). */
 interface FrameSource {
@@ -70,6 +72,8 @@ export class PreviewEngine {
   private readonly sources = new Map<string, Promise<FrameSource>>();
   private wanted: number | null = null;
   private playing = false;
+  /** Bereits vorgewärmte Clips (pro Wiedergabe), damit nicht jedes Bild erneut vorgewärmt wird. */
+  private readonly prewarmed = new Set<string>();
   private rendering = false;
   onStatus: (mediaId: string, status: SourceStatus) => void = () => undefined;
   /** Diagnose (Dev-Werkzeuge, Tests): Anzahl gezeichneter Bilder und zuletzt gezeigte Clips. */
@@ -103,6 +107,7 @@ export class PreviewEngine {
   setPlaying(playing: boolean): void {
     if (this.playing === playing) return;
     this.playing = playing;
+    this.prewarmed.clear();
     if (!playing) {
       for (const s of this.sources.values())
         void s.then(
@@ -170,6 +175,11 @@ export class PreviewEngine {
         }),
       );
       for (const f of frames) if (f) layers.push(f);
+      // Wiedergabe: fehlt ein Bild noch (Decoder holt auf), das vorige Bild stehen lassen statt
+      // kurz eine Ebene wegzulassen – das würde flackern.
+      const missing = graph.layers.length - layers.length;
+      if (this.playing && missing > 0) return;
+      if (this.playing) this.prewarm(project, t, graph);
       // Während des Decodierens kam schon ein neuerer Wunsch → dieses Bild nicht mehr zeigen.
       if (this.wanted !== null) return;
       this.compositor.render(graph.width, graph.height, graph.background, layers);
@@ -178,6 +188,35 @@ export class PreviewEngine {
       this.stats.lastClips = layers.map((l) => l.layer.clipId);
     } finally {
       for (const { frame } of layers) frame.close();
+    }
+  }
+
+  /**
+   * Öffnet die Quellen der Clips, die in der nächsten Sekunde beginnen, und decodiert ihr erstes
+   * Bild vor – sonst stockt die Wiedergabe am Clip-Übergang (Index laden, Decoder anlaufen).
+   * Medien, die gerade selbst laufen, werden nicht angefasst (ein Wiedergabe-Decoder pro Quelle).
+   */
+  private prewarm(project: ProjectFile, t: number, current: RenderGraph): void {
+    if (!this.timeline) return;
+    const json = this.timeline.resolve(project.rootSequenceId, t + PREWARM_FLICKS);
+    if (!json) return;
+    const upcoming = JSON.parse(json) as RenderGraph;
+    const busy = new Set(current.layers.map((l) => l.mediaId));
+    for (const layer of upcoming.layers) {
+      if (this.prewarmed.has(layer.clipId) || busy.has(layer.mediaId)) continue;
+      if (current.layers.some((l) => l.clipId === layer.clipId)) continue;
+      const asset = project.media[layer.mediaId] as MediaAsset | undefined;
+      if (!asset) continue;
+      this.prewarmed.add(layer.clipId);
+      // Erstes Bild des kommenden Clips: Startpunkt = Quellzeit eine Sekunde später minus Vorlauf.
+      const clip = project.sequences[project.rootSequenceId].tracks
+        .flatMap((tr) => tr.clips)
+        .find((c) => c.id === layer.clipId);
+      const startSource = clip && clip.type === "media" ? clip.sourceIn : layer.sourceTime;
+      void this.source(asset)
+        .then((s) => s.playFrame(startSource / FLICKS_PER_SECOND))
+        .then((f) => f?.close())
+        .catch(() => undefined);
     }
   }
 

@@ -88,8 +88,14 @@ export function PreviewPanel() {
   }, [width, height]);
 
   // Timecodes kommen aus vx-core (WASM), damit sie bildgenau zum Export passen.
-  const timecode = (flicks: number) =>
-    core ? core.timecodeAt(flicks, frameRate.num, frameRate.den, false) : PENDING_TIMECODE;
+  const timecode = (flicks: number) => {
+    if (!core) return PENDING_TIMECODE;
+    try {
+      return core.timecodeAt(Math.round(flicks), frameRate.num, frameRate.den, false);
+    } catch {
+      return PENDING_TIMECODE; // nie wegen einer Anzeige das Panel abstürzen lassen
+    }
+  };
 
   const failures = Object.entries(statuses).filter(
     (e): e is [string, { state: "error"; message: string }] =>

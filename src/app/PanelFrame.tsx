@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { PanelErrorBoundary } from "./PanelErrorBoundary";
 import { getPanel } from "./panel-registry";
 
 /** Rahmen um ein registriertes Panel: Titelzeile + Inhalt. */
@@ -9,7 +10,9 @@ export function PanelFrame({ panelId }: { panelId: string }) {
     <section className="panel" aria-label={t(titleKey)}>
       <header className="panel__header">{t(titleKey)}</header>
       <div className="panel__body">
-        <Content />
+        <PanelErrorBoundary>
+          <Content />
+        </PanelErrorBoundary>
       </div>
     </section>
   );
