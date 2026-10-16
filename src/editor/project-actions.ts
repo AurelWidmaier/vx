@@ -3,6 +3,7 @@ import { documentDir, join } from "@tauri-apps/api/path";
 import { message, open, save } from "@tauri-apps/plugin-dialog";
 import { i18n } from "../app/i18n";
 import { useUi } from "../app/ui-store";
+import { mediaIpc } from "../ipc/media";
 import { projectIpc } from "../ipc/project";
 import { renameProject } from "./commands/project";
 import { createNewProject, type AspectPreset } from "./new-project";
@@ -44,8 +45,14 @@ export async function confirmDiscardChanges(): Promise<boolean> {
   return false;
 }
 
+/** Hintergrundjobs des alten Projekts sind beim Wechsel überflüssig. */
+function cancelProjectJobs(): void {
+  if ("__TAURI_INTERNALS__" in window) void mediaIpc.cancelJobs("thumbnail");
+}
+
 export async function newProject(preset: AspectPreset): Promise<void> {
   if (!(await confirmDiscardChanges())) return;
+  cancelProjectJobs();
   useEditor.getState().replaceProject(createNewProject(i18n.t("app.untitledProject"), preset));
   useUi.getState().setView("editor");
 }
@@ -64,6 +71,7 @@ export async function openProjectAt(
   try {
     // Rust migriert und validiert; zurück kommt immer das aktuelle Schema.
     const project = JSON.parse(await projectIpc.open(path)) as ProjectFile;
+    cancelProjectJobs();
     useEditor.getState().replaceProject(project, path);
     useEditor.getState().markSaved(path);
     useUi.getState().setView("editor");
@@ -112,6 +120,7 @@ async function writeProject(path: string): Promise<boolean> {
 
 export async function goHome(): Promise<void> {
   if (!(await confirmDiscardChanges())) return;
+  cancelProjectJobs();
   // Verworfene Änderungen nicht weiter mitschleppen, sonst fragt „Neu“ gleich noch einmal.
   useEditor.getState().replaceProject(createNewProject(i18n.t("app.untitledProject")));
   useUi.getState().setView("home");

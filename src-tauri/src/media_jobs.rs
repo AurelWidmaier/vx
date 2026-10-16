@@ -1,0 +1,97 @@
+//! Medien-Jobs (Thumbnails, später Waveforms und Proxys) über die gemeinsame Jobqueue.
+//! Ergebnisse landen im App-Cache und werden dem Frontend als Dateipfad gemeldet
+//! (Anzeige über das Asset-Protokoll, Scope `$APPCACHE/**`).
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, mpsc};
+use tauri::{AppHandle, Emitter, Manager, State};
+use vx_core::time::Flicks;
+use vx_jobs::{JobQueue, Priority};
+use vx_media::thumbnail::{ThumbnailRequest, create_thumbnail};
+
+pub struct Jobs(pub JobQueue);
+
+/// Erstellt die Queue; jede Zustandsänderung geht als Event `job-update` ans Frontend.
+pub fn create_queue(app: &AppHandle) -> Jobs {
+    let handle = app.clone();
+    let sink = Arc::new(move |ev: vx_jobs::JobEvent| {
+        let _ = handle.emit("job-update", ev);
+    });
+    // ffmpeg nutzt selbst mehrere Threads; mehr als 3 gleichzeitige Prozesse bremsen nur.
+    let workers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 4).clamp(2, 3));
+    Jobs(JobQueue::new(workers, sink))
+}
+
+/// Cache-Schlüssel kommen aus dem Frontend (Fingerprint) → nur harmlose Zeichen in Dateinamen.
+fn sanitize_key(key: &str) -> String {
+    key.chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .take(64)
+        .collect()
+}
+
+fn cache_dir(app: &AppHandle, sub: &str) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| e.to_string())?
+        .join(sub);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+/// Liefert den Pfad zum Vorschaubild; erzeugt es bei Bedarf im Hintergrund.
+#[tauri::command]
+pub async fn request_thumbnail(
+    app: AppHandle,
+    jobs: State<'_, Jobs>,
+    path: String,
+    key: String,
+    duration: f64,
+    transfer: String,
+) -> Result<String, String> {
+    let key = sanitize_key(&key);
+    if key.is_empty() {
+        return Err("ungültiger Cache-Schlüssel".into());
+    }
+    let out = cache_dir(&app, "thumbs")?.join(format!("{key}.jpg"));
+    if out.is_file() {
+        return Ok(out.to_string_lossy().into_owned());
+    }
+
+    let (tx, rx) = mpsc::channel();
+    let label = Path::new(&path)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let target = out.clone();
+    jobs.0.submit(
+        "thumbnail",
+        &label,
+        Priority::High,
+        Box::new(move |ctx| {
+            if ctx.is_cancelled() {
+                return Ok(());
+            }
+            let req = ThumbnailRequest {
+                source: Path::new(&path),
+                duration: Flicks(duration as i64),
+                transfer: &transfer,
+            };
+            let result = create_thumbnail(&req, &target).map_err(|e| e.to_string());
+            let _ = tx.send(result.clone());
+            result
+        }),
+    );
+    // Warten, ohne einen Tokio-Worker zu blockieren. Abbruch vor dem Start → Sender fällt weg.
+    let result = tauri::async_runtime::spawn_blocking(move || rx.recv())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "abgebrochen".to_owned())?;
+    result.map(|()| out.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn cancel_jobs(jobs: State<'_, Jobs>, kind: String) {
+    jobs.0.cancel_kind(&kind);
+}

@@ -1,5 +1,6 @@
 import "./i18n";
 import "../panels";
+import { useJobEvents } from "../engine/jobs";
 import { AppShell } from "./AppShell";
 import { HomeScreen } from "./HomeScreen";
 import { useUi } from "./ui-store";
@@ -11,6 +12,7 @@ export function App() {
   useShortcuts();
   useCloseGuard();
   useFileDrop();
+  useJobEvents();
   const view = useUi((s) => s.view);
   return view === "home" ? <HomeScreen /> : <AppShell />;
 }

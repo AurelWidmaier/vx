@@ -112,10 +112,16 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   ein Undo-Schritt pro Import; Duplikate (gleicher Pfad) werden übersprungen; Fehler gesammelt und verständlich
   gemeldet; Medienpool-Kacheln mit Dauer + Hinweisen HDR/10-bit/VFR; Auswahl (Strg+Klick, Strg+A), Entf entfernt
   nur unbenutzte Medien).
+  Aufgabe 13 (`crates/vx-jobs`: Jobqueue mit Priorität, begrenzter Parallelität, Fortschritt, Abbruch,
+  Panic-Schutz; Events `job-update` ans Frontend, Anzeige in der Titelleiste. Thumbnails: `vx-media::thumbnail`
+  (Poster-Frame bei 10 % / max. 3 s, Auto-Rotation, HDR-Tonemapping mit Fallback), Cache
+  `%LOCALAPPDATA%/dev.vx.editor/thumbs/<partialHash>-<size>.jpg`, Anzeige über Asset-Protokoll
+  (`$APPCACHE/**`), Abbruch beim Projektwechsel. Gemessen: 16 Dateien → alle Thumbnails in 2,3 s,
+  längster UI-Frame 49 ms).
 - Wichtig: Tauri fängt Datei-Drops nativ ab → HTML5-Drag&Drop im WebView ist aus. Interne Ziehvorgänge
   (Pool → Timeline, Clips verschieben) mit Pointer-Events bauen.
 - Offen: FFmpeg ins Release-Bundle legen (Tauri `externalBin`) – beim ersten Release-Build.
 - Offen aus Aufgabe 10: Autosave (in den Backup-Ordner, nicht in die Nutzerdatei) – später ergänzen.
 - Weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
-- Nächste Aufgabe: 13 – Job-System (Warteschlange, Fortschritt, Abbruch) + Thumbnails im Hintergrund.
+- Nächste Aufgabe: 14 – Proxy-Entscheidung + Proxy-Erzeugung (MOV/HDR/VFR → H.264-Proxy, Status-Badge).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

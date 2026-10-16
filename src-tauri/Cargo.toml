@@ -16,11 +16,12 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["protocol-asset"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 vx-core = { path = "../crates/vx-core" }
 vx-media = { path = "../crates/vx-media" }
+vx-jobs = { path = "../crates/vx-jobs" }
 tauri-plugin-dialog = "2"
 thiserror = "2"
 

@@ -129,3 +129,61 @@ fn reports_unreadable_files() {
         Err(vx_media::ProbeError::FileNotFound(_))
     ));
 }
+
+#[test]
+fn creates_rotated_and_tonemapped_thumbnails() {
+    use vx_media::thumbnail::{ThumbnailRequest, create_thumbnail};
+    if !tools_available() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    ffmpeg(
+        d,
+        "-f lavfi -i testsrc2=size=1920x1080:rate=30 -t 2 -c:v libx264 landscape.mp4",
+    );
+    ffmpeg(
+        d,
+        "-display_rotation -90 -i landscape.mp4 -c copy rotated.mp4",
+    );
+    ffmpeg(
+        d,
+        "-f lavfi -i testsrc2=size=1280x720:rate=30 -t 1 -c:v libx265 -pix_fmt yuv420p10le -x265-params colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc:log-level=error -tag:v hvc1 hlg.mov",
+    );
+
+    let size = |p: &Path| {
+        let out = Command::new(locate(Tool::Ffprobe).unwrap())
+            .args([
+                "-v",
+                "error",
+                "-show_entries",
+                "stream=width,height",
+                "-of",
+                "csv=p=0",
+            ])
+            .arg(p)
+            .output()
+            .unwrap();
+        String::from_utf8(out.stdout).unwrap().trim().to_owned()
+    };
+
+    for (src, transfer, expected) in [
+        ("rotated.mp4", "bt709", "320,568"),
+        ("hlg.mov", "arib-std-b67", "320,180"),
+    ] {
+        let source = d.join(src);
+        let duration = probe(&source).unwrap().info.duration;
+        let out = d.join(format!("{src}.jpg"));
+        create_thumbnail(
+            &ThumbnailRequest {
+                source: &source,
+                duration,
+                transfer,
+            },
+            &out,
+        )
+        .unwrap();
+        assert_eq!(size(&out), expected, "{src}");
+        assert!(!d.join(format!("{src}.tmp.jpg")).exists());
+    }
+}

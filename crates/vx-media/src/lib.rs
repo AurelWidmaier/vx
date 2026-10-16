@@ -3,6 +3,7 @@
 
 pub mod fingerprint;
 pub mod probe;
+pub mod thumbnail;
 pub mod tools;
 
 pub use fingerprint::fingerprint;

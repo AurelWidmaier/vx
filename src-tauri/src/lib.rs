@@ -1,3 +1,4 @@
+mod media_jobs;
 mod project_io;
 
 use project_io::{ProjectIoError, RecentProject};
@@ -66,13 +67,19 @@ async fn inspect_media(path: String) -> Result<vx_media::InspectedMedia, String>
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            app.manage(media_jobs::create_queue(app.handle()));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             save_project,
             open_project,
             list_recent_projects,
             touch_recent_project,
             remove_recent_project,
-            inspect_media
+            inspect_media,
+            media_jobs::request_thumbnail,
+            media_jobs::cancel_jobs
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

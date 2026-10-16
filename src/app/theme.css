@@ -14,6 +14,7 @@
   --track-video: #2b4a5a;
   --track-audio: #2f4a33;
   --playhead: #f2f2f4;
+  --letterbox: #000;
   --warning: #e5a50a;
   --warning-text: #f0c050;
 
@@ -92,8 +93,19 @@ button {
   color: var(--text-muted);
 }
 
-.title-bar .button {
+.title-bar__right {
   justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.job-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 .splitter {
@@ -300,7 +312,7 @@ button {
   max-width: 100cqw;
   max-height: 100cqh;
   height: 100cqh;
-  background: #000;
+  background: var(--letterbox);
 }
 
 .preview__controls {
@@ -769,6 +781,16 @@ button {
   border-radius: var(--radius);
   background: var(--bg-panel-raised);
   color: var(--text-muted);
+}
+
+.media-card__thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--letterbox);
+  object-fit: contain;
 }
 
 .media-card:hover .media-card__thumb {

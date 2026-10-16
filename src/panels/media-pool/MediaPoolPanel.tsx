@@ -12,12 +12,13 @@ import {
   Upload,
   type LucideIcon,
 } from "lucide-react";
-import type { KeyboardEvent, MouseEvent } from "react";
+import { useEffect, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
 import { removeMedia, usedMediaIds } from "../../editor/commands/media";
 import { importDialog, useImport } from "../../editor/media-import";
 import { useEditor } from "../../editor/store";
+import { ensureThumbnails, useThumbnailUrl } from "../../engine/thumbnails";
 import { formatDuration } from "../../ui/format";
 
 // Vorläufig fest verdrahtet. Effekte/Übergänge/Filter kommen später aus den Effekt-Manifesten.
@@ -55,6 +56,11 @@ export function MediaPoolPanel() {
   const dragActive = useUi((s) => s.fileDragActive);
   const assets = Object.values(media);
   const empty = assets.length === 0 && pending.length === 0;
+
+  // Vorschaubilder im Hintergrund anfordern, sobald Medien da sind (Import oder Projekt öffnen).
+  useEffect(() => {
+    if ("__TAURI_INTERNALS__" in window) ensureThumbnails(Object.values(media));
+  }, [media]);
 
   const select = (id: string, e: MouseEvent) => {
     if (e.ctrlKey || e.metaKey) {
@@ -125,35 +131,14 @@ export function MediaPoolPanel() {
             onKeyDown={onKeyDown}
             onClick={(e) => e.target === e.currentTarget && setSelected([])}
           >
-            {assets.map((m) => {
-              const Icon = KIND_ICON[m.kind];
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  className={["media-card", selected.includes(m.id) ? "is-selected" : ""].join(" ")}
-                  onClick={(e) => select(m.id, e)}
-                  title={m.path}
-                >
-                  <span className="media-card__thumb">
-                    <Icon size={22} strokeWidth={1.5} />
-                    {m.kind !== "image" && (
-                      <span className="media-card__duration">
-                        {formatDuration(m.info.duration)}
-                      </span>
-                    )}
-                    <span className="media-card__badges">
-                      {badges(m).map((b) => (
-                        <span key={b} className="media-card__badge">
-                          {b}
-                        </span>
-                      ))}
-                    </span>
-                  </span>
-                  <span className="media-card__name">{m.name}</span>
-                </button>
-              );
-            })}
+            {assets.map((m) => (
+              <MediaCard
+                key={m.id}
+                asset={m}
+                selected={selected.includes(m.id)}
+                onSelect={(e) => select(m.id, e)}
+              />
+            ))}
             {pending.map((path) => (
               <div key={path} className="media-card is-pending" title={path}>
                 <span className="media-card__thumb">
@@ -167,5 +152,45 @@ export function MediaPoolPanel() {
       )}
       {dragActive && <div className="drop-overlay">{t("mediaPool.dropRelease")}</div>}
     </div>
+  );
+}
+
+function MediaCard({
+  asset,
+  selected,
+  onSelect,
+}: {
+  asset: MediaAsset;
+  selected: boolean;
+  onSelect: (e: MouseEvent) => void;
+}) {
+  const Icon = KIND_ICON[asset.kind];
+  const thumb = useThumbnailUrl(asset);
+  return (
+    <button
+      type="button"
+      className={["media-card", selected ? "is-selected" : ""].join(" ")}
+      onClick={onSelect}
+      title={asset.path}
+    >
+      <span className="media-card__thumb">
+        {thumb ? (
+          <img src={thumb} alt="" draggable={false} />
+        ) : (
+          <Icon size={22} strokeWidth={1.5} />
+        )}
+        {asset.kind !== "image" && (
+          <span className="media-card__duration">{formatDuration(asset.info.duration)}</span>
+        )}
+        <span className="media-card__badges">
+          {badges(asset).map((b) => (
+            <span key={b} className="media-card__badge">
+              {b}
+            </span>
+          ))}
+        </span>
+      </span>
+      <span className="media-card__name">{asset.name}</span>
+    </button>
   );
 }

@@ -28,6 +28,8 @@ impl Tool {
 
 #[derive(Debug, Error)]
 pub enum ToolError {
+    #[error("Datei-Fehler: {0}")]
+    Io(#[from] std::io::Error),
     #[error("{0} wurde nicht gefunden (weder in VX_FFMPEG_DIR, neben VX noch im PATH)")]
     NotFound(&'static str),
     #[error("{tool} konnte nicht gestartet werden: {source}")]

@@ -1,0 +1,9 @@
+[package]
+name = "vx-jobs"
+description = "Background job queue: priorities, bounded parallelism, progress, cancellation."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

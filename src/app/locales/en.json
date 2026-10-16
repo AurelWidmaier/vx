@@ -2,7 +2,9 @@
   "app": {
     "untitledProject": "Untitled project",
     "export": "Export",
-    "comingSoon": "Coming in a later task"
+    "comingSoon": "Coming in a later task",
+    "backgroundJobs_one": "{{count}} background task running",
+    "backgroundJobs_other": "{{count}} background tasks running"
   },
   "panels": {
     "mediaPool": "Media",
