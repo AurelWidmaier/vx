@@ -164,6 +164,11 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   `PanelErrorBoundary` um jedes Panel: ein Fehler legt nicht mehr die ganze App lahm.)
 - Offen (Vorschau-Tempo): Scrub/Start ~0,2 s → Decoder wiederverwenden, Byte-Vorabruf, Worker; für Profi-Scrubbing
   Proxys mit kurzem GOP (Aufgabe 14).
-- Nächste Aufgabe: 14 – Proxys (ProRes/MKV/… nicht abspielbar, VFR, schweres 4K) + Status-Badge; danach 15 Waveforms,
-  dann Export (28–30).
+  Aufgabe 14 (Proxys: `vx-media::proxy` – H.264 MP4, ≤1920 px, GOP 15, keine B-Frames, ohne Ton, Drehung und
+  HDR-Tonemapping eingerechnet, Intel QSV mit x264-Rückfall, Fortschritt über `-progress`, Abbruch beendet ffmpeg;
+  Tauri `request_proxy` (Job kind "proxy", `tag` = Cache-Schlüssel); Frontend `src/engine/proxies.ts`:
+  `needsProxy` (Container mp4/mov/m4v + Codec h264/hevc/vp9/av1, sonst Proxy), automatischer Rückfall auf Proxy,
+  wenn das Original in der Vorschau scheitert; Badge an der Kachel, Hinweis im Player; Proxys nur für die Vorschau.
+  Jobqueue hat jetzt `submit_tagged`. Gemessen: 4K-ProRes 6 s → Proxy in ~3 s).
+- Nächste Aufgabe: 15 – Waveforms in Audio-Clips; dann Export (28–30).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

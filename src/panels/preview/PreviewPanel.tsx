@@ -5,6 +5,8 @@ import { sequenceDuration } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { useTransport } from "../../editor/transport";
 import { togglePlayback, usePlayback } from "../../engine/playback";
+import { useProxies } from "../../engine/proxies";
+import { cacheKey } from "../../engine/thumbnails";
 import { PreviewEngine, type SourceStatus } from "../../engine/preview-engine";
 import { useCore } from "../../engine/useCore";
 import { formatAspect } from "../../ui/format";
@@ -97,6 +99,15 @@ export function PreviewPanel() {
     }
   };
 
+  const proxies = useProxies((s) => s.byKey);
+  const proxyWaits = Object.entries(statuses)
+    .filter(([id, s]) => s.state === "proxy" && id in media)
+    .map(([id]) => {
+      const entry = proxies[cacheKey(media[id].fingerprint)] as
+        (typeof proxies)[string] | undefined;
+      const pct = entry?.state === "pending" ? Math.round(entry.progress * 100) : 0;
+      return { id, name: media[id].name, pct };
+    });
   const failures = Object.entries(statuses).filter(
     (e): e is [string, { state: "error"; message: string }] =>
       e[1].state === "error" && e[0] in media,
@@ -110,6 +121,13 @@ export function PreviewPanel() {
           className="preview__canvas"
           style={{ aspectRatio: `${width} / ${height}` }}
         />
+        {proxyWaits.length > 0 && (
+          <div className="preview__notice preview__notice--info">
+            {proxyWaits.map((w) => (
+              <div key={w.id}>{t("preview.proxyPending", { name: w.name, pct: w.pct })}</div>
+            ))}
+          </div>
+        )}
         {(engineError || failures.length > 0) && (
           <div className="preview__notice">
             {engineError ??

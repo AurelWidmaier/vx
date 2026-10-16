@@ -33,7 +33,9 @@
     "count_one": "{{count}} Element",
     "count_other": "{{count}} Elemente",
     "dropRelease": "Loslassen zum Importieren",
-    "addToTimeline": "Zur Timeline hinzufügen"
+    "addToTimeline": "Zur Timeline hinzufügen",
+    "proxyFailed": "PROXY FEHLER",
+    "proxyHint": "Leichte Arbeitskopie für die Vorschau (der Export nutzt das Original)"
   },
   "preview": {
     "aspect": "Format",
@@ -41,7 +43,8 @@
     "play": "Abspielen (Leertaste)",
     "noWebGpu": "Diese Grafikkarte unterstützt kein WebGPU – Vorschau nicht verfügbar.",
     "sourceFailed": "„{{name}}“ kann (noch) nicht in der Vorschau angezeigt werden.",
-    "pause": "Pause"
+    "pause": "Pause",
+    "proxyPending": "Proxy für „{{name}}“ wird erstellt … {{pct}} %"
   },
   "inspector": {
     "project": "Projekt",

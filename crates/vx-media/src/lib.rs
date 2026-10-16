@@ -4,6 +4,7 @@
 pub mod audio;
 pub mod fingerprint;
 pub mod probe;
+pub mod proxy;
 pub mod thumbnail;
 pub mod tools;
 

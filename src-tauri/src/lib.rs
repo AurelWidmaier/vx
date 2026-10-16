@@ -92,6 +92,7 @@ pub fn run() {
             media_jobs::request_thumbnail,
             media_jobs::cancel_jobs,
             media_jobs::request_preview_audio,
+            media_jobs::request_proxy,
             media_protocol::allow_media_paths
         ])
         .run(tauri::generate_context!())

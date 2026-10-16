@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 import { create } from "zustand";
 import type { JobEvent } from "../ipc/media";
+import { proxyProgress } from "./proxies";
 
 /** Aktive Hintergrundjobs (wartend oder laufend), gespeist aus den `job-update`-Events. */
 interface JobsState {
@@ -11,6 +12,7 @@ interface JobsState {
 export const useJobs = create<JobsState>()(() => ({ active: {} }));
 
 function apply(ev: JobEvent) {
+  if (ev.kind === "proxy" && ev.progress !== null) proxyProgress(ev.tag, ev.progress);
   useJobs.setState((s) => {
     const others = Object.values(s.active).filter((j) => j.id !== ev.id);
     const stillActive = ev.state === "queued" || ev.state === "running";

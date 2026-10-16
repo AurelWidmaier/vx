@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use vx_core::time::Flicks;
 use vx_jobs::{JobQueue, Priority};
 use vx_media::audio::extract_preview_wav;
+use vx_media::proxy::{ProxyRequest, create_proxy};
 use vx_media::thumbnail::{ThumbnailRequest, create_thumbnail};
 
 pub struct Jobs(pub JobQueue);
@@ -128,6 +129,56 @@ pub async fn request_preview_audio(
                 return Ok(());
             }
             let result = extract_preview_wav(Path::new(&path), &target).map_err(|e| e.to_string());
+            let _ = tx.send(result.clone());
+            result
+        }),
+    );
+    let result = tauri::async_runtime::spawn_blocking(move || rx.recv())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "abgebrochen".to_owned())?;
+    result.map(|()| out.to_string_lossy().into_owned())
+}
+
+/// Liefert den Pfad zum Proxy (H.264, ≤1080p, kurzer GOP); erzeugt ihn bei Bedarf im Hintergrund.
+/// Fortschritt kommt über `job-update` mit `kind = "proxy"` und `tag = key`.
+#[tauri::command]
+pub async fn request_proxy(
+    app: AppHandle,
+    jobs: State<'_, Jobs>,
+    path: String,
+    key: String,
+    duration: f64,
+    transfer: String,
+) -> Result<String, String> {
+    let key = sanitize_key(&key);
+    if key.is_empty() {
+        return Err("ungültiger Cache-Schlüssel".into());
+    }
+    let out = cache_dir(&app, "proxies")?.join(format!("{key}.mp4"));
+    if out.is_file() {
+        return Ok(out.to_string_lossy().into_owned());
+    }
+    let (tx, rx) = mpsc::channel();
+    let label = Path::new(&path)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let target = out.clone();
+    jobs.0.submit_tagged(
+        "proxy",
+        &label,
+        &key,
+        Priority::Normal,
+        Box::new(move |ctx| {
+            let req = ProxyRequest {
+                source: Path::new(&path),
+                duration: Flicks(duration as i64),
+                transfer: &transfer,
+            };
+            let cancel = ctx.cancel_flag();
+            let result = create_proxy(&req, &target, &cancel, |p| ctx.progress(p))
+                .map_err(|e| e.to_string());
             let _ = tx.send(result.clone());
             result
         }),

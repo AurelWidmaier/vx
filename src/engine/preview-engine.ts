@@ -1,5 +1,6 @@
 import type { MediaAsset, ProjectFile, RenderGraph } from "@vx/shared-types";
 import { mediaUrl } from "../ipc/media";
+import { forceProxy, needsProxy, proxyPath } from "./proxies";
 import { Compositor, type LayerFrame } from "./compositor";
 import { loadCore } from "./core";
 import type { Timeline } from "./core-wasm/vx_core_wasm";
@@ -58,7 +59,10 @@ class ImageSource implements FrameSource {
 }
 
 export type SourceStatus =
-  { state: "loading" } | { state: "ready" } | { state: "error"; message: string };
+  | { state: "loading" }
+  | { state: "proxy" }
+  | { state: "ready" }
+  | { state: "error"; message: string };
 
 /**
  * Vorschau: Projekt + Zeitpunkt → Bild auf dem Canvas.
@@ -70,6 +74,8 @@ export class PreviewEngine {
   private timeline: Timeline | null = null;
   private project: ProjectFile | null = null;
   private readonly sources = new Map<string, Promise<FrameSource>>();
+  /** Medien, deren Vorschau aus einem Proxy kommt (Rotation ist dort schon eingerechnet). */
+  private readonly proxied = new Set<string>();
   private wanted: number | null = null;
   private playing = false;
   /** Bereits vorgewärmte Clips (pro Wiedergabe), damit nicht jedes Bild erneut vorgewärmt wird. */
@@ -168,7 +174,11 @@ export class PreviewEngine {
             const frame = await (this.playing
               ? source.playFrame(seconds)
               : source.frameAt(seconds));
-            return frame ? { layer, frame } : null;
+            if (!frame) return null;
+            return {
+              layer: this.proxied.has(asset.id) ? { ...layer, sourceRotation: 0 } : layer,
+              frame,
+            };
           } catch {
             return null; // Fehler ist bereits über onStatus gemeldet
           }
@@ -223,20 +233,40 @@ export class PreviewEngine {
   private source(asset: MediaAsset): Promise<FrameSource> {
     let source = this.sources.get(asset.id);
     if (!source) {
-      this.onStatus(asset.id, { state: "loading" });
-      const url = mediaUrl(asset.path);
-      source = (asset.kind === "image" ? ImageSource.open(url) : VideoSource.open(url)).then(
-        (s: FrameSource) => {
+      source = this.openSource(asset).then(
+        (s) => {
           this.onStatus(asset.id, { state: "ready" });
           return s;
         },
         (err: unknown) => {
           this.onStatus(asset.id, { state: "error", message: String(err) });
+          this.sources.delete(asset.id); // später erneut versuchen
           throw err;
         },
       );
       this.sources.set(asset.id, source);
     }
     return source;
+  }
+
+  private async openSource(asset: MediaAsset): Promise<FrameSource> {
+    if (asset.kind === "image") {
+      this.onStatus(asset.id, { state: "loading" });
+      return ImageSource.open(mediaUrl(asset.path));
+    }
+    if (!needsProxy(asset)) {
+      this.onStatus(asset.id, { state: "loading" });
+      try {
+        return await VideoSource.open(mediaUrl(asset.path));
+      } catch (err) {
+        // Original lässt sich in der Vorschau nicht öffnen → automatisch auf einen Proxy wechseln.
+        console.warn(`${asset.name}: Vorschau aus dem Original nicht möglich, erstelle Proxy`, err);
+        forceProxy(asset);
+      }
+    }
+    this.onStatus(asset.id, { state: "proxy" });
+    const path = await proxyPath(asset);
+    this.proxied.add(asset.id);
+    return VideoSource.open(mediaUrl(path));
   }
 }

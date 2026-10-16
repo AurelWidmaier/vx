@@ -33,7 +33,9 @@
     "count_one": "{{count}} item",
     "count_other": "{{count}} items",
     "dropRelease": "Release to import",
-    "addToTimeline": "Add to timeline"
+    "addToTimeline": "Add to timeline",
+    "proxyFailed": "PROXY ERROR",
+    "proxyHint": "Lightweight preview copy (export uses the original)"
   },
   "preview": {
     "aspect": "Format",
@@ -41,7 +43,8 @@
     "play": "Play (Space)",
     "noWebGpu": "This GPU does not support WebGPU – preview unavailable.",
     "sourceFailed": "“{{name}}” cannot be shown in the preview (yet).",
-    "pause": "Pause"
+    "pause": "Pause",
+    "proxyPending": "Creating proxy for “{{name}}” … {{pct}} %"
   },
   "inspector": {
     "project": "Project",

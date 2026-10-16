@@ -14,6 +14,8 @@ export interface JobEvent {
   id: number;
   kind: string;
   label: string;
+  /** Frei wählbares Kennzeichen, z. B. Cache-Schlüssel des Mediums. */
+  tag: string;
   state: "queued" | "running" | "done" | "failed" | "cancelled";
   progress: number | null;
   error: string | null;
@@ -28,6 +30,9 @@ export const mediaIpc = {
   /** Pfad zur Vorschau-WAV (48 kHz Stereo) im App-Cache; wird bei Bedarf erzeugt. */
   requestPreviewAudio: (path: string, key: string) =>
     invoke<string>("request_preview_audio", { path, key }),
+  /** Pfad zum Proxy (H.264, ≤1080p) im App-Cache; wird bei Bedarf im Hintergrund erzeugt. */
+  requestProxy: (path: string, key: string, duration: number, transfer: string) =>
+    invoke<string>("request_proxy", { path, key, duration, transfer }),
   /** Gibt genau diese Dateien für `vxmedia://` frei (ersetzt die bisherige Liste). */
   allowMediaPaths: (paths: string[]) => invoke<null>("allow_media_paths", { paths }),
 };

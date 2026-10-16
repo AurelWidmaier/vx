@@ -21,7 +21,8 @@ import { insertMediaClip } from "../../editor/commands/timeline";
 import { beginMediaDrag } from "../../editor/media-drag";
 import { importDialog, useImport } from "../../editor/media-import";
 import { useEditor } from "../../editor/store";
-import { ensureThumbnails, useThumbnailUrl } from "../../engine/thumbnails";
+import { ensureProxies, needsProxy, useProxies } from "../../engine/proxies";
+import { cacheKey, ensureThumbnails, useThumbnailUrl } from "../../engine/thumbnails";
 import { formatDuration } from "../../ui/format";
 
 // Vorläufig fest verdrahtet. Effekte/Übergänge/Filter kommen später aus den Effekt-Manifesten.
@@ -62,7 +63,9 @@ export function MediaPoolPanel() {
 
   // Vorschaubilder im Hintergrund anfordern, sobald Medien da sind (Import oder Projekt öffnen).
   useEffect(() => {
-    if ("__TAURI_INTERNALS__" in window) ensureThumbnails(Object.values(media));
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    ensureThumbnails(Object.values(media));
+    ensureProxies(Object.values(media));
   }, [media]);
 
   const select = (id: string, e: MouseEvent) => {
@@ -171,6 +174,16 @@ function MediaCard({
   const { t } = useTranslation();
   const Icon = KIND_ICON[asset.kind];
   const thumb = useThumbnailUrl(asset);
+  const proxy = useProxies((s) => s.byKey[cacheKey(asset.fingerprint)]);
+  const proxyBadge = !proxy
+    ? needsProxy(asset)
+      ? "PROXY …"
+      : null
+    : proxy.state === "pending"
+      ? `PROXY ${Math.round(proxy.progress * 100)} %`
+      : proxy.state === "ready"
+        ? "PROXY"
+        : t("mediaPool.proxyFailed");
   // „+“ hängt ans Ende der Hauptspur an (wie in CapCut).
   const append = (e: MouseEvent) => {
     e.stopPropagation();
@@ -209,6 +222,14 @@ function MediaCard({
               {b}
             </span>
           ))}
+          {proxyBadge && (
+            <span
+              className="media-card__badge media-card__badge--proxy"
+              title={proxy?.state === "error" ? proxy.message : t("mediaPool.proxyHint")}
+            >
+              {proxyBadge}
+            </span>
+          )}
         </span>
       </span>
       <span className="media-card__name">{asset.name}</span>

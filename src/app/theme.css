@@ -336,6 +336,13 @@ button {
   font-size: 11px;
 }
 
+.preview__notice--info {
+  bottom: auto;
+  top: 16px;
+  border-color: var(--border);
+  color: var(--text);
+}
+
 .preview__notice-detail {
   display: block;
   color: var(--text-muted);
@@ -1043,6 +1050,10 @@ button {
   color: var(--accent);
   font-size: 9px;
   font-weight: 700;
+}
+
+.media-card__badge--proxy {
+  color: var(--text);
 }
 
 .media-card__name {

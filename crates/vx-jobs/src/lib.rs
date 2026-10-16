@@ -40,6 +40,8 @@ pub struct JobEvent {
     /// Art des Jobs, z. B. "thumbnail"; dient auch zum gemeinsamen Abbrechen.
     pub kind: String,
     pub label: String,
+    /// Frei wählbares Kennzeichen, z. B. der Cache-Schlüssel eines Mediums (leer, wenn unbenutzt).
+    pub tag: String,
     pub state: JobState,
     /// 0..1, sofern der Job Fortschritt meldet.
     pub progress: Option<f32>,
@@ -48,11 +50,18 @@ pub struct JobEvent {
 
 pub type EventSink = Arc<dyn Fn(JobEvent) + Send + Sync>;
 
+/// Beschreibende Angaben eines Jobs (unverändert über seine Lebenszeit).
+#[derive(Debug, Clone)]
+struct Meta {
+    kind: String,
+    label: String,
+    tag: String,
+}
+
 /// Wird der Arbeitsfunktion übergeben.
 pub struct JobContext {
     id: JobId,
-    kind: String,
-    label: String,
+    meta: Meta,
     cancel: Arc<AtomicBool>,
     sink: EventSink,
 }
@@ -70,8 +79,7 @@ impl JobContext {
     pub fn progress(&self, value: f32) {
         (self.sink)(event(
             self.id,
-            &self.kind,
-            &self.label,
+            &self.meta,
             JobState::Running,
             Some(value.clamp(0.0, 1.0)),
             None,
@@ -85,8 +93,7 @@ struct Queued {
     priority: Priority,
     seq: u64,
     id: JobId,
-    kind: String,
-    label: String,
+    meta: Meta,
     cancel: Arc<AtomicBool>,
     work: Work,
 }
@@ -139,16 +146,16 @@ pub struct JobQueue {
 
 fn event(
     id: JobId,
-    kind: &str,
-    label: &str,
+    meta: &Meta,
     state: JobState,
     progress: Option<f32>,
     error: Option<String>,
 ) -> JobEvent {
     JobEvent {
         id,
-        kind: kind.to_owned(),
-        label: label.to_owned(),
+        kind: meta.kind.clone(),
+        label: meta.label.clone(),
+        tag: meta.tag.clone(),
         state,
         progress,
         error,
@@ -176,6 +183,23 @@ impl JobQueue {
     }
 
     pub fn submit(&self, kind: &str, label: &str, priority: Priority, work: Work) -> JobId {
+        self.submit_tagged(kind, label, "", priority, work)
+    }
+
+    /// Wie `submit`, mit Kennzeichen (`JobEvent::tag`) zur Zuordnung im Frontend.
+    pub fn submit_tagged(
+        &self,
+        kind: &str,
+        label: &str,
+        tag: &str,
+        priority: Priority,
+        work: Work,
+    ) -> JobId {
+        let meta = Meta {
+            kind: kind.to_owned(),
+            label: label.to_owned(),
+            tag: tag.to_owned(),
+        };
         let mut st = self.inner.lock();
         st.next_id += 1;
         let id = st.next_id;
@@ -183,13 +207,12 @@ impl JobQueue {
             priority,
             seq: id,
             id,
-            kind: kind.to_owned(),
-            label: label.to_owned(),
+            meta: meta.clone(),
             cancel: Arc::new(AtomicBool::new(false)),
             work,
         });
         drop(st);
-        (self.inner.sink)(event(id, kind, label, JobState::Queued, None, None));
+        (self.inner.sink)(event(id, &meta, JobState::Queued, None, None));
         self.inner.wake.notify_one();
         id
     }
@@ -213,18 +236,11 @@ impl JobQueue {
         }
         let (removed, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut st.queue)
             .into_iter()
-            .partition(|q| matches(q.id, &q.kind));
+            .partition(|q| matches(q.id, &q.meta.kind));
         st.queue = kept.into_iter().collect();
         drop(st);
         for q in removed {
-            (self.inner.sink)(event(
-                q.id,
-                &q.kind,
-                &q.label,
-                JobState::Cancelled,
-                None,
-                None,
-            ));
+            (self.inner.sink)(event(q.id, &q.meta, JobState::Cancelled, None, None));
         }
     }
 
@@ -261,7 +277,7 @@ fn worker_loop(inner: &Inner) {
                 }
                 if let Some(job) = st.queue.pop() {
                     st.running
-                        .insert(job.id, (job.kind.clone(), job.cancel.clone()));
+                        .insert(job.id, (job.meta.kind.clone(), job.cancel.clone()));
                     break job;
                 }
                 st = inner.wake.wait(st).unwrap_or_else(|e| e.into_inner());
@@ -270,17 +286,15 @@ fn worker_loop(inner: &Inner) {
 
         let Queued {
             id,
-            kind,
-            label,
+            meta,
             cancel,
             work,
             ..
         } = job;
-        (inner.sink)(event(id, &kind, &label, JobState::Running, None, None));
+        (inner.sink)(event(id, &meta, JobState::Running, None, None));
         let ctx = JobContext {
             id,
-            kind: kind.clone(),
-            label: label.clone(),
+            meta: meta.clone(),
             cancel: cancel.clone(),
             sink: inner.sink.clone(),
         };
@@ -294,7 +308,7 @@ fn worker_loop(inner: &Inner) {
             Ok(()) => (JobState::Done, None),
             Err(e) => (JobState::Failed, Some(e)),
         };
-        (inner.sink)(event(id, &kind, &label, state, None, error));
+        (inner.sink)(event(id, &meta, state, None, error));
     }
 }
 

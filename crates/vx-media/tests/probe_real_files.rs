@@ -220,3 +220,75 @@ fn extracts_preview_audio_as_48k_stereo_wav() {
     assert!(extract_preview_wav(&d.join("silent.mp4"), &d.join("silent.wav")).is_err());
     assert!(!d.join("silent.tmp.wav").exists());
 }
+
+#[test]
+fn creates_playable_proxies_and_can_cancel() {
+    use std::sync::atomic::AtomicBool;
+    use vx_media::proxy::{ProxyRequest, create_proxy, h264_encoder};
+    if !tools_available() {
+        return;
+    }
+    eprintln!("Proxy-Encoder: {}", h264_encoder());
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    // ProRes in MOV (vom Player nicht abspielbar), 3840x2160 → wird auf 1920 verkleinert.
+    ffmpeg(
+        d,
+        "-f lavfi -i testsrc2=size=3840x2160:rate=25 -t 2 -c:v prores_ks -profile:v 0 prores.mov",
+    );
+    // Gedrehtes Handyvideo → Proxy ist hochkant ohne Rotations-Metadaten.
+    ffmpeg(
+        d,
+        "-f lavfi -i testsrc2=size=1920x1080:rate=30 -t 1 -c:v libx264 landscape.mp4",
+    );
+    ffmpeg(
+        d,
+        "-display_rotation -90 -i landscape.mp4 -c copy rotated.mp4",
+    );
+
+    for (src, expect_w, expect_h) in [("prores.mov", 1920, 1080), ("rotated.mp4", 1080, 1920)] {
+        let source = d.join(src);
+        let info = probe(&source).unwrap().info;
+        let out = d.join(format!("{src}.proxy.mp4"));
+        let mut last = 0.0f32;
+        let cancel = AtomicBool::new(false);
+        create_proxy(
+            &ProxyRequest {
+                source: &source,
+                duration: info.duration,
+                transfer: "bt709",
+            },
+            &out,
+            &cancel,
+            |p| last = p,
+        )
+        .unwrap();
+        assert_eq!(last, 1.0);
+        let proxy = probe(&out).unwrap();
+        let v = proxy.info.video.unwrap();
+        assert_eq!(
+            (v.codec.as_str(), v.width, v.height, v.rotation),
+            ("h264", expect_w, expect_h, 0),
+            "{src}"
+        );
+        // Dauer bleibt bildgenau erhalten (± 1 Bild).
+        let diff = (proxy.info.duration.0 - info.duration.0).abs();
+        assert!(diff <= v.frame_rate.frame_duration().0, "{src}: {diff}");
+    }
+
+    // Abbruch: sofort abgebrochen → Fehler, keine Datei.
+    let cancel = AtomicBool::new(true);
+    let out = d.join("cancelled.mp4");
+    let r = create_proxy(
+        &ProxyRequest {
+            source: &d.join("prores.mov"),
+            duration: Flicks::from_seconds(2),
+            transfer: "bt709",
+        },
+        &out,
+        &cancel,
+        |_| {},
+    );
+    assert!(r.is_err());
+    assert!(!out.exists() && !d.join("cancelled.tmp.mp4").exists());
+}
