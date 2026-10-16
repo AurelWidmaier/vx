@@ -191,6 +191,21 @@ button {
   cursor: default;
 }
 
+.select {
+  height: 26px;
+  min-width: 120px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+}
+
+.select:focus-visible {
+  outline: 1px solid var(--accent);
+}
+
 .chip {
   padding: 2px 8px;
   border: 1px solid var(--border);
@@ -335,7 +350,8 @@ button {
 .property-list__row {
   display: grid;
   grid-template-columns: 110px 1fr;
-  padding: 6px 0;
+  align-items: center;
+  min-height: 32px;
 }
 
 .property-list__row dt {

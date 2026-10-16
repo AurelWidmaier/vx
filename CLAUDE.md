@@ -65,6 +65,10 @@ Farbmanagement, ProRes/DNxHR, exakte Timecodes, Projektsicherheit, 4K-Performanc
 ts-rs versteht nicht alle serde-Attribute (`try_from`, `into`, `transparent`) und warnt dann.
 Stattdessen Serialize/Deserialize von Hand implementieren (siehe `Rational`, `FrameRate`).
 
+App von außen prüfen (UI-Zustand abfragen, Klicks/Tasten auslösen): App mit
+`$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222"` starten, dann
+`node scripts/cdp-eval.mjs "<JS-Ausdruck>"`. DevTools im Browser: `edge://inspect`.
+
 Hinweis Windows: Falls `cargo` nicht gefunden wird, ist der PATH der Shell veraltet –
 Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
 
@@ -89,6 +93,9 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Aufgabe 7 (`vx-core::validate`: alle Invarianten, sammelt alle Verstöße; `vx-core::migrate`: `load_project`/`save_project`,
   Migrationskette auf JSON-Ebene, Schema 0 → 1 als Muster, neuere Schemas werden abgelehnt).
   Aufgabe 8 (`crates/vx-core-wasm` + `src/engine/core.ts`/`useCore()`; Player-Timecode kommt aus WASM; Vitest prüft WASM gegen Rust-Werte).
+  Aufgabe 9 (`src/editor/`: Command-Interface, History mit Immer-Patches + `mergeKey`/`endGesture`,
+  Zustand-Store `useEditor` mit `dispatch/undo/redo`, Dirty-Flag, Dev-Validierung via WASM nach jedem Befehl;
+  Strg+Z/Y/Umschalt+Z; Inspector-Format 9:16/16:9/1:1 als erster echter Befehl; Spuren kommen aus dem Modell).
 - Weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
-- Nächste Aufgabe: 9 – Store (Zustand + Immer), Befehle, Undo/Redo mit Zusammenfassen von Schritten.
+- Nächste Aufgabe: 10 – Projekt neu/speichern/laden/speichern unter (atomar, Dirty-Flag, Strg+S) + Startseite mit Projektliste.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

@@ -80,3 +80,15 @@ pub fn load_project(json: &str) -> Result<String, JsError> {
     })?;
     vx_core::migrate::save_project(&project).map_err(|e| JsError::new(&e.to_string()))
 }
+
+/// Prüft ein Projekt (aktuelles Schema) und liefert alle Verstöße als Text; leer = gültig.
+/// Läuft im Dev-Modus nach jedem Bearbeitungsbefehl.
+#[wasm_bindgen(js_name = validateProject)]
+pub fn validate_project(json: &str) -> Result<Vec<String>, JsError> {
+    let project: vx_core::model::ProjectFile =
+        serde_json::from_str(json).map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(match vx_core::validate::validate(&project) {
+        Ok(()) => Vec::new(),
+        Err(issues) => issues.iter().map(ToString::to_string).collect(),
+    })
+}

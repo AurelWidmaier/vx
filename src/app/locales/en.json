@@ -34,7 +34,8 @@
     "format": "Format",
     "resolution": "Resolution",
     "frameRate": "Frame rate",
-    "emptyHint": "Select a clip to edit its properties."
+    "emptyHint": "Select a clip to edit its properties.",
+    "custom": "Custom"
   },
   "timeline": {
     "select": "Select",
@@ -49,7 +50,11 @@
     "visible": "Visible",
     "mute": "Mute",
     "dropHint": "Drop media here to get started",
-    "videoTrack": "Video {{n}}",
-    "audioTrack": "Audio {{n}}"
+    "undoWith": "Undo: {{action}}",
+    "redoWith": "Redo: {{action}}"
+  },
+  "commands": {
+    "renameProject": "Rename project",
+    "setFormat": "Change format"
   }
 }

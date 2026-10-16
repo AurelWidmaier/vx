@@ -3713,6 +3713,7 @@ dependencies = [
 name = "vx-core-wasm"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "vx-core",
  "wasm-bindgen",
 ]

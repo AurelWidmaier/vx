@@ -1,0 +1,90 @@
+import type { ProjectFile, Sequence } from "@vx/shared-types";
+import { create } from "zustand";
+import type { Command } from "./command";
+import {
+  emptyHistory,
+  execute,
+  redo,
+  seal,
+  undo,
+  type History,
+  type HistoryEntry,
+} from "./history";
+import { createNewProject } from "./new-project";
+
+type Validator = (project: ProjectFile) => string[];
+
+interface EditorState {
+  project: ProjectFile;
+  history: History;
+  /** Oberster Undo-Schritt beim letzten Speichern; weicht er ab, ist das Projekt geändert. */
+  savedAt: HistoryEntry | undefined;
+
+  /** Der EINZIGE Weg, das Projekt zu ändern. */
+  dispatch(command: Command): void;
+  undo(): void;
+  redo(): void;
+  /** Am Ende einer Geste aufrufen, damit die nächste Geste ein eigener Undo-Schritt wird. */
+  endGesture(): void;
+  /** Ersetzt das Projekt (Neu/Öffnen) und leert die History. */
+  replaceProject(project: ProjectFile): void;
+  markSaved(): void;
+}
+
+let validator: Validator | null = null;
+
+/** Im Dev-Modus prüft vx-core nach jedem Befehl alle Invarianten (siehe main.tsx). */
+export function setProjectValidator(fn: Validator | null): void {
+  validator = fn;
+}
+
+function checkInvariants(project: ProjectFile, label: string): void {
+  if (!import.meta.env.DEV || !validator) return;
+  const issues = validator(project);
+  if (issues.length > 0) {
+    console.error(`Befehl "${label}" hat das Projekt ungültig gemacht:\n${issues.join("\n")}`);
+  }
+}
+
+export const useEditor = create<EditorState>()((set, get) => ({
+  project: createNewProject("Unbenanntes Projekt"),
+  history: emptyHistory(),
+  savedAt: undefined,
+
+  dispatch(command) {
+    const { project, history } = get();
+    const result = execute(project, history, command);
+    if (!result) return;
+    checkInvariants(result.project, command.labelKey);
+    set(result);
+  },
+
+  undo() {
+    const result = undo(get().project, get().history);
+    if (result) set(result);
+  },
+
+  redo() {
+    const result = redo(get().project, get().history);
+    if (result) set(result);
+  },
+
+  endGesture() {
+    set({ history: seal(get().history) });
+  },
+
+  replaceProject(project) {
+    set({ project, history: emptyHistory(), savedAt: undefined });
+  },
+
+  markSaved() {
+    set({ savedAt: get().history.past.at(-1) });
+  },
+}));
+
+// ---- Selektoren --------------------------------------------------------------
+
+export const selectRootSequence = (s: EditorState): Sequence =>
+  s.project.sequences[s.project.rootSequenceId];
+
+export const selectIsDirty = (s: EditorState): boolean => s.history.past.at(-1) !== s.savedAt;

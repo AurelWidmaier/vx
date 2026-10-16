@@ -2,6 +2,7 @@
 // Node-Typen nur hier: der Test liest die .wasm-Datei direkt von der Platte.
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { createNewProject } from "../editor/new-project";
 import {
   initSync,
   frameAt,
@@ -9,6 +10,7 @@ import {
   schemaVersion,
   snapToFrame,
   timecodeAt,
+  validateProject,
 } from "./core-wasm/vx_core_wasm";
 
 const FLICKS = 705_600_000;
@@ -43,5 +45,17 @@ describe("vx-core via WASM", () => {
     expect(project.schemaVersion).toBe(1);
     expect(project.format).toBe("vx-project");
     expect(() => loadProject('{"hello":"world"}')).toThrow();
+  });
+
+  it("accepts a freshly created project as valid", () => {
+    for (const preset of ["9:16", "16:9", "1:1"] as const) {
+      expect(validateProject(JSON.stringify(createNewProject("Neu", preset)))).toEqual([]);
+    }
+  });
+
+  it("reports invariant violations", () => {
+    const project = createNewProject("Neu");
+    project.sequences[project.rootSequenceId].format.width = 1081;
+    expect(validateProject(JSON.stringify(project))).toHaveLength(1);
   });
 });

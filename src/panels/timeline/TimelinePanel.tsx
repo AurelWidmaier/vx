@@ -13,13 +13,9 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { selectRootSequence, useEditor } from "../../editor/store";
 import { IconButton } from "../../ui/IconButton";
 
-// Platzhalter-Spuren. Das echte Modell hat n Spuren; die Anzeige liest später daraus.
-const TRACKS = [
-  { id: "v1", kind: "video" as const, n: 1 },
-  { id: "a1", kind: "audio" as const, n: 1 },
-];
 const RULER_SECONDS = Array.from({ length: 31 }, (_, i) => i);
 const PX_PER_SECOND = 60;
 
@@ -29,13 +25,33 @@ function formatRuler(s: number) {
 
 export function TimelinePanel() {
   const { t } = useTranslation();
+  // Video oben, Audio unten; innerhalb der Gruppen liegt die oberste Ebene oben (wie im Compositing).
+  const tracks = useEditor(selectRootSequence).tracks;
+  const ordered = [
+    ...tracks.filter((tr) => tr.kind === "video").reverse(),
+    ...tracks.filter((tr) => tr.kind === "audio"),
+  ];
+  const undo = useEditor((s) => s.undo);
+  const redo = useEditor((s) => s.redo);
+  const lastStep = useEditor((s) => s.history.past.at(-1)?.labelKey);
+  const nextStep = useEditor((s) => s.history.future[0]?.labelKey);
   return (
     <div className="timeline">
       <div className="timeline__toolbar">
         <IconButton icon={MousePointer2} label={t("timeline.select")} active />
         <span className="toolbar-divider" />
-        <IconButton icon={Undo2} label={t("timeline.undo")} disabled />
-        <IconButton icon={Redo2} label={t("timeline.redo")} disabled />
+        <IconButton
+          icon={Undo2}
+          label={lastStep ? t("timeline.undoWith", { action: t(lastStep) }) : t("timeline.undo")}
+          disabled={!lastStep}
+          onClick={undo}
+        />
+        <IconButton
+          icon={Redo2}
+          label={nextStep ? t("timeline.redoWith", { action: t(nextStep) }) : t("timeline.redo")}
+          disabled={!nextStep}
+          onClick={redo}
+        />
         <IconButton icon={Scissors} label={t("timeline.split")} disabled />
         <IconButton icon={Trash} label={t("timeline.delete")} disabled />
         <span className="toolbar-spacer" />
@@ -46,13 +62,9 @@ export function TimelinePanel() {
       <div className="timeline__body">
         <div className="timeline__headers">
           <div className="timeline__ruler-spacer" />
-          {TRACKS.map((track) => (
+          {ordered.map((track) => (
             <div key={track.id} className={`track-header track-header--${track.kind}`}>
-              <span className="track-header__name">
-                {t(track.kind === "video" ? "timeline.videoTrack" : "timeline.audioTrack", {
-                  n: track.n,
-                })}
-              </span>
+              <span className="track-header__name">{track.name}</span>
               <IconButton icon={Lock} label={t("timeline.lock")} />
               {track.kind === "video" ? (
                 <IconButton icon={Eye} label={t("timeline.visible")} />
@@ -74,7 +86,7 @@ export function TimelinePanel() {
                 </span>
               ))}
             </div>
-            {TRACKS.map((track) => (
+            {ordered.map((track) => (
               <div key={track.id} className={`track-lane track-lane--${track.kind}`}>
                 {track.kind === "video" && (
                   <span className="track-lane__hint">
