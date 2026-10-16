@@ -1,0 +1,135 @@
+{
+  "format": "vx-project",
+  "schemaVersion": 1,
+  "id": "p_7f3a",
+  "name": "Mein TikTok",
+  "createdAt": "2026-10-16T10:00:00Z",
+  "modifiedAt": "2026-10-16T10:05:00Z",
+  "media": {
+    "m_01": {
+      "id": "m_01",
+      "kind": "video",
+      "name": "IMG_0042.MOV",
+      "path": "C:/Videos/IMG_0042.MOV",
+      "relativePath": "../Videos/IMG_0042.MOV",
+      "fingerprint": {
+        "size": 48213344,
+        "mtime": "2026-10-01T08:12:00Z",
+        "partialHash": "a91c03ff"
+      },
+      "info": {
+        "duration": 8467200000,
+        "video": {
+          "width": 1920,
+          "height": 1080,
+          "rotation": 90,
+          "frameRate": { "num": 30, "den": 1 },
+          "vfr": true,
+          "codec": "hevc",
+          "bitDepth": 8,
+          "color": {
+            "primaries": "bt709",
+            "transfer": "bt709",
+            "matrix": "bt709",
+            "range": "limited"
+          }
+        },
+        "audio": { "sampleRate": 48000, "channels": 2, "codec": "aac" }
+      }
+    }
+  },
+  "rootSequenceId": "s_main",
+  "sequences": {
+    "s_main": {
+      "id": "s_main",
+      "name": "Hauptsequenz",
+      "format": {
+        "width": 1080,
+        "height": 1920,
+        "frameRate": { "num": 30, "den": 1 },
+        "sampleRate": 48000,
+        "background": [0, 0, 0, 1]
+      },
+      "markers": [],
+      "tracks": [
+        {
+          "id": "t_v1",
+          "kind": "video",
+          "name": "Video 1",
+          "muted": false,
+          "locked": false,
+          "hidden": false,
+          "transitions": [],
+          "effects": [],
+          "clips": [
+            {
+              "type": "media",
+              "id": "c_01",
+              "mediaId": "m_01",
+              "stream": "video",
+              "start": 0,
+              "duration": 3528000000,
+              "sourceIn": 1411200000,
+              "enabled": true,
+              "linkGroup": "l_01",
+              "timeMap": { "kind": "constant", "speed": 1 },
+              "effects": [
+                {
+                  "id": "e_01",
+                  "effectId": "core.transform",
+                  "effectVersion": 1,
+                  "enabled": true,
+                  "params": {
+                    "position": { "value": [0, 0] },
+                    "scale": { "value": 1 },
+                    "rotation": { "value": 0 }
+                  }
+                },
+                {
+                  "id": "e_02",
+                  "effectId": "core.opacity",
+                  "effectVersion": 1,
+                  "enabled": true,
+                  "params": { "opacity": { "value": 1 } }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "t_a1",
+          "kind": "audio",
+          "name": "Audio 1",
+          "muted": false,
+          "locked": false,
+          "hidden": false,
+          "transitions": [],
+          "effects": [],
+          "clips": [
+            {
+              "type": "media",
+              "id": "c_02",
+              "mediaId": "m_01",
+              "stream": "audio",
+              "start": 0,
+              "duration": 3528000000,
+              "sourceIn": 1411200000,
+              "enabled": true,
+              "linkGroup": "l_01",
+              "timeMap": { "kind": "constant", "speed": 1 },
+              "effects": [
+                {
+                  "id": "e_03",
+                  "effectId": "core.volume",
+                  "effectVersion": 1,
+                  "enabled": true,
+                  "params": { "gainDb": { "value": 0 } }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

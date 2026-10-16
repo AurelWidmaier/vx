@@ -3,3 +3,4 @@ target
 src-tauri/gen
 package-lock.json
 docs/ui-reference
+packages/shared-types/src

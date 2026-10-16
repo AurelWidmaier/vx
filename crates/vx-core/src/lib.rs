@@ -1,6 +1,7 @@
 //! Gemeinsamer Kern von VX. Wird nativ (Export) und als WASM (Vorschau) gebaut,
 //! deshalb hier kein IO, keine Threads, keine Plattform-APIs.
 
+pub mod model;
 pub mod time;
 
 /// Schema-Version des Projektformats. Erhöhen nur zusammen mit Migration + Test.

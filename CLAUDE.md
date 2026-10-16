@@ -58,7 +58,11 @@ Farbmanagement, ProRes/DNxHR, exakte Timecodes, Projektsicherheit, 4K-Performanc
 - `npm test` – nur Frontend-Tests (vitest)
 - `npm run format` – Prettier über alles (`cargo fmt --all` für Rust)
 - `npm run tauri build` – Release-Build
-- Geplant: `npm run gen:types`, `npm run build:wasm`
+- `npm run gen:types` – TS-Typen aus vx-core erzeugen (ts-rs → `packages/shared-types`, Import `@vx/shared-types`)
+- Geplant: `npm run build:wasm`
+
+ts-rs gibt beim Bauen „failed to parse serde attribute“-Warnungen für `try_from`/`into`/`transparent`
+aus. Die sind harmlos (die TS-Form wird per `#[ts(type/as)]` gesetzt) und brechen Clippy nicht.
 
 Hinweis Windows: Falls `cargo` nicht gefunden wird, ist der PATH der Shell veraltet –
 Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
@@ -77,6 +81,10 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Aufgabe 3 (Cargo-Workspace im Root mit `crates/vx-core` + `src-tauri`, `effects/`, vitest, volles `check`),
   Aufgabe 4 (App-Rahmen: Panel-Registry `src/app/panel-registry.ts`, 4 Platzhalter-Panels in `src/panels/`,
   Trenner via react-resizable-panels v4, Theme-Tokens, i18n de/en mit i18next, Icons lucide-react).
-- `packages/shared-types` und weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
-- Nächste Aufgabe: 5 – `vx-core` Zeitrechnung (Flicks, Rational, Frames ↔ Flicks, Rundung, Drift-Test 29,97 fps / 1 h).
+  Aufgabe 5 (`vx-core::time`: Flicks, Rational, FrameRate, Rundung, Samples, SMPTE-Timecode inkl. Drop-Frame),
+  Aufgabe 6 (`vx-core::model` v1 mit serde + ts-rs, Beispiel `crates/vx-core/fixtures/example-project.json`,
+  Roundtrip-Tests in Rust und TS). Abweichung vom Planentwurf: `VideoInfo` hat `bitDepth` und
+  `color {primaries, transfer, matrix, range}` statt `colorSpace/hdr` (Profi-Farbmanagement ohne späteren Schemabruch).
+- Weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
+- Nächste Aufgabe: 7 – Validierung (Invarianten: Clips sortiert/ohne Überlappung, IDs eindeutig, Referenzen gültig) + Migrationsgerüst.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

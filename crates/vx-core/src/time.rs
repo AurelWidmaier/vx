@@ -12,15 +12,17 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::ops::{Add, Neg, Sub};
 use thiserror::Error;
+use ts_rs::TS;
 
 /// Flicks pro Sekunde (Konstante aus Facebooks „Flicks“-Einheit).
 pub const FLICKS_PER_SECOND: i64 = 705_600_000;
 
 /// Zeitpunkt oder Dauer in Flicks.
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize, TS,
 )]
 #[serde(transparent)]
+#[ts(export, type = "number")]
 pub struct Flicks(pub i64);
 
 impl Flicks {
@@ -66,8 +68,9 @@ pub enum TimeError {
 }
 
 /// Gekürzter Bruch mit positivem Nenner, z. B. Bildrate 30000/1001.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(try_from = "RawRational", into = "RawRational")]
+#[ts(export)]
 pub struct Rational {
     num: i64,
     den: i64,
@@ -154,8 +157,9 @@ pub enum Rounding {
 }
 
 /// Bildrate in Bildern pro Sekunde, als Bruch (30000/1001 = 29,97 fps). Immer > 0.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(try_from = "Rational", into = "Rational")]
+#[ts(export, as = "Rational")]
 pub struct FrameRate(Rational);
 
 impl TryFrom<Rational> for FrameRate {

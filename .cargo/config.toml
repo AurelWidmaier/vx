@@ -1,0 +1,5 @@
+# ts-rs: TypeScript-Typen aus vx-core landen beim `cargo test` hier (siehe `npm run gen:types`).
+[env]
+TS_RS_EXPORT_DIR = { value = "packages/shared-types/src/generated", relative = true }
+# Flicks u. Ä. sind i64, bleiben aber < 2^53 → als normale JS-Zahl statt bigint.
+TS_RS_LARGE_INT = "number"
