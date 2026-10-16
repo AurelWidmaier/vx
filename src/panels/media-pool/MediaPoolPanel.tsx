@@ -66,6 +66,7 @@ export function MediaPoolPanel() {
   }, [media]);
 
   const select = (id: string, e: MouseEvent) => {
+    useUi.getState().setSelectedClips([]);
     if (e.ctrlKey || e.metaKey) {
       setSelected(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]);
     } else {

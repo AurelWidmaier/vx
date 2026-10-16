@@ -7,6 +7,9 @@ interface UiState {
   /** Ausgewählte Medien im Medienpool. */
   selectedMedia: string[];
   setSelectedMedia(ids: string[]): void;
+  /** Ausgewählte Clips in der Timeline (inkl. verknüpfter Partner). */
+  selectedClips: string[];
+  setSelectedClips(ids: string[]): void;
   /** Magnetische Hauptspur (Einfügen schiebt, keine Lücken). Bearbeitungs-Einstellung. */
   magnetic: boolean;
   toggleMagnetic(): void;
@@ -20,6 +23,8 @@ export const useUi = create<UiState>()((set) => ({
   setView: (view) => set({ view }),
   selectedMedia: [],
   setSelectedMedia: (selectedMedia) => set({ selectedMedia }),
+  selectedClips: [],
+  setSelectedClips: (selectedClips) => set({ selectedClips }),
   magnetic: true,
   toggleMagnetic: () => set((s) => ({ magnetic: !s.magnetic })),
   fileDragActive: false,

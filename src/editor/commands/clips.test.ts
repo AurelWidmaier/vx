@@ -1,0 +1,296 @@
+import type { MediaAsset, ProjectFile, Sequence } from "@vx/shared-types";
+import { describe, expect, it } from "vitest";
+import type { Command } from "../command";
+import { emptyHistory, execute, undo } from "../history";
+import { createNewProject } from "../new-project";
+import { FLICKS_PER_SECOND as SEC } from "../time";
+import { deleteClips, moveClips, splitClips, trimClip, withLinked } from "./clips";
+import { importMedia } from "./media";
+import { insertMediaClip } from "./timeline";
+
+function asset(id: string, seconds: number, audio = true): MediaAsset {
+  return {
+    id,
+    kind: audio || seconds > 0 ? "video" : "video",
+    name: id,
+    path: `C:/${id}`,
+    fingerprint: { size: 1, mtime: "", partialHash: id },
+    info: {
+      duration: seconds * SEC,
+      video: {
+        width: 1920,
+        height: 1080,
+        rotation: 0,
+        frameRate: { num: 30, den: 1 },
+        vfr: false,
+        codec: "h264",
+        bitDepth: 8,
+        color: { primaries: "bt709", transfer: "bt709", matrix: "bt709", range: "limited" },
+      },
+      ...(audio ? { audio: { sampleRate: 48000, channels: 2, codec: "aac" } } : {}),
+    },
+  };
+}
+
+function run(p: ProjectFile, ...cmds: Command[]): ProjectFile {
+  let state = { project: p, history: emptyHistory() };
+  for (const c of cmds) {
+    const next = execute(state.project, state.history, c);
+    if (!next) throw new Error(`${c.labelKey} hat nichts geändert`);
+    state = next;
+  }
+  return state.project;
+}
+
+const seq = (p: ProjectFile): Sequence => p.sequences[p.rootSequenceId];
+
+/** Projekt mit a(4 s), b(2 s), c(3 s) nacheinander auf der Hauptspur, Ton verknüpft. */
+function threeClips() {
+  let p = run(createNewProject("T"), importMedia([asset("a", 10), asset("b", 10), asset("c", 10)]));
+  const sid = p.rootSequenceId;
+  const ins = (id: string) =>
+    insertMediaClip({ sequenceId: sid, mediaId: id, trackId: null, at: Infinity, magnetic: true });
+  p = run(p, ins("a"), ins("b"), ins("c"));
+  // Längen setzen: a 4 s, b 2 s, c 3 s (über Trim am Ende, magnetisch).
+  const id = (name: string) =>
+    seq(p).tracks[0].clips.find((c) => c.type === "media" && c.mediaId === name)?.id ?? "";
+  p = run(
+    p,
+    trimClip({ sequenceId: sid, clipId: id("a"), edge: "end", delta: -6 * SEC, magnetic: true }),
+    trimClip({ sequenceId: sid, clipId: id("b"), edge: "end", delta: -8 * SEC, magnetic: true }),
+    trimClip({ sequenceId: sid, clipId: id("c"), edge: "end", delta: -7 * SEC, magnetic: true }),
+  );
+  return {
+    p,
+    sid,
+    id: (name: string) =>
+      seq(p).tracks[0].clips.find((c) => c.type === "media" && c.mediaId === name)?.id ?? "",
+  };
+}
+
+const layout = (p: ProjectFile) =>
+  seq(p).tracks.map(
+    (t) =>
+      `${t.name}|` +
+      t.clips
+        .map(
+          (c) =>
+            `${c.type === "media" ? c.mediaId : "?"}:${c.start / SEC}-${(c.start + c.duration) / SEC}`,
+        )
+        .join(","),
+  );
+
+describe("clip commands", () => {
+  it("trims the end with ripple on the magnetic main track (linked audio follows)", () => {
+    const { p } = threeClips();
+    expect(layout(p)).toEqual(["Video 1|a:0-4,b:4-6,c:6-9", "Audio 1|a:0-4,b:4-6,c:6-9"]);
+  });
+
+  it("trims the start: source moves, later clips close up", () => {
+    const { p, sid, id } = threeClips();
+    const q = run(
+      p,
+      trimClip({ sequenceId: sid, clipId: id("b"), edge: "start", delta: 1 * SEC, magnetic: true }),
+    );
+    expect(layout(q)[0]).toBe("Video 1|a:0-4,b:4-5,c:5-8");
+    const b = seq(q).tracks[0].clips[1];
+    expect(b.type === "media" && b.sourceIn).toBe(1 * SEC);
+  });
+
+  it("never trims past the source or below one frame", () => {
+    const { p, sid, id } = threeClips();
+    // b: Quelle 10 s, sourceIn 0 → Ende höchstens 10 s lang
+    const longer = run(
+      p,
+      trimClip({ sequenceId: sid, clipId: id("b"), edge: "end", delta: 100 * SEC, magnetic: true }),
+    );
+    expect(layout(longer)[0]).toBe("Video 1|a:0-4,b:4-14,c:14-17");
+    // Anfang nach links: sourceIn ist 0 → keine Änderung
+    expect(
+      execute(
+        p,
+        emptyHistory(),
+        trimClip({
+          sequenceId: sid,
+          clipId: id("b"),
+          edge: "start",
+          delta: -1 * SEC,
+          magnetic: true,
+        }),
+      ),
+    ).toBeNull();
+    const tiny = run(
+      p,
+      trimClip({
+        sequenceId: sid,
+        clipId: id("a"),
+        edge: "end",
+        delta: -100 * SEC,
+        magnetic: true,
+      }),
+    );
+    expect(seq(tiny).tracks[0].clips[0].duration).toBe(SEC / 30);
+  });
+
+  it("reorders on the magnetic main track and keeps audio in sync", () => {
+    const { p, sid, id } = threeClips();
+    // c (6–9) nach ganz vorn ziehen
+    const ids = withLinked(seq(p), [id("c")]);
+    const q = run(
+      p,
+      moveClips({
+        sequenceId: sid,
+        clipIds: ids,
+        primaryId: id("c"),
+        delta: -6 * SEC,
+        targetTrackId: null,
+        magnetic: true,
+      }),
+    );
+    expect(layout(q)).toEqual(["Video 1|c:0-3,a:3-7,b:7-9", "Audio 1|c:0-3,a:3-7,b:7-9"]);
+  });
+
+  it("reorders by the dragged left edge (natural in both directions)", () => {
+    const { p, sid, id } = threeClips(); // a 0–4, b 4–6, c 6–9
+    // c um 6 s nach links: Kante bei 0 → vor a
+    const left = run(
+      p,
+      moveClips({
+        sequenceId: sid,
+        clipIds: withLinked(seq(p), [id("c")]),
+        primaryId: id("c"),
+        delta: -6 * SEC,
+        targetTrackId: null,
+        magnetic: true,
+      }),
+    );
+    expect(layout(left)[0]).toBe("Video 1|c:0-3,a:3-7,b:7-9");
+    // a um 3 s nach rechts: Kante bei 3 → noch vor der Mitte von b (5) → bleibt vorn
+    const small = run(
+      p,
+      moveClips({
+        sequenceId: sid,
+        clipIds: [id("a")],
+        primaryId: id("a"),
+        delta: 3 * SEC,
+        targetTrackId: null,
+        magnetic: true,
+      }),
+    );
+    expect(layout(small)[0]).toBe("Video 1|a:0-4,b:4-6,c:6-9");
+    // a um 6 s nach rechts: Kante bei 6 → hinter b
+    const far = run(
+      p,
+      moveClips({
+        sequenceId: sid,
+        clipIds: [id("a")],
+        primaryId: id("a"),
+        delta: 6 * SEC,
+        targetTrackId: null,
+        magnetic: true,
+      }),
+    );
+    expect(layout(far)[0]).toBe("Video 1|b:0-2,a:2-6,c:6-9");
+  });
+
+  it("moves a main clip to an overlay track; the gap closes", () => {
+    const { p, sid, id } = threeClips();
+    // Ohne Magnet bei 1 s eingefügt: Hauptspur belegt → neue Videospur „Video 2“ mit a (1–11 s).
+    const withOverlay = run(
+      p,
+      insertMediaClip({
+        sequenceId: sid,
+        mediaId: "a",
+        trackId: null,
+        at: 1 * SEC,
+        magnetic: false,
+      }),
+    );
+    const overlayId = seq(withOverlay).tracks[1].id;
+    const ids = withLinked(seq(withOverlay), [id("b")]);
+    const r = run(
+      withOverlay,
+      moveClips({
+        sequenceId: sid,
+        clipIds: ids,
+        primaryId: id("b"),
+        delta: 10 * SEC,
+        targetTrackId: overlayId,
+        magnetic: true,
+      }),
+    );
+    expect(layout(r)).toEqual([
+      "Video 1|a:0-4,c:4-7",
+      "Video 2|a:1-11,b:14-16",
+      "Audio 1|a:0-4,c:4-7,b:14-16",
+      "Audio 2|a:1-11",
+    ]);
+  });
+
+  it("free moves clamp at 0 and evict overlapping clips to another track", () => {
+    const { p, sid } = threeClips();
+    // Ton von a allein (ohne Partner) auf b's Ton schieben → weicht auf neue Audiospur aus
+    const audioA = seq(p).tracks[1].clips[0].id;
+    const q = run(
+      p,
+      moveClips({
+        sequenceId: sid,
+        clipIds: [audioA],
+        primaryId: audioA,
+        delta: 5 * SEC,
+        targetTrackId: null,
+        magnetic: true,
+      }),
+    );
+    expect(layout(q)).toEqual([
+      "Video 1|a:0-4,b:4-6,c:6-9",
+      "Audio 1|b:4-6,c:6-9",
+      "Audio 2|a:5-9",
+    ]);
+  });
+
+  it("splits at the playhead, keeps source continuity and links the right halves", () => {
+    const { p, sid } = threeClips();
+    const q = run(p, splitClips(sid, [], 5 * SEC)); // ohne Auswahl: Hauptspur unter dem Kopf (b)
+    expect(layout(q)).toEqual([
+      "Video 1|a:0-4,b:4-5,b:5-6,c:6-9",
+      "Audio 1|a:0-4,b:4-5,b:5-6,c:6-9",
+    ]);
+    const [left, right] = [seq(q).tracks[0].clips[1], seq(q).tracks[0].clips[2]];
+    expect(right.type === "media" && right.sourceIn).toBe(1 * SEC);
+    expect(right.linkGroup).not.toBe(left.linkGroup);
+    expect(right.linkGroup).toBe(seq(q).tracks[1].clips[2].linkGroup);
+    expect(right.effects[0].id).not.toBe(left.effects[0].id);
+  });
+
+  it("does not split at clip boundaries", () => {
+    const { p, sid } = threeClips();
+    expect(execute(p, emptyHistory(), splitClips(sid, [], 4 * SEC))).toBeNull();
+  });
+
+  it("deletes with partners; main track closes the gap; ripple delete on other tracks", () => {
+    const { p, sid, id } = threeClips();
+    const q = run(p, deleteClips(sid, [id("b")], false, true));
+    expect(layout(q)).toEqual(["Video 1|a:0-4,c:4-7", "Audio 1|a:0-4,c:4-7"]);
+
+    // Ton von b allein löschen (ohne Partner zu treffen geht nicht – Partner werden mitgelöscht)
+    const audioOnly = run(
+      p,
+      moveClips({
+        sequenceId: sid,
+        clipIds: [seq(p).tracks[1].clips[2].id],
+        primaryId: seq(p).tracks[1].clips[2].id,
+        delta: 10 * SEC,
+        targetTrackId: null,
+        magnetic: true,
+      }),
+    );
+    expect(layout(audioOnly)[1]).toBe("Audio 1|a:0-4,b:4-6,c:16-19");
+  });
+
+  it("is fully undoable", () => {
+    const { p, sid, id } = threeClips();
+    const r = execute(p, emptyHistory(), deleteClips(sid, [id("a")], false, true));
+    expect(r && undo(r.project, r.history)?.project).toEqual(p);
+  });
+});

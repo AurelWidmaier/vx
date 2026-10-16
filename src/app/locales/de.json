@@ -51,8 +51,8 @@
     "select": "Auswahl",
     "undo": "Rückgängig",
     "redo": "Wiederholen",
-    "split": "Teilen",
-    "delete": "Löschen",
+    "split": "Teilen am Abspielkopf (Strg+B)",
+    "delete": "Löschen (Entf, Umschalt+Entf schließt die Lücke)",
     "magnet": "Magnetische Hauptspur",
     "zoomIn": "Vergrößern",
     "zoomOut": "Verkleinern",
@@ -69,7 +69,12 @@
     "setFormat": "Format ändern",
     "importMedia": "Medien importieren",
     "removeMedia": "Medien entfernen",
-    "insertClip": "Clip einfügen"
+    "insertClip": "Clip einfügen",
+    "moveClips": "Clips verschieben",
+    "trimClip": "Clip trimmen",
+    "splitClip": "Clip teilen",
+    "deleteClips": "Clips löschen",
+    "rippleDelete": "Löschen und Lücke schließen"
   },
   "file": {
     "menu": "Datei",

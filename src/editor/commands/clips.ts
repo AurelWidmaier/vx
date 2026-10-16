@@ -1,0 +1,395 @@
+import type { Clip, MediaAsset, ProjectFile, Sequence, Track, TrackKind } from "@vx/shared-types";
+import { current, isDraft } from "immer";
+import type { Command } from "../command";
+import { newId } from "../new-project";
+import { floorToFrame, frameToFlicks, snapToFrame } from "../time";
+import { clipEnd, mainTrack } from "./timeline";
+
+// Bearbeitungsbefehle für vorhandene Clips: verschieben, trimmen, teilen, löschen.
+//
+// Zentrale Regel der magnetischen Hauptspur: Nach jeder Änderung rücken ihre Clips lückenlos
+// ab 0 zusammen (Reihenfolge bleibt). Verknüpfte Clips (gleiche `linkGroup`) wandern um denselben
+// Betrag mit. Entstehen dadurch Überlappungen auf anderen Spuren, weicht der verschobene Clip auf
+// eine freie bzw. neue Spur derselben Art aus. So bleibt das Modell immer gültig.
+
+type Located = { clip: Clip; track: Track };
+
+function locate(seq: Sequence, clipId: string): Located | undefined {
+  for (const track of seq.tracks) {
+    const clip = track.clips.find((c) => c.id === clipId);
+    if (clip) return { clip, track };
+  }
+  return undefined;
+}
+
+function partners(seq: Sequence, clip: Clip): Located[] {
+  if (!clip.linkGroup) return [];
+  const out: Located[] = [];
+  for (const track of seq.tracks) {
+    for (const c of track.clips) {
+      if (c.id !== clip.id && c.linkGroup === clip.linkGroup) out.push({ clip: c, track });
+    }
+  }
+  return out;
+}
+
+/** Clip-IDs inklusive aller verknüpften Partner. */
+export function withLinked(seq: Sequence, ids: string[]): string[] {
+  const all = new Set(ids);
+  for (const id of ids) {
+    const found = locate(seq, id);
+    if (found) for (const p of partners(seq, found.clip)) all.add(p.clip.id);
+  }
+  return [...all];
+}
+
+const sortTrack = (t: Track) => t.clips.sort((a, b) => a.start - b.start);
+
+function newTrack(seq: Sequence, kind: TrackKind): Track {
+  const count = seq.tracks.filter((t) => t.kind === kind).length;
+  const track: Track = {
+    id: newId("t"),
+    kind,
+    name: `${kind === "video" ? "Video" : "Audio"} ${count + 1}`,
+    muted: false,
+    locked: false,
+    hidden: false,
+    clips: [],
+    transitions: [],
+    effects: [],
+  };
+  const last = seq.tracks.map((t) => t.kind).lastIndexOf(kind);
+  seq.tracks.splice(last === -1 ? seq.tracks.length : last + 1, 0, track);
+  return track;
+}
+
+const fits = (t: Track, start: number, end: number, except?: string) =>
+  t.clips.every((c) => c.id === except || clipEnd(c) <= start || c.start >= end);
+
+/** Hauptspur lückenlos machen; Partner wandern mit. */
+export function compactMain(seq: Sequence): void {
+  const main = mainTrack(seq);
+  if (!main) return;
+  sortTrack(main);
+  let cursor = 0;
+  for (const clip of main.clips) {
+    const delta = cursor - clip.start;
+    if (delta !== 0) {
+      for (const p of partners(seq, clip)) p.clip.start += delta;
+      clip.start = cursor;
+    }
+    cursor += clip.duration;
+  }
+}
+
+/**
+ * Beseitigt Überlappungen außerhalb der Hauptspur: Clips aus `moved` (sonst der spätere) weichen
+ * auf eine freie oder neue Spur gleicher Art aus.
+ */
+export function resolveOverlaps(seq: Sequence, moved: Set<string>, skip?: Track): void {
+  const main = mainTrack(seq);
+  for (let ti = 0; ti < seq.tracks.length; ti++) {
+    const track = seq.tracks[ti];
+    if (track === skip) continue;
+    sortTrack(track);
+    for (let i = 1; i < track.clips.length; i++) {
+      const prev = track.clips[i - 1];
+      const cur = track.clips[i];
+      if (cur.start >= clipEnd(prev)) continue;
+      const evict = moved.has(prev.id) && !moved.has(cur.id) ? prev : cur;
+      track.clips.splice(track.clips.indexOf(evict), 1);
+      const target =
+        seq.tracks.find(
+          (t) =>
+            t !== main &&
+            t.kind === track.kind &&
+            !t.locked &&
+            fits(t, evict.start, clipEnd(evict)),
+        ) ?? newTrack(seq, track.kind);
+      target.clips.push(evict);
+      sortTrack(target);
+      i = 0; // Spur neu prüfen
+    }
+  }
+}
+
+function normalize(seq: Sequence, magnetic: boolean, moved: Set<string>): void {
+  if (magnetic) compactMain(seq);
+  // Ohne Magnet ist die Hauptspur eine normale Spur und muss ebenfalls überlappungsfrei werden.
+  resolveOverlaps(seq, moved, magnetic ? mainTrack(seq) : undefined);
+  for (const t of seq.tracks) sortTrack(t);
+}
+
+// ---------------------------------------------------------------------------
+// Verschieben
+// ---------------------------------------------------------------------------
+
+export interface MoveParams {
+  sequenceId: string;
+  /** Alle zu bewegenden Clips (inkl. Partner). */
+  clipIds: string[];
+  /** Der angefasste Clip – bestimmt Zielspur und Einfügepunkt. */
+  primaryId: string;
+  /** Zeitversatz in Flicks (bereits eingerastet). */
+  delta: number;
+  /** Zielspur für den angefassten Clip (gleiche Art); `null` = bleibt. */
+  targetTrackId: string | null;
+  magnetic: boolean;
+}
+
+export function moveClips(p: MoveParams): Command {
+  return {
+    labelKey: "commands.moveClips",
+    apply(draft) {
+      const seq = draft.sequences[p.sequenceId];
+      if (!seq) return;
+      const rate = seq.format.frameRate;
+      const main = mainTrack(seq);
+      const primary = locate(seq, p.primaryId);
+      if (!primary) return;
+      const target = seq.tracks.find(
+        (t) => t.id === p.targetTrackId && t.kind === primary.track.kind,
+      );
+      const moved = new Set(p.clipIds);
+
+      // Neue Startzeiten (bildgenau, nicht vor 0). Die Gruppe bewegt sich als Ganzes.
+      const minStart = Math.min(...p.clipIds.map((id) => locate(seq, id)?.clip.start ?? Infinity));
+      const delta = Math.max(-minStart, snapToFrame(p.delta, rate));
+
+      // Angefassten Clip ggf. auf eine andere Spur legen.
+      const destination = target && !target.locked ? target : primary.track;
+      if (destination !== primary.track) {
+        primary.track.clips.splice(primary.track.clips.indexOf(primary.clip), 1);
+        destination.clips.push(primary.clip);
+      }
+      const toMain = p.magnetic && main !== undefined && destination === main;
+
+      // Auf der magnetischen Hauptspur zählt nur die Reihenfolge; Positionen ergeben sich beim
+      // Zusammenrücken (Partner wandern dort mit). Alle anderen Clips bewegen sich um `delta`.
+      const reordered = new Set<string>();
+      if (toMain) {
+        for (const c of main.clips) {
+          reordered.add(c.id);
+          for (const pt of partners(seq, c)) reordered.add(pt.clip.id);
+        }
+      }
+      for (const id of p.clipIds) {
+        const found = locate(seq, id);
+        if (found && !reordered.has(id)) found.clip.start += delta;
+      }
+
+      if (toMain) {
+        const moving = primary.clip;
+        // Einsortieren nach der neuen linken Kante: Sie muss die Mitte eines Nachbarn überqueren.
+        const newStart = moving.start + delta;
+        const others = main.clips.filter((c) => c !== moving);
+        let index = others.findIndex((c) => c.start + c.duration / 2 > newStart);
+        if (index === -1) index = others.length;
+        others.splice(index, 0, moving);
+        // Positionen in der neuen Reihenfolge setzen (Partner wandern mit); späteres Sortieren
+        // nach Startzeit bestätigt dann nur noch diese Reihenfolge.
+        let cursor = 0;
+        for (const c of others) {
+          const d = cursor - c.start;
+          for (const pt of partners(seq, c)) pt.clip.start += d;
+          c.start = cursor;
+          cursor += c.duration;
+        }
+        main.clips = others;
+      }
+      normalize(seq, p.magnetic, moved);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Trimmen
+// ---------------------------------------------------------------------------
+
+export type Edge = "start" | "end";
+
+function sourceDurationLimit(project: ProjectFile, clip: Clip): number {
+  if (clip.type !== "media") return Infinity;
+  const asset = project.media[clip.mediaId] as MediaAsset | undefined;
+  if (!asset || asset.kind === "image") return Infinity; // Standbilder beliebig lang
+  return asset.info.duration;
+}
+
+const speedOf = (c: Clip) =>
+  c.type === "media" && c.timeMap.kind === "constant" ? c.timeMap.speed : 1;
+
+/**
+ * Begrenzt einen Trim-Versatz so, dass Clip und Partner gültig bleiben: mindestens ein Frame lang,
+ * nicht über Quellanfang/-ende hinaus, auf freien Spuren nicht in den Nachbarn hinein.
+ * Wird auch von der Timeline-Vorschau benutzt.
+ */
+export function clampTrim(
+  project: ProjectFile,
+  seq: Sequence,
+  clipId: string,
+  edge: Edge,
+  delta: number,
+  magnetic: boolean,
+): number {
+  const rate = seq.format.frameRate;
+  const frame = frameToFlicks(1, rate);
+  const main = mainTrack(seq);
+  const found = locate(seq, clipId);
+  if (!found) return 0;
+  let d = snapToFrame(delta, rate);
+  // Hängt der Clip (oder sein Partner) an der magnetischen Hauptspur, rückt beim Trimmen alles
+  // Spätere nach – dann begrenzen Nachbarn auf anderen Spuren nicht.
+  const group = [found, ...partners(seq, found.clip)];
+  const groupRipples = magnetic && group.some((g) => g.track === main);
+  for (const { clip, track } of group) {
+    const speed = speedOf(clip);
+    const sourceIn = clip.type === "media" ? clip.sourceIn : 0;
+    const limit = sourceDurationLimit(project, clip);
+    const rippling = groupRipples;
+    const index = track.clips.indexOf(clip);
+    if (edge === "end") {
+      d = Math.max(d, frame - clip.duration); // min. 1 Frame
+      d = Math.min(d, Math.floor((limit - sourceIn) / speed) - clip.duration); // Quellende
+      const next = track.clips[index + 1] as Clip | undefined;
+      if (!rippling && next) d = Math.min(d, next.start - clipEnd(clip));
+    } else {
+      d = Math.min(d, clip.duration - frame);
+      d = Math.max(d, -Math.floor(sourceIn / speed)); // Quellanfang
+      const prev = track.clips[index - 1] as Clip | undefined;
+      // Auf der magnetischen Hauptspur rückt beim Verlängern nach links alles Spätere nach.
+      if (!rippling) d = Math.max(d, -(clip.start - (prev ? clipEnd(prev) : 0)));
+    }
+  }
+  // Richtung 0 auf ganze Frames runden: so bleibt jede Grenze eingehalten.
+  return d >= 0 ? floorToFrame(d, rate) : -floorToFrame(-d, rate);
+}
+
+export interface TrimParams {
+  sequenceId: string;
+  clipId: string;
+  edge: Edge;
+  delta: number;
+  magnetic: boolean;
+}
+
+/** Trimmt eine Kante; verknüpfte Clips werden genauso getrimmt. */
+export function trimClip(p: TrimParams): Command {
+  return {
+    labelKey: "commands.trimClip",
+    apply(draft) {
+      const seq = draft.sequences[p.sequenceId];
+      if (!seq) return;
+      const d = clampTrim(draft, seq, p.clipId, p.edge, p.delta, p.magnetic);
+      const found = locate(seq, p.clipId);
+      if (d === 0 || !found) return;
+      for (const { clip } of [found, ...partners(seq, found.clip)]) {
+        if (p.edge === "end") {
+          clip.duration += d;
+        } else {
+          clip.start += d;
+          clip.duration -= d;
+          if (clip.type === "media") clip.sourceIn += Math.round(d * speedOf(clip));
+        }
+      }
+      normalize(seq, p.magnetic, new Set());
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Teilen
+// ---------------------------------------------------------------------------
+
+/**
+ * Teilt Clips am Zeitpunkt `at`. Ohne Auswahl: den Clip der Hauptspur unter dem Abspielkopf.
+ * Verknüpfte Clips werden mitgeteilt; die rechten Hälften bilden eine neue Verknüpfung.
+ */
+export function splitClips(sequenceId: string, clipIds: string[], at: number): Command {
+  return {
+    labelKey: "commands.splitClip",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const t = snapToFrame(at, seq.format.frameRate);
+      const inside = (c: Clip) => c.start < t && clipEnd(c) > t;
+      let ids = clipIds.filter((id) => {
+        const f = locate(seq, id);
+        return f !== undefined && inside(f.clip);
+      });
+      if (ids.length === 0) {
+        const underHead = mainTrack(seq)?.clips.find(inside);
+        ids = underHead ? [underHead.id] : [];
+      }
+      ids = withLinked(seq, ids).filter((id) => {
+        const f = locate(seq, id);
+        return f !== undefined && inside(f.clip) && !f.track.locked;
+      });
+
+      const newGroups = new Map<string, string>();
+      for (const id of ids) {
+        const found = locate(seq, id);
+        if (!found) continue;
+        const { clip, track } = found;
+        // Immer-Drafts lassen sich nicht direkt klonen; erst den aktuellen Stand holen.
+        const right = structuredClone(isDraft(clip) ? current(clip) : clip);
+        const leftDuration = t - clip.start;
+        right.id = newId("c");
+        right.start = t;
+        right.duration = clip.duration - leftDuration;
+        right.effects = right.effects.map((e) => ({ ...e, id: newId("e") }));
+        if (right.type === "media") right.sourceIn += Math.round(leftDuration * speedOf(clip));
+        if (clip.linkGroup) {
+          const group = newGroups.get(clip.linkGroup) ?? newId("l");
+          newGroups.set(clip.linkGroup, group);
+          right.linkGroup = group;
+        }
+        clip.duration = leftDuration;
+        track.clips.splice(track.clips.indexOf(clip) + 1, 0, right);
+      }
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Löschen
+// ---------------------------------------------------------------------------
+
+/**
+ * Löscht Clips samt Partnern. Auf der magnetischen Hauptspur schließt sich die Lücke immer;
+ * mit `ripple` auch auf anderen Spuren (spätere Clips derselben Spur rücken nach).
+ */
+export function deleteClips(
+  sequenceId: string,
+  clipIds: string[],
+  ripple: boolean,
+  magnetic: boolean,
+): Command {
+  return {
+    labelKey: ripple ? "commands.rippleDelete" : "commands.deleteClips",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const main = mainTrack(seq);
+      const ids = new Set(withLinked(seq, clipIds));
+      for (const track of seq.tracks) {
+        if (track.locked) continue;
+        const removed = track.clips.filter((c) => ids.has(c.id));
+        if (removed.length === 0) continue;
+        track.clips = track.clips.filter((c) => !ids.has(c.id));
+        if (ripple && track !== main) {
+          // Von hinten nach vorn, damit frühere Lücken spätere Positionen nicht verfälschen.
+          for (const gone of removed.sort((a, b) => b.start - a.start)) {
+            for (const c of track.clips) if (c.start >= clipEnd(gone)) c.start -= gone.duration;
+          }
+        }
+      }
+      // Transitions, die auf gelöschte Clips zeigen, mit entfernen.
+      for (const track of seq.tracks) {
+        track.transitions = track.transitions.filter(
+          (tr) => !ids.has(tr.fromClipId) && !ids.has(tr.toClipId),
+        );
+      }
+      normalize(seq, magnetic, new Set());
+    },
+  };
+}

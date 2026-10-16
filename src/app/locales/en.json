@@ -51,8 +51,8 @@
     "select": "Select",
     "undo": "Undo",
     "redo": "Redo",
-    "split": "Split",
-    "delete": "Delete",
+    "split": "Split at playhead (Ctrl+B)",
+    "delete": "Delete (Del, Shift+Del closes the gap)",
     "magnet": "Magnetic main track",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
@@ -69,7 +69,12 @@
     "setFormat": "Change format",
     "importMedia": "Import media",
     "removeMedia": "Remove media",
-    "insertClip": "Insert clip"
+    "insertClip": "Insert clip",
+    "moveClips": "Move clips",
+    "trimClip": "Trim clip",
+    "splitClip": "Split clip",
+    "deleteClips": "Delete clips",
+    "rippleDelete": "Ripple delete"
   },
   "file": {
     "menu": "File",

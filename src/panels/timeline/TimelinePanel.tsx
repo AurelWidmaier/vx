@@ -19,6 +19,7 @@ import {
 import { useRef, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
+import { deleteSelectedClips, splitAtPlayhead } from "../../editor/clip-actions";
 import { magneticInsertPoint, mainTrack, sequenceDuration } from "../../editor/commands/timeline";
 import { useMediaDrag } from "../../editor/media-drag";
 import { selectRootSequence, useEditor } from "../../editor/store";
@@ -26,6 +27,7 @@ import { FLICKS_PER_SECOND, snapToFrame } from "../../editor/time";
 import { useTransport } from "../../editor/transport";
 import { cacheKey, useThumbnails } from "../../engine/thumbnails";
 import { IconButton } from "../../ui/IconButton";
+import { beginClipPointer, useClipPreview } from "./clip-drag";
 import { formatRulerLabel, rulerStep, useTimelineView } from "./view-store";
 
 /** Breite der Spurköpfe links (muss zu `--track-header-width` passen). */
@@ -57,6 +59,13 @@ export function TimelinePanel() {
   const contentWidth = Math.max((durationSec + TAIL_SECONDS) * pxPerSecond, 600);
   const toX = (flicks: number) => (flicks / FLICKS_PER_SECOND) * pxPerSecond;
   const isEmpty = sequence.tracks.every((tr) => tr.clips.length === 0);
+  const hasSelection = useUi((s) => s.selectedClips.length > 0);
+  const canSplit = sequence.tracks.some((tr) =>
+    tr.clips.some((c) => c.start < playhead && c.start + c.duration > playhead),
+  );
+  const moveTarget = useClipPreview((s) =>
+    s.preview?.kind === "move" ? s.preview.targetTrackId : null,
+  );
 
   /** Zoomen mit fester Zeit unter dem Mauszeiger (bzw. unter dem Abspielkopf bei Buttons). */
   const zoomAround = (factor: number, clientX?: number) => {
@@ -108,8 +117,18 @@ export function TimelinePanel() {
           disabled={!nextStep}
           onClick={redo}
         />
-        <IconButton icon={Scissors} label={t("timeline.split")} disabled />
-        <IconButton icon={Trash} label={t("timeline.delete")} disabled />
+        <IconButton
+          icon={Scissors}
+          label={t("timeline.split")}
+          disabled={!canSplit}
+          onClick={splitAtPlayhead}
+        />
+        <IconButton
+          icon={Trash}
+          label={t("timeline.delete")}
+          disabled={!hasSelection}
+          onClick={() => deleteSelectedClips(false)}
+        />
         <span className="toolbar-spacer" />
         <IconButton
           icon={Magnet}
@@ -145,12 +164,19 @@ export function TimelinePanel() {
               >
                 <TrackHeader track={track} isMain={track.id === mainId} />
                 <div
-                  className={`track-lane track-lane--${track.kind}`}
+                  className={[
+                    `track-lane track-lane--${track.kind}`,
+                    moveTarget === track.id ? "is-drop-target" : "",
+                  ].join(" ")}
                   data-track-id={track.id}
+                  data-track-kind={track.kind}
                   style={{ width: contentWidth }}
+                  onPointerDown={(e) =>
+                    e.target === e.currentTarget && useUi.getState().setSelectedClips([])
+                  }
                 >
                   {track.clips.map((clip) => (
-                    <ClipView key={clip.id} clip={clip} toX={toX} />
+                    <ClipView key={clip.id} clip={clip} trackKind={track.kind} toX={toX} />
                   ))}
                   {track.id === mainId && isEmpty && (
                     <span className="track-lane__hint">
@@ -217,7 +243,7 @@ function TrackHeader({ track, isMain }: { track: Track; isMain: boolean }) {
   return (
     <div className={`track-header track-header--${track.kind}`}>
       <span className="track-header__name">
-        {track.name}
+        <span className="track-header__label">{track.name}</span>
         {isMain && <span className="track-header__main">{t("timeline.mainTrack")}</span>}
       </span>
       {/* Sperren/Ausblenden/Stumm werden zu Befehlen in einer späteren Aufgabe. */}
@@ -231,7 +257,15 @@ function TrackHeader({ track, isMain }: { track: Track; isMain: boolean }) {
   );
 }
 
-function ClipView({ clip, toX }: { clip: Clip; toX: (flicks: number) => number }) {
+function ClipView({
+  clip,
+  trackKind,
+  toX,
+}: {
+  clip: Clip;
+  trackKind: string;
+  toX: (flicks: number) => number;
+}) {
   const asset = useEditor((s) =>
     clip.type === "media" ? (s.project.media[clip.mediaId] as MediaAsset | undefined) : undefined,
   );
@@ -240,18 +274,39 @@ function ClipView({ clip, toX }: { clip: Clip; toX: (flicks: number) => number }
     return e?.state === "ready" ? e.url : undefined;
   });
   const isAudio = clip.type === "media" && clip.stream === "audio";
+  const selected = useUi((s) => s.selectedClips.includes(clip.id));
+  const preview = useClipPreview((s) => (s.preview?.ids.includes(clip.id) ? s.preview : null));
+
+  // Vorschau während des Ziehens: verschoben bzw. getrimmt anzeigen, Modell bleibt unverändert.
+  let start = clip.start;
+  let duration = clip.duration;
+  if (preview?.kind === "move") start += preview.delta;
+  if (preview?.kind === "trim" && preview.edge === "end") duration += preview.delta;
+  if (preview?.kind === "trim" && preview.edge === "start") {
+    start += preview.delta;
+    duration -= preview.delta;
+  }
+
   return (
     <div
-      className={["clip", isAudio ? "clip--audio" : "clip--video"].join(" ")}
+      className={[
+        "clip",
+        isAudio ? "clip--audio" : "clip--video",
+        selected ? "is-selected" : "",
+        preview ? "is-dragging" : "",
+      ].join(" ")}
+      onPointerDown={(e) => beginClipPointer(e.nativeEvent, clip, trackKind, e.currentTarget)}
       style={{
-        left: toX(clip.start),
-        width: Math.max(2, toX(clip.duration)),
+        left: toX(start),
+        width: Math.max(2, toX(duration)),
         // Filmstreifen-Optik: Posterbild wiederholt; echte Bildfolge kommt mit dem Thumbnail-Streifen.
         backgroundImage: !isAudio && thumb ? `url("${thumb}")` : undefined,
       }}
       title={asset?.name}
     >
       <span className="clip__label">{asset?.name ?? "?"}</span>
+      <span className="clip__handle clip__handle--start" />
+      <span className="clip__handle clip__handle--end" />
     </div>
   );
 }

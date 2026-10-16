@@ -506,7 +506,13 @@ button {
   white-space: nowrap;
 }
 
+.track-header__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .track-header__main {
+  flex: none;
   padding: 0 4px;
   border-radius: 3px;
   background: color-mix(in srgb, var(--accent) 20%, transparent);
@@ -553,6 +559,47 @@ button {
 
 .clip--video {
   background-color: var(--clip-video);
+}
+
+.clip {
+  cursor: grab;
+  touch-action: none;
+}
+
+.clip.is-selected {
+  border: 2px solid var(--accent);
+}
+
+.clip.is-dragging {
+  z-index: 4;
+  opacity: 0.85;
+  cursor: grabbing;
+}
+
+.clip__handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.clip__handle--start {
+  left: 0;
+}
+
+.clip__handle--end {
+  right: 0;
+}
+
+.clip.is-selected .clip__handle,
+.clip:hover .clip__handle {
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.track-lane.is-drop-target {
+  outline: 1px dashed var(--accent);
+  outline-offset: -1px;
 }
 
 .clip--audio {

@@ -128,10 +128,18 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   mit Ripple über alle Spuren, sonst frei an der Mausposition; belegte Spur → neue Spur; Bilder 5 s.
   Gemeinsame Stores: `useTransport` (Abspielkopf), `useUi.magnetic`.
   Frontend-Zeitrechnung `src/editor/time.ts` (BigInt, gleiche Regeln wie vx-core)).
+  Aufgabe 24–26 (`src/editor/commands/clips.ts`: moveClips/trimClip/splitClips/deleteClips. Regel der
+  magnetischen Hauptspur: nach jeder Änderung lückenlos ab 0 (`compactMain`), verknüpfte Partner wandern
+  mit; Überlappungen auf anderen Spuren → betroffener Clip weicht auf freie/neue Spur aus (`resolveOverlaps`).
+  Umordnen nach neuer linker Kante vs. Mitte der Nachbarn. Trim begrenzt durch Quelle, 1 Frame, Nachbarn
+  (außer beim Rippeln); Partner werden mitgetrimmt. Split ohne Auswahl = Hauptspur unter dem Kopf.
+  UI `src/panels/timeline/clip-drag.ts`: Vorschau während des Ziehens, ein Befehl beim Loslassen, Einrasten
+  an Kanten/Abspielkopf (8 px), Esc bricht ab. Auswahl in `useUi.selectedClips` (inkl. Partner).
+  Tasten: Entf, Umschalt+Entf (Ripple), Strg+B (Teilen); Toolbar Schere/Papierkorb).
 - Wichtig: Tauri fängt Datei-Drops nativ ab → HTML5-Drag&Drop im WebView ist aus. Interne Ziehvorgänge
   (Pool → Timeline, Clips verschieben) mit Pointer-Events bauen.
 - Offen: FFmpeg ins Release-Bundle legen (Tauri `externalBin`) – beim ersten Release-Build.
 - Offen aus Aufgabe 10: Autosave (in den Backup-Ordner, nicht in die Nutzerdatei) – später ergänzen.
 - Weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
-- Nächste Aufgabe: 24–26 – Clips auswählen, verschieben (mit Einrasten, ein Undo-Schritt pro Ziehen), trimmen an den Kanten (Quellgrenzen), teilen am Abspielkopf, löschen (mit/ohne Ripple).
+- Nächste Aufgabe: 16/17 – Medien für den Player bereitstellen (`vxmedia://` mit Range-Requests) und erstes Bild per WebCodecs + WebGPU im Player anzeigen; danach Sequenz-Vorschau (19/20) und Audio (21).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
