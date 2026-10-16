@@ -1,8 +1,10 @@
 //! Gemeinsamer Kern von VX. Wird nativ (Export) und als WASM (Vorschau) gebaut,
 //! deshalb hier kein IO, keine Threads, keine Plattform-APIs.
 
+pub mod migrate;
 pub mod model;
 pub mod time;
+pub mod validate;
 
 /// Schema-Version des Projektformats. Erhöhen nur zusammen mit Migration + Test.
 pub const PROJECT_SCHEMA_VERSION: u32 = 1;

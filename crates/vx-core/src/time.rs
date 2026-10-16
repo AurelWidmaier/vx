@@ -8,7 +8,7 @@
 //!
 //! In JavaScript sind Flicks bis 2^53 exakt darstellbar, das sind rund 147 Tage.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use std::fmt;
 use std::ops::{Add, Neg, Sub};
 use thiserror::Error;
@@ -21,7 +21,6 @@ pub const FLICKS_PER_SECOND: i64 = 705_600_000;
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize, TS,
 )]
-#[serde(transparent)]
 #[ts(export, type = "number")]
 pub struct Flicks(pub i64);
 
@@ -68,34 +67,23 @@ pub enum TimeError {
 }
 
 /// Gekürzter Bruch mit positivem Nenner, z. B. Bildrate 30000/1001.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(try_from = "RawRational", into = "RawRational")]
+/// Wird als `{ "num": …, "den": … }` gespeichert und beim Laden geprüft und gekürzt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, TS)]
 #[ts(export)]
 pub struct Rational {
     num: i64,
     den: i64,
 }
 
-/// Serialisierte Form; beim Laden wird über `Rational::new` geprüft und gekürzt.
-#[derive(Serialize, Deserialize)]
-struct RawRational {
-    num: i64,
-    den: i64,
-}
-
-impl TryFrom<RawRational> for Rational {
-    type Error = TimeError;
-    fn try_from(raw: RawRational) -> Result<Self, Self::Error> {
-        Rational::new(raw.num, raw.den)
-    }
-}
-
-impl From<Rational> for RawRational {
-    fn from(r: Rational) -> Self {
-        RawRational {
-            num: r.num,
-            den: r.den,
+impl<'de> Deserialize<'de> for Rational {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Raw {
+            num: i64,
+            den: i64,
         }
+        let raw = Raw::deserialize(deserializer)?;
+        Rational::new(raw.num, raw.den).map_err(de::Error::custom)
     }
 }
 
@@ -157,21 +145,21 @@ pub enum Rounding {
 }
 
 /// Bildrate in Bildern pro Sekunde, als Bruch (30000/1001 = 29,97 fps). Immer > 0.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(try_from = "Rational", into = "Rational")]
+/// JSON-Form wie `Rational`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, TS)]
 #[ts(export, as = "Rational")]
 pub struct FrameRate(Rational);
 
-impl TryFrom<Rational> for FrameRate {
-    type Error = TimeError;
-    fn try_from(r: Rational) -> Result<Self, Self::Error> {
-        FrameRate::new(r.num, r.den)
+impl Serialize for FrameRate {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
     }
 }
 
-impl From<FrameRate> for Rational {
-    fn from(rate: FrameRate) -> Self {
-        rate.0
+impl<'de> Deserialize<'de> for FrameRate {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let r = Rational::deserialize(deserializer)?;
+        FrameRate::new(r.num, r.den).map_err(de::Error::custom)
     }
 }
 

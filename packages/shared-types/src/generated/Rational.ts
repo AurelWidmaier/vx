@@ -2,5 +2,6 @@
 
 /**
  * Gekürzter Bruch mit positivem Nenner, z. B. Bildrate 30000/1001.
+ * Wird als `{ "num": …, "den": … }` gespeichert und beim Laden geprüft und gekürzt.
  */
 export type Rational = { num: number, den: number, };

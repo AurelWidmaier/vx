@@ -61,8 +61,8 @@ Farbmanagement, ProRes/DNxHR, exakte Timecodes, Projektsicherheit, 4K-Performanc
 - `npm run gen:types` – TS-Typen aus vx-core erzeugen (ts-rs → `packages/shared-types`, Import `@vx/shared-types`)
 - Geplant: `npm run build:wasm`
 
-ts-rs gibt beim Bauen „failed to parse serde attribute“-Warnungen für `try_from`/`into`/`transparent`
-aus. Die sind harmlos (die TS-Form wird per `#[ts(type/as)]` gesetzt) und brechen Clippy nicht.
+ts-rs versteht nicht alle serde-Attribute (`try_from`, `into`, `transparent`) und warnt dann.
+Stattdessen Serialize/Deserialize von Hand implementieren (siehe `Rational`, `FrameRate`).
 
 Hinweis Windows: Falls `cargo` nicht gefunden wird, ist der PATH der Shell veraltet –
 Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
@@ -85,6 +85,8 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Aufgabe 6 (`vx-core::model` v1 mit serde + ts-rs, Beispiel `crates/vx-core/fixtures/example-project.json`,
   Roundtrip-Tests in Rust und TS). Abweichung vom Planentwurf: `VideoInfo` hat `bitDepth` und
   `color {primaries, transfer, matrix, range}` statt `colorSpace/hdr` (Profi-Farbmanagement ohne späteren Schemabruch).
+  Aufgabe 7 (`vx-core::validate`: alle Invarianten, sammelt alle Verstöße; `vx-core::migrate`: `load_project`/`save_project`,
+  Migrationskette auf JSON-Ebene, Schema 0 → 1 als Muster, neuere Schemas werden abgelehnt).
 - Weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
-- Nächste Aufgabe: 7 – Validierung (Invarianten: Clips sortiert/ohne Überlappung, IDs eindeutig, Referenzen gültig) + Migrationsgerüst.
+- Nächste Aufgabe: 8 – WASM-Build von vx-core, im Frontend geladen (Zeitumrechnung aus WASM in React anzeigen).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

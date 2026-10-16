@@ -2,5 +2,6 @@
 
 /**
  * Bildrate in Bildern pro Sekunde, als Bruch (30000/1001 = 29,97 fps). Immer > 0.
+ * JSON-Form wie `Rational`.
  */
 export type FrameRate = { num: number, den: number, };
