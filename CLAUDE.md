@@ -68,6 +68,9 @@ Stattdessen Serialize/Deserialize von Hand implementieren (siehe `Rational`, `Fr
 App von außen prüfen (UI-Zustand abfragen, Klicks/Tasten auslösen): App mit
 `$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222"` starten, dann
 `node scripts/cdp-eval.mjs "<JS-Ausdruck>"`. DevTools im Browser: `edge://inspect`.
+Im Dev-Modus liegen Stores und Datei-Aktionen unter `window.__vx` (`editor`, `ui`, `actions`).
+Native Dialoge (Datei, Rückfragen) blockieren CDP-Aufrufe; sie lassen sich per UI Automation
+auslesen bzw. per `WM_CLOSE` schließen (= Abbrechen).
 
 Hinweis Windows: Falls `cargo` nicht gefunden wird, ist der PATH der Shell veraltet –
 Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
@@ -96,6 +99,11 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Aufgabe 9 (`src/editor/`: Command-Interface, History mit Immer-Patches + `mergeKey`/`endGesture`,
   Zustand-Store `useEditor` mit `dispatch/undo/redo`, Dirty-Flag, Dev-Validierung via WASM nach jedem Befehl;
   Strg+Z/Y/Umschalt+Z; Inspector-Format 9:16/16:9/1:1 als erster echter Befehl; Spuren kommen aus dem Modell).
+  Aufgabe 10 (Startseite mit Formatwahl + „Zuletzt geöffnet“; Datei-Menü; Strg+N/O/S/Umschalt+S;
+  Rust `src-tauri/src/project_io.rs`: atomar speichern (Temp + fsync + rename), nur valide Projekte,
+  10 Backups pro Projekt in `%APPDATA%/dev.vx.editor/backups/<projektId>`, Öffnen mit Migration;
+  Rückfrage bei ungespeicherten Änderungen auch beim Fenster-Schließen; Name folgt Dateiname bei „Speichern unter“).
+- Offen aus Aufgabe 10: Autosave (in den Backup-Ordner, nicht in die Nutzerdatei) – später ergänzen.
 - Weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
-- Nächste Aufgabe: 10 – Projekt neu/speichern/laden/speichern unter (atomar, Dirty-Flag, Strg+S) + Startseite mit Projektliste.
+- Nächste Aufgabe: 11 – FFmpeg-Sidecar + `probe` (Dauer, fps, Rotation, VFR, Farbe) für Testdateien.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

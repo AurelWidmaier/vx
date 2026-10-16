@@ -19,6 +19,8 @@ interface EditorState {
   history: History;
   /** Oberster Undo-Schritt beim letzten Speichern; weicht er ab, ist das Projekt geändert. */
   savedAt: HistoryEntry | undefined;
+  /** Speicherort; `null` = noch nie gespeichert. */
+  filePath: string | null;
 
   /** Der EINZIGE Weg, das Projekt zu ändern. */
   dispatch(command: Command): void;
@@ -27,8 +29,8 @@ interface EditorState {
   /** Am Ende einer Geste aufrufen, damit die nächste Geste ein eigener Undo-Schritt wird. */
   endGesture(): void;
   /** Ersetzt das Projekt (Neu/Öffnen) und leert die History. */
-  replaceProject(project: ProjectFile): void;
-  markSaved(): void;
+  replaceProject(project: ProjectFile, filePath?: string | null): void;
+  markSaved(filePath: string): void;
 }
 
 let validator: Validator | null = null;
@@ -50,6 +52,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   project: createNewProject("Unbenanntes Projekt"),
   history: emptyHistory(),
   savedAt: undefined,
+  filePath: null,
 
   dispatch(command) {
     const { project, history } = get();
@@ -73,12 +76,12 @@ export const useEditor = create<EditorState>()((set, get) => ({
     set({ history: seal(get().history) });
   },
 
-  replaceProject(project) {
-    set({ project, history: emptyHistory(), savedAt: undefined });
+  replaceProject(project, filePath = null) {
+    set({ project, history: emptyHistory(), savedAt: undefined, filePath });
   },
 
-  markSaved() {
-    set({ savedAt: get().history.past.at(-1) });
+  markSaved(filePath) {
+    set({ savedAt: get().history.past.at(-1), filePath });
   },
 }));
 

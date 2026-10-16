@@ -1,14 +1,68 @@
-/// Liefert die Schema-Version aus vx-core. Dient vorerst als Nachweis, dass Frontend,
-/// Tauri-Hülle und Kern-Crate zusammen gebaut werden.
+mod project_io;
+
+use project_io::{ProjectIoError, RecentProject};
+use std::path::PathBuf;
+use tauri::{AppHandle, Manager};
+
+fn recent_file(app: &AppHandle) -> Result<PathBuf, ProjectIoError> {
+    Ok(app
+        .path()
+        .app_config_dir()
+        .map_err(std::io::Error::other)?
+        .join("recent.json"))
+}
+
+fn backup_dir(app: &AppHandle) -> Result<PathBuf, ProjectIoError> {
+    Ok(app
+        .path()
+        .app_data_dir()
+        .map_err(std::io::Error::other)?
+        .join("backups"))
+}
+
+// Commands sind `async`, damit Datei-IO nicht im UI-Thread des Fensters läuft.
+
 #[tauri::command]
-fn core_info() -> u32 {
-    vx_core::PROJECT_SCHEMA_VERSION
+async fn save_project(app: AppHandle, path: String, json: String) -> Result<(), ProjectIoError> {
+    project_io::save_project_file(&PathBuf::from(path), &json, &backup_dir(&app)?)
+}
+
+#[tauri::command]
+async fn open_project(path: String) -> Result<String, ProjectIoError> {
+    project_io::open_project_file(&PathBuf::from(path))
+}
+
+#[tauri::command]
+async fn list_recent_projects(app: AppHandle) -> Result<Vec<RecentProject>, ProjectIoError> {
+    Ok(project_io::read_recent(&recent_file(&app)?))
+}
+
+#[tauri::command]
+async fn touch_recent_project(
+    app: AppHandle,
+    path: String,
+    name: String,
+    last_opened: String,
+) -> Result<(), ProjectIoError> {
+    project_io::touch_recent(&recent_file(&app)?, &path, &name, &last_opened)
+}
+
+#[tauri::command]
+async fn remove_recent_project(app: AppHandle, path: String) -> Result<(), ProjectIoError> {
+    project_io::remove_recent(&recent_file(&app)?, &path)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![core_info])
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![
+            save_project,
+            open_project,
+            list_recent_projects,
+            touch_recent_project,
+            remove_recent_project
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

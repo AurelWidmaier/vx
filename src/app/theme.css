@@ -14,6 +14,8 @@
   --track-video: #2b4a5a;
   --track-audio: #2f4a33;
   --playhead: #f2f2f4;
+  --warning: #e5a50a;
+  --warning-text: #f0c050;
 
   --radius: 6px;
   --radius-sm: 4px;
@@ -486,4 +488,232 @@ button {
   width: 1px;
   background: var(--playhead);
   pointer-events: none;
+}
+
+/* ---------- Titelleiste: Menü ---------- */
+
+.title-bar__left {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.title-bar__dirty {
+  color: var(--accent);
+}
+
+.menu {
+  position: relative;
+}
+
+.menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.menu__trigger:hover,
+.menu__trigger[aria-expanded="true"] {
+  background: var(--bg-hover);
+}
+
+.menu__popup {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 100;
+  min-width: 240px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-panel-raised);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+.menu__item {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu__item:hover {
+  background: var(--bg-hover);
+}
+
+.menu__shortcut {
+  color: var(--text-muted);
+}
+
+/* ---------- Startseite ---------- */
+
+.home {
+  height: 100%;
+  overflow: auto;
+  padding: 24px 48px 48px;
+  user-select: none;
+}
+
+.home__header {
+  margin-bottom: 28px;
+  font-size: 20px;
+}
+
+.home__section {
+  max-width: 1100px;
+  margin-bottom: 36px;
+}
+
+.home__heading {
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.home__formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.format-card {
+  width: 190px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 14px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
+}
+
+.format-card:hover {
+  border-color: var(--accent);
+  background: var(--bg-panel-raised);
+}
+
+.format-card__shape {
+  height: 96px;
+  max-width: 150px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+  border: 1.5px solid var(--text-muted);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+
+.format-card:hover .format-card__shape {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.format-card__shape--open {
+  aspect-ratio: 4 / 3;
+  border-style: dashed;
+}
+
+.format-card__label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.format-card__hint {
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.home__empty {
+  color: var(--text-muted);
+}
+
+.recent-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.recent-item {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px 0 0;
+  background: var(--bg-panel);
+}
+
+.recent-item + .recent-item {
+  border-top: 1px solid var(--border);
+}
+
+.recent-item:hover {
+  background: var(--bg-panel-raised);
+}
+
+.recent-item__open {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 14px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recent-item__open:disabled {
+  cursor: default;
+}
+
+.recent-item__name {
+  font-weight: 600;
+}
+
+.recent-item.is-missing .recent-item__name {
+  color: var(--text-muted);
+}
+
+.recent-item__path,
+.recent-item__date {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.badge--warning {
+  background: color-mix(in srgb, var(--warning) 18%, transparent);
+  color: var(--warning-text);
 }

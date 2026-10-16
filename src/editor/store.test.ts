@@ -16,7 +16,8 @@ describe("editor store", () => {
     expect(selectRootSequence(store.getState()).format.height).toBe(1080);
     expect(selectIsDirty(store.getState())).toBe(true);
 
-    store.getState().markSaved();
+    store.getState().markSaved("C:/x.vxproj");
+    expect(store.getState().filePath).toBe("C:/x.vxproj");
     expect(selectIsDirty(store.getState())).toBe(false);
 
     store.getState().undo();

@@ -56,5 +56,32 @@
   "commands": {
     "renameProject": "Projekt umbenennen",
     "setFormat": "Format ändern"
+  },
+  "file": {
+    "menu": "Datei",
+    "home": "Neu / Startseite",
+    "open": "Öffnen …",
+    "save": "Speichern",
+    "saveAs": "Speichern unter …",
+    "dontSave": "Nicht speichern",
+    "cancel": "Abbrechen",
+    "unsaved": "Ungespeicherte Änderungen",
+    "unsavedQuestion": "Änderungen an „{{name}}“ speichern?",
+    "filterName": "VX-Projekt",
+    "openFailed": "Projekt konnte nicht geöffnet werden",
+    "saveFailed": "Projekt konnte nicht gespeichert werden"
+  },
+  "home": {
+    "newProject": "Neues Projekt",
+    "open": "Projekt öffnen",
+    "recent": "Zuletzt geöffnet",
+    "noRecent": "Noch keine Projekte. Leg oben ein neues an.",
+    "missing": "Datei nicht gefunden",
+    "removeRecent": "Aus der Liste entfernen",
+    "preset": {
+      "9x16": "Hochkant · TikTok, Reels, Shorts",
+      "16x9": "Querformat · YouTube",
+      "1x1": "Quadrat · Feed"
+    }
   }
 }

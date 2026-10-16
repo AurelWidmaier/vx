@@ -56,5 +56,32 @@
   "commands": {
     "renameProject": "Rename project",
     "setFormat": "Change format"
+  },
+  "file": {
+    "menu": "File",
+    "home": "New / Home",
+    "open": "Open …",
+    "save": "Save",
+    "saveAs": "Save as …",
+    "dontSave": "Don't save",
+    "cancel": "Cancel",
+    "unsaved": "Unsaved changes",
+    "unsavedQuestion": "Save changes to “{{name}}”?",
+    "filterName": "VX project",
+    "openFailed": "Could not open project",
+    "saveFailed": "Could not save project"
+  },
+  "home": {
+    "newProject": "New project",
+    "open": "Open project",
+    "recent": "Recent",
+    "noRecent": "No projects yet. Create one above.",
+    "missing": "File not found",
+    "removeRecent": "Remove from list",
+    "preset": {
+      "9x16": "Vertical · TikTok, Reels, Shorts",
+      "16x9": "Landscape · YouTube",
+      "1x1": "Square · Feed"
+    }
   }
 }
