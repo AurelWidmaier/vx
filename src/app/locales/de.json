@@ -21,7 +21,14 @@
       "adjust": "Anpassen"
     },
     "import": "Importieren",
-    "dropHint": "Videos, Fotos und Audiodateien hierher ziehen"
+    "dropHint": "Videos, Fotos und Audiodateien hierher ziehen",
+    "filterMedia": "Medien",
+    "filterAll": "Alle Dateien",
+    "importFailed_one": "{{count}} Datei konnte nicht importiert werden",
+    "importFailed_other": "{{count}} Dateien konnten nicht importiert werden",
+    "count_one": "{{count}} Element",
+    "count_other": "{{count}} Elemente",
+    "dropRelease": "Loslassen zum Importieren"
   },
   "preview": {
     "aspect": "Format",
@@ -55,7 +62,9 @@
   },
   "commands": {
     "renameProject": "Projekt umbenennen",
-    "setFormat": "Format ändern"
+    "setFormat": "Format ändern",
+    "importMedia": "Medien importieren",
+    "removeMedia": "Medien entfernen"
   },
   "file": {
     "menu": "Datei",

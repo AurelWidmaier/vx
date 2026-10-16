@@ -16,6 +16,8 @@ use vx_core::time::{FLICKS_PER_SECOND, Flicks, FrameRate};
 pub enum ProbeError {
     #[error("Datei nicht gefunden: {0}")]
     FileNotFound(String),
+    #[error("Datei kann nicht gelesen werden – beschädigt oder kein unterstütztes Format ({0})")]
+    Unreadable(String),
     #[error(transparent)]
     Tool(#[from] ToolError),
     #[error("ffprobe-Ausgabe nicht lesbar: {0}")]
@@ -48,7 +50,24 @@ pub fn probe(path: &Path) -> Result<ProbeResult, ProbeError> {
         "--".as_ref(),
         path.as_os_str(),
     ];
-    parse_probe_json(&run(Tool::Ffprobe, &args)?)
+    let out = run(Tool::Ffprobe, &args).map_err(|e| match e {
+        ToolError::Failed { stderr, .. } => ProbeError::Unreadable(last_error_line(&stderr, path)),
+        other => ProbeError::Tool(other),
+    })?;
+    parse_probe_json(&out)
+}
+
+/// Letzte Zeile der ffprobe-Fehlerausgabe, ohne den (langen) Dateipfad davor.
+fn last_error_line(stderr: &str, path: &Path) -> String {
+    let line = stderr
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or("")
+        .trim();
+    let path = path.display().to_string();
+    let line = line.strip_prefix(path.as_str()).unwrap_or(line);
+    line.trim_start_matches([':', ' ']).to_owned()
 }
 
 // ---------------------------------------------------------------------------

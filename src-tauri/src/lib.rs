@@ -52,11 +52,11 @@ async fn remove_recent_project(app: AppHandle, path: String) -> Result<(), Proje
     project_io::remove_recent(&recent_file(&app)?, &path)
 }
 
-/// Analysiert eine Mediendatei mit ffprobe (Art, Dauer, Bildrate, Rotation, Farbe, Audio).
+/// Analysiert eine Mediendatei für den Import: ffprobe + Fingerabdruck.
 /// Läuft im Blocking-Threadpool, weil ffprobe ein externer Prozess ist.
 #[tauri::command]
-async fn probe_media(path: String) -> Result<vx_media::ProbeResult, String> {
-    tauri::async_runtime::spawn_blocking(move || vx_media::probe(std::path::Path::new(&path)))
+async fn inspect_media(path: String) -> Result<vx_media::InspectedMedia, String> {
+    tauri::async_runtime::spawn_blocking(move || vx_media::inspect(std::path::Path::new(&path)))
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())
@@ -72,7 +72,7 @@ pub fn run() {
             list_recent_projects,
             touch_recent_project,
             remove_recent_project,
-            probe_media
+            inspect_media
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

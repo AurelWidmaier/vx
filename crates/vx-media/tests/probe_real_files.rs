@@ -115,7 +115,15 @@ fn reports_unreadable_files() {
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("kaputt.mp4");
     std::fs::write(&path, b"kein video").unwrap();
-    assert!(probe(&path).is_err());
+    match probe(&path) {
+        Err(vx_media::ProbeError::Unreadable(detail)) => {
+            assert!(
+                !detail.contains("kaputt.mp4"),
+                "Pfad soll nicht im Detail stehen: {detail}"
+            );
+        }
+        other => panic!("erwartet Unreadable, war {other:?}"),
+    }
     assert!(matches!(
         probe(&tmp.path().join("fehlt.mp4")),
         Err(vx_media::ProbeError::FileNotFound(_))

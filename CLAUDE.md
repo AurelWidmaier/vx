@@ -107,8 +107,15 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   ohne Konsolenfenster; `probe()` → Art, exakte Dauer über Zeitbasis-Ticks, Bildrate, VFR-Erkennung mit
   Einrasten auf Standardraten, Rotation im Uhrzeigersinn, Bittiefe, Farbe inkl. Ableitung fehlender Werte;
   Tauri-Command `probe_media`; Integrationstest erzeugt echte Dateien mit ffmpeg).
+  Aufgabe 12 (Import per Dialog und Datei-Drop aus dem Explorer; `inspect_media` = ffprobe + Fingerabdruck
+  (Größe, mtime, BLAKE3 über erstes/letztes MB); bis zu 4 Analysen parallel, Platzhalter während der Analyse;
+  ein Undo-Schritt pro Import; Duplikate (gleicher Pfad) werden übersprungen; Fehler gesammelt und verständlich
+  gemeldet; Medienpool-Kacheln mit Dauer + Hinweisen HDR/10-bit/VFR; Auswahl (Strg+Klick, Strg+A), Entf entfernt
+  nur unbenutzte Medien).
+- Wichtig: Tauri fängt Datei-Drops nativ ab → HTML5-Drag&Drop im WebView ist aus. Interne Ziehvorgänge
+  (Pool → Timeline, Clips verschieben) mit Pointer-Events bauen.
 - Offen: FFmpeg ins Release-Bundle legen (Tauri `externalBin`) – beim ersten Release-Build.
 - Offen aus Aufgabe 10: Autosave (in den Backup-Ordner, nicht in die Nutzerdatei) – später ergänzen.
 - Weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
-- Nächste Aufgabe: 12 – Import per Dialog und Drag & Drop, Befehl `ImportMedia`, Medienpool-Liste (Name, Dauer), Undo.
+- Nächste Aufgabe: 13 – Job-System (Warteschlange, Fortschritt, Abbruch) + Thumbnails im Hintergrund.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

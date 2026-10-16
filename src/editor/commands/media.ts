@@ -1,0 +1,45 @@
+import type { Clip, MediaAsset, ProjectFile } from "@vx/shared-types";
+import type { Command } from "../command";
+
+/** Fügt Medien in den Medienpool ein. Mehrere Dateien = ein Undo-Schritt. */
+export function importMedia(assets: MediaAsset[]): Command {
+  return {
+    labelKey: "commands.importMedia",
+    apply(draft) {
+      for (const asset of assets) {
+        draft.media[asset.id] = asset;
+      }
+    },
+  };
+}
+
+/** IDs der Medien, die irgendwo in einer Sequenz als Clip verwendet werden. */
+export function usedMediaIds(project: ProjectFile): Set<string> {
+  const used = new Set<string>();
+  for (const seq of Object.values(project.sequences)) {
+    for (const track of seq.tracks) {
+      for (const clip of track.clips as Clip[]) {
+        if (clip.type === "media") used.add(clip.mediaId);
+      }
+    }
+  }
+  return used;
+}
+
+/**
+ * Entfernt Medien aus dem Pool. Verwendete Medien bleiben erhalten – sonst hätten Clips keine
+ * Quelle mehr. Die UI fragt vorher nach bzw. entfernt erst die Clips.
+ */
+export function removeMedia(ids: string[]): Command {
+  return {
+    labelKey: "commands.removeMedia",
+    apply(draft) {
+      const used = usedMediaIds(draft);
+      const remove = new Set(ids.filter((id) => !used.has(id) && id in draft.media));
+      if (remove.size === 0) return;
+      draft.media = Object.fromEntries(
+        Object.entries(draft.media).filter(([id]) => !remove.has(id)),
+      );
+    },
+  };
+}

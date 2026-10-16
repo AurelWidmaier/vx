@@ -1,7 +1,10 @@
+import type { MediaAsset } from "@vx/shared-types";
 import {
   AudioLines,
   Blend,
   Film,
+  Image,
+  LoaderCircle,
   Palette,
   SlidersHorizontal,
   Sparkles,
@@ -9,7 +12,13 @@ import {
   Upload,
   type LucideIcon,
 } from "lucide-react";
+import type { KeyboardEvent, MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { useUi } from "../../app/ui-store";
+import { removeMedia, usedMediaIds } from "../../editor/commands/media";
+import { importDialog, useImport } from "../../editor/media-import";
+import { useEditor } from "../../editor/store";
+import { formatDuration } from "../../ui/format";
 
 // Vorläufig fest verdrahtet. Effekte/Übergänge/Filter kommen später aus den Effekt-Manifesten.
 const CATEGORIES: { id: string; icon: LucideIcon; enabled: boolean }[] = [
@@ -22,10 +31,56 @@ const CATEGORIES: { id: string; icon: LucideIcon; enabled: boolean }[] = [
   { id: "adjust", icon: SlidersHorizontal, enabled: false },
 ];
 
+const KIND_ICON = { video: Film, audio: AudioLines, image: Image } as const;
+
+const HDR_TRANSFERS = ["smpte2084", "arib-std-b67"];
+
+/** Kurze Hinweise an der Kachel: HDR, 10-bit, VFR (relevant für Proxy und Farbe). */
+function badges(m: MediaAsset): string[] {
+  const v = m.info.video;
+  if (!v || m.kind === "image") return [];
+  return [
+    HDR_TRANSFERS.includes(v.color.transfer) ? "HDR" : null,
+    v.bitDepth > 8 ? `${v.bitDepth}-bit` : null,
+    v.vfr ? "VFR" : null,
+  ].filter((b): b is string => b !== null);
+}
+
 export function MediaPoolPanel() {
   const { t } = useTranslation();
+  const media = useEditor((s) => s.project.media);
+  const pending = useImport((s) => s.pending);
+  const selected = useUi((s) => s.selectedMedia);
+  const setSelected = useUi((s) => s.setSelectedMedia);
+  const dragActive = useUi((s) => s.fileDragActive);
+  const assets = Object.values(media);
+  const empty = assets.length === 0 && pending.length === 0;
+
+  const select = (id: string, e: MouseEvent) => {
+    if (e.ctrlKey || e.metaKey) {
+      setSelected(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]);
+    } else {
+      setSelected([id]);
+    }
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    // Auswahl frisch aus dem Store lesen, nicht aus dem (evtl. noch alten) Render-Stand.
+    const current = useUi.getState().selectedMedia;
+    if ((e.key === "Delete" || e.key === "Backspace") && current.length > 0) {
+      e.preventDefault();
+      const { project, dispatch } = useEditor.getState();
+      const used = usedMediaIds(project);
+      dispatch(removeMedia(current.filter((id) => !used.has(id))));
+      setSelected(current.filter((id) => used.has(id)));
+    } else if (e.key === "a" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      setSelected(assets.map((m) => m.id));
+    }
+  };
+
   return (
-    <div className="media-pool">
+    <div className={["media-pool", dragActive ? "is-drop-target" : ""].join(" ")}>
       <nav className="category-bar">
         {CATEGORIES.map(({ id, icon: Icon, enabled }) => (
           <button
@@ -40,18 +95,77 @@ export function MediaPoolPanel() {
           </button>
         ))}
       </nav>
-      <div className="drop-zone">
-        <button
-          type="button"
-          className="button button--primary"
-          disabled
-          title={t("app.comingSoon")}
-        >
-          <Upload size={14} strokeWidth={2} />
-          {t("mediaPool.import")}
-        </button>
-        <p className="drop-zone__hint">{t("mediaPool.dropHint")}</p>
-      </div>
+
+      {empty ? (
+        <div className="drop-zone">
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={() => void importDialog()}
+          >
+            <Upload size={14} strokeWidth={2} />
+            {t("mediaPool.import")}
+          </button>
+          <p className="drop-zone__hint">{t("mediaPool.dropHint")}</p>
+        </div>
+      ) : (
+        <>
+          <div className="media-pool__toolbar">
+            <button type="button" className="button" onClick={() => void importDialog()}>
+              <Upload size={14} strokeWidth={2} />
+              {t("mediaPool.import")}
+            </button>
+            <span className="media-pool__count">
+              {t("mediaPool.count", { count: assets.length })}
+            </span>
+          </div>
+          <div
+            className="media-grid"
+            tabIndex={0}
+            onKeyDown={onKeyDown}
+            onClick={(e) => e.target === e.currentTarget && setSelected([])}
+          >
+            {assets.map((m) => {
+              const Icon = KIND_ICON[m.kind];
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={["media-card", selected.includes(m.id) ? "is-selected" : ""].join(" ")}
+                  onClick={(e) => select(m.id, e)}
+                  title={m.path}
+                >
+                  <span className="media-card__thumb">
+                    <Icon size={22} strokeWidth={1.5} />
+                    {m.kind !== "image" && (
+                      <span className="media-card__duration">
+                        {formatDuration(m.info.duration)}
+                      </span>
+                    )}
+                    <span className="media-card__badges">
+                      {badges(m).map((b) => (
+                        <span key={b} className="media-card__badge">
+                          {b}
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                  <span className="media-card__name">{m.name}</span>
+                </button>
+              );
+            })}
+            {pending.map((path) => (
+              <div key={path} className="media-card is-pending" title={path}>
+                <span className="media-card__thumb">
+                  <LoaderCircle size={20} className="spin" />
+                </span>
+                <span className="media-card__name">{path.split(/[\\/]/).pop()}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {dragActive && <div className="drop-overlay">{t("mediaPool.dropRelease")}</div>}
     </div>
   );
 }

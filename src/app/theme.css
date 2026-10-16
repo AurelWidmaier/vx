@@ -717,3 +717,128 @@ button {
   background: color-mix(in srgb, var(--warning) 18%, transparent);
   color: var(--warning-text);
 }
+
+/* ---------- Medienpool ---------- */
+
+.media-pool {
+  position: relative;
+}
+
+.media-pool__toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 0;
+}
+
+.media-pool__count {
+  color: var(--text-muted);
+}
+
+.media-grid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  align-content: start;
+  gap: 10px;
+  padding: 10px;
+  outline: none;
+}
+
+.media-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.media-card__thumb {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  display: grid;
+  place-items: center;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: var(--bg-panel-raised);
+  color: var(--text-muted);
+}
+
+.media-card:hover .media-card__thumb {
+  background: var(--bg-hover);
+}
+
+.media-card.is-selected .media-card__thumb {
+  border-color: var(--accent);
+}
+
+.media-card__duration {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  background: rgb(0 0 0 / 0.6);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.media-card__badges {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: flex;
+  gap: 3px;
+}
+
+.media-card__badge {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 0.6);
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.media-card__name {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-card.is-pending {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.drop-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
