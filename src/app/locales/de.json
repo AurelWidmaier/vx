@@ -30,7 +30,8 @@
     "importFailed_other": "{{count}} Dateien konnten nicht importiert werden",
     "count_one": "{{count}} Element",
     "count_other": "{{count}} Elemente",
-    "dropRelease": "Loslassen zum Importieren"
+    "dropRelease": "Loslassen zum Importieren",
+    "addToTimeline": "Zur Timeline hinzufügen"
   },
   "preview": {
     "aspect": "Format",
@@ -60,13 +61,15 @@
     "mute": "Stumm",
     "dropHint": "Medien hierher ziehen und loslegen",
     "undoWith": "Rückgängig: {{action}}",
-    "redoWith": "Wiederholen: {{action}}"
+    "redoWith": "Wiederholen: {{action}}",
+    "mainTrack": "Haupt"
   },
   "commands": {
     "renameProject": "Projekt umbenennen",
     "setFormat": "Format ändern",
     "importMedia": "Medien importieren",
-    "removeMedia": "Medien entfernen"
+    "removeMedia": "Medien entfernen",
+    "insertClip": "Clip einfügen"
   },
   "file": {
     "menu": "Datei",

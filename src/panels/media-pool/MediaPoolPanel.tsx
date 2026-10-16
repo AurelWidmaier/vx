@@ -5,6 +5,7 @@ import {
   Film,
   Image,
   LoaderCircle,
+  Plus,
   Palette,
   SlidersHorizontal,
   Sparkles,
@@ -16,6 +17,8 @@ import { useEffect, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
 import { removeMedia, usedMediaIds } from "../../editor/commands/media";
+import { insertMediaClip } from "../../editor/commands/timeline";
+import { beginMediaDrag } from "../../editor/media-drag";
 import { importDialog, useImport } from "../../editor/media-import";
 import { useEditor } from "../../editor/store";
 import { ensureThumbnails, useThumbnailUrl } from "../../engine/thumbnails";
@@ -164,13 +167,30 @@ function MediaCard({
   selected: boolean;
   onSelect: (e: MouseEvent) => void;
 }) {
+  const { t } = useTranslation();
   const Icon = KIND_ICON[asset.kind];
   const thumb = useThumbnailUrl(asset);
+  // „+“ hängt ans Ende der Hauptspur an (wie in CapCut).
+  const append = (e: MouseEvent) => {
+    e.stopPropagation();
+    const { project, dispatch } = useEditor.getState();
+    dispatch(
+      insertMediaClip({
+        sequenceId: project.rootSequenceId,
+        mediaId: asset.id,
+        trackId: null,
+        at: Infinity,
+        magnetic: useUi.getState().magnetic,
+      }),
+    );
+  };
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={-1}
       className={["media-card", selected ? "is-selected" : ""].join(" ")}
       onClick={onSelect}
+      onPointerDown={(e) => beginMediaDrag(asset.id, e.nativeEvent)}
       title={asset.path}
     >
       <span className="media-card__thumb">
@@ -191,6 +211,16 @@ function MediaCard({
         </span>
       </span>
       <span className="media-card__name">{asset.name}</span>
-    </button>
+      <button
+        type="button"
+        className="media-card__add"
+        title={t("mediaPool.addToTimeline")}
+        aria-label={t("mediaPool.addToTimeline")}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={append}
+      >
+        <Plus size={14} strokeWidth={2.5} />
+      </button>
+    </div>
   );
 }

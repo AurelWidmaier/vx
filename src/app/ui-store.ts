@@ -7,6 +7,9 @@ interface UiState {
   /** Ausgewählte Medien im Medienpool. */
   selectedMedia: string[];
   setSelectedMedia(ids: string[]): void;
+  /** Magnetische Hauptspur (Einfügen schiebt, keine Lücken). Bearbeitungs-Einstellung. */
+  magnetic: boolean;
+  toggleMagnetic(): void;
   /** Dateien werden gerade über das Fenster gezogen. */
   fileDragActive: boolean;
   setFileDragActive(active: boolean): void;
@@ -17,6 +20,8 @@ export const useUi = create<UiState>()((set) => ({
   setView: (view) => set({ view }),
   selectedMedia: [],
   setSelectedMedia: (selectedMedia) => set({ selectedMedia }),
+  magnetic: true,
+  toggleMagnetic: () => set((s) => ({ magnetic: !s.magnetic })),
   fileDragActive: false,
   setFileDragActive: (fileDragActive) => set({ fileDragActive }),
 }));

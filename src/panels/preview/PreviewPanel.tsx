@@ -1,20 +1,21 @@
 import { Maximize, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { sequenceDuration } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
+import { useTransport } from "../../editor/transport";
 import { useCore } from "../../engine/useCore";
 import { formatAspect } from "../../ui/format";
 import { IconButton } from "../../ui/IconButton";
-
-// Platzhalter, bis Wiedergabe und Clips existieren (ab Aufgabe 20/23).
-const PLAYHEAD = 0;
-const DURATION = 0;
 
 const PENDING_TIMECODE = "--:--:--:--";
 
 export function PreviewPanel() {
   const { t } = useTranslation();
   const core = useCore();
-  const { width, height, frameRate } = useEditor(selectRootSequence).format;
+  const sequence = useEditor(selectRootSequence);
+  const { width, height, frameRate } = sequence.format;
+  const playhead = useTransport((s) => s.playhead);
+  const duration = sequenceDuration(sequence);
 
   // Timecodes kommen aus vx-core (WASM), damit sie bildgenau zum Export passen.
   const timecode = (flicks: number) =>
@@ -27,8 +28,8 @@ export function PreviewPanel() {
       </div>
       <footer className="preview__controls">
         <span className="timecode">
-          <span className="timecode__current">{timecode(PLAYHEAD)}</span>
-          <span className="timecode__total"> / {timecode(DURATION)}</span>
+          <span className="timecode__current">{timecode(playhead)}</span>
+          <span className="timecode__total"> / {timecode(duration)}</span>
         </span>
         <IconButton icon={Play} label={t("preview.play")} disabled className="preview__play" />
         <span className="preview__right">

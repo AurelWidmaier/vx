@@ -1,0 +1,137 @@
+import type { MediaAsset, ProjectFile, Sequence } from "@vx/shared-types";
+import { describe, expect, it } from "vitest";
+import { emptyHistory, execute } from "../history";
+import { createNewProject } from "../new-project";
+import { FLICKS_PER_SECOND as SEC } from "../time";
+import { importMedia } from "./media";
+import { IMAGE_DEFAULT_DURATION, insertMediaClip, sequenceDuration } from "./timeline";
+
+function asset(id: string, seconds: number, kind: MediaAsset["kind"] = "video", audio = true) {
+  const m: MediaAsset = {
+    id,
+    kind,
+    name: id,
+    path: `C:/${id}`,
+    fingerprint: { size: 1, mtime: "", partialHash: id },
+    info: {
+      duration: kind === "image" ? 0 : seconds * SEC,
+      ...(kind !== "audio"
+        ? {
+            video: {
+              width: 1920,
+              height: 1080,
+              rotation: 0,
+              frameRate: { num: 30, den: 1 },
+              vfr: false,
+              codec: "h264",
+              bitDepth: 8,
+              color: { primaries: "bt709", transfer: "bt709", matrix: "bt709", range: "limited" },
+            },
+          }
+        : {}),
+      ...(audio && kind !== "image"
+        ? { audio: { sampleRate: 48000, channels: 2, codec: "aac" } }
+        : {}),
+    },
+  };
+  return m;
+}
+
+function setup(...assets: MediaAsset[]) {
+  const r = execute(createNewProject("T"), emptyHistory(), importMedia(assets));
+  if (!r) throw new Error("import");
+  return r.project;
+}
+
+function insert(
+  project: ProjectFile,
+  mediaId: string,
+  at: number,
+  trackId: string | null = null,
+  magnetic = true,
+) {
+  const r = execute(
+    project,
+    emptyHistory(),
+    insertMediaClip({ sequenceId: project.rootSequenceId, mediaId, trackId, at, magnetic }),
+  );
+  if (!r) throw new Error("insert hat nichts geändert");
+  return r.project;
+}
+
+const seq = (p: ProjectFile): Sequence => p.sequences[p.rootSequenceId];
+/** Kompakte Sicht: pro Spur "name:startSek-endeSek". */
+const layout = (p: ProjectFile) =>
+  seq(p).tracks.map(
+    (t) =>
+      `${t.name}|` +
+      t.clips
+        .map(
+          (c) =>
+            `${p.media[c.type === "media" ? c.mediaId : ""]?.name}:${c.start / SEC}-${(c.start + c.duration) / SEC}`,
+        )
+        .join(","),
+  );
+
+describe("insertMediaClip", () => {
+  it("puts video on the main track and linked audio on the audio track", () => {
+    let p = setup(asset("a", 4));
+    p = insert(p, "a", 0);
+    expect(layout(p)).toEqual(["Video 1|a:0-4", "Audio 1|a:0-4"]);
+    const [v, a] = [seq(p).tracks[0].clips[0], seq(p).tracks[1].clips[0]];
+    expect(v.linkGroup).toBeDefined();
+    expect(v.linkGroup).toBe(a.linkGroup);
+    expect(v.effects.map((e) => e.effectId)).toEqual(["core.transform", "core.opacity"]);
+    expect(a.effects.map((e) => e.effectId)).toEqual(["core.volume"]);
+  });
+
+  it("appends at the end and inserts at the nearest boundary with ripple on the main track", () => {
+    let p = setup(asset("a", 4), asset("b", 2), asset("c", 3));
+    p = insert(p, "a", 0);
+    p = insert(p, "b", Infinity); // ans Ende
+    expect(layout(p)[0]).toBe("Video 1|a:0-4,b:4-6");
+    // Bei 1 s fallen gelassen → nächste Grenze ist 0 → c vorn, Rest rückt nach (auch Audio).
+    p = insert(p, "c", 1 * SEC);
+    expect(layout(p)).toEqual(["Video 1|c:0-3,a:3-7,b:7-9", "Audio 1|c:0-3,a:3-7,b:7-9"]);
+  });
+
+  it("places clips freely on overlay tracks and creates new tracks when occupied", () => {
+    let p = setup(asset("a", 4), asset("b", 2, "video", false), asset("c", 2, "video", false));
+    p = insert(p, "a", 0);
+    // Ohne Magnet auf Hauptspur belegt → neue Videospur über der Hauptspur.
+    p = insert(p, "b", 1 * SEC, null, false);
+    expect(layout(p)).toEqual(["Video 1|a:0-4", "Video 2|b:1-3", "Audio 1|a:0-4"]);
+    const overlay = seq(p).tracks[1].id;
+    p = insert(p, "c", 2 * SEC, overlay); // überlappt b → noch eine Spur
+    expect(layout(p).map((l) => l.split("|")[0])).toEqual([
+      "Video 1",
+      "Video 2",
+      "Video 3",
+      "Audio 1",
+    ]);
+  });
+
+  it("puts audio-only media on a free audio track at the drop position", () => {
+    let p = setup(asset("a", 4), asset("music", 10, "audio"));
+    p = insert(p, "a", 0);
+    p = insert(p, "music", 2.5 * SEC);
+    // Audio 1 ist bei 2,5 s belegt → neue Audiospur; Position auf Frames gerastet.
+    expect(layout(p)).toEqual(["Video 1|a:0-4", "Audio 1|a:0-4", "Audio 2|music:2.5-12.5"]);
+  });
+
+  it("gives images a default duration and no audio", () => {
+    let p = setup(asset("img", 0, "image"));
+    p = insert(p, "img", 0);
+    expect(seq(p).tracks[0].clips[0].duration).toBe(IMAGE_DEFAULT_DURATION);
+    expect(seq(p).tracks[1].clips).toHaveLength(0);
+    expect(sequenceDuration(seq(p))).toBe(IMAGE_DEFAULT_DURATION);
+  });
+
+  it("cuts clip length to whole frames so it never exceeds the source", () => {
+    const odd = asset("odd", 0);
+    odd.info.duration = 2 * SEC + 1000; // knapp über 2 s
+    let p = setup(odd);
+    p = insert(p, "odd", 0);
+    expect(seq(p).tracks[0].clips[0].duration).toBe(2 * SEC);
+  });
+});

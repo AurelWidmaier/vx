@@ -30,7 +30,8 @@
     "importFailed_other": "{{count}} files could not be imported",
     "count_one": "{{count}} item",
     "count_other": "{{count}} items",
-    "dropRelease": "Release to import"
+    "dropRelease": "Release to import",
+    "addToTimeline": "Add to timeline"
   },
   "preview": {
     "aspect": "Format",
@@ -60,13 +61,15 @@
     "mute": "Mute",
     "dropHint": "Drop media here to get started",
     "undoWith": "Undo: {{action}}",
-    "redoWith": "Redo: {{action}}"
+    "redoWith": "Redo: {{action}}",
+    "mainTrack": "Main"
   },
   "commands": {
     "renameProject": "Rename project",
     "setFormat": "Change format",
     "importMedia": "Import media",
-    "removeMedia": "Remove media"
+    "removeMedia": "Remove media",
+    "insertClip": "Insert clip"
   },
   "file": {
     "menu": "File",

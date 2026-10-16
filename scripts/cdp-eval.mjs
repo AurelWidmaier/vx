@@ -17,5 +17,7 @@ ws.send(
 const msg = await new Promise((r) =>
   ws.addEventListener("message", (e) => r(JSON.parse(e.data)), { once: true }),
 );
-console.log(JSON.stringify(msg.result?.result?.value ?? msg.result ?? msg, null, 2));
+const ex = msg.result?.exceptionDetails;
+if (ex) console.error("FEHLER im Fenster:", ex.exception?.description ?? ex.text);
+else console.log(JSON.stringify(msg.result?.result?.value ?? msg.result ?? msg, null, 2));
 ws.close();

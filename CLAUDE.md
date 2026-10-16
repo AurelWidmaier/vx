@@ -118,10 +118,20 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   `%LOCALAPPDATA%/dev.vx.editor/thumbs/<partialHash>-<size>.jpg`, Anzeige über Asset-Protokoll
   (`$APPCACHE/**`), Abbruch beim Projektwechsel. Gemessen: 16 Dateien → alle Thumbnails in 2,3 s,
   längster UI-Frame 49 ms).
+- Reihenfolge geändert (Nutzerwunsch 2026-10-16: schneller bedienbar): erst Timeline (22–26), dann
+  Wiedergabe (16, 17, 19–21), danach Proxys/Waveforms (14, 15) und Export.
+  Aufgabe 22+23 (Timeline aus dem Modell: n Spuren, Video oben/Audio unten, Hauptspur = unterste Videospur
+  mit Badge; Lineal mit zoomabhängigen Abständen; Zoom per Buttons und Strg+Mausrad um den Mauszeiger;
+  Abspielkopf per Klick/Ziehen im Lineal, bildgenau; Clips mit Posterbild-Streifen. Einfügen per Ziehen
+  (Pointer-Events, `src/editor/media-drag.ts`, Drop-Ziel über `data-track-id`) oder „+“ an der Kachel;
+  `insertMediaClip`: Video + verknüpfter Ton, Länge auf ganze Frames, magnetisch an der nächsten Clip-Grenze
+  mit Ripple über alle Spuren, sonst frei an der Mausposition; belegte Spur → neue Spur; Bilder 5 s.
+  Gemeinsame Stores: `useTransport` (Abspielkopf), `useUi.magnetic`.
+  Frontend-Zeitrechnung `src/editor/time.ts` (BigInt, gleiche Regeln wie vx-core)).
 - Wichtig: Tauri fängt Datei-Drops nativ ab → HTML5-Drag&Drop im WebView ist aus. Interne Ziehvorgänge
   (Pool → Timeline, Clips verschieben) mit Pointer-Events bauen.
 - Offen: FFmpeg ins Release-Bundle legen (Tauri `externalBin`) – beim ersten Release-Build.
 - Offen aus Aufgabe 10: Autosave (in den Backup-Ordner, nicht in die Nutzerdatei) – später ergänzen.
 - Weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
-- Nächste Aufgabe: 14 – Proxy-Entscheidung + Proxy-Erzeugung (MOV/HDR/VFR → H.264-Proxy, Status-Badge).
+- Nächste Aufgabe: 24–26 – Clips auswählen, verschieben (mit Einrasten, ein Undo-Schritt pro Ziehen), trimmen an den Kanten (Quellgrenzen), teilen am Abspielkopf, löschen (mit/ohne Ripple).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
