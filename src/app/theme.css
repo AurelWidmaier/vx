@@ -312,11 +312,33 @@ button {
   container-type: size;
 }
 
+.preview__stage {
+  position: relative;
+}
+
 .preview__canvas {
   max-width: 100cqw;
   max-height: 100cqh;
   height: 100cqh;
   background: var(--letterbox);
+}
+
+.preview__notice {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg-panel-raised) 92%, transparent);
+  color: var(--warning-text);
+  font-size: 11px;
+}
+
+.preview__notice-detail {
+  display: block;
+  color: var(--text-muted);
 }
 
 .preview__controls {

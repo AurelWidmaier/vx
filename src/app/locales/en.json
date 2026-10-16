@@ -36,7 +36,9 @@
   "preview": {
     "aspect": "Format",
     "fullscreen": "Fullscreen",
-    "play": "Play"
+    "play": "Play",
+    "noWebGpu": "This GPU does not support WebGPU – preview unavailable.",
+    "sourceFailed": "“{{name}}” cannot be shown in the preview (yet)."
   },
   "inspector": {
     "project": "Project",

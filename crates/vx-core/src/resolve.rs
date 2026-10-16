@@ -1,0 +1,368 @@
+//! `resolve()`: Projekt + Zeitpunkt → was ist zu sehen und zu hören.
+//!
+//! Dieselbe Funktion läuft in der Vorschau (WASM) und im Export (nativ). Damit können beide
+//! nicht auseinanderlaufen: Welche Clips aktiv sind, welche Quellzeit gezeigt wird und welche
+//! Effektwerte (inkl. Keyframes) gelten, entscheidet ausschließlich dieser Code.
+
+use crate::model::{
+    Clip, EffectInstance, Interpolation, Keyframe, MediaKind, Param, ParamValue, ProjectFile,
+    Sequence, StreamKind, TimeMap, TrackKind,
+};
+use crate::time::Flicks;
+use serde::Serialize;
+use ts_rs::TS;
+
+/// Alles, was für einen Zeitpunkt gerendert werden muss.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RenderGraph {
+    pub width: u32,
+    pub height: u32,
+    pub background: [f64; 4],
+    /// Von unten nach oben.
+    pub layers: Vec<VideoLayer>,
+    pub audio: Vec<AudioSource>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct VideoLayer {
+    pub clip_id: String,
+    pub media_id: String,
+    pub kind: MediaKind,
+    /// Zeitpunkt in der Quelldatei.
+    pub source_time: Flicks,
+    /// Drehung der Quelle laut Metadaten (im Uhrzeigersinn), vor dem Clip-Transform.
+    pub source_rotation: u16,
+    pub transform: Transform,
+    pub opacity: f64,
+}
+
+/// Clip-Transform. Position in Pixeln relativ zur Bildmitte, Rotation in Grad im Uhrzeigersinn,
+/// Skalierung 1 = Quelle passend eingepasst („contain“).
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Transform {
+    pub position: [f64; 2],
+    pub scale: f64,
+    pub rotation: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AudioSource {
+    pub clip_id: String,
+    pub media_id: String,
+    pub source_time: Flicks,
+    /// Wiedergabegeschwindigkeit (1 = normal).
+    pub speed: f64,
+    pub gain_db: f64,
+}
+
+pub fn resolve(project: &ProjectFile, sequence_id: &str, t: Flicks) -> Option<RenderGraph> {
+    let seq = project.sequences.get(sequence_id)?;
+    Some(resolve_sequence(project, seq, t))
+}
+
+fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderGraph {
+    let mut layers = Vec::new();
+    let mut audio = Vec::new();
+    // Spuren in Modellreihenfolge: Index 0 = unterste Ebene.
+    for track in &seq.tracks {
+        let skip = match track.kind {
+            TrackKind::Video => track.hidden,
+            TrackKind::Audio => track.muted,
+        };
+        if skip {
+            continue;
+        }
+        let Some(clip) = active_clip(&track.clips, t) else {
+            continue;
+        };
+        let Clip::Media(mc) = clip else { continue }; // Generatoren: Phase 2
+        if !mc.base.enabled {
+            continue;
+        }
+        let Some(asset) = project.media.get(&mc.media_id) else {
+            continue;
+        };
+        let local = t - mc.base.start;
+        let speed = constant_speed(&mc.time_map);
+        let source_time = if asset.kind == MediaKind::Image {
+            Flicks::ZERO
+        } else {
+            mc.source_in + Flicks((local.0 as f64 * speed).round() as i64)
+        };
+        let effects = &mc.base.effects;
+        match mc.stream {
+            StreamKind::Video => {
+                let tf = find(effects, "core.transform");
+                let opacity = number(find(effects, "core.opacity"), "opacity", source_time, 1.0);
+                layers.push(VideoLayer {
+                    clip_id: mc.base.id.clone(),
+                    media_id: mc.media_id.clone(),
+                    kind: asset.kind,
+                    source_time,
+                    source_rotation: asset.info.video.as_ref().map_or(0, |v| v.rotation),
+                    transform: Transform {
+                        position: vec2(tf, "position", source_time, [0.0, 0.0]),
+                        scale: number(tf, "scale", source_time, 1.0),
+                        rotation: number(tf, "rotation", source_time, 0.0),
+                    },
+                    opacity: opacity.clamp(0.0, 1.0),
+                });
+            }
+            StreamKind::Audio => audio.push(AudioSource {
+                clip_id: mc.base.id.clone(),
+                media_id: mc.media_id.clone(),
+                source_time,
+                speed,
+                gain_db: number(find(effects, "core.volume"), "gainDb", source_time, 0.0),
+            }),
+        }
+    }
+    RenderGraph {
+        width: seq.format.width,
+        height: seq.format.height,
+        background: seq.format.background,
+        layers,
+        audio,
+    }
+}
+
+/// Clip, der `t` enthält (Start inklusive, Ende exklusive). Clips sind sortiert und überlappungsfrei.
+fn active_clip(clips: &[Clip], t: Flicks) -> Option<&Clip> {
+    let idx = clips.partition_point(|c| c.base().start <= t);
+    let clip = clips.get(idx.checked_sub(1)?)?;
+    (t < clip.base().start + clip.base().duration).then_some(clip)
+}
+
+fn constant_speed(map: &TimeMap) -> f64 {
+    match map {
+        TimeMap::Constant { speed } => *speed,
+        // Speed-Ramps (Phase 2) brauchen die Integration der Kurve; bis dahin normal.
+        TimeMap::Curve { .. } => 1.0,
+    }
+}
+
+fn find<'a>(effects: &'a [EffectInstance], id: &str) -> Option<&'a EffectInstance> {
+    effects.iter().find(|e| e.effect_id == id && e.enabled)
+}
+
+fn number(effect: Option<&EffectInstance>, name: &str, t: Flicks, default: f64) -> f64 {
+    match effect
+        .and_then(|e| e.params.get(name))
+        .map(|p| evaluate(p, t))
+    {
+        Some(ParamValue::Number(n)) => n,
+        _ => default,
+    }
+}
+
+fn vec2(effect: Option<&EffectInstance>, name: &str, t: Flicks, default: [f64; 2]) -> [f64; 2] {
+    match effect
+        .and_then(|e| e.params.get(name))
+        .map(|p| evaluate(p, t))
+    {
+        Some(ParamValue::Vec2(v)) => v,
+        _ => default,
+    }
+}
+
+/// Wert eines Parameters zum Zeitpunkt `t` (Quellzeit): statisch oder aus Keyframes interpoliert.
+pub fn evaluate(param: &Param, t: Flicks) -> ParamValue {
+    match param.keyframes.as_deref() {
+        Some(kfs) if !kfs.is_empty() => evaluate_keyframes(kfs, t),
+        _ => param.value.clone(),
+    }
+}
+
+fn evaluate_keyframes(kfs: &[Keyframe<ParamValue>], t: Flicks) -> ParamValue {
+    let next = kfs.partition_point(|k| k.t <= t);
+    if next == 0 {
+        return kfs[0].v.clone();
+    }
+    let a = &kfs[next - 1];
+    let Some(b) = kfs.get(next) else {
+        return a.v.clone();
+    };
+    let span = (b.t - a.t).0 as f64;
+    let x = if span > 0.0 {
+        (t - a.t).0 as f64 / span
+    } else {
+        1.0
+    };
+    let p = match a.interp {
+        Interpolation::Hold => return a.v.clone(),
+        Interpolation::Linear => x,
+        Interpolation::Bezier => {
+            let [x1, y1, x2, y2] = a.ease.unwrap_or([0.42, 0.0, 0.58, 1.0]);
+            cubic_bezier(x1, y1, x2, y2, x)
+        }
+    };
+    lerp(&a.v, &b.v, p)
+}
+
+fn lerp(a: &ParamValue, b: &ParamValue, p: f64) -> ParamValue {
+    let mix = |x: f64, y: f64| x + (y - x) * p;
+    match (a, b) {
+        (ParamValue::Number(x), ParamValue::Number(y)) => ParamValue::Number(mix(*x, *y)),
+        (ParamValue::Vec2(x), ParamValue::Vec2(y)) => {
+            ParamValue::Vec2([mix(x[0], y[0]), mix(x[1], y[1])])
+        }
+        (ParamValue::Color(x), ParamValue::Color(y)) => ParamValue::Color([
+            mix(x[0], y[0]),
+            mix(x[1], y[1]),
+            mix(x[2], y[2]),
+            mix(x[3], y[3]),
+        ]),
+        // Bool/Text und gemischte Typen lassen sich nicht interpolieren → halten.
+        _ => a.clone(),
+    }
+}
+
+/// CSS-artige `cubic-bezier(x1, y1, x2, y2)`: zu `x` (Zeitanteil) den Fortschritt `y` bestimmen.
+pub fn cubic_bezier(x1: f64, y1: f64, x2: f64, y2: f64, x: f64) -> f64 {
+    let x = x.clamp(0.0, 1.0);
+    let bez = |a: f64, b: f64, s: f64| {
+        let u = 1.0 - s;
+        3.0 * u * u * s * a + 3.0 * u * s * s * b + s * s * s
+    };
+    let d_bez = |a: f64, b: f64, s: f64| {
+        let u = 1.0 - s;
+        3.0 * u * u * a + 6.0 * u * s * (b - a) + 3.0 * s * s * (1.0 - b)
+    };
+    // Newton-Iteration auf s mit x(s) = x, Bisektion als Rückfall (x(s) ist monoton für x1,x2 ∈ [0,1]).
+    let mut s = x;
+    for _ in 0..8 {
+        let err = bez(x1, x2, s) - x;
+        let d = d_bez(x1, x2, s);
+        if err.abs() < 1e-7 || d.abs() < 1e-6 {
+            break;
+        }
+        s = (s - err / d).clamp(0.0, 1.0);
+    }
+    if (bez(x1, x2, s) - x).abs() > 1e-5 {
+        let (mut lo, mut hi) = (0.0, 1.0);
+        for _ in 0..40 {
+            s = (lo + hi) / 2.0;
+            if bez(x1, x2, s) < x { lo = s } else { hi = s }
+        }
+    }
+    bez(y1, y2, s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::ProjectFile;
+    use crate::time::FrameRate;
+
+    const EXAMPLE: &str = include_str!("../fixtures/example-project.json");
+
+    fn project() -> ProjectFile {
+        serde_json::from_str(EXAMPLE).unwrap()
+    }
+
+    #[test]
+    fn picks_active_clips_and_source_time() {
+        let p = project();
+        // Clip c_01: Start 0, 5 s lang, sourceIn 2 s → bei t=1 s Quelle 3 s
+        let g = resolve(&p, "s_main", Flicks::from_seconds(1)).unwrap();
+        assert_eq!((g.width, g.height), (1080, 1920));
+        assert_eq!(g.layers.len(), 1);
+        assert_eq!(g.layers[0].clip_id, "c_01");
+        assert_eq!(g.layers[0].source_time, Flicks::from_seconds(3));
+        assert_eq!(g.layers[0].source_rotation, 90);
+        assert_eq!(g.layers[0].opacity, 1.0);
+        assert_eq!(g.audio.len(), 1);
+        assert_eq!(g.audio[0].source_time, Flicks::from_seconds(3));
+    }
+
+    #[test]
+    fn clip_end_is_exclusive_and_gaps_are_empty() {
+        let p = project();
+        let last_frame = Flicks::from_seconds(5) - FrameRate::FPS_30.frame_duration();
+        assert_eq!(resolve(&p, "s_main", last_frame).unwrap().layers.len(), 1);
+        let end = resolve(&p, "s_main", Flicks::from_seconds(5)).unwrap();
+        assert!(end.layers.is_empty() && end.audio.is_empty());
+    }
+
+    #[test]
+    fn hidden_and_muted_tracks_and_disabled_clips_are_skipped() {
+        let mut p = project();
+        let seq = p.sequences.get_mut("s_main").unwrap();
+        seq.tracks[0].hidden = true;
+        seq.tracks[1].muted = true;
+        let g = resolve(&p, "s_main", Flicks::from_seconds(1)).unwrap();
+        assert!(g.layers.is_empty() && g.audio.is_empty());
+    }
+
+    #[test]
+    fn speed_scales_source_time() {
+        let mut p = project();
+        if let Clip::Media(m) = &mut p.sequences.get_mut("s_main").unwrap().tracks[0].clips[0] {
+            m.time_map = TimeMap::Constant { speed: 2.0 };
+        }
+        let g = resolve(&p, "s_main", Flicks::from_seconds(1)).unwrap();
+        assert_eq!(g.layers[0].source_time, Flicks::from_seconds(4)); // 2 s + 1 s × 2
+    }
+
+    fn kf(t: i64, v: f64, interp: Interpolation) -> Keyframe<ParamValue> {
+        Keyframe {
+            t: Flicks::from_seconds(t),
+            v: ParamValue::Number(v),
+            interp,
+            ease: None,
+        }
+    }
+
+    #[test]
+    fn keyframes_hold_linear_and_clamp() {
+        let param = Param {
+            value: ParamValue::Number(99.0),
+            keyframes: Some(vec![
+                kf(2, 0.0, Interpolation::Linear),
+                kf(4, 1.0, Interpolation::Hold),
+                kf(6, 0.0, Interpolation::Linear),
+            ]),
+        };
+        let at = |s: f64| evaluate(&param, Flicks((s * 705_600_000.0) as i64));
+        assert_eq!(at(0.0), ParamValue::Number(0.0)); // vor dem ersten Keyframe
+        assert_eq!(at(3.0), ParamValue::Number(0.5));
+        assert_eq!(at(5.0), ParamValue::Number(1.0)); // Hold
+        assert_eq!(at(10.0), ParamValue::Number(0.0)); // nach dem letzten
+    }
+
+    #[test]
+    fn bezier_easing_matches_css() {
+        // linear als Bezier
+        assert!((cubic_bezier(0.0, 0.0, 1.0, 1.0, 0.3) - 0.3).abs() < 1e-6);
+        // CSS ease-in-out ist symmetrisch: f(0.5) = 0.5, f(0.25) + f(0.75) = 1
+        let f = |x| cubic_bezier(0.42, 0.0, 0.58, 1.0, x);
+        assert!((f(0.5) - 0.5).abs() < 1e-6);
+        assert!((f(0.25) + f(0.75) - 1.0).abs() < 1e-6);
+        assert!(f(0.1) < 0.1); // langsamer Start
+        // Bekannter Wert: CSS „ease“ (0.25,0.1,0.25,1) bei 0.5 ≈ 0.8024
+        assert!((cubic_bezier(0.25, 0.1, 0.25, 1.0, 0.5) - 0.8024).abs() < 1e-3);
+    }
+
+    #[test]
+    fn animated_opacity_is_evaluated_in_source_time() {
+        let mut p = project();
+        if let Clip::Media(m) = &mut p.sequences.get_mut("s_main").unwrap().tracks[0].clips[0] {
+            let op = m.base.effects[1].params.get_mut("opacity").unwrap();
+            // Quellzeit 2 s → 0, 4 s → 1 (Clip beginnt bei Quelle 2 s)
+            op.keyframes = Some(vec![
+                kf(2, 0.0, Interpolation::Linear),
+                kf(4, 1.0, Interpolation::Linear),
+            ]);
+        }
+        let g = resolve(&p, "s_main", Flicks::from_seconds(1)).unwrap(); // Quelle 3 s
+        assert!((g.layers[0].opacity - 0.5).abs() < 1e-9);
+    }
+}

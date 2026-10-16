@@ -92,3 +92,41 @@ pub fn validate_project(json: &str) -> Result<Vec<String>, JsError> {
         Err(issues) => issues.iter().map(ToString::to_string).collect(),
     })
 }
+
+/// Hält ein geparstes Projekt, damit pro Bild nur `resolve` läuft (kein erneutes JSON-Parsen).
+#[wasm_bindgen]
+pub struct Timeline {
+    project: Option<vx_core::model::ProjectFile>,
+}
+
+#[wasm_bindgen]
+impl Timeline {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Timeline {
+        Timeline { project: None }
+    }
+
+    /// Projekt (aktuelles Schema) übernehmen; nach jeder Änderung aufrufen.
+    #[wasm_bindgen(js_name = setProject)]
+    pub fn set_project(&mut self, json: &str) -> Result<(), JsError> {
+        self.project = Some(serde_json::from_str(json).map_err(|e| JsError::new(&e.to_string()))?);
+        Ok(())
+    }
+
+    /// RenderGraph (JSON) für Sequenz und Zeitpunkt in Flicks; `undefined`, wenn unbekannt.
+    pub fn resolve(&self, sequence_id: &str, t: f64) -> Result<Option<String>, JsError> {
+        let Some(project) = &self.project else {
+            return Ok(None);
+        };
+        let graph = vx_core::resolve::resolve(project, sequence_id, to_flicks(t)?);
+        graph
+            .map(|g| serde_json::to_string(&g).map_err(|e| JsError::new(&e.to_string())))
+            .transpose()
+    }
+}
+
+impl Default for Timeline {
+    fn default() -> Self {
+        Self::new()
+    }
+}

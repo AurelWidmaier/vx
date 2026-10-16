@@ -1,0 +1,175 @@
+import type { MediaAsset, ProjectFile, RenderGraph } from "@vx/shared-types";
+import { mediaUrl } from "../ipc/media";
+import { Compositor, type LayerFrame } from "./compositor";
+import { loadCore } from "./core";
+import type { Timeline } from "./core-wasm/vx_core_wasm";
+import { VideoSource } from "./video-source";
+
+const FLICKS_PER_SECOND = 705_600_000;
+
+/** Liefert Bilder einer Mediendatei (Video oder Standbild). */
+interface FrameSource {
+  frameAt(seconds: number): Promise<VideoFrame | null>;
+  close(): void;
+}
+
+/** Standbild: einmal laden, als VideoFrame bereitstellen (gleicher Weg in den Compositor). */
+class ImageSource implements FrameSource {
+  private constructor(private readonly frame: VideoFrame) {}
+
+  static async open(url: string): Promise<ImageSource> {
+    const parts: ArrayBuffer[] = [];
+    // Das Protokoll liefert höchstens 8 MB pro Antwort → in Stücken lesen.
+    for (let pos = 0; ;) {
+      const res = await fetch(url, { headers: { Range: `bytes=${pos}-` } });
+      if (res.status !== 206) throw new Error(`Bild nicht lesbar (${res.status})`);
+      const buf = await res.arrayBuffer();
+      parts.push(buf);
+      const total = Number(res.headers.get("content-range")?.split("/")[1] ?? 0);
+      pos += buf.byteLength;
+      if (buf.byteLength === 0 || pos >= total) break;
+    }
+    const bitmap = await createImageBitmap(new Blob(parts));
+    const frame = new VideoFrame(bitmap, { timestamp: 0 });
+    bitmap.close();
+    return new ImageSource(frame);
+  }
+
+  frameAt(): Promise<VideoFrame> {
+    return Promise.resolve(this.frame.clone());
+  }
+
+  close(): void {
+    this.frame.close();
+  }
+}
+
+export type SourceStatus =
+  { state: "loading" } | { state: "ready" } | { state: "error"; message: string };
+
+/**
+ * Vorschau: Projekt + Zeitpunkt → Bild auf dem Canvas.
+ * `resolve()` (vx-core, WASM) entscheidet, was zu sehen ist; Quellen liefern die Bilder,
+ * der Compositor setzt sie zusammen. Schnelle Folgeanfragen werden zusammengefasst
+ * (nur das zuletzt gewünschte Bild wird gerendert).
+ */
+export class PreviewEngine {
+  private timeline: Timeline | null = null;
+  private project: ProjectFile | null = null;
+  private readonly sources = new Map<string, Promise<FrameSource>>();
+  private wanted: number | null = null;
+  private rendering = false;
+  onStatus: (mediaId: string, status: SourceStatus) => void = () => undefined;
+  /** Diagnose (Dev-Werkzeuge, Tests): Anzahl gezeichneter Bilder und zuletzt gezeigte Clips. */
+  readonly stats = { renders: 0, lastTime: -1, lastClips: [] as string[] };
+
+  private constructor(private readonly compositor: Compositor) {}
+
+  static async create(canvas: HTMLCanvasElement): Promise<PreviewEngine> {
+    const [compositor, core] = await Promise.all([Compositor.create(canvas), loadCore()]);
+    const engine = new PreviewEngine(compositor);
+    engine.timeline = new core.Timeline();
+    return engine;
+  }
+
+  setProject(project: ProjectFile): void {
+    this.project = project;
+    this.timeline?.setProject(JSON.stringify(project));
+    // Quellen von Medien, die nicht mehr im Projekt sind, schließen.
+    for (const [id, source] of this.sources) {
+      if (!(id in project.media)) {
+        this.sources.delete(id);
+        void source.then(
+          (s) => s.close(),
+          () => undefined,
+        );
+      }
+    }
+  }
+
+  /** Fordert das Bild zum Zeitpunkt `t` (Flicks) an. */
+  show(t: number): void {
+    this.wanted = t;
+    if (!this.rendering) void this.loop();
+  }
+
+  destroy(): void {
+    for (const s of this.sources.values())
+      void s.then(
+        (x) => x.close(),
+        () => undefined,
+      );
+    this.sources.clear();
+    this.compositor.destroy();
+    this.timeline?.free();
+  }
+
+  // ---------------------------------------------------------------------------
+
+  private async loop(): Promise<void> {
+    this.rendering = true;
+    try {
+      while (this.wanted !== null) {
+        const t = this.wanted;
+        this.wanted = null;
+        await this.renderAt(t);
+      }
+    } finally {
+      this.rendering = false;
+    }
+  }
+
+  private async renderAt(t: number): Promise<void> {
+    const project = this.project;
+    if (!project || !this.timeline) return;
+    const json = this.timeline.resolve(project.rootSequenceId, t);
+    if (!json) return;
+    const graph = JSON.parse(json) as RenderGraph;
+
+    const layers: LayerFrame[] = [];
+    try {
+      const frames = await Promise.all(
+        graph.layers.map(async (layer) => {
+          const asset = project.media[layer.mediaId] as MediaAsset | undefined;
+          if (!asset) return null;
+          try {
+            const source = await this.source(asset);
+            const frame = await source.frameAt(layer.sourceTime / FLICKS_PER_SECOND);
+            return frame ? { layer, frame } : null;
+          } catch {
+            return null; // Fehler ist bereits über onStatus gemeldet
+          }
+        }),
+      );
+      for (const f of frames) if (f) layers.push(f);
+      // Während des Decodierens kam schon ein neuerer Wunsch → dieses Bild nicht mehr zeigen.
+      if (this.wanted !== null) return;
+      this.compositor.render(graph.width, graph.height, graph.background, layers);
+      this.stats.renders++;
+      this.stats.lastTime = t;
+      this.stats.lastClips = layers.map((l) => l.layer.clipId);
+    } finally {
+      for (const { frame } of layers) frame.close();
+    }
+  }
+
+  private source(asset: MediaAsset): Promise<FrameSource> {
+    let source = this.sources.get(asset.id);
+    if (!source) {
+      this.onStatus(asset.id, { state: "loading" });
+      const url = mediaUrl(asset.path);
+      source = (asset.kind === "image" ? ImageSource.open(url) : VideoSource.open(url)).then(
+        (s: FrameSource) => {
+          this.onStatus(asset.id, { state: "ready" });
+          return s;
+        },
+        (err: unknown) => {
+          this.onStatus(asset.id, { state: "error", message: String(err) });
+          throw err;
+        },
+      );
+      this.sources.set(asset.id, source);
+    }
+    return source;
+  }
+}

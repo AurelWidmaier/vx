@@ -36,7 +36,9 @@
   "preview": {
     "aspect": "Format",
     "fullscreen": "Vollbild",
-    "play": "Abspielen"
+    "play": "Abspielen",
+    "noWebGpu": "Diese Grafikkarte unterstützt kein WebGPU – Vorschau nicht verfügbar.",
+    "sourceFailed": "„{{name}}“ kann (noch) nicht in der Vorschau angezeigt werden."
   },
   "inspector": {
     "project": "Projekt",

@@ -136,10 +136,23 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   UI `src/panels/timeline/clip-drag.ts`: Vorschau während des Ziehens, ein Befehl beim Loslassen, Einrasten
   an Kanten/Abspielkopf (8 px), Esc bricht ab. Auswahl in `useUi.selectedClips` (inkl. Partner).
   Tasten: Entf, Umschalt+Entf (Ripple), Strg+B (Teilen); Toolbar Schere/Papierkorb).
+  Aufgabe 16 (`src-tauri/src/media_protocol.rs`: `vxmedia://` mit Range-Requests, max. 8 MB pro Antwort,
+  nur freigegebene Projektmedien (`allow_media_paths`, `useMediaAccess`), sonst 403; `mediaUrl()`).
+  Aufgabe 19 (`vx-core::resolve`: aktive Clips je Spur, Quellzeit inkl. Geschwindigkeit, ausgeblendete/stumme
+  Spuren, Keyframes Hold/Linear/Bezier (CSS-cubic-bezier) in Quellzeit; WASM-Klasse `Timeline`
+  mit `setProject`/`resolve`).
+  Aufgabe 17 (Vorschau-Bild: `src/engine/video-source.ts` liest nur `moov` (mp4box), lädt Samples per Range,
+  decodiert ab GOP-Anfang mit WebCodecs (Hardware), Edit-List beachtet; `compositor.ts` WebGPU mit
+  Quell-Rotation, „contain“, Clip-Transform, Deckkraft; `preview-engine.ts` fasst Anfragen zusammen.
+  WICHTIG: Decoder-Ausgaben, die nicht gebraucht werden, sofort `close()` – Hardware-Decoder haben wenige
+  Puffer, sonst hängt `flush()`. Canvas vor jedem Zeichnen auf das eigene GPU-Gerät prüfen (StrictMode)).
+  Getestet in WebView2/Intel Arc: H.264, HEVC, HEVC 10-bit, VP9, AV1, AAC dekodierbar; ProRes nicht → Proxy.
+- Offen (Vorschau): Decoder + Compositor in einen Worker (OffscreenCanvas) verlegen; mp4box meldet unbekannte
+  Metadaten-Boxen (z. B. `©swr`) als Fehler in der Konsole – harmlos, nicht abschaltbar.
 - Wichtig: Tauri fängt Datei-Drops nativ ab → HTML5-Drag&Drop im WebView ist aus. Interne Ziehvorgänge
   (Pool → Timeline, Clips verschieben) mit Pointer-Events bauen.
 - Offen: FFmpeg ins Release-Bundle legen (Tauri `externalBin`) – beim ersten Release-Build.
 - Offen aus Aufgabe 10: Autosave (in den Backup-Ordner, nicht in die Nutzerdatei) – später ergänzen.
 - Weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
-- Nächste Aufgabe: 16/17 – Medien für den Player bereitstellen (`vxmedia://` mit Range-Requests) und erstes Bild per WebCodecs + WebGPU im Player anzeigen; danach Sequenz-Vorschau (19/20) und Audio (21).
+- Nächste Aufgabe: 20/21 – Wiedergabe: Abspielen/Pause (Leertaste, J/K/L), fortlaufendes Decodieren ohne flush, Audio (Wiedergabeuhr = Audio-Uhr), lippensynchron.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

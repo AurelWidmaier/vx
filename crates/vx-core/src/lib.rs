@@ -3,6 +3,7 @@
 
 pub mod migrate;
 pub mod model;
+pub mod resolve;
 pub mod time;
 pub mod validate;
 

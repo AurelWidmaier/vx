@@ -1,5 +1,6 @@
 // GENERIERT von scripts/gen-types-index.mjs – nicht von Hand bearbeiten.
 export type { AudioInfo } from "./generated/AudioInfo";
+export type { AudioSource } from "./generated/AudioSource";
 export type { Clip } from "./generated/Clip";
 export type { ClipBase } from "./generated/ClipBase";
 export type { ColorInfo } from "./generated/ColorInfo";
@@ -20,12 +21,15 @@ export type { Param } from "./generated/Param";
 export type { ParamValue } from "./generated/ParamValue";
 export type { ProjectFile } from "./generated/ProjectFile";
 export type { Rational } from "./generated/Rational";
+export type { RenderGraph } from "./generated/RenderGraph";
 export type { Sequence } from "./generated/Sequence";
 export type { SequenceFormat } from "./generated/SequenceFormat";
 export type { StreamKind } from "./generated/StreamKind";
 export type { TimeMap } from "./generated/TimeMap";
 export type { Track } from "./generated/Track";
 export type { TrackKind } from "./generated/TrackKind";
+export type { Transform } from "./generated/Transform";
 export type { Transition } from "./generated/Transition";
 export type { TransitionAlignment } from "./generated/TransitionAlignment";
 export type { VideoInfo } from "./generated/VideoInfo";
+export type { VideoLayer } from "./generated/VideoLayer";

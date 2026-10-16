@@ -1,8 +1,10 @@
 import { Maximize, Play } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { useTransport } from "../../editor/transport";
+import { PreviewEngine, type SourceStatus } from "../../engine/preview-engine";
 import { useCore } from "../../engine/useCore";
 import { formatAspect } from "../../ui/format";
 import { IconButton } from "../../ui/IconButton";
@@ -13,18 +15,102 @@ export function PreviewPanel() {
   const { t } = useTranslation();
   const core = useCore();
   const sequence = useEditor(selectRootSequence);
+  const media = useEditor((s) => s.project.media);
   const { width, height, frameRate } = sequence.format;
   const playhead = useTransport((s) => s.playhead);
   const duration = sequenceDuration(sequence);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const engineRef = useRef<PreviewEngine | null>(null);
+  const [engineError, setEngineError] = useState<string | null>(null);
+  const [statuses, setStatuses] = useState<Record<string, SourceStatus>>({});
+
+  // Engine-Lebenszyklus: Projekt- und Abspielkopf-Änderungen direkt abonnieren (ohne React-Render).
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !("gpu" in navigator)) {
+      setEngineError(t("preview.noWebGpu"));
+      return;
+    }
+    let engine: PreviewEngine | null = null;
+    let disposed = false;
+    const unsubscribers: (() => void)[] = [];
+
+    void PreviewEngine.create(canvas).then(
+      (e) => {
+        if (disposed) {
+          e.destroy();
+          return;
+        }
+        engine = e;
+        engineRef.current = e;
+        if (import.meta.env.DEV) Object.assign(window, { __vxPreview: e });
+        e.onStatus = (id, status) => setStatuses((s) => ({ ...s, [id]: status }));
+        e.setProject(useEditor.getState().project);
+        e.show(useTransport.getState().playhead);
+        unsubscribers.push(
+          useEditor.subscribe((state, prev) => {
+            if (state.project === prev.project) return;
+            e.setProject(state.project);
+            e.show(useTransport.getState().playhead);
+          }),
+          useTransport.subscribe((state, prev) => {
+            if (state.playhead !== prev.playhead) e.show(state.playhead);
+          }),
+        );
+      },
+      (err: unknown) => setEngineError(String(err)),
+    );
+    return () => {
+      disposed = true;
+      for (const u of unsubscribers) u();
+      engine?.destroy();
+      engineRef.current = null;
+    };
+  }, [t]);
+
+  // Canvas-Auflösung = angezeigte Größe × Pixeldichte, höchstens die Sequenzauflösung.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const scale = Math.min(1, (entry.contentRect.width * devicePixelRatio) / width);
+      canvas.width = Math.max(2, Math.round(width * scale));
+      canvas.height = Math.max(2, Math.round(height * scale));
+      // Nach Größenänderung ist der Canvas-Inhalt leer → aktuelles Bild neu anfordern.
+      engineRef.current?.show(useTransport.getState().playhead);
+    });
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [width, height]);
 
   // Timecodes kommen aus vx-core (WASM), damit sie bildgenau zum Export passen.
   const timecode = (flicks: number) =>
     core ? core.timecodeAt(flicks, frameRate.num, frameRate.den, false) : PENDING_TIMECODE;
 
+  const failures = Object.entries(statuses).filter(
+    (e): e is [string, { state: "error"; message: string }] =>
+      e[1].state === "error" && e[0] in media,
+  );
+
   return (
     <div className="preview">
       <div className="preview__stage">
-        <div className="preview__canvas" style={{ aspectRatio: `${width} / ${height}` }} />
+        <canvas
+          ref={canvasRef}
+          className="preview__canvas"
+          style={{ aspectRatio: `${width} / ${height}` }}
+        />
+        {(engineError || failures.length > 0) && (
+          <div className="preview__notice">
+            {engineError ??
+              failures.map(([id, s]) => (
+                <div key={id}>
+                  {t("preview.sourceFailed", { name: media[id].name })}
+                  <span className="preview__notice-detail">{s.message}</span>
+                </div>
+              ))}
+          </div>
+        )}
       </div>
       <footer className="preview__controls">
         <span className="timecode">
