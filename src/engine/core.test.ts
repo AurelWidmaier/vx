@@ -1,0 +1,47 @@
+/// <reference types="node" />
+// Node-Typen nur hier: der Test liest die .wasm-Datei direkt von der Platte.
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  initSync,
+  frameAt,
+  loadProject,
+  schemaVersion,
+  snapToFrame,
+  timecodeAt,
+} from "./core-wasm/vx_core_wasm";
+
+const FLICKS = 705_600_000;
+
+// Im Test direkt aus der Datei laden; in der App lädt Vite das Modul per URL.
+beforeAll(() => {
+  initSync({ module: readFileSync(new URL("./core-wasm/vx_core_wasm_bg.wasm", import.meta.url)) });
+});
+
+describe("vx-core via WASM", () => {
+  it("uses the same schema version as Rust", () => {
+    expect(schemaVersion()).toBe(1);
+  });
+
+  it("computes frames and timecodes exactly like the native core", () => {
+    expect(frameAt(3600 * FLICKS, 30000, 1001)).toBe(107_892);
+    expect(timecodeAt(3600 * FLICKS, 30000, 1001, true)).toBe("01:00:00;00");
+    expect(timecodeAt(2 * FLICKS, 30, 1, false)).toBe("00:00:02:00");
+    expect(snapToFrame(FLICKS / 30 + 1, 30, 1)).toBe(FLICKS / 30);
+  });
+
+  it("rejects non-integer flick values instead of rounding silently", () => {
+    expect(() => frameAt(1.5, 30, 1)).toThrow();
+  });
+
+  it("loads, migrates and validates project files", () => {
+    const v0 = readFileSync(
+      new URL("../../crates/vx-core/fixtures/example-project-v0.json", import.meta.url),
+      "utf8",
+    );
+    const project = JSON.parse(loadProject(v0)) as { schemaVersion: number; format: string };
+    expect(project.schemaVersion).toBe(1);
+    expect(project.format).toBe("vx-project");
+    expect(() => loadProject('{"hello":"world"}')).toThrow();
+  });
+});

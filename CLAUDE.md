@@ -59,7 +59,8 @@ Farbmanagement, ProRes/DNxHR, exakte Timecodes, Projektsicherheit, 4K-Performanc
 - `npm run format` – Prettier über alles (`cargo fmt --all` für Rust)
 - `npm run tauri build` – Release-Build
 - `npm run gen:types` – TS-Typen aus vx-core erzeugen (ts-rs → `packages/shared-types`, Import `@vx/shared-types`)
-- Geplant: `npm run build:wasm`
+- `npm run build:wasm` – vx-core als WASM nach `src/engine/core-wasm` (läuft automatisch vor dev/build/check).
+  Voraussetzung: `cargo install wasm-bindgen-cli --version 0.2.129 --locked` (Version = Crate `wasm-bindgen` in Cargo.lock).
 
 ts-rs versteht nicht alle serde-Attribute (`try_from`, `into`, `transparent`) und warnt dann.
 Stattdessen Serialize/Deserialize von Hand implementieren (siehe `Rational`, `FrameRate`).
@@ -87,6 +88,7 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   `color {primaries, transfer, matrix, range}` statt `colorSpace/hdr` (Profi-Farbmanagement ohne späteren Schemabruch).
   Aufgabe 7 (`vx-core::validate`: alle Invarianten, sammelt alle Verstöße; `vx-core::migrate`: `load_project`/`save_project`,
   Migrationskette auf JSON-Ebene, Schema 0 → 1 als Muster, neuere Schemas werden abgelehnt).
+  Aufgabe 8 (`crates/vx-core-wasm` + `src/engine/core.ts`/`useCore()`; Player-Timecode kommt aus WASM; Vitest prüft WASM gegen Rust-Werte).
 - Weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
-- Nächste Aufgabe: 8 – WASM-Build von vx-core, im Frontend geladen (Zeitumrechnung aus WASM in React anzeigen).
+- Nächste Aufgabe: 9 – Store (Zustand + Immer), Befehle, Undo/Redo mit Zusammenfassen von Schritten.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

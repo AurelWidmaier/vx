@@ -3710,6 +3710,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "vx-core-wasm"
+version = "0.1.0"
+dependencies = [
+ "vx-core",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "walkdir"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

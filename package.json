@@ -4,16 +4,17 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
+    "dev": "npm run build:wasm && vite",
+    "build": "npm run build:wasm && tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "tsc --noEmit && eslint . && prettier --check . && vitest run && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && node scripts/gen-types-index.mjs",
+    "check": "npm run build:wasm && tsc --noEmit && eslint . && prettier --check . && vitest run && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && node scripts/gen-types-index.mjs",
     "test": "vitest run",
-    "gen:types": "cargo test -p vx-core export_bindings && node scripts/gen-types-index.mjs"
+    "gen:types": "cargo test -p vx-core export_bindings && node scripts/gen-types-index.mjs",
+    "build:wasm": "node scripts/build-wasm.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
