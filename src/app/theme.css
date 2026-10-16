@@ -1,0 +1,473 @@
+/* Design-Tokens. Komponenten nutzen nur diese Variablen, nie feste Farbwerte. */
+:root {
+  --bg-app: #111113;
+  --bg-panel: #1b1b1e;
+  --bg-panel-raised: #242428;
+  --bg-input: #2c2c31;
+  --bg-hover: #303036;
+  --border: #2a2a2f;
+  --text: #e6e6e9;
+  --text-muted: #8b8b93;
+  --text-disabled: #55555c;
+  --accent: #ff8a3d;
+  --accent-contrast: #1a1006;
+  --track-video: #2b4a5a;
+  --track-audio: #2f4a33;
+  --playhead: #f2f2f4;
+
+  --radius: 6px;
+  --radius-sm: 4px;
+  --gap: 6px;
+  --splitter: 4px;
+  --font-ui: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, monospace;
+  --font-size-ui: 12px;
+  --title-bar-height: 38px;
+  --track-height: 56px;
+  --ruler-height: 24px;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg-app);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  overflow: hidden;
+  /* Desktop-App: kein Text-Markieren außerhalb von Eingabefeldern. */
+  user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---------- Shell ---------- */
+
+.app-shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell__workspace {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--gap) var(--gap);
+}
+
+.title-bar {
+  height: var(--title-bar-height);
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 12px;
+}
+
+.title-bar__brand {
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--accent);
+}
+
+.title-bar__project {
+  color: var(--text-muted);
+}
+
+.title-bar .button {
+  justify-self: end;
+}
+
+.splitter {
+  background: transparent;
+  transition: background 0.12s;
+}
+
+.splitter--vertical {
+  width: var(--splitter);
+}
+
+.splitter--horizontal {
+  height: var(--splitter);
+}
+
+.splitter:hover,
+.splitter[data-separator-state="drag"],
+.splitter[data-separator="active"] {
+  background: var(--accent);
+}
+
+/* ---------- Panel-Rahmen ---------- */
+
+.panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.panel__header {
+  flex: none;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.panel__body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ---------- Bausteine ---------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  cursor: pointer;
+}
+
+.button--primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 600;
+}
+
+.button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.icon-button.is-active {
+  color: var(--accent);
+}
+
+.icon-button:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+.chip {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+
+/* ---------- Medien ---------- */
+
+.media-pool {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.category-bar {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.category-bar__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 56px;
+  padding: 6px 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.category-bar__item:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.category-bar__item.is-active {
+  color: var(--accent);
+}
+
+.category-bar__item:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+.drop-zone {
+  flex: 1;
+  margin: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-panel-raised);
+}
+
+.drop-zone__hint {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* ---------- Player ---------- */
+
+.preview {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.preview__stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  /* Container-Query-Einheiten: Canvas passt sich dem Bühnenplatz an, egal welches Format. */
+  container-type: size;
+}
+
+.preview__canvas {
+  max-width: 100cqw;
+  max-height: 100cqh;
+  height: 100cqh;
+  background: #000;
+}
+
+.preview__controls {
+  flex: none;
+  height: 40px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 10px;
+  border-top: 1px solid var(--border);
+}
+
+.timecode {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.timecode__current {
+  color: var(--accent);
+}
+
+.timecode__total {
+  color: var(--text-muted);
+}
+
+.preview__right {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- Eigenschaften ---------- */
+
+.inspector {
+  padding: 12px;
+}
+
+.inspector__section {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.property-list {
+  margin: 0;
+}
+
+.property-list__row {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  padding: 6px 0;
+}
+
+.property-list__row dt {
+  color: var(--text-muted);
+}
+
+.property-list__row dd {
+  margin: 0;
+}
+
+.inspector__hint {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+/* ---------- Timeline ---------- */
+
+.timeline {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.timeline__toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--border);
+}
+
+.toolbar-spacer {
+  flex: 1;
+}
+
+.timeline__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.timeline__headers {
+  flex: none;
+  width: 150px;
+  border-right: 1px solid var(--border);
+}
+
+.timeline__ruler-spacer {
+  height: var(--ruler-height);
+  border-bottom: 1px solid var(--border);
+}
+
+.track-header {
+  height: var(--track-height);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 0 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.track-header__name {
+  flex: 1;
+  color: var(--text-muted);
+}
+
+.timeline__scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.timeline__content {
+  position: relative;
+  min-height: 100%;
+}
+
+.ruler {
+  position: relative;
+  height: var(--ruler-height);
+  border-bottom: 1px solid var(--border);
+}
+
+.ruler__tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 4px 0 0 4px;
+  border-left: 1px solid var(--border);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.track-lane {
+  height: var(--track-height);
+  display: flex;
+  align-items: center;
+  padding-left: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.track-lane--video {
+  background: color-mix(in srgb, var(--track-video) 18%, transparent);
+}
+
+.track-lane--audio {
+  background: color-mix(in srgb, var(--track-audio) 18%, transparent);
+}
+
+.track-lane__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--playhead);
+  pointer-events: none;
+}

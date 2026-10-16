@@ -1,0 +1,8 @@
+[package]
+name = "vx-core"
+description = "VX core: time, project model, validation, keyframes, resolve(). No IO."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

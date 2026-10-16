@@ -1,0 +1,55 @@
+{
+  "app": {
+    "untitledProject": "Unbenanntes Projekt",
+    "export": "Exportieren",
+    "comingSoon": "Kommt in einer späteren Aufgabe"
+  },
+  "panels": {
+    "mediaPool": "Medien",
+    "preview": "Player",
+    "inspector": "Eigenschaften",
+    "timeline": "Timeline"
+  },
+  "mediaPool": {
+    "categories": {
+      "media": "Medien",
+      "audio": "Audio",
+      "text": "Text",
+      "effects": "Effekte",
+      "transitions": "Übergänge",
+      "filters": "Filter",
+      "adjust": "Anpassen"
+    },
+    "import": "Importieren",
+    "dropHint": "Videos, Fotos und Audiodateien hierher ziehen"
+  },
+  "preview": {
+    "aspect": "Format",
+    "fullscreen": "Vollbild",
+    "play": "Abspielen"
+  },
+  "inspector": {
+    "project": "Projekt",
+    "name": "Name",
+    "format": "Format",
+    "resolution": "Auflösung",
+    "frameRate": "Bildrate",
+    "emptyHint": "Wähle einen Clip aus, um seine Eigenschaften zu bearbeiten."
+  },
+  "timeline": {
+    "select": "Auswahl",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "split": "Teilen",
+    "delete": "Löschen",
+    "magnet": "Magnetische Hauptspur",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "lock": "Sperren",
+    "visible": "Sichtbar",
+    "mute": "Stumm",
+    "dropHint": "Medien hierher ziehen und loslegen",
+    "videoTrack": "Video {{n}}",
+    "audioTrack": "Audio {{n}}"
+  }
+}

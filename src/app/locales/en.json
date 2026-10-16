@@ -1,0 +1,55 @@
+{
+  "app": {
+    "untitledProject": "Untitled project",
+    "export": "Export",
+    "comingSoon": "Coming in a later task"
+  },
+  "panels": {
+    "mediaPool": "Media",
+    "preview": "Player",
+    "inspector": "Properties",
+    "timeline": "Timeline"
+  },
+  "mediaPool": {
+    "categories": {
+      "media": "Media",
+      "audio": "Audio",
+      "text": "Text",
+      "effects": "Effects",
+      "transitions": "Transitions",
+      "filters": "Filters",
+      "adjust": "Adjust"
+    },
+    "import": "Import",
+    "dropHint": "Drop videos, photos and audio files here"
+  },
+  "preview": {
+    "aspect": "Format",
+    "fullscreen": "Fullscreen",
+    "play": "Play"
+  },
+  "inspector": {
+    "project": "Project",
+    "name": "Name",
+    "format": "Format",
+    "resolution": "Resolution",
+    "frameRate": "Frame rate",
+    "emptyHint": "Select a clip to edit its properties."
+  },
+  "timeline": {
+    "select": "Select",
+    "undo": "Undo",
+    "redo": "Redo",
+    "split": "Split",
+    "delete": "Delete",
+    "magnet": "Magnetic main track",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "lock": "Lock",
+    "visible": "Visible",
+    "mute": "Mute",
+    "dropHint": "Drop media here to get started",
+    "videoTrack": "Video {{n}}",
+    "audioTrack": "Audio {{n}}"
+  }
+}

@@ -1,0 +1,82 @@
+# VX – Videoeditor (Arbeitstitel)
+
+Desktop-Videoeditor für Windows (Mac später). Bedienung einfach wie CapCut, Architektur
+erweiterbar bis Profi-Niveau (Premiere/Resolve). Fokus anfangs: 9:16, außerdem 16:9 und 1:1.
+**Ziel ist professionelle Nutzung:** keine Abkürzungen, die Qualität begrenzen (10-bit/HDR,
+Farbmanagement, ProRes/DNxHR, exakte Timecodes, Projektsicherheit, 4K-Performance).
+
+## Entscheidungen (freigegeben 2026-10-16)
+
+- Timeline: magnetische Hauptspur als Standard, umschaltbar. Das Modell erlaubt immer Lücken.
+- Nutzung: zunächst nur für den Eigentümer (auch beruflich). FFmpeg ist ein GPL-Build (gyan full);
+  vor einer Weitergabe der Software Lizenz neu prüfen (LGPL-Build, Code-Signing).
+- Material: Handyvideos (HEVC, VFR, Rotation, ggf. HDR) bis 4K.
+- Name: Arbeitstitel „VX“, Projektdatei `.vxproj`, Identifier `dev.vx.editor`.
+- UI-Sprache: Deutsch + Englisch über i18n.
+- Akzentfarbe: eigenes Orange (`--accent`), bewusst nicht CapCut-Türkis.
+- UI-Referenz: `docs/ui-reference/NOTES.md` (Screenshots selbst sind nicht versioniert).
+
+## Stack
+
+- Tauri 2 (Rust) + React 19 + TypeScript (strict) + Vite
+- Zustand + Immer (Store, Undo über Patches), Vitest
+- vx-core (Rust) nativ + WASM: Zeit, Modell, Validierung, Migration, Keyframes, resolve()
+- Vorschau: WebCodecs + WebGPU im Worker, mp4box.js, AudioWorklet
+- Export: FFmpeg-Sidecar (Prozess, nicht gelinkt) + wgpu, dieselben WGSL-Shader
+- Später: KI als optionaler Zusatzprozess (Whisper usw.)
+
+## Architekturregeln (verbindlich)
+
+1. Das Projektmodell ist die einzige Wahrheit. UI und Renderer lesen nur das Modell.
+2. Änderungen am Modell NUR über `dispatch(command)`. Keine direkte Mutation.
+3. Zeiten immer als Flicks (Ganzzahl, 1 s = 705_600_000), Bildraten als Rational. Nie Float-Sekunden im Modell.
+4. Keine Einzelspur-Annahmen. Sequenzen haben immer n Spuren.
+5. Jeder Parameter ist `Param<T>` (keyframefähig), auch Transform, Deckkraft und Lautstärke.
+6. Effekte leben nur in `effects/<id>/` (manifest.json + .wgsl). Kein Effektcode in UI oder Renderer.
+7. Vorschau und Export nutzen dasselbe `vx-core::resolve()` und dieselben Shader.
+8. Schwere Arbeit (Decode, Thumbnails, Waveforms, Proxys, Export) nie im UI-Thread: Rust-Jobs oder Worker.
+9. Keine Videobilder über Tauri-IPC. Medien über `vxmedia://`, IPC nur für Metadaten und Events.
+10. Schemaänderung = schemaVersion erhöhen + Migration + Test.
+11. TS-Modelltypen werden generiert (`npm run gen:types`), nie von Hand in `packages/shared-types` ändern.
+12. Panels sind eigenständig und über die Panel-Registry angemeldet.
+13. Eigenes Design: keine Logos, Namen, Icons oder Texte von CapCut.
+14. Farben, Abstände, Schriften nur über Design-Tokens in `src/app/theme.css`.
+
+## Konventionen
+
+- TS: strict, kein `any`, Komponenten PascalCase, Hooks `useX`, Befehle `XxxCommand`, benannte Exporte.
+- Rust: `cargo clippy -D warnings`, rustfmt, Fehler mit `thiserror`, keine `unwrap()` außer in Tests.
+- Nicht offensichtliche Entscheidungen im Code kommentieren (Warum, nicht Was).
+- Jede Logik in vx-core bekommt Unit-Tests. Rendering bekommt Golden-Tests.
+- Sprache: Code und Bezeichner Englisch, Kommentare Deutsch oder Englisch, UI-Texte über i18n (de/en).
+
+## Befehle
+
+- `npm install` – Abhängigkeiten
+- `npm run tauri dev` – App im Dev-Modus
+- `npm run check` – tsc, eslint, prettier, vitest, cargo fmt, clippy, cargo test (vor jedem Commit)
+- `npm test` – nur Frontend-Tests (vitest)
+- `npm run format` – Prettier über alles (`cargo fmt --all` für Rust)
+- `npm run tauri build` – Release-Build
+- Geplant: `npm run gen:types`, `npm run build:wasm`
+
+Hinweis Windows: Falls `cargo` nicht gefunden wird, ist der PATH der Shell veraltet –
+Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
+
+## Arbeitsweise
+
+- Immer genau EINE Aufgabe aus dem Plan umsetzen, dann `check` + `tauri dev` prüfen.
+- Danach: Testanleitung für den Nutzer + Vorschlag für die Commit-Nachricht.
+- Grenzen offen ansprechen und Alternativen nennen statt Halbfertiges zu bauen.
+- Nach jedem Meilenstein diese Datei aktualisieren (Abschnitt Projektstand).
+
+## Projektstand
+
+- Phase 1 (Fundament).
+- Erledigt: Planung, Umgebungs-Check, Aufgabe 1 (Toolchain), Aufgabe 2 (Tauri + React + TS, ESLint, Prettier, rustfmt, Clippy, dunkles Fenster),
+  Aufgabe 3 (Cargo-Workspace im Root mit `crates/vx-core` + `src-tauri`, `effects/`, vitest, volles `check`),
+  Aufgabe 4 (App-Rahmen: Panel-Registry `src/app/panel-registry.ts`, 4 Platzhalter-Panels in `src/panels/`,
+  Trenner via react-resizable-panels v4, Theme-Tokens, i18n de/en mit i18next, Icons lucide-react).
+- `packages/shared-types` und weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
+- Nächste Aufgabe: 5 – `vx-core` Zeitrechnung (Flicks, Rational, Frames ↔ Flicks, Rundung, Drift-Test 29,97 fps / 1 h).
+- Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
