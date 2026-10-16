@@ -25,6 +25,9 @@ export const mediaIpc = {
   requestThumbnail: (path: string, key: string, duration: number, transfer: string) =>
     invoke<string>("request_thumbnail", { path, key, duration, transfer }),
   cancelJobs: (kind: string) => invoke<null>("cancel_jobs", { kind }),
+  /** Pfad zur Vorschau-WAV (48 kHz Stereo) im App-Cache; wird bei Bedarf erzeugt. */
+  requestPreviewAudio: (path: string, key: string) =>
+    invoke<string>("request_preview_audio", { path, key }),
   /** Gibt genau diese Dateien für `vxmedia://` frei (ersetzt die bisherige Liste). */
   allowMediaPaths: (paths: string[]) => invoke<null>("allow_media_paths", { paths }),
 };

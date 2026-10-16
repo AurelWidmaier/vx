@@ -154,5 +154,5 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
 - Offen: FFmpeg ins Release-Bundle legen (Tauri `externalBin`) – beim ersten Release-Build.
 - Offen aus Aufgabe 10: Autosave (in den Backup-Ordner, nicht in die Nutzerdatei) – später ergänzen.
 - Weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
-- Nächste Aufgabe: 20/21 – Wiedergabe: Abspielen/Pause (Leertaste, J/K/L), fortlaufendes Decodieren ohne flush, Audio (Wiedergabeuhr = Audio-Uhr), lippensynchron.
+- IN ARBEIT 20/21 – Wiedergabe: Code fertig (Ton-WAV-Extraktion `request_preview_audio`, `src/engine/playback.ts` mit Audio-Uhr, `VideoSource.playFrame` fortlaufend, Leertaste/K/L/Pfeile/Pos1/Ende), `npm run check` grün, ABER NOCH NICHT IM FENSTER GETESTET. Nächster Schritt: E2E-Test (Wiedergabe flüssig? lippensynchron? Ende stoppt?), dann Fehler beheben.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

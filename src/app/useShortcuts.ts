@@ -1,7 +1,11 @@
 import { useEffect } from "react";
 import { deleteSelectedClips, splitAtPlayhead } from "../editor/clip-actions";
 import { goHome, openProjectDialog, saveProject, saveProjectAs } from "../editor/project-actions";
-import { useEditor } from "../editor/store";
+import { sequenceDuration } from "../editor/commands/timeline";
+import { selectRootSequence, useEditor } from "../editor/store";
+import { frameToFlicks, flicksToFrame } from "../editor/time";
+import { useTransport } from "../editor/transport";
+import { pause, play, togglePlayback } from "../engine/playback";
 import { useUi } from "./ui-store";
 
 function isTextInput(target: EventTarget | null): boolean {
@@ -9,6 +13,46 @@ function isTextInput(target: EventTarget | null): boolean {
     target instanceof HTMLElement &&
     (target.isContentEditable || ["INPUT", "TEXTAREA"].includes(target.tagName))
   );
+}
+
+/** Leertaste Play/Pause, K Pause, L Play, ←/→ ein Bild (mit Umschalt 1 s), Pos1/Ende. */
+function handleTransportKey(e: KeyboardEvent): boolean {
+  const seq = selectRootSequence(useEditor.getState());
+  const rate = seq.format.frameRate;
+  const { playhead, setPlayhead } = useTransport.getState();
+  const frame = flicksToFrame(playhead, rate, "floor");
+  const step = e.shiftKey ? Math.round(rate.num / rate.den) : 1;
+  switch (e.key) {
+    case " ":
+      togglePlayback();
+      return true;
+    case "k":
+    case "K":
+      pause();
+      return true;
+    case "l":
+    case "L":
+      void play();
+      return true;
+    case "ArrowLeft":
+      pause();
+      setPlayhead(frameToFlicks(Math.max(0, frame - step), rate));
+      return true;
+    case "ArrowRight":
+      pause();
+      setPlayhead(frameToFlicks(frame + step, rate));
+      return true;
+    case "Home":
+      pause();
+      setPlayhead(0);
+      return true;
+    case "End":
+      pause();
+      setPlayhead(sequenceDuration(seq));
+      return true;
+    default:
+      return false;
+  }
 }
 
 /** Globale Tastenkürzel. In Textfeldern bleibt das native Undo des Felds aktiv. */
@@ -26,6 +70,12 @@ export function useShortcuts(): void {
       ) {
         e.preventDefault();
         return;
+      }
+      if (inEditorView && !isTextInput(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (handleTransportKey(e)) {
+          e.preventDefault();
+          return;
+        }
       }
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();

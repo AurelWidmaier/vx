@@ -46,7 +46,6 @@ export function TimelinePanel() {
   const toggleMagnetic = useUi((s) => s.toggleMagnetic);
   const pxPerSecond = useTimelineView((s) => s.pxPerSecond);
   const setZoom = useTimelineView((s) => s.setZoom);
-  const playhead = useTransport((s) => s.playhead);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Video oben (oberste Ebene zuerst), Audio darunter – wie im Compositing.
@@ -60,9 +59,6 @@ export function TimelinePanel() {
   const toX = (flicks: number) => (flicks / FLICKS_PER_SECOND) * pxPerSecond;
   const isEmpty = sequence.tracks.every((tr) => tr.clips.length === 0);
   const hasSelection = useUi((s) => s.selectedClips.length > 0);
-  const canSplit = sequence.tracks.some((tr) =>
-    tr.clips.some((c) => c.start < playhead && c.start + c.duration > playhead),
-  );
   const moveTarget = useClipPreview((s) =>
     s.preview?.kind === "move" ? s.preview.targetTrackId : null,
   );
@@ -76,7 +72,9 @@ export function TimelinePanel() {
     }
     const rect = el.getBoundingClientRect();
     const anchorX =
-      clientX !== undefined ? clientX - rect.left - HEADER_WIDTH : toX(playhead) - el.scrollLeft;
+      clientX !== undefined
+        ? clientX - rect.left - HEADER_WIDTH
+        : toX(useTransport.getState().playhead) - el.scrollLeft;
     const anchorSec = (el.scrollLeft + anchorX) / pxPerSecond;
     setZoom(pxPerSecond * factor);
     const newPps = useTimelineView.getState().pxPerSecond;
@@ -117,12 +115,7 @@ export function TimelinePanel() {
           disabled={!nextStep}
           onClick={redo}
         />
-        <IconButton
-          icon={Scissors}
-          label={t("timeline.split")}
-          disabled={!canSplit}
-          onClick={splitAtPlayhead}
-        />
+        <SplitButton />
         <IconButton
           icon={Trash}
           label={t("timeline.delete")}
@@ -199,7 +192,7 @@ export function TimelinePanel() {
           </div>
 
           <DropIndicator toX={toX} />
-          <div className="playhead" style={{ left: HEADER_WIDTH + toX(playhead) }} />
+          <PlayheadLine toX={toX} />
         </div>
       </div>
     </div>
@@ -324,4 +317,34 @@ function DropIndicator({ toX }: { toX: (flicks: number) => number }) {
     ? magneticInsertPoint(main, target.at)
     : snapToFrame(target.at, sequence.format.frameRate);
   return <div className="drop-indicator" style={{ left: HEADER_WIDTH + toX(at) }} />;
+}
+
+/** Eigene Komponente: Beim Abspielen ändert sich der Abspielkopf 60×/s – nur das hier zeichnet neu. */
+function PlayheadLine({ toX }: { toX: (flicks: number) => number }) {
+  const playhead = useTransport((s) => s.playhead);
+  return <div className="playhead" style={{ left: HEADER_WIDTH + toX(playhead) }} />;
+}
+
+function SplitButton() {
+  const { t } = useTranslation();
+  const canSplit = useEditor((s) => {
+    const p = useTransport.getState().playhead;
+    return selectRootSequence(s).tracks.some((tr) =>
+      tr.clips.some((c) => c.start < p && c.start + c.duration > p),
+    );
+  });
+  // Neu bewerten, wenn sich der Abspielkopf ändert (nur das boolesche Ergebnis zählt).
+  const canSplitNow = useTransport((s) =>
+    selectRootSequence(useEditor.getState()).tracks.some((tr) =>
+      tr.clips.some((c) => c.start < s.playhead && c.start + c.duration > s.playhead),
+    ),
+  );
+  return (
+    <IconButton
+      icon={Scissors}
+      label={t("timeline.split")}
+      disabled={!(canSplit || canSplitNow)}
+      onClick={splitAtPlayhead}
+    />
+  );
 }

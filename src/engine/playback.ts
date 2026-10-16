@@ -1,0 +1,157 @@
+import type { MediaAsset, ProjectFile, Track } from "@vx/shared-types";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { create } from "zustand";
+import { sequenceDuration } from "../editor/commands/timeline";
+import { useEditor } from "../editor/store";
+import { FLICKS_PER_SECOND, frameToFlicks, flicksToFrame } from "../editor/time";
+import { useTransport } from "../editor/transport";
+import { mediaIpc } from "../ipc/media";
+import { cacheKey } from "./thumbnails";
+
+/**
+ * Wiedergabe. Takt ist die Audio-Uhr (`AudioContext.currentTime`): Ton läuft sample-genau,
+ * das Bild folgt ihr (der Abspielkopf wird pro Bildschirmbild aus der Uhr berechnet).
+ * So bleibt die Vorschau lippensynchron, auch wenn einzelne Bilder zu spät kommen.
+ */
+interface PlaybackState {
+  playing: boolean;
+  /** Ton wird gerade vorbereitet (erstes Abspielen eines Mediums). */
+  preparing: boolean;
+}
+
+export const usePlayback = create<PlaybackState>()(() => ({ playing: false, preparing: false }));
+
+let context: AudioContext | null = null;
+const buffers = new Map<string, Promise<AudioBuffer | null>>();
+let session: { stop(): void } | null = null;
+
+function audioContext(): AudioContext {
+  context ??= new AudioContext({ sampleRate: 48_000, latencyHint: "interactive" });
+  return context;
+}
+
+/** Vorschau-Ton eines Mediums (in Rust einmal nach WAV extrahiert, dann im Speicher). */
+function audioBuffer(asset: MediaAsset): Promise<AudioBuffer | null> {
+  const key = cacheKey(asset.fingerprint);
+  let buffer = buffers.get(key);
+  if (!buffer) {
+    buffer = mediaIpc
+      .requestPreviewAudio(asset.path, key)
+      .then((path) => fetch(convertFileSrc(path)))
+      .then((res) => res.arrayBuffer())
+      .then((data) => audioContext().decodeAudioData(data))
+      .catch((err: unknown) => {
+        console.warn(`Ton von ${asset.name} nicht verfügbar`, err);
+        buffers.delete(key); // später erneut versuchen
+        return null;
+      });
+    buffers.set(key, buffer);
+  }
+  return buffer;
+}
+
+const gainFromDb = (db: number) => Math.pow(10, db / 20);
+
+function audibleTracks(project: ProjectFile): Track[] {
+  const seq = project.sequences[project.rootSequenceId];
+  return seq.tracks.filter((t) => t.kind === "audio" && !t.muted);
+}
+
+/** Startet die Wiedergabe ab dem aktuellen Abspielkopf. */
+export async function play(): Promise<void> {
+  if (usePlayback.getState().playing || usePlayback.getState().preparing) return;
+  const project = useEditor.getState().project;
+  const seq = project.sequences[project.rootSequenceId];
+  const end = sequenceDuration(seq);
+  let from = useTransport.getState().playhead;
+  if (from >= end) from = 0; // am Ende → von vorn
+  if (end === 0) return;
+
+  const ctx = audioContext();
+  await ctx.resume();
+
+  // Ton aller hörbaren Clips ab `from` vorbereiten.
+  const clips = audibleTracks(project).flatMap((t) =>
+    t.clips.filter((c) => c.enabled && c.type === "media" && c.start + c.duration > from),
+  );
+  usePlayback.setState({ preparing: true });
+  const prepared = await Promise.all(
+    clips.map(async (clip) => {
+      if (clip.type !== "media") return null;
+      const asset = project.media[clip.mediaId] as MediaAsset | undefined;
+      const buffer = asset?.info.audio ? await audioBuffer(asset) : null;
+      return buffer ? { clip, buffer } : null;
+    }),
+  );
+  usePlayback.setState({ preparing: false });
+  // Während des Vorbereitens wurde bearbeitet oder anderswo gestartet → nicht loslegen.
+  if (useEditor.getState().project !== project || usePlayback.getState().playing) return;
+
+  const startAt = ctx.currentTime + 0.06; // kleiner Vorlauf, damit alles sicher geplant ist
+  const nodes: AudioScheduledSourceNode[] = [];
+  for (const item of prepared) {
+    if (!item || item.clip.type !== "media") continue;
+    const { clip, buffer } = item;
+    const speed = clip.timeMap.kind === "constant" ? clip.timeMap.speed : 1;
+    const skip = Math.max(0, from - clip.start); // Teil des Clips vor dem Startpunkt
+    const when = startAt + Math.max(0, clip.start - from) / FLICKS_PER_SECOND;
+    const offset = (clip.sourceIn + skip * speed) / FLICKS_PER_SECOND;
+    const duration = ((clip.duration - skip) * speed) / FLICKS_PER_SECOND;
+    if (duration <= 0 || offset >= buffer.duration) continue;
+    const gainDb = Number(
+      clip.effects.find((e) => e.effectId === "core.volume" && e.enabled)?.params.gainDb?.value ??
+        0,
+    );
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = speed;
+    const gain = ctx.createGain();
+    gain.gain.value = gainFromDb(gainDb);
+    source.connect(gain).connect(ctx.destination);
+    source.start(when, offset, duration);
+    nodes.push(source);
+  }
+
+  const rate = seq.format.frameRate;
+  let raf = 0;
+  const tick = () => {
+    const t = from + Math.max(0, ctx.currentTime - startAt) * FLICKS_PER_SECOND;
+    if (t >= end) {
+      stop(end);
+      return;
+    }
+    // Auf Bildgrenzen abrunden: Anzeige und Timecode zeigen das Bild, das gerade läuft.
+    useTransport.getState().setPlayhead(frameToFlicks(flicksToFrame(t, rate, "floor"), rate));
+    raf = requestAnimationFrame(tick);
+  };
+  const stop = (at?: number) => {
+    cancelAnimationFrame(raf);
+    for (const n of nodes) {
+      try {
+        n.stop();
+      } catch {
+        // schon beendet
+      }
+    }
+    session = null;
+    usePlayback.setState({ playing: false });
+    if (at !== undefined) useTransport.getState().setPlayhead(at);
+  };
+  session = { stop: () => stop() };
+  usePlayback.setState({ playing: true });
+  raf = requestAnimationFrame(tick);
+}
+
+export function pause(): void {
+  session?.stop();
+}
+
+export function togglePlayback(): void {
+  if (usePlayback.getState().playing) pause();
+  else void play();
+}
+
+// Jede Bearbeitung beendet die Wiedergabe (die geplanten Töne passen sonst nicht mehr).
+useEditor.subscribe((state, prev) => {
+  if (state.project !== prev.project) pause();
+});

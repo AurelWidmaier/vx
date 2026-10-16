@@ -187,3 +187,36 @@ fn creates_rotated_and_tonemapped_thumbnails() {
         assert!(!d.join(format!("{src}.tmp.jpg")).exists());
     }
 }
+
+#[test]
+fn extracts_preview_audio_as_48k_stereo_wav() {
+    use vx_media::audio::extract_preview_wav;
+    if !tools_available() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    ffmpeg(
+        d,
+        "-f lavfi -i sine=sample_rate=44100 -t 1.5 -ac 1 mono.mp3",
+    );
+    let out = d.join("mono.wav");
+    extract_preview_wav(&d.join("mono.mp3"), &out).unwrap();
+    let r = probe(&out).unwrap();
+    let a = r.info.audio.unwrap();
+    assert_eq!(
+        (a.sample_rate, a.channels, a.codec.as_str()),
+        (48_000, 2, "pcm_s16le")
+    );
+    // MP3 hat Encoder-Vorlauf; die Länge bleibt aber im Bereich von 1,5 s.
+    let secs = r.info.duration.as_seconds_f64();
+    assert!((1.45..1.6).contains(&secs), "{secs}");
+
+    // Video ohne Ton → Fehler statt leerer Datei.
+    ffmpeg(
+        d,
+        "-f lavfi -i testsrc2=size=320x240 -t 1 -c:v libx264 silent.mp4",
+    );
+    assert!(extract_preview_wav(&d.join("silent.mp4"), &d.join("silent.wav")).is_err());
+    assert!(!d.join("silent.tmp.wav").exists());
+}

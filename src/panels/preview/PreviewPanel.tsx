@@ -1,9 +1,10 @@
-import { Maximize, Play } from "lucide-react";
+import { LoaderCircle, Maximize, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { useTransport } from "../../editor/transport";
+import { togglePlayback, usePlayback } from "../../engine/playback";
 import { PreviewEngine, type SourceStatus } from "../../engine/preview-engine";
 import { useCore } from "../../engine/useCore";
 import { formatAspect } from "../../ui/format";
@@ -19,6 +20,8 @@ export function PreviewPanel() {
   const { width, height, frameRate } = sequence.format;
   const playhead = useTransport((s) => s.playhead);
   const duration = sequenceDuration(sequence);
+  const playing = usePlayback((s) => s.playing);
+  const preparing = usePlayback((s) => s.preparing);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<PreviewEngine | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
@@ -56,6 +59,7 @@ export function PreviewPanel() {
           useTransport.subscribe((state, prev) => {
             if (state.playhead !== prev.playhead) e.show(state.playhead);
           }),
+          usePlayback.subscribe((state) => e.setPlaying(state.playing)),
         );
       },
       (err: unknown) => setEngineError(String(err)),
@@ -117,7 +121,13 @@ export function PreviewPanel() {
           <span className="timecode__current">{timecode(playhead)}</span>
           <span className="timecode__total"> / {timecode(duration)}</span>
         </span>
-        <IconButton icon={Play} label={t("preview.play")} disabled className="preview__play" />
+        <IconButton
+          icon={preparing ? LoaderCircle : playing ? Pause : Play}
+          label={t(playing ? "preview.pause" : "preview.play")}
+          disabled={duration === 0}
+          onClick={togglePlayback}
+          className={["preview__play", preparing ? "spin" : ""].join(" ")}
+        />
         <span className="preview__right">
           <span className="chip" title={t("preview.aspect")}>
             {formatAspect(width, height)}

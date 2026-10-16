@@ -10,6 +10,9 @@ const FLICKS_PER_SECOND = 705_600_000;
 /** Liefert Bilder einer Mediendatei (Video oder Standbild). */
 interface FrameSource {
   frameAt(seconds: number): Promise<VideoFrame | null>;
+  /** Fortlaufend für die Wiedergabe (Standbilder: wie `frameAt`). */
+  playFrame(seconds: number): Promise<VideoFrame | null>;
+  stopPlayback(): void;
   close(): void;
 }
 
@@ -39,6 +42,14 @@ class ImageSource implements FrameSource {
     return Promise.resolve(this.frame.clone());
   }
 
+  playFrame(): Promise<VideoFrame> {
+    return this.frameAt();
+  }
+
+  stopPlayback(): void {
+    // nichts vorzuhalten
+  }
+
   close(): void {
     this.frame.close();
   }
@@ -58,6 +69,7 @@ export class PreviewEngine {
   private project: ProjectFile | null = null;
   private readonly sources = new Map<string, Promise<FrameSource>>();
   private wanted: number | null = null;
+  private playing = false;
   private rendering = false;
   onStatus: (mediaId: string, status: SourceStatus) => void = () => undefined;
   /** Diagnose (Dev-Werkzeuge, Tests): Anzahl gezeichneter Bilder und zuletzt gezeigte Clips. */
@@ -84,6 +96,19 @@ export class PreviewEngine {
           () => undefined,
         );
       }
+    }
+  }
+
+  /** Wiedergabe an/aus: im Wiedergabe-Modus wird fortlaufend decodiert statt gesucht. */
+  setPlaying(playing: boolean): void {
+    if (this.playing === playing) return;
+    this.playing = playing;
+    if (!playing) {
+      for (const s of this.sources.values())
+        void s.then(
+          (x) => x.stopPlayback(),
+          () => undefined,
+        );
     }
   }
 
@@ -134,7 +159,10 @@ export class PreviewEngine {
           if (!asset) return null;
           try {
             const source = await this.source(asset);
-            const frame = await source.frameAt(layer.sourceTime / FLICKS_PER_SECOND);
+            const seconds = layer.sourceTime / FLICKS_PER_SECOND;
+            const frame = await (this.playing
+              ? source.playFrame(seconds)
+              : source.frameAt(seconds));
             return frame ? { layer, frame } : null;
           } catch {
             return null; // Fehler ist bereits über onStatus gemeldet
