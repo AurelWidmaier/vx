@@ -1,0 +1,15 @@
+[package]
+name = "vx-media"
+description = "Media access via FFmpeg/FFprobe sidecar processes: probe, thumbnails, waveforms, proxies."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+vx-core = { path = "../vx-core" }
+
+[dev-dependencies]
+tempfile = "3"

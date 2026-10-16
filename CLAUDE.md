@@ -103,7 +103,12 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Rust `src-tauri/src/project_io.rs`: atomar speichern (Temp + fsync + rename), nur valide Projekte,
   10 Backups pro Projekt in `%APPDATA%/dev.vx.editor/backups/<projektId>`, Öffnen mit Migration;
   Rückfrage bei ungespeicherten Änderungen auch beim Fenster-Schließen; Name folgt Dateiname bei „Speichern unter“).
+  Aufgabe 11 (`crates/vx-media`: ffmpeg/ffprobe als Prozess – Suche `VX_FFMPEG_DIR` → neben vx.exe → PATH,
+  ohne Konsolenfenster; `probe()` → Art, exakte Dauer über Zeitbasis-Ticks, Bildrate, VFR-Erkennung mit
+  Einrasten auf Standardraten, Rotation im Uhrzeigersinn, Bittiefe, Farbe inkl. Ableitung fehlender Werte;
+  Tauri-Command `probe_media`; Integrationstest erzeugt echte Dateien mit ffmpeg).
+- Offen: FFmpeg ins Release-Bundle legen (Tauri `externalBin`) – beim ersten Release-Build.
 - Offen aus Aufgabe 10: Autosave (in den Backup-Ordner, nicht in die Nutzerdatei) – später ergänzen.
 - Weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
-- Nächste Aufgabe: 11 – FFmpeg-Sidecar + `probe` (Dauer, fps, Rotation, VFR, Farbe) für Testdateien.
+- Nächste Aufgabe: 12 – Import per Dialog und Drag & Drop, Befehl `ImportMedia`, Medienpool-Liste (Name, Dauer), Undo.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

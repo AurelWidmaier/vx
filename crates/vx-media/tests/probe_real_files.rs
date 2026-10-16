@@ -1,0 +1,123 @@
+//! Erzeugt echte Testdateien mit ffmpeg und prüft die Analyse.
+//! Wird übersprungen, wenn ffmpeg/ffprobe nicht gefunden werden.
+
+use std::path::Path;
+use std::process::Command;
+use vx_core::model::{ColorRange, MediaKind};
+use vx_core::time::{Flicks, FrameRate};
+use vx_media::probe;
+use vx_media::tools::{Tool, locate};
+
+fn ffmpeg(dir: &Path, args: &str) {
+    let ok = Command::new(locate(Tool::Ffmpeg).unwrap())
+        .current_dir(dir)
+        .args(["-hide_banner", "-loglevel", "error", "-y"])
+        .args(args.split_whitespace())
+        .status()
+        .unwrap()
+        .success();
+    assert!(ok, "ffmpeg {args}");
+}
+
+fn tools_available() -> bool {
+    let ok = locate(Tool::Ffmpeg).is_ok() && locate(Tool::Ffprobe).is_ok();
+    if !ok {
+        eprintln!("ffmpeg/ffprobe nicht gefunden – Test übersprungen");
+    }
+    ok
+}
+
+#[test]
+fn probes_generated_media() {
+    if !tools_available() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+
+    // 1. Hochkant 9:16, 30 fps, mit Audio, 2 s.
+    ffmpeg(
+        d,
+        "-f lavfi -i testsrc2=size=1080x1920:rate=30 -f lavfi -i sine=sample_rate=48000 -t 2 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest portrait.mp4",
+    );
+    let r = probe(&d.join("portrait.mp4")).unwrap();
+    assert_eq!(r.kind, MediaKind::Video);
+    let v = r.info.video.as_ref().unwrap();
+    assert_eq!(
+        (v.width, v.height, v.rotation, v.vfr),
+        (1080, 1920, 0, false)
+    );
+    assert_eq!(v.frame_rate, FrameRate::FPS_30);
+    // Video exakt 2 s; AAC hat Encoder-Vorlauf, die Gesamtdauer ist das Maximum beider Spuren.
+    assert!(r.info.duration >= Flicks::from_seconds(2));
+    assert!(
+        r.info.duration
+            < Flicks::from_seconds(2) + Flicks(FrameRate::FPS_30.frame_duration().0 * 2)
+    );
+    assert_eq!(r.info.audio.as_ref().unwrap().sample_rate, 48000);
+
+    // 2. Wie ein iPhone-Hochkantvideo: quer gespeichert, Display-Matrix dreht um 90° im Uhrzeigersinn.
+    ffmpeg(
+        d,
+        "-f lavfi -i testsrc2=size=1920x1080:rate=30 -t 1 -c:v libx264 landscape.mp4",
+    );
+    ffmpeg(
+        d,
+        "-display_rotation -90 -i landscape.mp4 -c copy rotated.mp4",
+    );
+    let v = probe(&d.join("rotated.mp4")).unwrap().info.video.unwrap();
+    assert_eq!((v.width, v.height, v.rotation), (1920, 1080, 90));
+
+    // 3. Variable Bildrate: erst 30 fps, dann 10 fps.
+    ffmpeg(
+        d,
+        "-f lavfi -i testsrc2=size=640x360:rate=30 -t 4 -vf setpts='if(lt(N,60),N/30,2+(N-60)/10)/TB' -fps_mode vfr -c:v libx264 vfr.mp4",
+    );
+    let v = probe(&d.join("vfr.mp4")).unwrap().info.video.unwrap();
+    assert!(v.vfr);
+    assert_eq!(v.frame_rate, FrameRate::FPS_30);
+
+    // 4. 10-bit HLG in 29,97 fps (HDR wie vom iPhone).
+    ffmpeg(
+        d,
+        "-f lavfi -i testsrc2=size=1280x720:rate=30000/1001 -t 1 -c:v libx265 -pix_fmt yuv420p10le -x265-params colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc:log-level=error -color_primaries bt2020 -color_trc arib-std-b67 -colorspace bt2020nc -tag:v hvc1 hdr.mov",
+    );
+    let r = probe(&d.join("hdr.mov")).unwrap();
+    let v = r.info.video.unwrap();
+    assert_eq!(v.frame_rate, FrameRate::FPS_29_97);
+    assert!(!v.vfr);
+    assert_eq!(v.bit_depth, 10);
+    assert_eq!(
+        (v.color.primaries.as_str(), v.color.transfer.as_str()),
+        ("bt2020", "arib-std-b67")
+    );
+    assert_eq!(v.color.range, ColorRange::Limited);
+    assert_eq!(r.info.duration, FrameRate::FPS_29_97.frame_to_flicks(30));
+
+    // 5. Nur Audio.
+    ffmpeg(d, "-f lavfi -i sine=sample_rate=44100 -t 1.5 tone.wav");
+    let r = probe(&d.join("tone.wav")).unwrap();
+    assert_eq!(r.kind, MediaKind::Audio);
+    assert_eq!(r.info.duration, Flicks(705_600_000 * 3 / 2));
+
+    // 6. Standbild.
+    ffmpeg(d, "-f lavfi -i testsrc2=size=800x600 -frames:v 1 still.png");
+    let r = probe(&d.join("still.png")).unwrap();
+    assert_eq!(r.kind, MediaKind::Image);
+    assert_eq!(r.info.video.unwrap().width, 800);
+}
+
+#[test]
+fn reports_unreadable_files() {
+    if !tools_available() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("kaputt.mp4");
+    std::fs::write(&path, b"kein video").unwrap();
+    assert!(probe(&path).is_err());
+    assert!(matches!(
+        probe(&tmp.path().join("fehlt.mp4")),
+        Err(vx_media::ProbeError::FileNotFound(_))
+    ));
+}

@@ -31,6 +31,13 @@ impl Flicks {
         Flicks(seconds * FLICKS_PER_SECOND)
     }
 
+    /// `ticks * num / den` Sekunden, auf den nächsten Flick gerundet – z. B. Container-Zeitstempel
+    /// (`duration_ts` mit `time_base` 1/15360). `den` muss > 0 sein.
+    pub fn from_ticks(ticks: i64, num: i64, den: i64) -> Flicks {
+        let n = ticks as i128 * num as i128 * FLICKS_PER_SECOND as i128;
+        Flicks(div_round(n, den as i128, Rounding::Nearest) as i64)
+    }
+
     /// Nur für Anzeige und Logs. Im Modell nie mit Float-Sekunden rechnen.
     pub fn as_seconds_f64(self) -> f64 {
         self.0 as f64 / FLICKS_PER_SECOND as f64
@@ -408,6 +415,19 @@ mod tests {
         let d = rate.frame_duration();
         assert_eq!(rate.snap(Flicks(d.0 * 7 + 1)), Flicks(d.0 * 7));
         assert_eq!(rate.snap(Flicks(d.0 * 7 - 1)), Flicks(d.0 * 7));
+    }
+
+    #[test]
+    fn from_ticks_uses_container_time_base() {
+        assert_eq!(
+            Flicks::from_ticks(30_720, 1, 15_360),
+            Flicks::from_seconds(2)
+        );
+        assert_eq!(
+            Flicks::from_ticks(30_030, 1, 30_000),
+            FrameRate::FPS_29_97.frame_to_flicks(30)
+        );
+        assert_eq!(Flicks::from_ticks(1, 1, 3), Flicks(235_200_000));
     }
 
     #[test]
