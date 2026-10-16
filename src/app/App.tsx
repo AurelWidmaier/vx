@@ -7,6 +7,7 @@ import { HomeScreen } from "./HomeScreen";
 import { useUi } from "./ui-store";
 import { useCloseGuard } from "./useCloseGuard";
 import { useFileDrop } from "./useFileDrop";
+import { useMediaAccess } from "./useMediaAccess";
 import { useShortcuts } from "./useShortcuts";
 
 export function App() {
@@ -14,6 +15,7 @@ export function App() {
   useCloseGuard();
   useFileDrop();
   useJobEvents();
+  useMediaAccess();
   const view = useUi((s) => s.view);
   return view === "home" ? (
     <HomeScreen />

@@ -1,5 +1,5 @@
 import type { Fingerprint, MediaInfo, MediaKind } from "@vx/shared-types";
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 
 /** Ergebnis von `inspect_media` (siehe crates/vx-media/src/lib.rs). */
 export interface InspectedMedia {
@@ -25,4 +25,9 @@ export const mediaIpc = {
   requestThumbnail: (path: string, key: string, duration: number, transfer: string) =>
     invoke<string>("request_thumbnail", { path, key, duration, transfer }),
   cancelJobs: (kind: string) => invoke<null>("cancel_jobs", { kind }),
+  /** Gibt genau diese Dateien für `vxmedia://` frei (ersetzt die bisherige Liste). */
+  allowMediaPaths: (paths: string[]) => invoke<null>("allow_media_paths", { paths }),
 };
+
+/** URL, über die der Player eine Mediendatei stückweise lesen kann (Range-Requests). */
+export const mediaUrl = (path: string) => convertFileSrc(path, "vxmedia");

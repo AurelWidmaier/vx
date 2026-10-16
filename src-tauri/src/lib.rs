@@ -1,4 +1,5 @@
 mod media_jobs;
+mod media_protocol;
 mod project_io;
 
 use project_io::{ProjectIoError, RecentProject};
@@ -67,6 +68,16 @@ async fn inspect_media(path: String) -> Result<vx_media::InspectedMedia, String>
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(media_protocol::AllowedMedia::default())
+        .register_asynchronous_uri_scheme_protocol("vxmedia", |ctx, request, responder| {
+            // Datei-IO nicht im Protokoll-Thread des WebViews.
+            let app = ctx.app_handle().clone();
+            std::thread::spawn(move || {
+                let state = app.state::<media_protocol::AllowedMedia>();
+                let allowed = state.0.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                responder.respond(media_protocol::handle(&request, &allowed));
+            });
+        })
         .setup(|app| {
             app.manage(media_jobs::create_queue(app.handle()));
             Ok(())
@@ -79,7 +90,8 @@ pub fn run() {
             remove_recent_project,
             inspect_media,
             media_jobs::request_thumbnail,
-            media_jobs::cancel_jobs
+            media_jobs::cancel_jobs,
+            media_protocol::allow_media_paths
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
