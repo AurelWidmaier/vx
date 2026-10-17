@@ -170,11 +170,15 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   `needsProxy` (Container mp4/mov/m4v + Codec h264/hevc/vp9/av1, sonst Proxy), automatischer Rückfall auf Proxy,
   wenn das Original in der Vorschau scheitert; Badge an der Kachel, Hinweis im Player; Proxys nur für die Vorschau.
   Jobqueue hat jetzt `submit_tagged`. Gemessen: 4K-ProRes 6 s → Proxy in ~3 s).
-  Aufgabe 15 (Waveforms: `vx-media::waveform` Format `.vxpk` v2 – 400 Abschnitte/s, je Kanal Min/Max/RMS,
-  Cache `waveforms/<key>.v2.vxpk`; Tauri `request_waveform`. Darstellung nach Nutzer-Vorlage
-  `docs/ui-reference/tonlinie*.png`: schmale türkise Balken von unten auf Petrol, nur der Teil über −3 dBFS
-  orange, über −0,5 dBFS rot (nach Clip-Lautstärke); Umschalter linear/logarithmisch (dB) in der Timeline-Leiste;
-  Audiospuren 72 px hoch).
+  Aufgabe 15 (Waveforms, überarbeitet 2026-10-17: `vx-media::waveform` Format `.vxpk` v3 = Peak-Pyramide
+  (64/256/…/65536 Samples pro Peak, Min/Max je Kanal in 16 bit), Cache `waveforms/<key>.v3.vxpk`.
+  Daten/Rechnen `src/engine/waveforms.ts` (pickLevel, columnPeaks = pro Säule neu zusammenfassen, nie strecken;
+  detectPeakMarkers → `WaveMarker[]`, auch für spätere Beat-Marker). Zeichnen `src/panels/timeline/AudioWaveform.tsx`
+  (Säulen fester Breite 2 px + 1 px Lücke in Gerätepixeln, < 12 px/s Quellzeit 1-px-Linien; Verlauf, Grundlinie,
+  orange Kappen; nur sichtbarer Ausschnitt; auf Gerätepixel ausgerichtet), Anbindung `ClipWaveform.tsx`,
+  Konstanten `waveform-style.ts`, Farben `--wave-*`. Skala: Standard leicht logarithmisch (Pegel^0,5, normalisiert
+  max. +12 dB) oder dB. Lineal zeichnet nur sichtbare Striche. Gemessen mit 10-min-Audio: Scrollen und Zoomen
+  konstant 60 fps, Zeichnen 0,2–0,4 ms).
   Aufgabe 28–30 (Export: Geometrie EINMAL in `vx-core::geometry::layer_quad`, Vorschau nutzt sie per WASM.
   `crates/vx-export`: `renderer.rs` wgpu 30 offscreen (Rgba8Unorm, gleiche Überblendung, Readback mit
   256-Byte-Zeilen), `decode.rs` ffmpeg je Clip (−ss vor −i, setpts/speed, fps-Filter = Sequenz-Takt, autorotate,

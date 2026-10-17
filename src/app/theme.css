@@ -16,11 +16,12 @@
   --playhead: #f2f2f4;
   --letterbox: #000;
   --clip-video: #2f5b70;
-  --clip-audio: #0d4a50;
-  /* Tonlinie nach UI-Vorlage: türkise Balken auf Petrol, laute Spitzen orange/rot */
-  --wave-bar: #35b9bd;
-  --wave-hot: #ff9f43;
-  --wave-clip: #ff4d4d;
+  --clip-audio: #10494f;
+  /* Tonlinie nach UI-Vorlage: türkise Säulen (oben heller) auf Petrol, orange Kappen an Spitzen */
+  --wave-bar: #2fc8c8;
+  --wave-bar-top: #5adbd8;
+  --wave-baseline: #8ae8e4;
+  --wave-marker: #f59e0b;
   --audio-track-height: 72px;
   --warning: #e5a50a;
   --warning-text: #f0c050;
@@ -645,12 +646,18 @@ button {
   background-color: var(--clip-audio);
 }
 
+.waveform-anchor {
+  position: absolute;
+  inset: 16px 0 0;
+  pointer-events: none;
+}
+
+/* Breite und linke Kante setzt AudioWaveform (nur der sichtbare Ausschnitt wird gezeichnet). */
 .waveform {
   position: absolute;
-  inset: 16px 1px 1px 1px;
-  width: calc(100% - 2px);
-  height: calc(100% - 17px);
-  pointer-events: none;
+  top: 0;
+  display: block;
+  height: 100%; /* Canvas ist ein ersetztes Element: top/bottom allein strecken es nicht */
 }
 
 .clip__label {

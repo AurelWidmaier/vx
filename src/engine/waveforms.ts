@@ -5,66 +5,144 @@ import { mediaIpc } from "../ipc/media";
 import { cacheKey } from "./thumbnails";
 
 /**
- * Waveform-Daten (Format `.vxpk` v2, siehe crates/vx-media/src/waveform.rs):
- * je Abschnitt und Kanal Minimum, Maximum (±127) und RMS (0..255).
+ * Peak-Pyramide (Format `.vxpk` v3, siehe crates/vx-media/src/waveform.rs).
+ * Nur Daten und Rechnen – gezeichnet wird in `src/panels/timeline/AudioWaveform.tsx`.
  */
-export interface WaveData {
-  bucketsPerSecond: number;
-  channels: number;
+export interface PeakLevel {
+  /** Samples pro Peak. */
+  samplesPerPeak: number;
   count: number;
-  /** Rohdaten ab dem Kopf: [min i8, max i8, rms u8] × Kanäle × Abschnitte. */
-  data: Uint8Array;
+  /** [min, max] × Kanäle × Peaks, ±32768 = Vollaussteuerung. */
+  data: Int16Array;
 }
 
-export function parseWaveData(buf: ArrayBuffer): WaveData {
+export interface PeakPyramid {
+  sampleRate: number;
+  channels: number;
+  totalFrames: number;
+  /** Feinste Stufe zuerst. */
+  levels: PeakLevel[];
+  /** Höchster Spitzenwert der ganzen Datei (0..1), für die Normalisierung. */
+  maxPeak: number;
+}
+
+/** Zeitpunkt in Quellzeit (Sekunden) mit Stärke 0..1 – für Peak- und später Beat-Marker. */
+export interface WaveMarker {
+  time: number;
+  strength: number;
+}
+
+export function parsePeakPyramid(buf: ArrayBuffer): PeakPyramid {
   const view = new DataView(buf);
   const magic = String.fromCharCode(...new Uint8Array(buf, 0, 4));
-  if (magic !== "VXPK" || view.getUint8(4) !== 2) throw new Error("Unbekanntes Waveform-Format");
+  if (magic !== "VXPK" || view.getUint8(4) !== 3) throw new Error("Unbekanntes Waveform-Format");
+  const channels = view.getUint8(5);
+  const levelCount = view.getUint8(16);
+  const levels: PeakLevel[] = [];
+  for (let l = 0; l < levelCount; l++) {
+    const o = 20 + l * 12;
+    const count = view.getUint32(o + 4, true);
+    levels.push({
+      samplesPerPeak: view.getUint32(o, true),
+      count,
+      data: new Int16Array(buf, view.getUint32(o + 8, true), count * channels * 2),
+    });
+  }
+  const top = levels[levels.length - 1];
+  let max = 0;
+  for (let i = 0; top && i < top.data.length; i++) max = Math.max(max, Math.abs(top.data[i]));
   return {
-    channels: view.getUint8(5),
-    bucketsPerSecond: view.getUint16(6, true),
-    count: view.getUint32(8, true),
-    data: new Uint8Array(buf, 12),
+    sampleRate: view.getUint32(8, true),
+    channels,
+    totalFrames: view.getUint32(12, true),
+    levels,
+    maxPeak: Math.min(1, max / 32768),
   };
 }
 
-/** Zusammengefasste Werte eines Bereichs: Spitzen (-1..1) und RMS (0..1) über alle Kanäle. */
-export function summarize(
-  w: WaveData,
-  from: number,
-  to: number,
-): { min: number; max: number; rms: number } {
-  let min = 0;
-  let max = 0;
-  let sumSq = 0;
-  let n = 0;
-  const end = Math.min(to, w.count);
-  for (let b = Math.max(0, from); b < end; b++) {
-    for (let c = 0; c < w.channels; c++) {
-      const o = (b * w.channels + c) * 3;
-      const lo = (w.data[o] << 24) >> 24; // als i8 lesen
-      const hi = (w.data[o + 1] << 24) >> 24;
-      const r = w.data[o + 2] / 255;
-      if (lo < min) min = lo;
-      if (hi > max) max = hi;
-      sumSq += r * r;
-      n++;
+/** Gröbste Stufe, deren Peaks noch höchstens so lang sind wie eine Säule (nie strecken). */
+export function pickLevel(p: PeakPyramid, samplesPerColumn: number): PeakLevel {
+  let best = p.levels[0];
+  for (const level of p.levels) if (level.samplesPerPeak <= samplesPerColumn) best = level;
+  return best;
+}
+
+/**
+ * Spitzenpegel (0..1, über alle Kanäle) je Säule. Säule `i` deckt die Quellzeit
+ * `[start + i·step, start + (i+1)·step)` in Sekunden ab. Jede Säule wird aus den Peaks der passenden
+ * Stufe neu zusammengefasst (Maximum) – so bleibt die Form bei jedem Zoom korrekt.
+ */
+export function columnPeaks(
+  p: PeakPyramid,
+  start: number,
+  step: number,
+  columns: number,
+): Float32Array {
+  const out = new Float32Array(Math.max(0, columns));
+  // Etwa 4 Peaks je Säule: die Säulengrenzen treffen dann genau genug (Fehler ≤ ¼ Säule).
+  const level = pickLevel(p, (step * p.sampleRate) / 4);
+  const ch = p.channels;
+  const perSecond = p.sampleRate / level.samplesPerPeak;
+  for (let i = 0; i < columns; i++) {
+    const t0 = start + i * step;
+    const from = Math.max(0, Math.floor(t0 * perSecond));
+    // Mindestens ein Peak pro Säule (beim starken Hineinzoomen teilen sich Säulen einen Peak).
+    // Jeder Peak gehört zu der Säule, in der er beginnt – keine Doppelzählung an den Grenzen.
+    const to = Math.min(level.count, Math.max(from + 1, Math.floor((t0 + step) * perSecond)));
+    let peak = 0;
+    for (let k = from * ch * 2; k < to * ch * 2; k++) {
+      const v = Math.abs(level.data[k]);
+      if (v > peak) peak = v;
     }
+    out[i] = peak / 32768;
   }
-  return { min: min / 127, max: max / 127, rms: n > 0 ? Math.sqrt(sumSq / n) : 0 };
+  return out;
 }
 
-/** Ab hier wird die Balkenspitze orange (laut) bzw. rot (Übersteuerung), in dBFS nach Lautstärke. */
-export const HOT_DB = -3;
-export const CLIP_DB = -0.5;
-
-/** Farb-Token für einen Spitzenpegel (linear, 1 = 0 dBFS). */
-export function levelToken(peak: number): string {
-  const db = peak > 0 ? 20 * Math.log10(peak) : -Infinity;
-  return db >= CLIP_DB ? "--wave-clip" : db >= HOT_DB ? "--wave-hot" : "--wave-bar";
+/** Einstellungen der Peak-Marker. */
+export interface MarkerOptions {
+  /** Mindestpegel relativ zum lautesten Peak der Datei (0..1). */
+  threshold: number;
+  /** Mindestabstand zwischen zwei Markern in Sekunden. */
+  minDistance: number;
 }
 
-type Entry = { state: "pending" } | { state: "ready"; wave: WaveData } | { state: "error" };
+/**
+ * Peak-Marker: lokale Maxima über der Schwelle, mit Mindestabstand (lautere zuerst, leisere in der
+ * Nähe entfallen). Ergebnis zeitlich sortiert. Rechnet auf einer Stufe mit ~20 ms Auflösung.
+ */
+export function detectPeakMarkers(p: PeakPyramid, opts: MarkerOptions): WaveMarker[] {
+  if (p.maxPeak <= 0) return [];
+  const level = pickLevel(p, 0.02 * p.sampleRate);
+  const ch = p.channels;
+  const values = new Float32Array(level.count);
+  for (let i = 0; i < level.count; i++) {
+    let v = 0;
+    for (let k = i * ch * 2; k < (i + 1) * ch * 2; k++) v = Math.max(v, Math.abs(level.data[k]));
+    values[i] = v / 32768 / p.maxPeak;
+  }
+  const candidates: number[] = [];
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (v < opts.threshold) continue;
+    if ((i > 0 && values[i - 1] > v) || (i + 1 < values.length && values[i + 1] >= v)) continue;
+    candidates.push(i);
+  }
+  candidates.sort((a, b) => values[b] - values[a]);
+  const secondsPerPeak = level.samplesPerPeak / p.sampleRate;
+  const chosen: WaveMarker[] = [];
+  for (const i of candidates) {
+    const time = (i + 0.5) * secondsPerPeak;
+    if (chosen.some((m) => Math.abs(m.time - time) < opts.minDistance)) continue;
+    chosen.push({ time, strength: values[i] });
+  }
+  return chosen.sort((a, b) => a.time - b.time);
+}
+
+type Entry =
+  | { state: "pending" }
+  | { state: "ready"; peaks: PeakPyramid; markers: WaveMarker[] }
+  | { state: "error" };
 
 export const useWaveforms = create<{ byKey: Record<string, Entry> }>()(() => ({ byKey: {} }));
 
@@ -73,6 +151,9 @@ const setEntry = (key: string, entry: Entry | null) =>
     const byKey = Object.fromEntries(Object.entries(s.byKey).filter(([k]) => k !== key));
     return { byKey: entry ? { ...byKey, [key]: entry } : byKey };
   });
+
+/** Peak-Marker: nur deutliche Spitzen (≥ −2,5 dB unter dem Dateimaximum), höchstens ~3 pro Sekunde. */
+export const PEAK_MARKERS: MarkerOptions = { threshold: 0.75, minDistance: 0.35 };
 
 /** Fordert Waveforms für alle Medien mit Ton an (jede nur einmal pro Sitzung). */
 export function ensureWaveforms(assets: MediaAsset[]): void {
@@ -86,14 +167,19 @@ export function ensureWaveforms(assets: MediaAsset[]): void {
       .then((path) => fetch(convertFileSrc(path)))
       .then((res) => res.arrayBuffer())
       .then(
-        (buf) => setEntry(key, { state: "ready", wave: parseWaveData(buf) }),
+        (buf) => {
+          const peaks = parsePeakPyramid(buf);
+          setEntry(key, { state: "ready", peaks, markers: detectPeakMarkers(peaks, PEAK_MARKERS) });
+        },
         (err: unknown) =>
           setEntry(key, String(err).includes("abgebrochen") ? null : { state: "error" }),
       );
   }
 }
 
-export function useWaveform(asset: MediaAsset | undefined): WaveData | undefined {
+export function useWaveform(
+  asset: MediaAsset | undefined,
+): { peaks: PeakPyramid; markers: WaveMarker[] } | undefined {
   const entry = useWaveforms((s) => (asset ? s.byKey[cacheKey(asset.fingerprint)] : undefined));
-  return entry?.state === "ready" ? entry.wave : undefined;
+  return entry?.state === "ready" ? entry : undefined;
 }

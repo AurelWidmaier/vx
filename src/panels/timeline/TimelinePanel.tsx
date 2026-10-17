@@ -17,7 +17,14 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { useRef, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+  type WheelEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
 import { deleteSelectedClips, splitAtPlayhead } from "../../editor/clip-actions";
@@ -27,10 +34,9 @@ import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, snapToFrame } from "../../editor/time";
 import { useTransport } from "../../editor/transport";
 import { cacheKey, useThumbnails } from "../../engine/thumbnails";
-import { useWaveform } from "../../engine/waveforms";
 import { IconButton } from "../../ui/IconButton";
 import { beginClipPointer, useClipPreview } from "./clip-drag";
-import { Waveform } from "./Waveform";
+import { ClipWaveform } from "./ClipWaveform";
 import { formatRulerLabel, rulerStep, useTimelineView } from "./view-store";
 
 /** Breite der Spurköpfe links (muss zu `--track-header-width` passen). */
@@ -218,22 +224,64 @@ function Ruler({
   onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => void;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const view = useScrollWindow(ref);
   const step = rulerStep(pxPerSecond);
-  const count = Math.ceil(width / (step * pxPerSecond)) + 1;
+  const stepPx = step * pxPerSecond;
+  // Nur die sichtbaren Striche (plus Rand): bei starkem Zoom hätte eine lange Timeline sonst tausende.
+  const first = Math.max(0, Math.floor((view.left - RULER_OVERSCAN_PX) / stepPx));
+  const last = Math.min(
+    Math.ceil(width / stepPx),
+    Math.ceil((view.left + view.width + RULER_OVERSCAN_PX) / stepPx),
+  );
   return (
     <div
+      ref={ref}
       className="ruler"
       style={{ width }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
     >
-      {Array.from({ length: count }, (_, i) => (
-        <span key={i} className="ruler__tick" style={{ left: i * step * pxPerSecond }}>
-          {formatRulerLabel(i * step, step)}
-        </span>
-      ))}
+      {Array.from({ length: Math.max(0, last - first + 1) }, (_, n) => {
+        const i = first + n;
+        return (
+          <span key={i} className="ruler__tick" style={{ left: i * stepPx }}>
+            {formatRulerLabel(i * step, step)}
+          </span>
+        );
+      })}
     </div>
   );
+}
+
+const RULER_OVERSCAN_PX = 300;
+
+/** Sichtbarer Bereich des Timeline-Scrollbereichs (Inhalts-Koordinaten), aktualisiert beim Scrollen. */
+function useScrollWindow(ref: RefObject<HTMLElement | null>): { left: number; width: number } {
+  const [view, setView] = useState({ left: 0, width: 4000 });
+  useLayoutEffect(() => {
+    const scroller = ref.current?.closest<HTMLElement>(".timeline__scroll");
+    if (!scroller) return;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const next = { left: scroller.scrollLeft, width: scroller.clientWidth };
+      setView((v) => (v.left === next.left && v.width === next.width ? v : next));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    scroller.addEventListener("scroll", schedule, { passive: true });
+    const observer = new ResizeObserver(schedule);
+    observer.observe(scroller);
+    return () => {
+      scroller.removeEventListener("scroll", schedule);
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [ref]);
+  return view;
 }
 
 function TrackHeader({ track, isMain }: { track: Track; isMain: boolean }) {
@@ -275,7 +323,7 @@ function ClipView({
     return e?.state === "ready" ? e.url : undefined;
   });
   const isAudio = clip.type === "media" && clip.stream === "audio";
-  const wave = useWaveform(isAudio ? asset : undefined);
+  const pxPerSecond = useTimelineView((s) => s.pxPerSecond);
   const selected = useUi((s) => s.selectedClips.includes(clip.id));
   const preview = useClipPreview((s) => (s.preview?.ids.includes(clip.id) ? s.preview : null));
 
@@ -306,18 +354,21 @@ function ClipView({
       }}
       title={asset?.name}
     >
-      {isAudio && wave && clip.type === "media" && (
-        <Waveform
-          wave={wave}
-          sourceIn={
-            clip.sourceIn +
-            (preview?.kind === "trim" && preview.edge === "start" ? preview.delta : 0)
+      {isAudio && asset && clip.type === "media" && (
+        <ClipWaveform
+          asset={asset}
+          sourceStart={
+            (clip.sourceIn +
+              (preview?.kind === "trim" && preview.edge === "start" ? preview.delta : 0)) /
+            FLICKS_PER_SECOND
           }
-          duration={duration}
+          duration={duration / FLICKS_PER_SECOND}
           speed={clip.timeMap.kind === "constant" ? clip.timeMap.speed : 1}
           gainDb={Number(
             clip.effects.find((e) => e.effectId === "core.volume")?.params.gainDb?.value ?? 0,
           )}
+          pxPerSecond={pxPerSecond}
+          clipLeft={toX(start)}
         />
       )}
       <span className="clip__label">{asset?.name ?? "?"}</span>

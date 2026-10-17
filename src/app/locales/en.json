@@ -71,8 +71,8 @@
     "undoWith": "Undo: {{action}}",
     "redoWith": "Redo: {{action}}",
     "mainTrack": "Main",
-    "waveformLog": "Waveform: logarithmic (dB) – click for linear",
-    "waveformLinear": "Waveform: linear – click for logarithmic (dB)"
+    "waveformLog": "Waveform: dB scale – click for standard (slightly logarithmic)",
+    "waveformLinear": "Waveform: standard (slightly logarithmic) – click for dB scale"
   },
   "commands": {
     "renameProject": "Rename project",

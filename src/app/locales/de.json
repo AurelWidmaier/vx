@@ -71,8 +71,8 @@
     "undoWith": "Rückgängig: {{action}}",
     "redoWith": "Wiederholen: {{action}}",
     "mainTrack": "Haupt",
-    "waveformLog": "Waveform: logarithmisch (dB) – klicken für linear",
-    "waveformLinear": "Waveform: linear – klicken für logarithmisch (dB)"
+    "waveformLog": "Tonlinie: dB-Skala – klicken für Standard (leicht logarithmisch)",
+    "waveformLinear": "Tonlinie: Standard (leicht logarithmisch) – klicken für dB-Skala"
   },
   "commands": {
     "renameProject": "Projekt umbenennen",
