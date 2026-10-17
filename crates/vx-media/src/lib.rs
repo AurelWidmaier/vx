@@ -2,6 +2,7 @@
 //! Kein Linken gegen libav: robust, lizenzrechtlich getrennt, Abbruch = Prozess beenden.
 
 pub mod audio;
+pub mod filmstrip;
 pub mod fingerprint;
 pub mod probe;
 pub mod proxy;

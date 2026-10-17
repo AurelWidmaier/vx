@@ -8,6 +8,9 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use vx_core::time::Flicks;
 use vx_jobs::{JobQueue, Priority};
 use vx_media::audio::extract_preview_wav;
+use vx_media::filmstrip::{
+    Detail, FilmstripMeta, FilmstripRequest, create_filmstrip, read_meta, tile_width,
+};
 use vx_media::proxy::{ProxyRequest, create_proxy};
 use vx_media::thumbnail::{ThumbnailRequest, create_thumbnail};
 use vx_media::waveform::write_waveform;
@@ -96,6 +99,86 @@ pub async fn request_thumbnail(
         .map_err(|e| e.to_string())?
         .map_err(|_| "abgebrochen".to_owned())?;
     result.map(|()| out.to_string_lossy().into_owned())
+}
+
+/// Bildstreifen eines Videos: Sprite-Pfad + Raster. `detail` = "coarse" (nur Keyframes, schnell)
+/// oder "fine" (jedes Intervall genau, im Hintergrund). Fortschritt über `job-update`, kind "filmstrip".
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Filmstrip {
+    path: String,
+    meta: FilmstripMeta,
+}
+
+#[allow(clippy::too_many_arguments)] // Tauri-Command: Parameter kommen einzeln aus dem Frontend
+#[tauri::command]
+pub async fn request_filmstrip(
+    app: AppHandle,
+    jobs: State<'_, Jobs>,
+    path: String,
+    key: String,
+    duration: f64,
+    transfer: String,
+    aspect: f64,
+    detail: Detail,
+) -> Result<Filmstrip, String> {
+    let key = sanitize_key(&key);
+    if key.is_empty() || !aspect.is_finite() || aspect <= 0.0 {
+        return Err("ungültige Anfrage".into());
+    }
+    let level = match detail {
+        Detail::Coarse => "c",
+        Detail::Fine => "f",
+    };
+    // Kachelbreite im Namen: ein geändertes Seitenverhältnis bekommt ein eigenes Sprite.
+    let out =
+        cache_dir(&app, "filmstrips")?.join(format!("{key}-{level}{}.jpg", tile_width(aspect)));
+    if let Some(meta) = read_meta(&out) {
+        return Ok(Filmstrip {
+            path: out.to_string_lossy().into_owned(),
+            meta,
+        });
+    }
+    let (tx, rx) = mpsc::channel();
+    let label = Path::new(&path)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let target = out.clone();
+    let priority = match detail {
+        Detail::Coarse => Priority::Normal,
+        Detail::Fine => Priority::Background,
+    };
+    jobs.0.submit_tagged(
+        "filmstrip",
+        &label,
+        &key,
+        priority,
+        Box::new(move |ctx| {
+            if ctx.is_cancelled() {
+                return Ok(());
+            }
+            let req = FilmstripRequest {
+                source: Path::new(&path),
+                duration: Flicks(duration as i64),
+                transfer: &transfer,
+                aspect,
+                detail,
+            };
+            let cancel = ctx.cancel_flag();
+            let result = create_filmstrip(&req, &target, &cancel).map_err(|e| e.to_string());
+            let _ = tx.send(result.clone());
+            result.map(|_| ())
+        }),
+    );
+    let meta = tauri::async_runtime::spawn_blocking(move || rx.recv())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "abgebrochen".to_owned())??;
+    Ok(Filmstrip {
+        path: out.to_string_lossy().into_owned(),
+        meta,
+    })
 }
 
 #[tauri::command]

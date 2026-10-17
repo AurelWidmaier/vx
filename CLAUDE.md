@@ -229,5 +229,13 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   weicht bei Überlappung zuerst aus (`resolveOverlaps`). Taste dafür offen: Strg+Umschalt+S ist „Speichern unter“ → M2.
   Mono-Ton (2026-10-17, Nutzerentscheidung): Dual-Mono mit vollem Pegel statt −3 dB (`vx_media::audio::stereo_filter`,
   gleich in Vorschau-WAV und Export-Decode; Cache-Stand `AUDIO_CACHE_REV` = r2 in `media_jobs.rs`).
-  Nächster Schritt: R3c (Thumbnail-Streifen).
+  R3c erledigt (2026-10-17): Bildstreifen `vx-media::filmstrip` – ein ffmpeg-Lauf je Video → Sprite-JPEG (Raster
+  30 Spalten, Kachel 80 px hoch, Breite nach Seitenverhältnis) + JSON-Raster (`count` = von `showinfo` gezählte
+  Bilder, `tile` füllt am Ende schwarz auf). Stufen: grob (nur Keyframes, ≤ 60 Bilder) → fein (1 Bild/s, ≤ 1200).
+  Tauri `request_filmstrip` (kind "filmstrip", Cache `filmstrips/<key>-<c|f><Kachelbreite>.jpg`, Abbruch bei
+  Projektwechsel). Frontend `src/engine/filmstrips.ts` (`layoutTiles`: feste Kachelbreite ab Clip-Anfang, Bild zur
+  Quellzeit der linken Kante, letzte Kachel abgeschnitten), Zeichnen `ClipFilmstrip.tsx` (nur sichtbarer Ausschnitt,
+  Gerätepixel), gemeinsamer Hook `use-visible-span.ts`. Gemessen: 10-min-Clip grob 2,3 s / fein 7 s, Scrollen 60 fps
+  (max. 17,4 ms), Zoomen p95 17 ms. Offen: feinere Bilder bei starkem Zoom (heute wiederholt sich 1 Bild/s).
+  Nächster Schritt: R4 (Haptik).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

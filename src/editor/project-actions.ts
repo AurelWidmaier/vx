@@ -54,7 +54,7 @@ export async function confirmDiscardChanges(): Promise<boolean> {
 /** Hintergrundjobs des alten Projekts sind beim Wechsel überflüssig. */
 function cancelProjectJobs(): void {
   if (!("__TAURI_INTERNALS__" in window)) return;
-  for (const kind of ["thumbnail", "proxy", "audio"]) void mediaIpc.cancelJobs(kind);
+  for (const kind of ["thumbnail", "filmstrip", "proxy", "audio"]) void mediaIpc.cancelJobs(kind);
 }
 
 export async function newProject(preset: AspectPreset): Promise<void> {

@@ -29,7 +29,7 @@ pub fn is_hdr_transfer(transfer: &str) -> bool {
     matches!(transfer, "smpte2084" | "arib-std-b67")
 }
 
-const TONEMAP: &str = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,\
+pub(crate) const TONEMAP: &str = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,\
                        tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,";
 
 /// Erzeugt `out` (JPEG). Schreibt erst in eine Temp-Datei und benennt dann um, damit nie ein

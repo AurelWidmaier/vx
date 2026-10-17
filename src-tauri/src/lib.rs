@@ -128,6 +128,7 @@ pub fn run() {
             discard_autosave,
             inspect_media,
             media_jobs::request_thumbnail,
+            media_jobs::request_filmstrip,
             media_jobs::cancel_jobs,
             media_jobs::request_preview_audio,
             media_jobs::request_proxy,

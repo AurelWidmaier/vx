@@ -13,6 +13,7 @@ import { FLICKS_PER_SECOND, formatClipDuration } from "../../editor/time";
 import { cacheKey, useThumbnails } from "../../engine/thumbnails";
 import { openContextMenu } from "../../ui/menu-store";
 import { beginClipPointer, useClipPreview } from "./clip-drag";
+import { ClipFilmstrip } from "./ClipFilmstrip";
 import { ClipWaveform } from "./ClipWaveform";
 import { useTimelineView } from "./view-store";
 
@@ -148,9 +149,20 @@ export function ClipView({
           </span>
           <span
             className="clip__thumbs"
-            // Posterbild wiederholt; der echte Bildstreifen folgt in R3c.
+            // Posterbild wiederholt, bis der Bildstreifen da ist (und für Standbilder).
             style={{ backgroundImage: thumb ? `url("${thumb}")` : undefined }}
-          />
+          >
+            {clip.type === "media" && asset?.kind === "video" && (
+              <ClipFilmstrip
+                asset={asset}
+                sourceStart={(clip.sourceIn + trimStart * speed) / FLICKS_PER_SECOND}
+                duration={duration / FLICKS_PER_SECOND}
+                speed={speed}
+                pxPerSecond={pxPerSecond}
+                clipLeft={toX(start)}
+              />
+            )}
+          </span>
           {embeddedAudio && <span className="clip__strip">{waveform(embeddedAudio, "strip")}</span>}
         </>
       )}

@@ -313,3 +313,53 @@ fn creates_playable_proxies_and_can_cancel() {
     assert!(r.is_err());
     assert!(!out.exists() && !d.join("cancelled.tmp.mp4").exists());
 }
+
+#[test]
+fn filmstrip_has_one_tile_per_interval() {
+    use std::sync::atomic::AtomicBool;
+    use vx_media::filmstrip::{Detail, FilmstripRequest, create_filmstrip, read_meta};
+    if !tools_available() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    ffmpeg(
+        d,
+        "-f lavfi -i testsrc2=size=1080x1920:rate=30 -t 7.5 -g 30 -c:v libx264 -pix_fmt yuv420p clip.mp4",
+    );
+    let info = probe(&d.join("clip.mp4")).unwrap();
+    for detail in [Detail::Coarse, Detail::Fine] {
+        let out = d.join(format!("strip-{detail:?}.jpg"));
+        let req = FilmstripRequest {
+            source: &d.join("clip.mp4"),
+            duration: info.info.duration,
+            transfer: "bt709",
+            aspect: 1080.0 / 1920.0,
+            detail,
+        };
+        let meta = create_filmstrip(&req, &out, &AtomicBool::new(false)).unwrap();
+        // 0, 1, …, 7 s → 8 Bilder; nur Keyframes („grob“) kann das letzte auslassen. Die Anzahl
+        // im Raster ist immer die tatsächlich geschriebene.
+        let range = if detail == Detail::Fine { 8..=8 } else { 7..=8 };
+        assert!(range.contains(&meta.count), "{detail:?}: {}", meta.count);
+        assert_eq!(meta.interval, 1.0);
+        assert_eq!((meta.tile_width, meta.tile_height), (46, 80));
+        assert_eq!(read_meta(&out), Some(meta.clone()));
+        let sprite = probe(&out).unwrap().info.video.unwrap();
+        assert_eq!((sprite.width, sprite.height), (46 * meta.columns, 80));
+        assert!(!d.join(format!("strip-{detail:?}.tmp.jpg")).exists());
+    }
+
+    // Abgebrochen → Fehler, keine (halben) Dateien.
+    let out = d.join("cancelled.jpg");
+    let req = FilmstripRequest {
+        source: &d.join("clip.mp4"),
+        duration: info.info.duration,
+        transfer: "bt709",
+        aspect: 0.5625,
+        detail: Detail::Fine,
+    };
+    assert!(create_filmstrip(&req, &out, &AtomicBool::new(true)).is_err());
+    assert!(!out.exists() && !d.join("cancelled.tmp.jpg").exists());
+    assert!(read_meta(&out).is_none());
+}

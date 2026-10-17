@@ -9,6 +9,21 @@ export interface InspectedMedia {
   fingerprint: Fingerprint;
 }
 
+/** Raster eines Bildstreifens (siehe crates/vx-media/src/filmstrip.rs). */
+export interface FilmstripMeta {
+  /** Tatsächlich vorhandene Bilder; Kachel i zeigt die Quellzeit i · interval. */
+  count: number;
+  interval: number;
+  columns: number;
+  tileWidth: number;
+  tileHeight: number;
+}
+
+export interface FilmstripFile {
+  path: string;
+  meta: FilmstripMeta;
+}
+
 /** Zustandsmeldung der Jobqueue (Event `job-update`, siehe crates/vx-jobs). */
 export interface JobEvent {
   id: number;
@@ -26,6 +41,16 @@ export const mediaIpc = {
   /** Pfad zum Vorschaubild im App-Cache; wird bei Bedarf im Hintergrund erzeugt. */
   requestThumbnail: (path: string, key: string, duration: number, transfer: string) =>
     invoke<string>("request_thumbnail", { path, key, duration, transfer }),
+  /** Bildstreifen (Sprite + Raster) für die Timeline; „coarse“ schnell, „fine“ genau. */
+  requestFilmstrip: (
+    path: string,
+    key: string,
+    duration: number,
+    transfer: string,
+    aspect: number,
+    detail: "coarse" | "fine",
+  ) =>
+    invoke<FilmstripFile>("request_filmstrip", { path, key, duration, transfer, aspect, detail }),
   cancelJobs: (kind: string) => invoke<null>("cancel_jobs", { kind }),
   /** Pfad zur Vorschau-WAV (48 kHz Stereo) im App-Cache; wird bei Bedarf erzeugt. */
   requestPreviewAudio: (path: string, key: string) =>
