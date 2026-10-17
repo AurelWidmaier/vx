@@ -28,12 +28,25 @@ import { useMediaDrag } from "../../editor/media-drag";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, formatClipDuration, snapToFrame } from "../../editor/time";
 import { useTransport } from "../../editor/transport";
+import { usePlayback } from "../../engine/playback";
 import { startEdgeAutoScroll, type EdgeAutoScroll } from "../../ui/edge-auto-scroll";
 import { IconButton } from "../../ui/IconButton";
 import { useClipPreview } from "./clip-drag";
 import { ClipView } from "./ClipView";
 import { TimelineToolbar } from "./TimelineToolbar";
-import { formatRulerLabel, minorTicks, rulerStep, useTimelineView, zoomToFit } from "./view-store";
+import {
+  MAX_ZOOM,
+  MIN_ZOOM,
+  ZOOM_ANIMATION_MS,
+  formatRulerLabel,
+  minorTicks,
+  pageForPlayhead,
+  rulerStep,
+  useTimelineView,
+  wheelZoomFactor,
+  zoomAt,
+  zoomToFit,
+} from "./view-store";
 
 /**
  * Spaltenaufbau links (gemessen an der Vorlage): Spurkopf 124 px + 1 px Linie + 50 px Vorlauf
@@ -46,6 +59,8 @@ const LEFT = HEADER_WIDTH + 1 + LEAD_WIDTH;
 /** Beim Öffnen belegt der Inhalt so viel der Breite – das Lineal läuft weit darüber hinaus. */
 const OPEN_SHARE = 0.35;
 const FIT_SHARE = 0.9;
+/** Seitenwechsel: so weit rechts vom linken Rand steht der Kopf danach (und so früh wird geblättert). */
+const PAGE_MARGIN_PX = 40;
 
 type EmbeddedAudio = Extract<Clip, { type: "media" }>;
 const isEmbedded = (c: Clip): c is EmbeddedAudio => c.type === "media" && c.embedded === true;
@@ -80,29 +95,69 @@ export function TimelinePanel() {
     s.preview?.kind === "move" ? s.preview.targetTrackId : null,
   );
 
-  /** Zoom mit fester Zeit unter `anchorClientX` (Maus) bzw. unter dem Abspielkopf. */
-  const zoomTo = (next: number, anchorClientX?: number) => {
+  /**
+   * Zoom mit fester Zeit unter einem Ankerpunkt (Maus bzw. Abspielkopf). Die Scrollposition wird
+   * erst nach dem Zeichnen gesetzt: vorher ist die Fläche beim Hineinzoomen noch zu schmal und der
+   * Browser würde die Position abschneiden.
+   */
+  const anchorRef = useRef<{ sec: number; x: number } | null>(null);
+  useLayoutEffect(() => {
     const el = scrollRef.current;
-    if (!el) {
-      setZoom(next);
-      return;
-    }
-    const rect = el.getBoundingClientRect();
-    const anchorX =
-      anchorClientX !== undefined
-        ? anchorClientX - rect.left - LEFT
-        : toX(useTransport.getState().playhead) - el.scrollLeft;
-    const anchorSec = (el.scrollLeft + anchorX) / pxPerSecond;
-    setZoom(next);
+    const anchor = anchorRef.current;
+    if (el && anchor) el.scrollLeft = anchor.sec * pxPerSecond - anchor.x;
+  }, [pxPerSecond]);
+
+  /** Anker: Zeit und Bildschirmlage (px ab Spurflächen-Anfang) unter der Maus bzw. dem Kopf. */
+  const anchorAt = (clientX?: number) => {
+    const el = scrollRef.current;
     const pps = useTimelineView.getState().pxPerSecond;
-    el.scrollLeft = anchorSec * pps - anchorX;
+    if (!el) return { sec: 0, x: 0 };
+    const x =
+      clientX !== undefined
+        ? clientX - el.getBoundingClientRect().left - LEFT
+        : (useTransport.getState().playhead / FLICKS_PER_SECOND) * pps - el.scrollLeft;
+    return { sec: (el.scrollLeft + x) / pps, x };
   };
 
-  const fit = (share: number) => {
+  // Glättung: Ziel über ZOOM_ANIMATION_MS anfahren; weitere Rad-Rasten verschieben nur das Ziel.
+  const zoomAnim = useRef<{ from: number; to: number; start: number; frame: number } | null>(null);
+  useEffect(() => () => cancelAnimationFrame(zoomAnim.current?.frame ?? 0), []);
+  const zoomTo = (target: number, anchor: { sec: number; x: number }, smooth: boolean) => {
+    const to = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, target));
+    anchorRef.current = anchor;
+    // Gleicher Zoom (z. B. erneut anpassen): kein neues Zeichnen, also Lage direkt setzen.
+    if (to === useTimelineView.getState().pxPerSecond && !zoomAnim.current) {
+      const el = scrollRef.current;
+      if (el) el.scrollLeft = anchor.sec * to - anchor.x;
+      return;
+    }
+    if (!smooth) {
+      cancelAnimationFrame(zoomAnim.current?.frame ?? 0);
+      zoomAnim.current = null;
+      setZoom(to);
+      return;
+    }
+    const running = zoomAnim.current;
+    const from = useTimelineView.getState().pxPerSecond;
+    zoomAnim.current = { from, to, start: performance.now(), frame: running?.frame ?? 0 };
+    if (running) return;
+    const step = (now: number) => {
+      const anim = zoomAnim.current;
+      if (!anim) return;
+      const t = (now - anim.start) / ZOOM_ANIMATION_MS;
+      setZoom(zoomAt(anim.from, anim.to, t));
+      if (t < 1) anim.frame = requestAnimationFrame(step);
+      else zoomAnim.current = null;
+    };
+    zoomAnim.current.frame = requestAnimationFrame(step);
+  };
+  /** Laufendes Zoom-Ziel (für aufeinanderfolgende Schritte) bzw. der aktuelle Zoom. */
+  const zoomTarget = () => zoomAnim.current?.to ?? useTimelineView.getState().pxPerSecond;
+
+  const fit = (share: number, smooth = false) => {
     const el = scrollRef.current;
     if (!el) return;
-    setZoom(zoomToFit(durationSec, el.clientWidth - LEFT, share));
-    el.scrollLeft = 0;
+    zoomTo(zoomToFit(durationSec, el.clientWidth - LEFT, share), { sec: 0, x: 0 }, smooth);
   };
 
   // Beim Öffnen eines Projekts und beim ersten Clip: Inhalt auf ≈ 35 % der Breite.
@@ -113,11 +168,42 @@ export function TimelinePanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, hasContent]);
 
+  // Tasten (Strg +/−, Umschalt+Z) erreichen die Timeline über den View-Store.
+  const latest = useRef({ zoomTo, zoomTarget, anchorAt, fit });
+  useLayoutEffect(() => {
+    latest.current = { zoomTo, zoomTarget, anchorAt, fit };
+  });
+  useEffect(() => {
+    useTimelineView.setState({
+      controls: {
+        zoomBy: (factor) => {
+          const { zoomTo, zoomTarget, anchorAt } = latest.current;
+          zoomTo(zoomTarget() * factor, anchorAt(), true);
+        },
+        fit: () => latest.current.fit(FIT_SHARE, true),
+      },
+    });
+    return () => useTimelineView.setState({ controls: null });
+  }, []);
+
+  // Seitenwechsel beim Abspielen: läuft der Kopf aus dem Bild, steht er danach wieder links.
+  useEffect(
+    () =>
+      useTransport.subscribe(({ playhead }) => {
+        const el = scrollRef.current;
+        if (!el || !usePlayback.getState().playing) return;
+        const x = (playhead / FLICKS_PER_SECOND) * useTimelineView.getState().pxPerSecond;
+        const page = pageForPlayhead(x, el.scrollLeft, el.clientWidth - LEFT, PAGE_MARGIN_PX);
+        if (page !== null) el.scrollLeft = page;
+      }),
+    [],
+  );
+
   const onWheel = (e: WheelEvent) => {
     const el = scrollRef.current;
     if (e.ctrlKey) {
       e.preventDefault();
-      zoomTo(pxPerSecond * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX);
+      zoomTo(zoomTarget() * wheelZoomFactor(e.deltaY), anchorAt(e.clientX), true);
     } else if (e.altKey && el) {
       // Alt+Rad = waagerecht scrollen (Rad allein scrollt senkrecht)
       e.preventDefault();
@@ -183,7 +269,11 @@ export function TimelinePanel() {
 
   return (
     <div className="timeline">
-      <TimelineToolbar onZoom={(pps) => zoomTo(pps)} onFit={() => fit(FIT_SHARE)} />
+      <TimelineToolbar
+        onZoom={(pps, smooth) => zoomTo(pps, anchorAt(), smooth)}
+        zoomTarget={zoomTarget}
+        onFit={() => fit(FIT_SHARE, true)}
+      />
       <div
         className="timeline__scroll"
         ref={scrollRef}

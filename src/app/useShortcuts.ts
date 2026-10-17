@@ -6,6 +6,7 @@ import { selectRootSequence, useEditor } from "../editor/store";
 import { frameToFlicks, flicksToFrame } from "../editor/time";
 import { useTransport } from "../editor/transport";
 import { pause, play, togglePlayback } from "../engine/playback";
+import { useTimelineView } from "../panels/timeline/view-store";
 import { useUi } from "./ui-store";
 
 function isTextInput(target: EventTarget | null): boolean {
@@ -78,6 +79,20 @@ export function useShortcuts(): void {
         e.preventDefault();
         return;
       }
+      // Umschalt+Z: Timeline an das Fenster anpassen.
+      if (
+        inEditorView &&
+        !isTextInput(e.target) &&
+        e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        e.code === "KeyZ"
+      ) {
+        e.preventDefault();
+        useTimelineView.getState().controls?.fit();
+        return;
+      }
       if (inEditorView && !isTextInput(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (handleTransportKey(e)) {
           e.preventDefault();
@@ -106,6 +121,14 @@ export function useShortcuts(): void {
       }
 
       if (!inEditor || isTextInput(e.target)) return;
+      // Strg +/−: Timeline um den Abspielkopf zoomen. QWERTZ liefert „+“, QWERTY „=“; Ziffernblock
+      // ebenso „+“/„−“. Verhindert nebenbei den Seiten-Zoom des WebViews.
+      const zoom = ["+", "="].includes(e.key) ? 1.5 : e.key === "-" ? 1 / 1.5 : null;
+      if (zoom !== null) {
+        e.preventDefault();
+        useTimelineView.getState().controls?.zoomBy(zoom);
+        return;
+      }
       if (key === "b") {
         e.preventDefault();
         splitAtPlayhead();

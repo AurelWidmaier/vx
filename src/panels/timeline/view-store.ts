@@ -5,6 +5,11 @@ interface TimelineViewState {
   /** Zoom: Pixel pro Sekunde. */
   pxPerSecond: number;
   setZoom(pxPerSecond: number): void;
+  /**
+   * Zoom-Aktionen der sichtbaren Timeline (sie kennt Scrollbereich und Abspielkopf), für Tasten.
+   * Ab M2 rufen Befehle der Command-Registry sie auf.
+   */
+  controls: { zoomBy(factor: number): void; fit(): void } | null;
 }
 
 export const MIN_ZOOM = 2;
@@ -13,6 +18,7 @@ export const MAX_ZOOM = 800;
 export const useTimelineView = create<TimelineViewState>()((set) => ({
   pxPerSecond: 40,
   setZoom: (z) => set({ pxPerSecond: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z)) }),
+  controls: null,
 }));
 
 /** Lineal-Abstände in Sekunden; gewählt wird der kleinste mit genug Platz für die Beschriftung. */
@@ -53,4 +59,35 @@ export function minorTicks(stepPx: number): number {
 export function zoomToFit(durationSec: number, viewportPx: number, share: number): number {
   if (durationSec <= 0 || viewportPx <= 0) return 40;
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (viewportPx * share) / durationSec));
+}
+
+/** Dauer der Zoom-Glättung (Vorlage: 80–120 ms). */
+export const ZOOM_ANIMATION_MS = 100;
+
+/** Rad-Ausschlag → Zoomfaktor: eine Mausrad-Raste (deltaY ≈ 100) ≈ ×1,2, Trackpads entsprechend feiner. */
+export function wheelZoomFactor(deltaY: number): number {
+  return Math.exp(Math.max(-300, Math.min(300, -deltaY)) * 0.0018);
+}
+
+/**
+ * Zwischenwert der Zoom-Glättung bei Fortschritt `t` (0..1): logarithmisch (gleich schnell beim
+ * Ein- und Auszoomen) mit ease-out (reagiert sofort, kommt weich an).
+ */
+export function zoomAt(from: number, to: number, t: number): number {
+  const k = 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+  return from * (to / from) ** k;
+}
+
+/**
+ * Seitenwechsel beim Abspielen: liegt der Kopf (x, Inhalts-px) außerhalb der sichtbaren Spurfläche,
+ * neue Scrollposition mit dem Kopf am linken Rand (+ `margin`); sonst `null` (nichts tun).
+ */
+export function pageForPlayhead(
+  x: number,
+  scrollLeft: number,
+  laneWidth: number,
+  margin: number,
+): number | null {
+  if (x >= scrollLeft && x <= scrollLeft + laneWidth - margin) return null;
+  return Math.max(0, x - margin);
 }

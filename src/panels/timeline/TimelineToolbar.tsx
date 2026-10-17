@@ -48,10 +48,14 @@ const ZOOM_SPEC = { min: MIN_ZOOM, max: MAX_ZOOM, step: 0.01, scale: "log" } as 
  */
 export function TimelineToolbar({
   onZoom,
+  zoomTarget,
   onFit,
 }: {
   /** Zoom um den Abspielkopf auf einen neuen Wert (Pixel pro Sekunde). */
-  onZoom(pxPerSecond: number): void;
+  /** `smooth` = geglättet (Knöpfe); der Schieber folgt der Maus direkt. */
+  onZoom(pxPerSecond: number, smooth: boolean): void;
+  /** Laufendes Zoom-Ziel: mehrere Klicks hintereinander addieren sich. */
+  zoomTarget(): number;
   onFit(): void;
 }) {
   const { t } = useTranslation();
@@ -198,21 +202,21 @@ export function TimelineToolbar({
         icon={ZoomOut}
         label={t("timeline.zoomOut")}
         shortcut="Mod+-"
-        onClick={() => onZoom(pxPerSecond / 1.5)}
+        onClick={() => onZoom(zoomTarget() / 1.5, true)}
       />
       <span className="toolbar-zoom">
         <Slider
           value={pxPerSecond}
           spec={ZOOM_SPEC}
           ariaLabel={t("timeline.zoom")}
-          onChange={onZoom}
+          onChange={(pps) => onZoom(pps, false)}
         />
       </span>
       <IconButton
         icon={ZoomIn}
         label={t("timeline.zoomIn")}
         shortcut="Mod++"
-        onClick={() => onZoom(pxPerSecond * 1.5)}
+        onClick={() => onZoom(zoomTarget() * 1.5, true)}
       />
     </div>
   );
