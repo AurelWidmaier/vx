@@ -96,16 +96,31 @@ export function TimelinePanel() {
   );
 
   /**
-   * Zoom mit fester Zeit unter einem Ankerpunkt (Maus bzw. Abspielkopf). Die Scrollposition wird
-   * erst nach dem Zeichnen gesetzt: vorher ist die Fläche beim Hineinzoomen noch zu schmal und der
-   * Browser würde die Position abschneiden.
+   * Zoom mit fester Zeit unter einem Ankerpunkt (Maus bzw. Abspielkopf). Zoom und neue
+   * Scrollposition gehen in einem Schritt in den View-Store; ins DOM kommt die Position erst nach
+   * dem Zeichnen – vorher ist die Fläche beim Hineinzoomen noch zu schmal und der Browser würde sie
+   * abschneiden.
    */
-  const anchorRef = useRef<{ sec: number; x: number } | null>(null);
+  const scrollLeftWanted = useTimelineView((s) => s.scrollLeft);
   useLayoutEffect(() => {
     const el = scrollRef.current;
-    const anchor = anchorRef.current;
-    if (el && anchor) el.scrollLeft = anchor.sec * pxPerSecond - anchor.x;
-  }, [pxPerSecond]);
+    if (el && el.scrollLeft !== scrollLeftWanted) el.scrollLeft = scrollLeftWanted;
+  }, [pxPerSecond, scrollLeftWanted]);
+
+  // Scrollen (Rad, Leiste, Auto-Scroll, Hand) und Größenänderung → View-Store, sofort.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const sync = () => useTimelineView.getState().setScroll(el.scrollLeft, el.clientWidth);
+    sync();
+    el.addEventListener("scroll", sync, { passive: true });
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener("scroll", sync);
+      observer.disconnect();
+    };
+  }, []);
 
   /** Anker: Zeit und Bildschirmlage (px ab Spurflächen-Anfang) unter der Maus bzw. dem Kopf. */
   const anchorAt = (clientX?: number) => {
@@ -119,22 +134,17 @@ export function TimelinePanel() {
     return { sec: (el.scrollLeft + x) / pps, x };
   };
 
+  const anchorRef = useRef<{ sec: number; x: number } | null>(null);
   // Glättung: Ziel über ZOOM_ANIMATION_MS anfahren; weitere Rad-Rasten verschieben nur das Ziel.
   const zoomAnim = useRef<{ from: number; to: number; start: number; frame: number } | null>(null);
   useEffect(() => () => cancelAnimationFrame(zoomAnim.current?.frame ?? 0), []);
   const zoomTo = (target: number, anchor: { sec: number; x: number }, smooth: boolean) => {
     const to = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, target));
     anchorRef.current = anchor;
-    // Gleicher Zoom (z. B. erneut anpassen): kein neues Zeichnen, also Lage direkt setzen.
-    if (to === useTimelineView.getState().pxPerSecond && !zoomAnim.current) {
-      const el = scrollRef.current;
-      if (el) el.scrollLeft = anchor.sec * to - anchor.x;
-      return;
-    }
     if (!smooth) {
       cancelAnimationFrame(zoomAnim.current?.frame ?? 0);
       zoomAnim.current = null;
-      setZoom(to);
+      setZoom(to, anchor.sec * to - anchor.x);
       return;
     }
     const running = zoomAnim.current;
@@ -145,7 +155,9 @@ export function TimelinePanel() {
       const anim = zoomAnim.current;
       if (!anim) return;
       const t = (now - anim.start) / ZOOM_ANIMATION_MS;
-      setZoom(zoomAt(anim.from, anim.to, t));
+      const pps = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoomAt(anim.from, anim.to, t)));
+      const a = anchorRef.current ?? anchor;
+      setZoom(pps, a.sec * pps - a.x);
       if (t < 1) anim.frame = requestAnimationFrame(step);
       else zoomAnim.current = null;
     };
@@ -544,16 +556,19 @@ function Ruler({
   onPointerUp: () => void;
   onPointerCancel: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const view = useScrollWindow(ref);
   const step = rulerStep(pxPerSecond);
   const stepPx = step * pxPerSecond;
   const minors = minorTicks(stepPx);
   // Nur die sichtbaren Striche (plus Rand): bei starkem Zoom hätte eine lange Timeline sonst tausende.
-  const first = Math.max(0, Math.floor((view.left - RULER_OVERSCAN_PX) / stepPx));
-  const last = Math.min(
-    Math.ceil(width / stepPx),
-    Math.ceil((view.left + view.width + RULER_OVERSCAN_PX) / stepPx),
+  // Als Indizes abonniert: das Lineal zeichnet nur neu, wenn ein Strich dazukommt oder wegfällt.
+  const first = useTimelineView((s) =>
+    Math.max(0, Math.floor((s.scrollLeft - RULER_OVERSCAN_PX) / stepPx)),
+  );
+  const last = useTimelineView((s) =>
+    Math.min(
+      Math.ceil(width / stepPx),
+      Math.ceil((s.scrollLeft + s.viewWidth + RULER_OVERSCAN_PX) / stepPx),
+    ),
   );
   const marks: React.ReactNode[] = [];
   for (let i = first; i <= last; i++) {
@@ -574,7 +589,6 @@ function Ruler({
   }
   return (
     <div
-      ref={ref}
       className="ruler"
       style={{ width }}
       onPointerDown={onPointerDown}
@@ -588,34 +602,6 @@ function Ruler({
 }
 
 const RULER_OVERSCAN_PX = 300;
-
-/** Sichtbarer Bereich des Timeline-Scrollbereichs (Inhalts-Koordinaten), aktualisiert beim Scrollen. */
-function useScrollWindow(ref: RefObject<HTMLElement | null>): { left: number; width: number } {
-  const [view, setView] = useState({ left: 0, width: 4000 });
-  useLayoutEffect(() => {
-    const scroller = ref.current?.closest<HTMLElement>(".timeline__scroll");
-    if (!scroller) return;
-    let frame = 0;
-    const measure = () => {
-      frame = 0;
-      const next = { left: scroller.scrollLeft, width: scroller.clientWidth };
-      setView((v) => (v.left === next.left && v.width === next.width ? v : next));
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(measure);
-    };
-    measure();
-    scroller.addEventListener("scroll", schedule, { passive: true });
-    const observer = new ResizeObserver(schedule);
-    observer.observe(scroller);
-    return () => {
-      scroller.removeEventListener("scroll", schedule);
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-    };
-  }, [ref]);
-  return view;
-}
 
 /** Zeigt beim Ziehen aus dem Medienpool, wo der Clip landen wird. */
 function DropIndicator({ toX }: { toX: (flicks: number) => number }) {

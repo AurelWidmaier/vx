@@ -4,7 +4,16 @@ import { create } from "zustand";
 interface TimelineViewState {
   /** Zoom: Pixel pro Sekunde. */
   pxPerSecond: number;
-  setZoom(pxPerSecond: number): void;
+  /**
+   * Sichtbarer Bereich: Scrollposition (= Spurflächen-px am linken Rand) und Breite des
+   * Scrollbereichs. Steht im Store statt im DOM gemessen zu werden: Zoom und Scrollposition ändern
+   * sich so in EINEM Schritt, und Tonlinie, Bildstreifen und Lineal zeichnen nur einmal pro Bild.
+   */
+  scrollLeft: number;
+  viewWidth: number;
+  /** Zoom setzen; mit `scrollLeft` (Zoom-Anker) im selben Schritt auch die Scrollposition. */
+  setZoom(pxPerSecond: number, scrollLeft?: number): void;
+  setScroll(scrollLeft: number, viewWidth: number): void;
   /**
    * Zoom-Aktionen der sichtbaren Timeline (sie kennt Scrollbereich und Abspielkopf), für Tasten.
    * Ab M2 rufen Befehle der Command-Registry sie auf.
@@ -19,7 +28,17 @@ export const MAX_ZOOM = 800;
 
 export const useTimelineView = create<TimelineViewState>()((set) => ({
   pxPerSecond: 40,
-  setZoom: (z) => set({ pxPerSecond: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z)) }),
+  scrollLeft: 0,
+  viewWidth: 4000,
+  setZoom: (z, scrollLeft) =>
+    set((s) => ({
+      pxPerSecond: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z)),
+      scrollLeft: scrollLeft === undefined ? s.scrollLeft : Math.max(0, scrollLeft),
+    })),
+  setScroll: (scrollLeft, viewWidth) =>
+    set((s) =>
+      s.scrollLeft === scrollLeft && s.viewWidth === viewWidth ? s : { scrollLeft, viewWidth },
+    ),
   controls: null,
   skimAt: null,
 }));

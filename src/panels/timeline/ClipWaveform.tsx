@@ -38,7 +38,7 @@ export function ClipWaveform({
   const scale = useUi((s) => (s.waveformLog ? "db" : "soft"));
   const anchor = useRef<HTMLDivElement>(null);
   const width = duration * pxPerSecond;
-  const visible = useVisibleSpan(anchor, width, clipLeft);
+  const visible = useVisibleSpan(width, clipLeft);
 
   return (
     <div ref={anchor} className={`waveform-anchor waveform-anchor--${placement}`}>

@@ -1,5 +1,6 @@
 import type { Clip, MediaAsset } from "@vx/shared-types";
 import { AudioLines, ChevronRight, SeparatorVertical, Trash2 } from "lucide-react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
 import {
@@ -15,6 +16,7 @@ import { openContextMenu } from "../../ui/menu-store";
 import { beginClipPointer, useClipPreview } from "./clip-drag";
 import { ClipFilmstrip } from "./ClipFilmstrip";
 import { ClipWaveform } from "./ClipWaveform";
+import { useSlideOnMove } from "./use-slide-on-move";
 import { useTimelineView } from "./view-store";
 
 type MediaClip = Extract<Clip, { type: "media" }>;
@@ -49,6 +51,8 @@ export function ClipView({
   const pxPerSecond = useTimelineView((s) => s.pxPerSecond);
   const selected = useUi((s) => s.selectedClips.includes(clip.id));
   const preview = useClipPreview((s) => (s.preview?.ids.includes(clip.id) ? s.preview : null));
+  const rootRef = useRef<HTMLDivElement>(null);
+  useSlideOnMove(rootRef, clip.start, pxPerSecond, preview !== null);
 
   // Vorschau während des Ziehens: verschoben bzw. getrimmt anzeigen, Modell bleibt unverändert.
   let start = clip.start;
@@ -111,6 +115,7 @@ export function ClipView({
   const name = asset?.name ?? "?";
   return (
     <div
+      ref={rootRef}
       className={[
         "clip",
         isAudio ? "clip--audio" : "clip--video",

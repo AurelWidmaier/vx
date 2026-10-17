@@ -237,5 +237,14 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Quellzeit der linken Kante, letzte Kachel abgeschnitten), Zeichnen `ClipFilmstrip.tsx` (nur sichtbarer Ausschnitt,
   Gerätepixel), gemeinsamer Hook `use-visible-span.ts`. Gemessen: 10-min-Clip grob 2,3 s / fein 7 s, Scrollen 60 fps
   (max. 17,4 ms), Zoomen p95 17 ms. Offen: feinere Bilder bei starkem Zoom (heute wiederholt sich 1 Bild/s).
-  Nächster Schritt: R4 (Haptik).
+  R4 erledigt (2026-10-17, in 5 Teilschritten): Einrasten `snapping.ts` (Kanten, Kopf, Marker, volle Sekunden ab
+  32 px/s; 8 px; Alt = frei) mit Hilfslinie, Trim-Tooltip, Player zeigt die Trim-Kante (`usePlayerPreview` in
+  `editor/transport.ts`: gerechneter, nicht übernommener Projektstand); Auto-Scroll am Rand (`ui/edge-auto-scroll.ts`,
+  für Verschieben/Trimmen/Medien-Drop/Lineal), Hand = Mitteltaste; weiches Zoomen (100 ms, log, Ziel addiert sich),
+  Strg +/−, Umschalt+Z, Seitenwechsel beim Abspielen; Skimming (S) über denselben Player-Weg; Clips gleiten 120 ms
+  an neue Plätze (`use-slide-on-move.ts`, FLIP). Scrollposition steht im View-Store (`scrollLeft/viewWidth`), sichtbare
+  Ausschnitte werden daraus gerechnet (ein Durchgang pro Zoom-Schritt). Gemessen: Ziehen 60 fps (p95 16,9 ms,
+  Eingabe 0,5 ms), Zoomen Median 60 fps, p95 21–25 ms. Offen: Leertaste als Hand (Halte-Geste, M2), Ton beim Skimmen,
+  Zoom-p95 (Canvas nicht bei jedem Zwischenschritt neu anlegen).
+  Nächster Schritt: R5 (Inspector-Look).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

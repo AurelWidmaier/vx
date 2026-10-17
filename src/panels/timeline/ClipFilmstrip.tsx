@@ -33,7 +33,7 @@ export function ClipFilmstrip({
   const [bandHeight, setBandHeight] = useState(0);
   const strip = useFilmstrip(asset);
   const width = duration * pxPerSecond;
-  const visible = useVisibleSpan(anchor, width, clipLeft);
+  const visible = useVisibleSpan(width, clipLeft);
 
   useEffect(() => ensureFilmstrip(asset), [asset]);
 
