@@ -56,7 +56,14 @@
     "frameRate": "Bildrate",
     "emptyHint": "Wähle einen Clip aus, um seine Eigenschaften zu bearbeiten.",
     "custom": "Benutzerdefiniert",
-    "dropFrame": "Drop-Frame"
+    "dropFrame": "Drop-Frame",
+    "details": "Einzelheiten",
+    "path": "Pfad",
+    "aspect": "Seitenverhältnis",
+    "notSaved": "Noch nicht gespeichert",
+    "change": "Ändern",
+    "settingsTitle": "Projekteinstellungen",
+    "done": "Fertig"
   },
   "timeline": {
     "select": "Auswahl",

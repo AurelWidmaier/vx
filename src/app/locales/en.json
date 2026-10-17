@@ -56,7 +56,14 @@
     "frameRate": "Frame rate",
     "emptyHint": "Select a clip to edit its properties.",
     "custom": "Custom",
-    "dropFrame": "drop frame"
+    "dropFrame": "drop frame",
+    "details": "Details",
+    "path": "Path",
+    "aspect": "Aspect ratio",
+    "notSaved": "Not saved yet",
+    "change": "Change",
+    "settingsTitle": "Project settings",
+    "done": "Done"
   },
   "timeline": {
     "select": "Select",

@@ -43,6 +43,15 @@
   --error: #ec5b5b;
   --info: #4ea4f5;
 
+  /* ---- Inspector (gemessen in 174653.png / 174745.png) ---- */
+  --inspector-bar: #303030; /* Reiter- und Fußleiste */
+  --inspector-bar-line: #1b1b1c;
+  --inspector-label: #757575;
+  --inspector-value: #c4c4c4;
+  --inspector-divider: #373737;
+  --inspector-button: #4f4f4f;
+  --inspector-button-hover: #5a5a5a;
+
   /* ---- Timeline ---- */
   --tl-area: #262626;
   --tl-lane-main: #292929; /* Hauptspur-Band, etwas heller als die Fläche */
@@ -522,42 +531,107 @@ button {
   gap: 6px;
 }
 
-/* ---------- Eigenschaften ---------- */
+/* ---------- Eigenschaften (gemessen in 174653.png / 174745.png) ---------- */
 
 .inspector {
-  padding: 12px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
-.inspector__section {
-  margin: 0 0 10px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.property-list {
-  margin: 0;
-}
-
-.property-list__row {
-  display: grid;
-  grid-template-columns: 110px 1fr;
+/* Kopfband 41 px mit Reitern bzw. Titel, darunter 1 px Linie */
+.inspector__bar {
+  flex: none;
+  display: flex;
   align-items: center;
-  min-height: 32px;
+  gap: 20px;
+  height: 41px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--inspector-bar-line);
+  background: var(--inspector-bar);
 }
 
-.property-list__row dt {
-  color: var(--text-2);
+.inspector__tab {
+  color: var(--text-1);
+  font-size: var(--fs-12);
 }
 
-.property-list__row dd {
+.inspector__tab.is-active {
+  color: var(--accent);
+}
+
+.inspector__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 7px 12px;
+}
+
+/* Fußleiste 36 px, Knöpfe rechtsbündig */
+.inspector__footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  height: 36px;
+  padding: 0 12px;
+  background: var(--inspector-bar);
+}
+
+.inspector__footer-button {
+  min-width: 72px;
+  height: 20px;
+  padding: 0 var(--sp-3);
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--inspector-button);
+  color: var(--text-1);
+  font-size: var(--fs-11);
+  cursor: pointer;
+}
+
+.inspector__footer-button:hover {
+  background: var(--inspector-button-hover);
+}
+
+/* Einzelheiten: Label-Spalte 139 px, Zeilen 32 px, Gruppen mit 1-px-Linie getrennt */
+.details {
   margin: 0;
+  font-size: var(--fs-11);
 }
 
-.inspector__hint {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line-subtle);
-  color: var(--text-2);
+.details__row {
+  display: grid;
+  grid-template-columns: 139px minmax(0, 1fr);
+  align-items: center;
+  height: 32px;
+}
+
+.details__row dt {
+  color: var(--inspector-label);
+}
+
+.details__row dd {
+  margin: 0;
+  overflow: hidden;
+  color: var(--inspector-value);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.details__divider {
+  height: 1px;
+  margin: 8px -12px;
+  border: none;
+  background: var(--inspector-divider);
+}
+
+.details-form {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-4);
 }
 
 /* ---------- Timeline (Maße aus docs/ui-reference/MEASUREMENTS.md) ---------- */
