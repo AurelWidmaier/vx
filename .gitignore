@@ -25,8 +25,8 @@ dist-ssr
 *.sw?
 
 # UI-Referenz-Screenshots enthalten private Inhalte, nur NOTES.md wird versioniert
-docs/ui-reference/*.png
-docs/ui-reference/*.jpg
+docs/ui-reference/**/*.png
+docs/ui-reference/**/*.jpg
 
 # WASM-Build von vx-core (npm run build:wasm)
 src/engine/core-wasm/

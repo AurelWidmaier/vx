@@ -41,6 +41,10 @@ Farbmanagement, ProRes/DNxHR, exakte Timecodes, Projektsicherheit, 4K-Performanc
 12. Panels sind eigenständig und über die Panel-Registry angemeldet.
 13. Eigenes Design: keine Logos, Namen, Icons oder Texte von CapCut.
 14. Farben, Abstände, Schriften nur über Design-Tokens in `src/app/theme.css`.
+15. **Alles ist ein Command:** Jede Nutzeraktion ist ein registrierter
+    App-Command (stabile ID, Titel, Kategorie, Kontext, enabled/checked, Handler, Standard-Tasten). Menüs,
+    Buttons, Kontextmenüs und Tasten rufen nur `registry.execute(id)` auf; keine Tastenlogik in Komponenten.
+    Tastenbelegungen sind Profile in der App-Konfiguration, nie im Projekt.
 
 ## Konventionen
 
@@ -202,6 +206,13 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Marker auf das neue Raster ein (gleiche Grenzen → lückenlos, Ende nie über die Quelle), Undo exakt. Player zeigt
   bei 29,97/59,94 Drop-Frame-Timecode (`;`).
 - PHASE 1 im Kern fertig. Offen aus Phase 1: Golden-Test Vorschau↔Export (Pixelvergleich); Release-App vollständig testen (Vorschau, Export).
-- Nächster Schritt: Phase-1-Abschluss (offene Punkte oben), dann Phase 2 (Text, Übergänge, Keyframe-UI, Speed Ramp,
-  Filter/Farbe, Lautstärke-UI).
+- Phase 2 freigegeben 2026-10-17: `docs/PLAN-phase2.md` (Entscheidungen dort in Abschnitt 2) – Meilensteine
+  M1 Design-System/Bausteine/Style-Guide · M2 Command-Registry + editierbare Shortcuts (Profile, Konflikte) ·
+  M3 Timeline-Grundfunktionen (Werkzeuge, Marker, Schalter, Links/Rechts löschen, Kopieren/Einfügen) ·
+  M4 Parameter/Keyframes/Easing + Video/Audio-Eigenschaften + Spiegeln/Drehen/Zuschneiden + Player-Interaktion ·
+  M5 Geschwindigkeit + Speed Ramp + Einfrieren + Umkehren · M6 gemeinsame Effekt-Laufzeit (WGSL Vorschau=Export,
+  Golden-Tests) + Farbe (Einfach/HSL/Kurven/Farbrad/Presets/LUT/Anpassungsclip) · M7 Masken · M8 Cover, Loudness,
+  Animationen, Platzhalter-Tabs · M9 KI (Phase 3/4). Danach: Text, Übergänge.
+  Vor Effekten/Übergängen/LUTs/Vorlagen: mit dem Nutzer Quellen klären (er kann Material liefern).
+- Aktuell: M1 Schritt 1.1 (Design-Tokens).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
