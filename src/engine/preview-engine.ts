@@ -192,8 +192,10 @@ export class PreviewEngine {
       const missing = graph.layers.length - layers.length;
       if (this.playing && missing > 0) return;
       if (this.playing) this.prewarm(project, t, graph);
-      // Während des Decodierens kam schon ein neuerer Wunsch → dieses Bild nicht mehr zeigen.
-      if (this.wanted !== null) return;
+      // Während des Decodierens kam schon ein neuerer Wunsch: bei der Wiedergabe dieses Bild
+      // verwerfen (das nächste folgt sofort). Beim Scrubben/Skimmen trotzdem zeigen – sonst bliebe
+      // der Player leer, solange die Maus sich bewegt (jeder Sprung dauert länger als ein Bild).
+      if (this.playing && this.wanted !== null) return;
       this.compositor.render(graph.width, graph.height, graph.background, layers);
       this.stats.renders++;
       this.stats.lastTime = t;
