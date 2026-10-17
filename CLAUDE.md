@@ -57,7 +57,9 @@ Farbmanagement, ProRes/DNxHR, exakte Timecodes, Projektsicherheit, 4K-Performanc
 - `npm run check` – tsc, eslint, prettier, vitest, cargo fmt, clippy, cargo test (vor jedem Commit)
 - `npm test` – nur Frontend-Tests (vitest)
 - `npm run format` – Prettier über alles (`cargo fmt --all` für Rust)
-- `npm run tauri build` – Release-Build
+- `npm run release` – Release-Build mit FFmpeg (Installer `target/release/bundle/nsis/VX_<version>_x64-setup.exe`).
+  `scripts/prepare-ffmpeg.mjs` verlinkt ffmpeg/ffprobe aus `VX_FFMPEG_DIR`/PATH nach `src-tauri/binaries/`
+  (nicht im Git); `src-tauri/tauri.release.conf.json` fügt sie als `externalBin` hinzu (nur Release, Dev bleibt schnell).
 - `npm run gen:types` – TS-Typen aus vx-core erzeugen (ts-rs → `packages/shared-types`, Import `@vx/shared-types`)
 - `npm run build:wasm` – vx-core als WASM nach `src/engine/core-wasm` (läuft automatisch vor dev/build/check).
   Voraussetzung: `cargo install wasm-bindgen-cli --version 0.2.129 --locked` (Version = Crate `wasm-bindgen` in Cargo.lock).
@@ -151,7 +153,11 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Metadaten-Boxen (z. B. `©swr`) als Fehler in der Konsole – harmlos, nicht abschaltbar.
 - Wichtig: Tauri fängt Datei-Drops nativ ab → HTML5-Drag&Drop im WebView ist aus. Interne Ziehvorgänge
   (Pool → Timeline, Clips verschieben) mit Pointer-Events bauen.
-- Offen: FFmpeg ins Release-Bundle legen (Tauri `externalBin`) – beim ersten Release-Build.
+- Release-Build (2026-10-17): NSIS-Installer ~120 MB (FFmpeg gyan full), pro Nutzer installiert. Release-Profil
+  bewusst ohne `panic = "abort"` (sonst greift der Panic-Schutz der Jobqueue nicht). Geprüft: App startet,
+  Import + Thumbnail mit mitgeliefertem FFmpeg bei PATH ohne FFmpeg.
+  Achtung bei UI-Tests: SendKeys/SetForegroundWindow nie verwenden – Windows verweigert den Fokuswechsel und die
+  Tasten landen in fremden Programmen. Native Dialoge nur per WM_CLOSE schließen.
 - Autosave (2026-10-17): `src/editor/autosave.ts` sichert 5 s nach der letzten Änderung (spätestens alle 30 s)
   nach `%APPDATA%/dev.vx.editor/autosave/<projektId>.vxproj` + `.json` (nie in die Nutzerdatei, ohne Validierung,
   damit auch Kaputtes rettbar ist). Gelöscht nach Speichern, „Nicht speichern“ oder Undo zum gespeicherten Stand.
@@ -195,7 +201,7 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
 - Bildrate wählbar (2026-10-17): Inspector, `setSequenceFrameRate` (commands/project.ts) rastet Clip-Grenzen und
   Marker auf das neue Raster ein (gleiche Grenzen → lückenlos, Ende nie über die Quelle), Undo exakt. Player zeigt
   bei 29,97/59,94 Drop-Frame-Timecode (`;`).
-- PHASE 1 im Kern fertig. Offen aus Phase 1: Golden-Test Vorschau↔Export (Pixelvergleich); FFmpeg ins Release-Bundle; Release-Build (`npm run tauri build`) testen.
+- PHASE 1 im Kern fertig. Offen aus Phase 1: Golden-Test Vorschau↔Export (Pixelvergleich); Release-App vollständig testen (Vorschau, Export).
 - Nächster Schritt: Phase-1-Abschluss (offene Punkte oben), dann Phase 2 (Text, Übergänge, Keyframe-UI, Speed Ramp,
   Filter/Farbe, Lautstärke-UI).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

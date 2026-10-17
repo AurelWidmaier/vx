@@ -30,3 +30,6 @@ docs/ui-reference/*.jpg
 
 # WASM-Build von vx-core (npm run build:wasm)
 src/engine/core-wasm/
+
+# FFmpeg für den Release-Build (npm run release, scripts/prepare-ffmpeg.mjs)
+src-tauri/binaries/

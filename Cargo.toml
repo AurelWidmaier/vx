@@ -13,5 +13,6 @@ license = "UNLICENSED"
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
+# Kein panic = "abort": die Jobqueue fängt Panics einzelner Jobs ab (catch_unwind), damit ein
+# fehlerhafter Thumbnail-/Export-Job nicht die ganze App samt ungespeicherter Arbeit beendet.
 strip = true
