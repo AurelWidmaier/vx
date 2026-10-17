@@ -5,7 +5,7 @@
  */
 export const WAVEFORM = {
   /** Balkenbreite und Lücke – fest, unabhängig vom Zoom. Der Zoom ändert nur die Audiozeit je Balken. */
-  barWidth: 2,
+  barWidth: 1,
   barGap: 1,
   /**
    * Unter so vielen Pixeln pro Sekunde Quellzeit (stark herausgezoomt) werden die Säulen zu 1-px-Linien
@@ -25,7 +25,7 @@ export const WAVEFORM = {
   normalizeMaxBoost: 4,
   /** Clip-Lautstärke verändert die Balkenhöhe mit. */
   scaleWithGain: true,
-  /** Peak-Marker: Höhe der orangen Kappe, Mindestbreite (bei 1-px-Linien) und Mindestabstand. */
+  /** Peak-Marker: Höhe der orangen Kappe, Mindestbreite (etwas breiter als die feinen Linien) und Mindestabstand. */
   markerCapHeight: 3,
   markerMinWidth: 3,
   markerMinGapPx: 14,

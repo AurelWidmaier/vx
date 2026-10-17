@@ -62,7 +62,7 @@ export function AudioWaveform(props: AudioWaveformProps) {
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx || height <= 0 || secondsPerPx <= 0) return;
     const dpr = window.devicePixelRatio || 1;
-    const { bar, pitch, fine } = barGrid(1 / secondsPerPx, dpr);
+    const { bar, pitch } = barGrid(1 / secondsPerPx, dpr);
 
     // Sichtbare Säulen (Raster ab linkem Clip-Rand, damit es beim Scrollen nicht flimmert).
     const total = Math.ceil((width * dpr) / pitch);
@@ -114,7 +114,7 @@ export function AudioWaveform(props: AudioWaveformProps) {
       kept.push(m);
     }
     const cap = Math.max(1, Math.round(WAVEFORM.markerCapHeight * dpr));
-    const capWidth = fine ? Math.max(bar, Math.round(WAVEFORM.markerMinWidth * dpr)) : bar;
+    const capWidth = Math.max(bar, Math.round(WAVEFORM.markerMinWidth * dpr));
     ctx.fillStyle = c.marker;
     for (const m of kept) {
       const i = Math.floor((m.time - sourceStart) / step) - k0;

@@ -174,7 +174,7 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   (64/256/…/65536 Samples pro Peak, Min/Max je Kanal in 16 bit), Cache `waveforms/<key>.v3.vxpk`.
   Daten/Rechnen `src/engine/waveforms.ts` (pickLevel, columnPeaks = pro Säule neu zusammenfassen, nie strecken;
   detectPeakMarkers → `WaveMarker[]`, auch für spätere Beat-Marker). Zeichnen `src/panels/timeline/AudioWaveform.tsx`
-  (Säulen fester Breite 2 px + 1 px Lücke in Gerätepixeln, < 12 px/s Quellzeit 1-px-Linien; Verlauf, Grundlinie,
+  (Säulen fester Breite 1 px + 1 px Lücke in Gerätepixeln, < 12 px/s Quellzeit 1-px-Linien; Verlauf, Grundlinie,
   orange Kappen; nur sichtbarer Ausschnitt; auf Gerätepixel ausgerichtet), Anbindung `ClipWaveform.tsx`,
   Konstanten `waveform-style.ts`, Farben `--wave-*`. Skala: Standard leicht logarithmisch (Pegel^0,5, normalisiert
   max. +12 dB) oder dB. Lineal zeichnet nur sichtbare Striche. Gemessen mit 10-min-Audio: Scrollen und Zoomen
