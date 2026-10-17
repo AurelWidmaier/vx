@@ -40,7 +40,7 @@ export function IconButton({
         aria-pressed={active}
         {...rest}
       >
-        <Icon size={size === "sm" ? 14 : 16} strokeWidth={1.75} aria-hidden />
+        <Icon size={size === "sm" ? 14 : 16} strokeWidth={1.5} aria-hidden />
       </button>
     </Tooltip>
   );

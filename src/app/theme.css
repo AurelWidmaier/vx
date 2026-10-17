@@ -1,35 +1,40 @@
 /* Design-Tokens. Komponenten nutzen nur diese Variablen, nie feste Farbwerte (geprüft: scripts/check-tokens.mjs).
    Ein weiteres Theme überschreibt sie unter :root[data-theme="…"]. */
 :root {
-  /* ---- Flächen: App-Grund am dunkelsten, Panels heller, Eingabefelder wieder dunkler ---- */
-  --surface-0: #111113;
-  --surface-1: #1a1a1d;
-  --surface-2: #222226;
-  --surface-input: #141416;
-  --surface-hover: #2a2a2f;
-  --surface-active: #323238;
-  --overlay: rgb(8 8 10 / 0.6);
-  --selection: rgb(255 138 61 / 0.35);
-  --scrollbar: #3a3a41;
+  /* Werte gemessen aus den UI-Referenzen (docs/ui-reference/MEASUREMENTS.md, 100 % = 1 px). */
+
+  /* ---- Flächen ---- */
+  --surface-0: #141414; /* App-Grund, Kopfzeile, Fugen zwischen den Karten */
+  --surface-1: #252525; /* Karten (Asset-Browser, Player, Inspector, Timeline) */
+  --surface-2: #2e2e2e; /* erhöht: Menüs, Tooltips, Dialoge */
+  --surface-input: #1b1b1b; /* Zahlenfelder, Suche, Segment-Track */
+  --surface-hover: #323232;
+  --surface-active: #3a3a3a; /* aktives Segment, Cover-Feld, gedrückt */
+  --overlay: rgb(0 0 0 / 0.55);
   /* Dunkler Untergrund für Text auf Bildern (Dauer, Hinweise auf Thumbnails) */
   --scrim: rgb(0 0 0 / 0.6);
+  --selection: rgb(61 139 253 / 0.35);
+  --scrollbar: #444;
 
-  /* ---- Linien (1 px, leicht heller als die Fläche) ---- */
-  --line-subtle: #29292e;
-  --line-strong: #38383f;
+  /* ---- Linien (1 px, sehr niedriger Kontrast) ---- */
+  --line-subtle: rgb(255 255 255 / 0.06);
+  --line-strong: rgb(255 255 255 / 0.1);
   --line-focus: var(--accent);
 
-  /* ---- Text in drei Stufen ---- */
-  --text-1: #e7e7ea;
-  --text-2: #9696a0;
-  --text-3: #5a5a62;
+  /* ---- Text ---- */
+  --text-1: #e6e6e6;
+  --text-2: #9a9a9a;
+  --text-3: #5c5c5c;
+  /* Zahlenwerte in Feldern: helles Akzent-Blau (gut lesbar, als Wert erkennbar) */
+  --text-value: #9cc3ff;
 
-  /* ---- Akzent (eigenes Orange; Türkis ist nur Audio/Wellenform) ---- */
-  --accent: #ff8a3d;
-  --accent-hover: #ff9d5c;
-  --accent-pressed: #ea772b;
-  --accent-text: #1a1006;
-  --accent-soft: rgb(255 138 61 / 0.14);
+  /* ---- Akzent: genau EINER (Blau). Nur Zustände: aktiver Tab, Schalter/Checkbox an, Primärbutton,
+     Zustandsicons, Autosave-Punkt, Slider-Füllung, Fokusring, Timecode „aktuell“. Nie Clip-Auswahl. ---- */
+  --accent: #3d8bfd;
+  --accent-hover: #5a9cff;
+  --accent-pressed: #2f74dd;
+  --accent-text: #ffffff;
+  --accent-soft: rgb(61 139 253 / 0.16);
 
   /* ---- Status ---- */
   --ok: #3dbd7d;
@@ -38,27 +43,40 @@
   --error: #ec5b5b;
   --info: #4ea4f5;
 
-  /* ---- Timeline / Clips (gedämpft, je Clip-Typ) ---- */
-  --track-video: #2b4a5a;
-  --track-audio: #2f4a33;
-  --clip-video: #2f5b70;
-  --clip-audio: #10494f;
-  --clip-image: #3b5a4a;
-  --clip-text: #56497a;
-  --clip-effect: #6a4870;
-  --clip-adjust: #866a2c;
-  --clip-edge: rgb(255 255 255 / 0.12);
-  --playhead: #f2f2f4;
+  /* ---- Timeline ---- */
+  --tl-area: #252525;
+  --tl-lane-main: #2e2e2e; /* Hauptspur-Band, etwas heller als die Fläche */
+  --tl-header: #2a2a2a; /* Spurkopf-Spalte */
+  --tl-divider: #141414; /* Linie Spurkopf | Spuren */
+  --tl-tick: #555;
+  --tl-tick-major: #6e6e6e;
+  --tl-label: #7a7a7a;
+  --track-video: var(--tl-lane-main);
+  --track-audio: #262626;
+  --playhead: rgb(255 255 255 / 0.85);
+  --selection-ring: rgb(255 255 255 / 0.95);
+  --hover-ring: rgb(255 255 255 / 0.35);
   /* Bildrand außerhalb des Videos: echtes Schwarz, weil es zum Bildinhalt gehört. */
   --letterbox: #000;
 
-  /* Tonlinie nach UI-Vorlage: türkise Säulen (oben heller) auf Petrol, orange Kappen an Spitzen */
+  /* Clips (gedämpft; Kopf dunkler, Chips eine Stufe heller) */
+  --clip-video: #0a4549;
+  --clip-video-head: #0a4549;
+  --clip-video-chip: #1a5c60;
+  --clip-audio: #10494f;
+  --clip-image: #34503f;
+  --clip-text: #6a3b37;
+  --clip-effect: #57496b;
+  --clip-adjust: #7a6229;
+  --clip-edge: rgb(0 0 0 / 0.35);
+
+  /* Tonlinie (unverändert) */
   --wave-bar: #2fc8c8;
   --wave-bar-top: #5adbd8;
   --wave-baseline: #8ae8e4;
   --wave-marker: #f59e0b;
 
-  /* ---- Marker-Farben ---- */
+  /* ---- Marker ---- */
   --marker-red: #e5484d;
   --marker-orange: #f2883a;
   --marker-yellow: #e9c23b;
@@ -68,46 +86,61 @@
   --marker-purple: #8e5cd9;
   --marker-pink: #d6409f;
 
-  /* ---- Abstände (4-px-Raster) ---- */
+  /* ---- Abstände (4-px-Raster), Radien ---- */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
   --sp-4: 16px;
   --sp-6: 24px;
-
-  /* ---- Radien ---- */
+  --r-xs: 2px;
+  --r-clip: 3px;
   --r-sm: 4px;
   --r-md: 6px;
-  --r-lg: 10px;
+  --r-lg: 8px;
 
-  /* ---- Schatten ---- */
-  --shadow-pop: 0 6px 20px rgb(0 0 0 / 0.45);
-  --shadow-dialog: 0 16px 48px rgb(0 0 0 / 0.55);
+  /* ---- Keine Schatten/Glows: Ebenen trennen sich über Flächenfarbe und 1-px-Linien. ---- */
+  --shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.4);
+  --shadow-dialog: 0 0 0 1px rgb(0 0 0 / 0.4);
 
-  /* ---- Schrift ---- */
+  /* ---- Schrift: eine Sans, nie größer als 13 px, Ziffern tabellarisch ---- */
   --font-ui: "Inter Variable", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  /* Nur für Pfade/Fehlertexte, nie für Bedienelemente oder Zeitangaben. */
   --font-mono: "Cascadia Mono", Consolas, monospace;
+  --fs-10: 10px;
   --fs-11: 11px;
   --fs-12: 12px;
   --fs-13: 13px;
-  --fs-14: 14px;
+  --fs-14: 13px; /* Obergrenze 13 px (Alias, damit alte Regeln nicht größer werden) */
 
   /* ---- Bewegung ---- */
   --dur-fast: 100ms;
   --dur: 140ms;
+  --dur-panel: 170ms;
   --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
 
-  /* ---- Größen ---- */
-  --h-control: 28px;
-  --h-control-sm: 24px;
+  /* ---- Größen (gemessen) ---- */
+  --h-control: 24px;
+  --h-control-sm: 22px;
+  --h-field: 22px;
   --icon: 16px;
-  --splitter: 4px;
-  --title-bar-height: 38px;
-  --track-height: 48px;
-  --main-track-height: 64px;
-  --audio-track-height: 72px;
-  --track-header-width: 150px;
-  --ruler-height: 24px;
+  --icon-row: 14px;
+  --splitter: 6px;
+  --title-bar-height: 36px;
+  --card-gap: 6px;
+  --toolbar-height: 32px;
+  --ruler-height: 20px;
+  --track-header-width: 124px;
+  --lane-main: 76px;
+  --clip-head: 17px;
+  --clip-thumbs: 40px;
+  --clip-audio-strip: 15px;
+  --lane-overlay: 26px;
+  --lane-audio: 32px;
+  --cover-width: 38px;
+  /* bisherige Namen (Timeline vor R3) */
+  --track-height: var(--lane-overlay);
+  --main-track-height: var(--lane-main);
+  --audio-track-height: var(--lane-audio);
 
   color-scheme: dark;
 }
@@ -117,6 +150,7 @@
   :root {
     --dur-fast: 0ms;
     --dur: 0ms;
+    --dur-panel: 0ms;
   }
 }
 
@@ -148,7 +182,7 @@ body {
   background: var(--surface-0);
   color: var(--text-1);
   font-family: var(--font-ui);
-  font-size: var(--fs-12);
+  font-size: var(--fs-11);
   /* Gleich breite Ziffern: Timecodes, Prozent- und dB-Werte springen beim Ändern nicht. */
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
@@ -437,7 +471,8 @@ button {
 }
 
 .timecode {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
   font-variant-numeric: tabular-nums;
 }
 
@@ -567,7 +602,8 @@ button {
   padding: 4px 0 0 4px;
   border-left: 1px solid var(--line-subtle);
   color: var(--text-2);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
   font-size: 10px;
   pointer-events: none;
   white-space: nowrap;
@@ -763,7 +799,6 @@ button {
 
 .drop-indicator {
   background: var(--accent);
-  box-shadow: 0 0 6px var(--accent);
 }
 
 /* ---------- Ziehen aus dem Medienpool ---------- */
@@ -1089,7 +1124,8 @@ button {
   border-radius: var(--r-sm);
   background: var(--scrim);
   color: var(--text-1);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
   font-size: 10px;
 }
 
@@ -1293,7 +1329,8 @@ button {
 }
 
 .styleguide__mono {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
 }
 
 .styleguide__grid {
