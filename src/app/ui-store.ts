@@ -17,6 +17,9 @@ interface UiState {
   /** Einrasten an Kanten/Abspielkopf beim Ziehen und Trimmen (Alt gedrückt = vorübergehend aus). */
   snapping: boolean;
   toggleSnapping(): void;
+  /** Skimming (Vorschauachse): der Player zeigt das Bild unter der Maus, der Kopf bleibt stehen. */
+  skimming: boolean;
+  toggleSkimming(): void;
   /** Waveform logarithmisch (dB) statt linear – leise Passagen (Dialog) besser sichtbar. */
   waveformLog: boolean;
   toggleWaveformLog(): void;
@@ -36,6 +39,8 @@ export const useUi = create<UiState>()((set) => ({
   toggleMagnetic: () => set((s) => ({ magnetic: !s.magnetic })),
   snapping: true,
   toggleSnapping: () => set((s) => ({ snapping: !s.snapping })),
+  skimming: false,
+  toggleSkimming: () => set((s) => ({ skimming: !s.skimming })),
   waveformLog: false,
   toggleWaveformLog: () => set((s) => ({ waveformLog: !s.waveformLog })),
   fileDragActive: false,

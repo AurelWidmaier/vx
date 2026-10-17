@@ -18,6 +18,7 @@ import {
   RotateCw,
   ScanLine,
   Scissors,
+  ScanEye,
   SeparatorVertical,
   Shield,
   Snowflake,
@@ -68,6 +69,8 @@ export function TimelineToolbar({
   const toggleMagnetic = useUi((s) => s.toggleMagnetic);
   const snapping = useUi((s) => s.snapping);
   const toggleSnapping = useUi((s) => s.toggleSnapping);
+  const skimming = useUi((s) => s.skimming);
+  const toggleSkimming = useUi((s) => s.toggleSkimming);
   const waveformLog = useUi((s) => s.waveformLog);
   const toggleWaveformLog = useUi((s) => s.toggleWaveformLog);
   const pxPerSecond = useTimelineView((s) => s.pxPerSecond);
@@ -189,7 +192,13 @@ export function TimelineToolbar({
         onClick={toggleSnapping}
       />
       {soon(Link2, "timeline.linking", "~")}
-      {soon(Scissors, "timeline.skimming", "S")}
+      <IconButton
+        icon={ScanEye}
+        label={t("timeline.skimming")}
+        shortcut="S"
+        active={skimming}
+        onClick={toggleSkimming}
+      />
       <IconButton
         icon={AudioWaveform}
         label={t(waveformLog ? "timeline.waveformLog" : "timeline.waveformLinear")}

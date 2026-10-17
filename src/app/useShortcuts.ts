@@ -79,6 +79,20 @@ export function useShortcuts(): void {
         e.preventDefault();
         return;
       }
+      // S: Skimming (Vorschauachse) ein/aus.
+      if (
+        inEditorView &&
+        !isTextInput(e.target) &&
+        !e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        e.code === "KeyS"
+      ) {
+        e.preventDefault();
+        useUi.getState().toggleSkimming();
+        return;
+      }
       // Umschalt+Z: Timeline an das Fenster anpassen.
       if (
         inEditorView &&

@@ -27,7 +27,7 @@ import { magneticInsertPoint, mainTrack, sequenceDuration } from "../../editor/c
 import { useMediaDrag } from "../../editor/media-drag";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, formatClipDuration, snapToFrame } from "../../editor/time";
-import { useTransport } from "../../editor/transport";
+import { usePlayerPreview, useTransport } from "../../editor/transport";
 import { usePlayback } from "../../engine/playback";
 import { startEdgeAutoScroll, type EdgeAutoScroll } from "../../ui/edge-auto-scroll";
 import { IconButton } from "../../ui/IconButton";
@@ -199,6 +199,63 @@ export function TimelinePanel() {
     [],
   );
 
+  // Skimming: Player zeigt das Bild unter der Maus (höchstens einmal pro Bild), Kopf bleibt stehen.
+  const skimFrame = useRef(0);
+  const skimX = useRef(0);
+  const skimTo = (t: number | null) => {
+    useTimelineView.setState({ skimAt: t });
+    usePlayerPreview.setState({
+      frame: t === null ? null : { project: useEditor.getState().project, time: t },
+    });
+  };
+  const stopSkim = () => {
+    cancelAnimationFrame(skimFrame.current);
+    skimFrame.current = 0;
+    if (useTimelineView.getState().skimAt !== null) skimTo(null);
+  };
+  const onSkim = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const busy =
+      e.buttons !== 0 ||
+      usePlayback.getState().playing ||
+      useClipPreview.getState().preview !== null ||
+      useMediaDrag.getState().mediaId !== null;
+    if (!useUi.getState().skimming || busy) {
+      stopSkim();
+      return;
+    }
+    skimX.current = e.clientX;
+    skimFrame.current ||= requestAnimationFrame(() => {
+      skimFrame.current = 0;
+      const el = scrollRef.current;
+      if (!el) return;
+      const x = skimX.current - el.getBoundingClientRect().left - LEFT + el.scrollLeft;
+      const pps = useTimelineView.getState().pxPerSecond;
+      if (x < 0) {
+        stopSkim(); // über den Spurköpfen
+        return;
+      }
+      skimTo(snapToFrame((x / pps) * FLICKS_PER_SECOND, sequence.format.frameRate));
+    });
+  };
+  // Ausschalten, Abspielen und Bearbeiten: Skimming endet bzw. zeigt sofort den neuen Stand.
+  const skimming = useUi((s) => s.skimming);
+  useEffect(() => {
+    if (!skimming) stopSkim();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [skimming]);
+  useEffect(() => {
+    const offPlay = usePlayback.subscribe((st) => st.playing && stopSkim());
+    const offEdit = useEditor.subscribe((st, prev) => {
+      const t = useTimelineView.getState().skimAt;
+      if (st.project !== prev.project && t !== null) skimTo(t);
+    });
+    return () => {
+      offPlay();
+      offEdit();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const onWheel = (e: WheelEvent) => {
     const el = scrollRef.current;
     if (e.ctrlKey) {
@@ -302,6 +359,10 @@ export function TimelinePanel() {
             className="timeline__rows"
             data-timeline-lanes=""
             data-px-per-second={pxPerSecond}
+            onPointerMove={onSkim}
+            onPointerLeave={stopSkim}
+            // Vor dem Clip-Handler (der stoppt die Weitergabe): Klick beendet das Skimmen.
+            onPointerDownCapture={stopSkim}
             onPointerDown={(e) => {
               // Klick ins Leere hebt die Auswahl auf.
               if ((e.target as HTMLElement).closest(".clip") === null) {
@@ -349,6 +410,7 @@ export function TimelinePanel() {
 
           <DropIndicator toX={toX} />
           <SnapGuide toX={toX} />
+          <SkimLine toX={toX} />
           <PlayheadLine toX={toX} />
         </div>
       </div>
@@ -575,6 +637,13 @@ function SnapGuide({ toX }: { toX: (flicks: number) => number }) {
   const at = useClipPreview((s) => s.preview?.snapAt ?? null);
   if (at === null) return null;
   return <div className="snap-guide" style={{ left: LEFT + toX(at) }} />;
+}
+
+/** Skimming: dünne, zurückgenommene Linie an der Mausposition. */
+function SkimLine({ toX }: { toX: (flicks: number) => number }) {
+  const at = useTimelineView((s) => s.skimAt);
+  if (at === null) return null;
+  return <div className="skim-line" style={{ left: LEFT + toX(at) }} />;
 }
 
 /** Beim Trimmen neben dem Mauszeiger: neue Dauer und Versatz der Kante (bildgenau). */

@@ -10,6 +10,8 @@ interface TimelineViewState {
    * Ab M2 rufen Befehle der Command-Registry sie auf.
    */
   controls: { zoomBy(factor: number): void; fit(): void } | null;
+  /** Skimming: Zeit unter der Maus (Flicks) oder `null`. Nur Anzeige (Linie + Player). */
+  skimAt: number | null;
 }
 
 export const MIN_ZOOM = 2;
@@ -19,6 +21,7 @@ export const useTimelineView = create<TimelineViewState>()((set) => ({
   pxPerSecond: 40,
   setZoom: (z) => set({ pxPerSecond: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z)) }),
   controls: null,
+  skimAt: null,
 }));
 
 /** Lineal-Abstände in Sekunden; gewählt wird der kleinste mit genug Platz für die Beschriftung. */
