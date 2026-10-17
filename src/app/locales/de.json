@@ -144,6 +144,7 @@
     "addKeyframe": "Schlüsselbild hinzufügen",
     "removeKeyframe": "Schlüsselbild entfernen",
     "prevKeyframe": "Vorheriges Schlüsselbild",
-    "nextKeyframe": "Nächstes Schlüsselbild"
+    "nextKeyframe": "Nächstes Schlüsselbild",
+    "remove": "{{name}} entfernen"
   }
 }

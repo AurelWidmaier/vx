@@ -144,6 +144,7 @@
     "addKeyframe": "Add keyframe",
     "removeKeyframe": "Remove keyframe",
     "prevKeyframe": "Previous keyframe",
-    "nextKeyframe": "Next keyframe"
+    "nextKeyframe": "Next keyframe",
+    "remove": "Remove {{name}}"
   }
 }

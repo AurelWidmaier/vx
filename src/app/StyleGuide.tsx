@@ -1,7 +1,27 @@
-import { ArrowLeft, Bold, Magnet, Scissors, Trash2, Undo2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Bold,
+  Brush,
+  Circle,
+  Film,
+  Magnet,
+  PenTool,
+  Rows2,
+  Scissors,
+  Square,
+  Trash2,
+  Type,
+  Undo2,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, type ButtonVariant } from "../ui/Button";
 import { Checkbox } from "../ui/Checkbox";
+import { AddChip, Chip } from "../ui/Chip";
+import { PropertyRow } from "../ui/PropertyRow";
+import { Section as PanelSection } from "../ui/Section";
+import { Select } from "../ui/Select";
+import { Tabs } from "../ui/Tabs";
+import { Tile, TileGroup } from "../ui/Tile";
 import { Dial } from "../ui/Dial";
 import { KeyframeButton, type KeyframeState } from "../ui/KeyframeButton";
 import { NumberField } from "../ui/NumberField";
@@ -31,6 +51,7 @@ export function StyleGuide() {
       <IconButtons />
       <Toggles />
       <Values />
+      <PanelDemo />
       <Keys />
     </main>
   );
@@ -486,6 +507,223 @@ function Values() {
             <span className="styleguide__label">Keyframe am Kopf</span>
           </div>
         </div>
+      </div>
+    </Section>
+  );
+}
+
+const MASK_SHAPES = [
+  ["split", "Teilen", Rows2],
+  ["filmstrip", "Filmstreifen", Film],
+  ["circle", "Kreis", Circle],
+  ["rect", "Rechteck", Square],
+  ["text", "Text", Type],
+  ["brush", "Pinsel", Brush],
+  ["pen", "Stift", PenTool],
+] as const;
+
+/** Nachbau eines Eigenschaften-Panels nur aus Bausteinen (Abnahme von Schritt 1.5). */
+function PanelDemo() {
+  const [tab, setTab] = useState<"video" | "audio" | "speed" | "anim" | "adjust" | "ai">("video");
+  const [sub, setSub] = useState<"basic" | "bg" | "mask" | "retouch">("basic");
+  const [scale, setScale] = useState(100);
+  const [uniform, setUniform] = useState(true);
+  const [x, setX] = useState(0);
+  const [y, setY] = useState(0);
+  const [rot, setRot] = useState(0);
+  const [maskOn, setMaskOn] = useState(true);
+  const [shape, setShape] = useState<string>("rect");
+  const [masks, setMasks] = useState(["Maske 1 · Rechteck"]);
+  const [selectedMask, setSelectedMask] = useState(0);
+  const [direction, setDirection] = useState<"both" | "forward" | "backward">("both");
+  return (
+    <Section title="Panel-Aufbau: Tabs, Abschnitt, Eigenschaftszeile, Auswahl, Chips, Kacheln">
+      <div className="styleguide__panel">
+        <Tabs
+          variant="text"
+          ariaLabel="Eigenschaften"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: "video", label: "Video" },
+            { value: "audio", label: "Audio" },
+            { value: "speed", label: "Geschw." },
+            { value: "anim", label: "Animation" },
+            { value: "adjust", label: "Anpassen" },
+            { value: "ai", label: "KI", disabled: true },
+          ]}
+        />
+        <Tabs
+          ariaLabel="Video"
+          value={sub}
+          onChange={setSub}
+          items={[
+            { value: "basic", label: "Einfach" },
+            { value: "bg", label: "Hintergrund entfernen" },
+            { value: "mask", label: "Maske" },
+            { value: "retouch", label: "Retuschieren" },
+          ]}
+        />
+        <PanelSection
+          title="Verwandeln"
+          actions={
+            <>
+              <ResetButton
+                isDefault={scale === 100 && x === 0 && y === 0 && rot === 0}
+                onReset={() => {
+                  setScale(100);
+                  setX(0);
+                  setY(0);
+                  setRot(0);
+                }}
+              />
+              <KeyframeButton
+                state="none"
+                hasPrev={false}
+                hasNext={false}
+                onToggle={() => {}}
+                onPrev={() => {}}
+                onNext={() => {}}
+              />
+            </>
+          }
+        >
+          <PropertyRow
+            label="Größe"
+            layout="stacked"
+            trailing={
+              <KeyframeButton
+                state="none"
+                hasPrev={false}
+                hasNext={false}
+                onToggle={() => {}}
+                onPrev={() => {}}
+                onNext={() => {}}
+              />
+            }
+          >
+            <Slider
+              value={scale}
+              spec={SPECS.scale}
+              defaultValue={100}
+              detents={[100]}
+              ariaLabel="Größe"
+              onChange={setScale}
+            />
+            <NumberField
+              value={scale}
+              spec={SPECS.scale}
+              unit="%"
+              ariaLabel="Größe"
+              onChange={setScale}
+            />
+          </PropertyRow>
+          <PropertyRow label="Einheitliche Skalierung" layout="split">
+            <Switch checked={uniform} onChange={setUniform} ariaLabel="Einheitliche Skalierung" />
+          </PropertyRow>
+          <PropertyRow
+            label="Position"
+            trailing={
+              <KeyframeButton
+                state="on"
+                hasPrev
+                hasNext={false}
+                onToggle={() => {}}
+                onPrev={() => {}}
+                onNext={() => {}}
+              />
+            }
+          >
+            <NumberField
+              value={x}
+              spec={SPECS.position}
+              prefix="X"
+              ariaLabel="Position X"
+              size={4}
+              onChange={setX}
+            />
+            <NumberField
+              value={y}
+              spec={SPECS.position}
+              prefix="Y"
+              ariaLabel="Position Y"
+              size={4}
+              onChange={setY}
+            />
+          </PropertyRow>
+          <PropertyRow
+            label="Drehen"
+            trailing={
+              <KeyframeButton
+                state="none"
+                hasPrev={false}
+                hasNext={false}
+                onToggle={() => {}}
+                onPrev={() => {}}
+                onNext={() => {}}
+              />
+            }
+          >
+            <NumberField
+              value={rot}
+              spec={SPECS.rotation}
+              unit="°"
+              ariaLabel="Drehen"
+              onChange={setRot}
+            />
+            <Dial value={rot} ariaLabel="Drehen" onChange={setRot} />
+          </PropertyRow>
+        </PanelSection>
+        <PanelSection
+          title="Maske"
+          enabled={maskOn}
+          onEnabledChange={setMaskOn}
+          actions={<ResetButton isDefault onReset={() => {}} />}
+        >
+          <div
+            style={{ display: "flex", gap: "var(--sp-2)", alignItems: "center", flexWrap: "wrap" }}
+          >
+            {masks.map((m, i) => (
+              <Chip
+                key={m}
+                label={m}
+                selected={i === selectedMask}
+                onSelect={() => setSelectedMask(i)}
+                onRemove={
+                  masks.length > 1 ? () => setMasks(masks.filter((_, j) => j !== i)) : undefined
+                }
+              />
+            ))}
+            <AddChip
+              label="Maske hinzufügen"
+              onClick={() => setMasks([...masks, `Maske ${masks.length + 1} · Kreis`])}
+            />
+          </div>
+          <TileGroup ariaLabel="Maskenform">
+            {MASK_SHAPES.map(([value, label, Icon]) => (
+              <Tile
+                key={value}
+                label={label}
+                selected={shape === value}
+                onSelect={() => setShape(value)}
+              >
+                <Icon size={22} strokeWidth={1.5} />
+              </Tile>
+            ))}
+          </TileGroup>
+          <PropertyRow label="Richtung" htmlFor="sg-direction">
+            <Select
+              id="sg-direction"
+              value={direction}
+              onChange={setDirection}
+              options={[
+                { value: "both", label: "Beide" },
+                { value: "forward", label: "Vorwärts" },
+                { value: "backward", label: "Rückwärts" },
+              ]}
+            />
+          </PropertyRow>
+        </PanelSection>
       </div>
     </Section>
   );
