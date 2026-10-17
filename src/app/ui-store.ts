@@ -13,6 +13,9 @@ interface UiState {
   /** Magnetische Hauptspur (Einfügen schiebt, keine Lücken). Bearbeitungs-Einstellung. */
   magnetic: boolean;
   toggleMagnetic(): void;
+  /** Waveform logarithmisch (dB) statt linear – leise Passagen (Dialog) besser sichtbar. */
+  waveformLog: boolean;
+  toggleWaveformLog(): void;
   /** Dateien werden gerade über das Fenster gezogen. */
   fileDragActive: boolean;
   setFileDragActive(active: boolean): void;
@@ -27,6 +30,8 @@ export const useUi = create<UiState>()((set) => ({
   setSelectedClips: (selectedClips) => set({ selectedClips }),
   magnetic: true,
   toggleMagnetic: () => set((s) => ({ magnetic: !s.magnetic })),
+  waveformLog: false,
+  toggleWaveformLog: () => set((s) => ({ waveformLog: !s.waveformLog })),
   fileDragActive: false,
   setFileDragActive: (fileDragActive) => set({ fileDragActive }),
 }));

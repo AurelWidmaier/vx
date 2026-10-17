@@ -1,5 +1,6 @@
 import type { Clip, MediaAsset, Track } from "@vx/shared-types";
 import {
+  AudioWaveform,
   Eye,
   EyeOff,
   Film,
@@ -131,6 +132,7 @@ export function TimelinePanel() {
           active={magnetic}
           onClick={toggleMagnetic}
         />
+        <WaveformScaleButton />
         <IconButton
           icon={ZoomOut}
           label={t("timeline.zoomOut")}
@@ -155,7 +157,11 @@ export function TimelinePanel() {
             {ordered.map((track) => (
               <div
                 key={track.id}
-                className={["track-row", track.id === mainId ? "is-main" : ""].join(" ")}
+                className={[
+                  "track-row",
+                  `track-row--${track.kind}`,
+                  track.id === mainId ? "is-main" : "",
+                ].join(" ")}
               >
                 <TrackHeader track={track} isMain={track.id === mainId} />
                 <div
@@ -269,7 +275,7 @@ function ClipView({
     return e?.state === "ready" ? e.url : undefined;
   });
   const isAudio = clip.type === "media" && clip.stream === "audio";
-  const peaks = useWaveform(isAudio ? asset : undefined);
+  const wave = useWaveform(isAudio ? asset : undefined);
   const selected = useUi((s) => s.selectedClips.includes(clip.id));
   const preview = useClipPreview((s) => (s.preview?.ids.includes(clip.id) ? s.preview : null));
 
@@ -300,9 +306,9 @@ function ClipView({
       }}
       title={asset?.name}
     >
-      {isAudio && peaks && clip.type === "media" && (
+      {isAudio && wave && clip.type === "media" && (
         <Waveform
-          peaks={peaks}
+          wave={wave}
           sourceIn={
             clip.sourceIn +
             (preview?.kind === "trim" && preview.edge === "start" ? preview.delta : 0)
@@ -312,8 +318,6 @@ function ClipView({
           gainDb={Number(
             clip.effects.find((e) => e.effectId === "core.volume")?.params.gainDb?.value ?? 0,
           )}
-          width={toX(duration)}
-          height={36}
         />
       )}
       <span className="clip__label">{asset?.name ?? "?"}</span>
@@ -364,6 +368,20 @@ function SplitButton() {
       label={t("timeline.split")}
       disabled={!(canSplit || canSplitNow)}
       onClick={splitAtPlayhead}
+    />
+  );
+}
+
+function WaveformScaleButton() {
+  const { t } = useTranslation();
+  const log = useUi((s) => s.waveformLog);
+  const toggle = useUi((s) => s.toggleWaveformLog);
+  return (
+    <IconButton
+      icon={AudioWaveform}
+      label={t(log ? "timeline.waveformLog" : "timeline.waveformLinear")}
+      active={log}
+      onClick={toggle}
     />
   );
 }

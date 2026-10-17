@@ -10,7 +10,7 @@ use vx_jobs::{JobQueue, Priority};
 use vx_media::audio::extract_preview_wav;
 use vx_media::proxy::{ProxyRequest, create_proxy};
 use vx_media::thumbnail::{ThumbnailRequest, create_thumbnail};
-use vx_media::waveform::write_peaks;
+use vx_media::waveform::write_waveform;
 
 pub struct Jobs(pub JobQueue);
 
@@ -191,7 +191,7 @@ pub async fn request_proxy(
     result.map(|()| out.to_string_lossy().into_owned())
 }
 
-/// Waveform-Spitzen (`.peaks`, 100 pro Sekunde) für die Timeline; nutzt die Vorschau-WAV und
+/// Waveform-Daten (`.vxpk` v2: Min/Max/RMS je Kanal, 400 pro Sekunde) für die Timeline; nutzt die Vorschau-WAV und
 /// erzeugt sie bei Bedarf mit. Niedrige Priorität: Bild und Ton gehen vor.
 #[tauri::command]
 pub async fn request_waveform(
@@ -204,7 +204,8 @@ pub async fn request_waveform(
     if key.is_empty() {
         return Err("ungültiger Cache-Schlüssel".into());
     }
-    let out = cache_dir(&app, "waveforms")?.join(format!("{key}.peaks"));
+    // Endung enthält die Formatversion: alte Cache-Dateien werden so nie falsch gelesen.
+    let out = cache_dir(&app, "waveforms")?.join(format!("{key}.v2.vxpk"));
     if out.is_file() {
         return Ok(out.to_string_lossy().into_owned());
     }
@@ -228,7 +229,7 @@ pub async fn request_waveform(
                 if !wav.is_file() {
                     extract_preview_wav(Path::new(&path), &wav).map_err(|e| e.to_string())?;
                 }
-                write_peaks(&wav, &target).map_err(|e| e.to_string())
+                write_waveform(&wav, &target).map_err(|e| e.to_string())
             })();
             let _ = tx.send(result.clone());
             result

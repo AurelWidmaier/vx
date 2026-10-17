@@ -44,3 +44,10 @@ Nur Aufbau und Bedienlogik. Eigenes Design, eigene Icons und eigene Texte.
 - Sehr dunkles Grau (#1e–#26), Panels leicht heller, abgerundete Ecken, 1 px Trennfugen.
 - Eine kräftige Akzentfarbe für Aktiv/Auswahl/Primärbutton (wir wählen eine eigene, nicht Türkis).
 - Kleine Schrift (12–13 px), dichte Inspector-Zeilen.
+
+## Tonlinie (Vorlage: tonlinie.png, tonlinie2.png, tonlinie2zoomed.png)
+
+- Schmale Einzelbalken von unten (keine gespiegelte Kurve), türkis auf dunklem Petrol.
+- Nur die Spitzen lauter Stellen orange, Übersteuerung rot.
+- Bei Video mit Ton erscheint die Tonlinie in CapCut unter den Thumbnails im Videoclip; bei uns liegt der
+  verknüpfte Ton auf der Audiospur.

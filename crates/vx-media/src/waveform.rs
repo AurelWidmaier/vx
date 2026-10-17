@@ -1,13 +1,21 @@
-//! Waveform-Spitzen für die Timeline aus der Vorschau-WAV (48 kHz, 16 bit, Stereo).
+//! Waveform-Daten für die Timeline aus der Vorschau-WAV (48 kHz, 16 bit).
 //!
-//! Format der `.peaks`-Datei: pro Zeitabschnitt (1/`PEAKS_PER_SECOND` s) ein Byte = größter
-//! Betrag beider Kanäle, 0..255 linear. Klein (6 KB pro Minute) und schnell zu zeichnen.
+//! Format `.vxpk` (Version 2), Little Endian:
+//! ```text
+//! "VXPK" | u8 Version=2 | u8 Kanäle | u16 Abschnitte pro Sekunde | u32 Anzahl Abschnitte
+//! danach je Abschnitt und Kanal: i8 Minimum, i8 Maximum, u8 RMS
+//! ```
+//! Minimum/Maximum zeigen die echte (auch asymmetrische) Form, RMS die gefühlte Lautheit.
+//! Werte sind auf ±127 bzw. 0..255 skaliert (Vollaussteuerung = 127 bzw. 255).
+//! 400 Abschnitte/s reichen bis zur stärksten Timeline-Zoomstufe (~2 px pro Abschnitt).
 
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
-pub const PEAKS_PER_SECOND: u32 = 100;
+pub const BUCKETS_PER_SECOND: u16 = 400;
+pub const FORMAT_VERSION: u8 = 2;
+const HEADER_LEN: usize = 12;
 
 #[derive(Debug, thiserror::Error)]
 pub enum WaveformError {
@@ -66,36 +74,60 @@ fn read_header(r: &mut (impl Read + Seek)) -> Result<WavFormat, WaveformError> {
     }
 }
 
-/// Berechnet die Spitzenwerte einer WAV-Datei.
-pub fn compute_peaks(wav: &Path) -> Result<Vec<u8>, WaveformError> {
+/// i16 → ±127 (gerundet, symmetrisch).
+fn to_i8(v: i32) -> i8 {
+    ((v * 127 + if v >= 0 { 16_383 } else { -16_383 }) / 32_767).clamp(-127, 127) as i8
+}
+
+/// Berechnet die Waveform-Datei (Kopf + Daten) einer WAV-Datei.
+pub fn compute_waveform(wav: &Path) -> Result<Vec<u8>, WaveformError> {
     let mut r = BufReader::new(File::open(wav)?);
     let fmt = read_header(&mut r)?;
-    let frame_bytes = 2 * fmt.channels as usize;
-    let per_peak = (fmt.sample_rate / PEAKS_PER_SECOND).max(1) as usize;
-    let mut peaks = Vec::with_capacity((fmt.data_len as usize / frame_bytes) / per_peak + 1);
-    let mut buf = vec![0u8; per_peak * frame_bytes];
-    let mut remaining = fmt.data_len as usize;
-    while remaining >= frame_bytes {
-        let want = buf.len().min(remaining - remaining % frame_bytes);
+    let ch = fmt.channels as usize;
+    let frame_bytes = 2 * ch;
+    let per_bucket = (fmt.sample_rate / BUCKETS_PER_SECOND as u32).max(1) as usize;
+    let total_frames = fmt.data_len as usize / frame_bytes;
+    let buckets = total_frames.div_ceil(per_bucket);
+
+    let mut out = Vec::with_capacity(HEADER_LEN + buckets * ch * 3);
+    out.extend(b"VXPK");
+    out.push(FORMAT_VERSION);
+    out.push(ch as u8);
+    out.extend(BUCKETS_PER_SECOND.to_le_bytes());
+    out.extend((buckets as u32).to_le_bytes());
+
+    let mut buf = vec![0u8; per_bucket * frame_bytes];
+    let mut remaining = total_frames * frame_bytes;
+    let mut written = 0;
+    while remaining > 0 && written < buckets {
+        let want = buf.len().min(remaining);
         let got = read_fill(&mut r, &mut buf[..want])?;
+        let got = got - got % frame_bytes;
         if got == 0 {
             break;
         }
         remaining -= got;
-        let max = buf[..got - got % 2]
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|b| i16::from_le_bytes(*b).unsigned_abs())
-            .max()
-            .unwrap_or(0);
-        // Auf 0..255 runden (kaufmännisch); 32768 ist der größte Betrag eines i16.
-        peaks.push(((max as u32 * 255 + 16_384) / 32_768) as u8);
-        if got < want {
-            break;
+        let frames = got / frame_bytes;
+        for c in 0..ch {
+            let (mut min, mut max, mut sum_sq) = (i32::MAX, i32::MIN, 0f64);
+            for f in 0..frames {
+                let o = f * frame_bytes + c * 2;
+                let v = i16::from_le_bytes([buf[o], buf[o + 1]]) as i32;
+                min = min.min(v);
+                max = max.max(v);
+                sum_sq += (v as f64) * (v as f64);
+            }
+            let rms = (sum_sq / frames as f64).sqrt() / 32_768.0;
+            out.push(to_i8(min) as u8);
+            out.push(to_i8(max) as u8);
+            out.push((rms * 255.0).round().clamp(0.0, 255.0) as u8);
         }
+        written += 1;
     }
-    Ok(peaks)
+    // Falls die WAV kürzer war als angegeben: Anzahl im Kopf korrigieren.
+    out[8..12].copy_from_slice(&(written as u32).to_le_bytes());
+    out.truncate(HEADER_LEN + written * ch * 3);
+    Ok(out)
 }
 
 fn read_fill(r: &mut impl Read, buf: &mut [u8]) -> std::io::Result<usize> {
@@ -109,11 +141,11 @@ fn read_fill(r: &mut impl Read, buf: &mut [u8]) -> std::io::Result<usize> {
     Ok(filled)
 }
 
-/// Schreibt die Spitzen atomar (Temp-Datei + Umbenennen).
-pub fn write_peaks(wav: &Path, out: &Path) -> Result<(), WaveformError> {
-    let peaks = compute_peaks(wav)?;
-    let tmp = out.with_extension("tmp.peaks");
-    std::fs::write(&tmp, &peaks)?;
+/// Schreibt die Waveform-Datei atomar (Temp-Datei + Umbenennen).
+pub fn write_waveform(wav: &Path, out: &Path) -> Result<(), WaveformError> {
+    let data = compute_waveform(wav)?;
+    let tmp = out.with_extension("tmp");
+    std::fs::write(&tmp, &data)?;
     std::fs::rename(&tmp, out)?;
     Ok(())
 }
@@ -133,7 +165,7 @@ mod tests {
         v.extend(((36 + 12 + data.len()) as u32).to_le_bytes());
         v.extend(b"WAVEfmt ");
         v.extend(16u32.to_le_bytes());
-        v.extend(1u16.to_le_bytes()); // PCM
+        v.extend(1u16.to_le_bytes());
         v.extend(2u16.to_le_bytes());
         v.extend(rate.to_le_bytes());
         v.extend((rate * 4).to_le_bytes());
@@ -148,21 +180,43 @@ mod tests {
         v
     }
 
-    #[test]
-    fn peaks_per_bucket_from_both_channels() {
-        let rate = 48_000;
-        let per = (rate / PEAKS_PER_SECOND) as usize; // 480 Frames pro Spitze
-        let mut s = vec![(0i16, 0i16); per * 3 + 100];
-        s[10] = (16_384, 0); // halbe Aussteuerung links im 1. Abschnitt
-        s[per + 5] = (0, -32_768); // volle Aussteuerung rechts im 2.
+    fn compute(samples: &[(i16, i16)]) -> Vec<u8> {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("t.wav");
-        std::fs::write(&p, wav(&s, rate)).unwrap();
-        let peaks = compute_peaks(&p).unwrap();
-        assert_eq!(peaks.len(), 4); // 3 volle Abschnitte + Rest
-        assert_eq!(peaks[0], 128);
-        assert_eq!(peaks[1], 255);
-        assert_eq!(peaks[2], 0);
+        std::fs::write(&p, wav(samples, 48_000)).unwrap();
+        compute_waveform(&p).unwrap()
+    }
+
+    #[test]
+    fn header_and_bucket_count() {
+        let per = 48_000 / BUCKETS_PER_SECOND as usize; // 120 Frames
+        let w = compute(&vec![(0, 0); per * 3 + 10]);
+        assert_eq!(&w[0..4], b"VXPK");
+        assert_eq!((w[4], w[5]), (2, 2));
+        assert_eq!(u16::from_le_bytes([w[6], w[7]]), 400);
+        assert_eq!(u32::from_le_bytes([w[8], w[9], w[10], w[11]]), 4);
+        assert_eq!(w.len(), 12 + 4 * 2 * 3);
+    }
+
+    #[test]
+    fn min_max_rms_per_channel() {
+        let per = 48_000 / BUCKETS_PER_SECOND as usize;
+        let mut s = vec![(0i16, 0i16); per * 2];
+        // Abschnitt 0: links asymmetrisch (+16384 / -8192), rechts still
+        s[3] = (16_384, 0);
+        s[4] = (-8_192, 0);
+        // Abschnitt 1: rechts Rechteck mit voller Aussteuerung → RMS = 255
+        for (i, item) in s.iter_mut().enumerate().skip(per) {
+            item.1 = if i % 2 == 0 { 32_767 } else { -32_768 };
+        }
+        let w = compute(&s);
+        let b = |bucket: usize, ch: usize| {
+            let o = 12 + (bucket * 2 + ch) * 3;
+            (w[o] as i8, w[o + 1] as i8, w[o + 2])
+        };
+        assert_eq!((b(0, 0).0, b(0, 0).1), (-32, 64)); // -8192 → -32, +16384 → 64
+        assert_eq!(b(0, 1), (0, 0, 0));
+        assert_eq!((b(1, 1).0, b(1, 1).1, b(1, 1).2), (-127, 127, 255));
     }
 
     #[test]
@@ -170,6 +224,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("x.wav");
         std::fs::write(&p, b"kein wav").unwrap();
-        assert!(compute_peaks(&p).is_err());
+        assert!(compute_waveform(&p).is_err());
     }
 }

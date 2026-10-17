@@ -70,7 +70,9 @@
     "dropHint": "Medien hierher ziehen und loslegen",
     "undoWith": "Rückgängig: {{action}}",
     "redoWith": "Wiederholen: {{action}}",
-    "mainTrack": "Haupt"
+    "mainTrack": "Haupt",
+    "waveformLog": "Waveform: logarithmisch (dB) – klicken für linear",
+    "waveformLinear": "Waveform: linear – klicken für logarithmisch (dB)"
   },
   "commands": {
     "renameProject": "Projekt umbenennen",

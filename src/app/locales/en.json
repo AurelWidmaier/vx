@@ -70,7 +70,9 @@
     "dropHint": "Drop media here to get started",
     "undoWith": "Undo: {{action}}",
     "redoWith": "Redo: {{action}}",
-    "mainTrack": "Main"
+    "mainTrack": "Main",
+    "waveformLog": "Waveform: logarithmic (dB) – click for linear",
+    "waveformLinear": "Waveform: linear – click for logarithmic (dB)"
   },
   "commands": {
     "renameProject": "Rename project",
