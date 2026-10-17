@@ -75,6 +75,7 @@
   --wave-bar-top: #5adbd8;
   --wave-baseline: #8ae8e4;
   --wave-marker: #f59e0b;
+  --wave-clip: #ef4444; /* Spitze bei Übersteuerung */
 
   /* ---- Marker ---- */
   --marker-red: #e5484d;

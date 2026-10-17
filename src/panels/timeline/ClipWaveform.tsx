@@ -77,7 +77,6 @@ export function ClipWaveform({
       {wave && (
         <AudioWaveform
           peaks={wave.peaks}
-          markers={wave.markers}
           sourceStart={sourceStart}
           secondsPerPx={speed / pxPerSecond}
           width={width}

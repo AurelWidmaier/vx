@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { columnPeaks, type PeakPyramid, type WaveMarker } from "../../engine/waveforms";
+import { columnPeaks, type PeakPyramid } from "../../engine/waveforms";
 import {
   WAVEFORM,
   barGrid,
-  levelToHeight,
+  layoutWaveform,
   readWaveformColors,
   type WaveformColors,
   type WaveformScale,
@@ -11,8 +11,6 @@ import {
 
 export interface AudioWaveformProps {
   peaks: PeakPyramid;
-  /** Zeitpunkte (Quellzeit, s) für orange Kappen – Peaks, später auch Beats. */
-  markers: WaveMarker[];
   /** Quellzeit am linken Clip-Rand (s). */
   sourceStart: number;
   /** Quellzeit pro CSS-Pixel (s) = Tempo / Zoom. */
@@ -30,30 +28,22 @@ export interface AudioWaveformProps {
 
 /**
  * Tonlinie eines Audio-Clips: Säulen fester Breite von unten nach oben, leichter Verlauf, helle
- * Grundlinie, orange Kappen an deutlichen Spitzen. Beim Zoomen wird aus der Peak-Pyramide neu
+ * Grundlinie; an deutlichen Spitzen sind die obersten Pixel eines Strichs orange (rot = übersteuert). Beim Zoomen wird aus der Peak-Pyramide neu
  * zusammengefasst (nie gestreckt), und gezeichnet wird nur der sichtbare Ausschnitt.
  */
 export function AudioWaveform(props: AudioWaveformProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [height, setHeight] = useState(0);
-  const {
-    peaks,
-    markers,
-    sourceStart,
-    secondsPerPx,
-    width,
-    visibleFrom,
-    visibleTo,
-    gain,
-    scale,
-    colors,
-  } = props;
+  const { peaks, sourceStart, secondsPerPx, width, visibleFrom, visibleTo, gain, scale, colors } =
+    props;
 
   useLayoutEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
+    // Höhe am Elternelement messen: die Canvas selbst bekommt eine feste, auf Gerätepixel gerundete Höhe.
+    const parent = canvas.parentElement ?? canvas;
     const observer = new ResizeObserver(([entry]) => setHeight(entry.contentRect.height));
-    observer.observe(canvas);
+    observer.observe(parent);
     return () => observer.disconnect();
   }, []);
 
@@ -73,58 +63,58 @@ export function AudioWaveform(props: AudioWaveformProps) {
     const h = Math.max(1, Math.round(height * dpr));
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
+    // CSS-Größe = exakt Pixel/dpr: sonst skaliert der Browser die Canvas (z. B. 18 → 17,75 Zeilen
+    // bei 125 %) und Striche wie Spitzen verschwimmen.
     canvas.style.width = `${w / dpr}px`;
+    canvas.style.height = `${h / dpr}px`;
     canvas.style.left = `${(k0 * pitch) / dpr}px`;
-    // Auf das Gerätepixelraster schieben: der Clip selbst liegt oft auf Bruchteilen.
+    // Auf das Gerätepixelraster schieben (waagerecht und senkrecht): Clip und Tonband liegen oft auf
+    // Bruchteilen von Gerätepixeln.
     canvas.style.transform = "";
-    const left = canvas.getBoundingClientRect().left * dpr;
-    canvas.style.transform = `translateX(${(Math.round(left) - left) / dpr}px)`;
+    const box = canvas.getBoundingClientRect();
+    const dx = (Math.round(box.left * dpr) - box.left * dpr) / dpr;
+    const dy = (Math.round(box.top * dpr) - box.top * dpr) / dpr;
+    canvas.style.transform = `translate(${dx}px, ${dy}px)`;
 
     ctx.clearRect(0, 0, w, h);
     if (count === 0) return;
     const c = { ...readWaveformColors(canvas), ...colors };
     const step = (pitch / dpr) * secondsPerPx; // Quellzeit je Säule
-    const cols = columnPeaks(peaks, sourceStart + k0 * step, step, count);
-    const norm = Math.min(1 / Math.max(peaks.maxPeak, 1e-6), WAVEFORM.normalizeMaxBoost);
-    const g = WAVEFORM.scaleWithGain ? gain : 1;
+    // Rand für die Nachbarprüfung der Spitzen (Clip-Grenzen begrenzen ihn).
+    const m0 = Math.min(k0, WAVEFORM.capMinGapBars);
+    const m1 = Math.min(total - k1, WAVEFORM.capMinGapBars);
     const base = Math.max(1, Math.round(WAVEFORM.baselineHeight * dpr));
     const usable = (h - base) * WAVEFORM.headroom;
-    const minBar = WAVEFORM.minBarHeight * dpr;
-    const barHeight = (i: number) =>
-      Math.round(Math.max(minBar, levelToHeight(cols[i] * norm * g, scale) * usable));
+    const { bars, caps } = layoutWaveform({
+      cols: columnPeaks(peaks, sourceStart + (k0 - m0) * step, step, m0 + count + m1),
+      margin: m0,
+      count,
+      firstIndex: k0 - m0,
+      bar,
+      pitch,
+      height: h,
+      baseline: base,
+      usable,
+      minBar: WAVEFORM.minBarHeight * dpr,
+      norm: Math.min(1 / Math.max(peaks.maxPeak, 1e-6), WAVEFORM.normalizeMaxBoost),
+      gain: WAVEFORM.scaleWithGain ? gain : 1,
+      scale,
+    });
 
+    // Erst die Striche, dann ihre obersten Pixel als Spitze – dieselben Rechtecke, Vollfarbe.
     const gradient = ctx.createLinearGradient(0, h - base - usable, 0, h - base);
     gradient.addColorStop(0, c.barTop);
     gradient.addColorStop(1, c.barBottom);
     ctx.fillStyle = gradient;
-    for (let i = 0; i < count; i++) {
-      const bh = barHeight(i);
-      ctx.fillRect(i * pitch, h - base - bh, bar, bh);
+    for (const r of bars) ctx.fillRect(r.x, r.y, r.width, r.height);
+    for (const r of caps) {
+      ctx.fillStyle = r.kind === "clip" ? c.clip : c.marker;
+      ctx.fillRect(r.x, r.y, r.width, r.height);
     }
     ctx.fillStyle = c.baseline;
     ctx.fillRect(0, h - base, w, base);
-
-    // Marker: über den ganzen Clip ausdünnen (nicht nur sichtbar), damit beim Scrollen nichts springt.
-    const clipEnd = sourceStart + width * secondsPerPx;
-    const minGap = WAVEFORM.markerMinGapPx * secondsPerPx;
-    const kept: WaveMarker[] = [];
-    for (const m of [...markers].sort((a, b) => b.strength - a.strength)) {
-      if (m.time < sourceStart || m.time >= clipEnd) continue;
-      if (kept.some((k) => Math.abs(k.time - m.time) < minGap)) continue;
-      kept.push(m);
-    }
-    const cap = Math.max(1, Math.round(WAVEFORM.markerCapHeight * dpr));
-    const capWidth = Math.max(bar, Math.round(WAVEFORM.markerMinWidth * dpr));
-    ctx.fillStyle = c.marker;
-    for (const m of kept) {
-      const i = Math.floor((m.time - sourceStart) / step) - k0;
-      if (i < 0 || i >= count) continue;
-      const top = h - base - barHeight(i);
-      ctx.fillRect(i * pitch + Math.floor((bar - capWidth) / 2), top, capWidth, cap);
-    }
   }, [
     peaks,
-    markers,
     sourceStart,
     secondsPerPx,
     width,
