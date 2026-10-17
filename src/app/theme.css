@@ -9,6 +9,8 @@
   --surface-hover: #2a2a2f;
   --surface-active: #323238;
   --overlay: rgb(8 8 10 / 0.6);
+  --selection: rgb(255 138 61 / 0.35);
+  --scrollbar: #3a3a41;
   /* Dunkler Untergrund für Text auf Bildern (Dauer, Hinweise auf Thumbnails) */
   --scrim: rgb(0 0 0 / 0.6);
 
@@ -131,6 +133,17 @@ body,
   margin: 0;
 }
 
+/* Dünne, dunkle Scrollleisten statt Browser-Optik (Chromium unterstützt die Standard-Eigenschaften). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}
+
+::selection {
+  background: var(--selection);
+  color: var(--text-1);
+}
+
 body {
   background: var(--surface-0);
   color: var(--text-1);
@@ -197,23 +210,50 @@ button {
   font-size: 11px;
 }
 
+/* Trenner: 4 px Griff-Fläche, sichtbar nur als feine Linie; beim Hover/Ziehen Akzent. */
 .splitter {
+  position: relative;
   background: transparent;
-  transition: background 0.12s;
+}
+
+.splitter::after {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 1px;
+  background: transparent;
+  content: "";
+  transition: background-color var(--dur) var(--ease-out);
 }
 
 .splitter--vertical {
   width: var(--splitter);
+  cursor: col-resize;
+}
+
+.splitter--vertical::after {
+  width: 2px;
 }
 
 .splitter--horizontal {
   height: var(--splitter);
+  cursor: row-resize;
 }
 
-.splitter:hover,
-.splitter[data-separator-state="drag"],
-.splitter[data-separator="active"] {
+.splitter--horizontal::after {
+  height: 2px;
+}
+
+.splitter:hover::after,
+.splitter:focus-visible::after,
+.splitter[data-separator="hover"]::after,
+.splitter[data-separator="active"]::after,
+.splitter[data-separator-state="drag"]::after {
   background: var(--accent);
+}
+
+.splitter:focus-visible {
+  outline: none;
 }
 
 /* ---------- Panel-Rahmen ---------- */
@@ -281,7 +321,9 @@ button {
   gap: 2px;
   padding: 6px;
   border-bottom: 1px solid var(--line-subtle);
+  /* Schmales Panel: Reiter scrollen waagerecht (Mausrad/Ziehen), ohne sichtbare Leiste. */
   overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .category-bar__item {
@@ -792,61 +834,6 @@ button {
   color: var(--accent);
 }
 
-.menu {
-  position: relative;
-}
-
-.menu__trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 26px;
-  padding: 0 8px;
-  border: none;
-  border-radius: var(--r-sm);
-  background: transparent;
-  cursor: pointer;
-}
-
-.menu__trigger:hover,
-.menu__trigger[aria-expanded="true"] {
-  background: var(--surface-hover);
-}
-
-.menu__popup {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 100;
-  min-width: 240px;
-  padding: 4px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  box-shadow: var(--shadow-pop);
-}
-
-.menu__item {
-  display: flex;
-  width: 100%;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 7px 10px;
-  border: none;
-  border-radius: var(--r-sm);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
-.menu__item:hover {
-  background: var(--surface-hover);
-}
-
-.menu__shortcut {
-  color: var(--text-2);
-}
-
 /* ---------- Startseite ---------- */
 
 .home {
@@ -1226,6 +1213,11 @@ button {
   overflow: auto;
   padding: var(--sp-6);
   user-select: text;
+}
+
+.title-bar__menu {
+  gap: var(--sp-1);
+  font-weight: 500;
 }
 
 .styleguide__header {

@@ -5,6 +5,7 @@ import { selectIsDirty, useEditor } from "../editor/store";
 import { useJobs } from "../engine/jobs";
 import { ExportDialog } from "./ExportDialog";
 import { FileMenu } from "./FileMenu";
+import { ViewMenu } from "./ViewMenu";
 import { sequenceDuration } from "../editor/commands/timeline";
 import { selectRootSequence } from "../editor/store";
 
@@ -20,6 +21,7 @@ export function TitleBar() {
       <span className="title-bar__left">
         <span className="title-bar__brand">VX</span>
         <FileMenu />
+        <ViewMenu />
       </span>
       <span className="title-bar__project">
         {name}

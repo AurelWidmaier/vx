@@ -1,33 +1,78 @@
-import { Group, Panel, Separator } from "react-resizable-panels";
+import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
+import { DEFAULT_LAYOUT, layoutStorage, registerGroup, registerPanel } from "./layout";
 import { PanelFrame } from "./PanelFrame";
 import { TitleBar } from "./TitleBar";
 
 /**
  * Standard-Layout (einfacher Modus): oben Medien | Player | Eigenschaften, unten Timeline.
  * Das Layout kennt nur Panel-IDs; ein konfigurierbares Profi-Layout ersetzt später nur diese Datei.
+ * Größen werden pro App gespeichert (nur nach Nutzerbedienung, nicht bei Fenster-Änderungen).
+ * Mindestgrößen in Pixeln halten das Layout ab 1366×768 intakt.
  */
 export function AppShell() {
+  const main = useDefaultLayout({
+    id: "vx.layout.main.v1",
+    storage: layoutStorage,
+    onlySaveAfterUserInteractions: true,
+  });
+  const top = useDefaultLayout({
+    id: "vx.layout.top.v1",
+    storage: layoutStorage,
+    onlySaveAfterUserInteractions: true,
+  });
   return (
     <div className="app-shell">
       <TitleBar />
-      <Group orientation="vertical" className="app-shell__workspace">
-        <Panel defaultSize="58" minSize="25">
-          <Group orientation="horizontal">
-            <Panel defaultSize="28" minSize="15">
+      <Group
+        orientation="vertical"
+        className="app-shell__workspace"
+        groupRef={(g) => registerGroup("main", g)}
+        defaultLayout={main.defaultLayout}
+        onLayoutChanged={main.onLayoutChanged}
+      >
+        <Panel id="top" defaultSize={`${DEFAULT_LAYOUT.main.top}%`} minSize="280px">
+          <Group
+            orientation="horizontal"
+            groupRef={(g) => registerGroup("top", g)}
+            defaultLayout={top.defaultLayout}
+            onLayoutChanged={top.onLayoutChanged}
+          >
+            <Panel
+              id="media-pool"
+              defaultSize={`${DEFAULT_LAYOUT.top["media-pool"]}%`}
+              minSize="240px"
+              collapsible
+              collapsedSize="0px"
+              panelRef={(p) => registerPanel("media-pool", p)}
+            >
               <PanelFrame panelId="media-pool" />
             </Panel>
             <Separator className="splitter splitter--vertical" />
-            <Panel defaultSize="44" minSize="20">
+            <Panel id="preview" defaultSize={`${DEFAULT_LAYOUT.top.preview}%`} minSize="360px">
               <PanelFrame panelId="preview" />
             </Panel>
             <Separator className="splitter splitter--vertical" />
-            <Panel defaultSize="28" minSize="15">
+            <Panel
+              id="inspector"
+              defaultSize={`${DEFAULT_LAYOUT.top.inspector}%`}
+              minSize="300px"
+              collapsible
+              collapsedSize="0px"
+              panelRef={(p) => registerPanel("inspector", p)}
+            >
               <PanelFrame panelId="inspector" />
             </Panel>
           </Group>
         </Panel>
         <Separator className="splitter splitter--horizontal" />
-        <Panel defaultSize="42" minSize="15">
+        <Panel
+          id="timeline"
+          defaultSize={`${DEFAULT_LAYOUT.main.timeline}%`}
+          minSize="180px"
+          collapsible
+          collapsedSize="0px"
+          panelRef={(p) => registerPanel("timeline", p)}
+        >
           <PanelFrame panelId="timeline" />
         </Panel>
       </Group>

@@ -148,5 +148,12 @@
     "nextKeyframe": "Nächstes Schlüsselbild",
     "remove": "{{name}} entfernen",
     "close": "Schließen"
+  },
+  "view": {
+    "menu": "Ansicht",
+    "mediaPool": "Medien",
+    "inspector": "Eigenschaften",
+    "timeline": "Timeline",
+    "resetLayout": "Layout zurücksetzen"
   }
 }

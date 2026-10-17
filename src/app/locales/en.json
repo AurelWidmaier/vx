@@ -148,5 +148,12 @@
     "nextKeyframe": "Next keyframe",
     "remove": "Remove {{name}}",
     "close": "Close"
+  },
+  "view": {
+    "menu": "View",
+    "mediaPool": "Media",
+    "inspector": "Properties",
+    "timeline": "Timeline",
+    "resetLayout": "Reset layout"
   }
 }
