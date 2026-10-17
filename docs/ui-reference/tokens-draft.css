@@ -1,0 +1,119 @@
+/*
+ * ENTWURF der Design-Tokens für das UI-Redesign (noch NICHT eingebunden).
+ * Grundlage: docs/ui-reference/MEASUREMENTS.md (gemessen bei 100 %, 1 Bildpixel = 1 CSS-Pixel).
+ * Nach Freigabe ersetzt dieser Satz die Tokens in src/app/theme.css (Namen bleiben kompatibel).
+ * Eigene Werte: angelehnt an die gemessenen Stufen, nicht 1:1 übernommen.
+ */
+:root {
+  /* ---- Flächen ---- */
+  --surface-0: #141414; /* App-Grund, Kopfzeile, Fugen zwischen Karten */
+  --surface-1: #252525; /* Karten (Asset-Browser, Player, Inspector, Timeline) */
+  --surface-2: #2e2e2e; /* erhöhte Flächen: Menüs, Tooltips, Hauptspur-Band */
+  --surface-input: #1b1b1b; /* Zahlenfelder, Suchfeld, Segment-Track */
+  --surface-hover: #323232;
+  --surface-active: #3a3a3a; /* aktives Segment, Cover-Feld, gedrückt */
+  --overlay: rgb(0 0 0 / 0.55);
+  --scrim: rgb(0 0 0 / 0.6);
+
+  /* ---- Linien (1 px, sehr niedriger Kontrast) ---- */
+  --line-subtle: rgb(255 255 255 / 0.06);
+  --line-strong: rgb(255 255 255 / 0.1);
+  --line-focus: var(--accent);
+
+  /* ---- Text ---- */
+  --text-1: #e6e6e6;
+  --text-2: #9a9a9a;
+  --text-3: #5c5c5c;
+  --text-ruler: #7a7a7a;
+
+  /* ---- Akzent: GENAU EINER. Variante wird nach Rückfrage gesetzt. ----
+     A „Türkis“ (eigener Ton):  #22c3cc / hover #3ccfd7 / pressed #19a8b0 / text #04262a
+     B „Blau“ (eigen):          #3d8bfd / hover #5a9cff / pressed #2f74dd / text #ffffff
+     Nur für: aktiver Tab-Text, Schalter/Checkbox an, Primärbutton, Zustandsicons, Autosave-Punkt,
+     Slider-Füllung, Fokusring, Timecode „aktuell“. NIE für Clip-Auswahl oder große Flächen. */
+  --accent: #3d8bfd;
+  --accent-hover: #5a9cff;
+  --accent-pressed: #2f74dd;
+  --accent-text: #ffffff;
+  --accent-soft: rgb(61 139 253 / 0.16);
+
+  /* ---- Status ---- */
+  --ok: #3dbd7d;
+  --warn: #e5a50a;
+  --error: #ec5b5b;
+  --info: #4ea4f5;
+
+  /* ---- Timeline ---- */
+  --tl-area: #252525; /* Spurfläche (= Karte) */
+  --tl-lane-main: #2e2e2e; /* Hauptspur-Band, etwas heller */
+  --tl-header: #2a2a2a; /* Spurkopf-Spalte */
+  --tl-divider: #141414; /* Linie Spurkopf | Spuren */
+  --tl-tick: #5a5a5a;
+  --tl-tick-major: #6e6e6e;
+  --playhead: rgb(255 255 255 / 0.85);
+  --selection-ring: rgb(255 255 255 / 0.95); /* 1 px, Clip-Auswahl */
+  --hover-ring: rgb(255 255 255 / 0.35);
+
+  /* Clips (gedämpft; Kopf dunkler als Körper, Chips eine Stufe heller als Kopf) */
+  --clip-video-head: #0a4549;
+  --clip-video-chip: #1a5c60;
+  --clip-video-audio: #0a4549; /* Grund der Tonlinie im Videoclip */
+  --clip-audio: #10494f; /* reine Audioclips (Wellenform unverändert) */
+  --clip-text: #6a3b37; /* gedämpftes Rotbraun */
+  --clip-adjust: #7a6229; /* gedämpftes Senf */
+  --clip-effect: #57496b; /* Violett-Grau */
+
+  /* Tonlinie (unverändert) */
+  --wave-bar: #2fc8c8;
+  --wave-bar-top: #5adbd8;
+  --wave-baseline: #8ae8e4;
+  --wave-marker: #f59e0b;
+
+  /* ---- Maße (gemessen) ---- */
+  --title-bar-height: 36px;
+  --card-gap: 6px;
+  --toolbar-height: 32px;
+  --ruler-height: 20px;
+  --track-header-width: 124px;
+  --lane-main: 76px; /* Clip 74 px: Kopf 17 + Bilder 40 + Ton 15 + 2 px Rand */
+  --clip-head: 17px;
+  --clip-thumbs: 40px;
+  --clip-audio-strip: 15px;
+  --lane-overlay: 26px; /* Text/Effekt/Anpassung */
+  --lane-audio: 32px; /* reine Audiospur */
+  --cover-width: 38px;
+
+  /* ---- Abstände, Radien ---- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --r-xs: 2px; /* Chips im Clip-Kopf */
+  --r-clip: 3px;
+  --r-sm: 4px; /* Buttons, Inputs, Cover */
+  --r-md: 6px; /* Karten */
+  --r-lg: 8px; /* Dialoge */
+
+  /* ---- Schrift: eine Sans, nie > 13 px, tabellarische Ziffern überall ---- */
+  --font-ui: "Inter Variable", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --fs-10: 10px; /* Lineal, Kategorie-Labels */
+  --fs-11: 11px; /* Labels, Clip-Chips, Inspector */
+  --fs-12: 12px; /* Panel-Titel, Tabs */
+  --fs-13: 13px; /* Projektname, Dialogtitel */
+
+  /* ---- Steuerelemente ---- */
+  --h-control: 24px;
+  --h-field: 22px;
+  --icon-toolbar: 16px;
+  --icon-row: 14px;
+  --icon-stroke: 1.5;
+
+  /* ---- Bewegung ---- */
+  --dur-fast: 100ms;
+  --dur: 140ms;
+  --dur-panel: 170ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
+
+  color-scheme: dark;
+}

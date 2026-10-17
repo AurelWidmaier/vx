@@ -578,3 +578,97 @@ Danach Meilenstein 2 (Registry + Shortcuts). Dessen Aufgabenliste folgt nach Abs
   des WebViews) → Testanleitung → Commit.
 - CLAUDE.md nach jedem Meilenstein aktualisieren.
 - Grenzen offen ansprechen (Performance, Technik) und Alternativen nennen.
+
+---
+
+## 11. UI-Redesign „CapCut-Gefühl“ (Priorität: vor M2; ersetzt M1 Schritt 1.8)
+
+Stand 2026-10-17 · Status: **freigegeben 2026-10-17**.
+
+**Entscheidungen:** Akzent **B Blau** (`#3d8bfd`) · Ton bleibt wie in der Vorlage **im Videoclip**, getrennt erst nach
+„Audio extrahieren“ · Clip-Höhe nach Messung **74 px** · **alle Werkzeuge sichtbar**, auch ohne Funktion (deaktiviert,
+Tooltip „kommt mit …“).
+
+Grundlage: alle Bilder in `docs/ui-reference/` (inkl. `timeline1.png`, `timeline2.png`, Unterordner),
+Ist-Aufnahme `docs/ui-reference/ist-gesamt.png`, Messungen `docs/ui-reference/MEASUREMENTS.md`
+(Skripte `scripts/ui-measure/`), Token-Entwurf `docs/ui-reference/tokens-draft.css`.
+
+### 11.1 Diagnose Ist ↔ Soll (bestätigt, mit Messkorrekturen)
+
+| Thema          | Ist (VX heute)                                                         | Soll (gemessen)                                                                                                     | Korrektur zur Vorgabe                        |
+| -------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Spuren         | Video- und Audiospur getrennt, „Vi… HAUPT“, „Audio 1“                  | **Eine Zeile** pro Clip, Ton als Streifen im Videoclip; Audiospur nur bei Bedarf                                    | bestätigt                                    |
+| Clip-Höhe      | 58 px Video + 66 px Audio                                              | **74 px** gesamt: Kopf **17**, Bilder **40**, Ton **15**; Spurzeile 76 px                                           | Vorgabe 56 px → gemessen 74 px (Rückfrage 3) |
+| Auswahl        | 2 px Orange mit Radius                                                 | **1 px Weiß**, ohne Glow, Radius ≈ 3 px                                                                             | 1 px statt 1,5–2 px                          |
+| Freiraum       | Clip füllt die Breite, Spuren oben                                     | Lineal weit über den Inhalt (bei 1:06 Inhalt bis ≥ 2:30), Hauptspur **unten**, darüber leere Fläche                 | bestätigt                                    |
+| Lineal         | 24-px-Band, Monospace 11 px                                            | ≈ 20 px, keine Bandfläche, Inter ≈ 10 px grau, lange Ticks mit Beschriftung rechts, feine Zwischenticks             | bestätigt                                    |
+| Werkzeugleiste | Titelzeile „Timeline“ + Leiste mit orangen Flächen                     | **32 px**, keine Titelzeile, nackte Strich-Icons 16 px, Zustandsschalter rechts in Akzentfarbe, 1-px-Linie darunter | bestätigt                                    |
+| Spurkopf       | 150 px, Label + „HAUPT“-Badge                                          | **124 px**, nur Icons (Typ, Sperren, Sichtbar, Stumm, Mehr); Hauptspur mit **Cover-Feld** 38 px                     | 104 px → gemessen 124 px                     |
+| Abspielkopf    | 1 px weiß, ohne Kopf                                                   | ≈ 1 px hell, **hohler** Kopf 11×14 px im Lineal                                                                     | bestätigt                                    |
+| Karten/Fugen   | 6 px Fuge, Radius 6 px                                                 | 6 px Fuge `#141414`, Karten `#262626`, Radius ≈ 5–6 px                                                              | Radius 6 statt 8 px                          |
+| Kopfzeile      | 38 px                                                                  | **36 px**, gleiche Farbe wie der App-Grund                                                                          | 28–30 px → gemessen 36 px                    |
+| Eingabefelder  | 28 px, `#141416`                                                       | **22 px**, `#1c1c1c`                                                                                                | Farbe `#1c1c1c` statt `#161616`              |
+| Schrift        | 12 px, Timecodes/Lineal Monospace                                      | **11 px** UI, 12 px Titel/Tabs, keine Monospace                                                                     | bestätigt                                    |
+| Akzent         | Orange an vielen Stellen, kollidiert mit den orangen Tonlinien-Spitzen | **ein** Akzent, nur an Zustandsstellen                                                                              | Rückfrage 1                                  |
+
+### 11.2 Datenmodell: Ton im Videoclip („kombiniert“), ohne Bruch
+
+- Das Modell behält getrennte, verknüpfte Clips (Video + Audio, gleiche `linkGroup`). Export, Mix, `resolve()` und
+  Undo bleiben unverändert.
+- Neu (Schema v2): Audioclip bekommt `embedded: boolean`. `true` = wird **im** Videopartner gezeichnet
+  (Ton-Streifen 15 px); seine Spur erscheint nicht, solange sie nur eingebettete Clips enthält.
+- Einfügen eines Videos mit Ton → Audio `embedded: true` (Standard). Reine Audiodateien → normale Audioclips auf
+  Audiospuren (32 px) unterhalb der Hauptspur.
+- **Audio extrahieren** (Strg+Umschalt+S) = `embedded: false` → Clip erscheint auf einer sichtbaren Audiospur und ist
+  einzeln bearbeitbar (J/L-Schnitte). **Wiederherstellen** = wieder an den Videopartner ausrichten (Start/Länge) und
+  `embedded: true`.
+- Migration v1 → v2: verknüpfte Audioclips mit gleicher Position/Länge wie ihr Videopartner → `embedded: true`,
+  sonst `false`. Test mit Beispielprojekt v1.
+- Bearbeiten eines kombinierten Clips wirkt immer auf beide (besteht schon über `withLinked`).
+
+### 11.3 Spur-Anordnung in der Timeline (Ansicht, kein Modellumbau)
+
+- Reihenfolge von oben: Overlay-/Text-/Anpassungsspuren (26 px) → **Hauptspur** (76 px, Cover-Feld) → Audiospuren (32 px).
+- Die Spurfläche ist höher als ihr Inhalt; die Hauptspur sitzt unten im sichtbaren Bereich, darüber Freiraum. Leere
+  Spuren (außer der Hauptspur) werden nicht gezeichnet; beim Ablegen über/unter vorhandenen Spuren entsteht eine
+  neue Spur (Zielhinweis als dünne Linie).
+- Standard-Zoom: Inhalt belegt ≈ 35 % der Breite; das Lineal läuft bis mindestens zur doppelten Inhaltslänge (≥ 1:00).
+
+### 11.4 Meilensteine
+
+Nach jedem Meilenstein: Screenshot in Referenzgröße nach `docs/ui-reference/progress/NN-name.png`, Seite an Seite mit
+der Referenz vergleichen (Abstände, Höhen, Radien, Linien, Farben), Abweichungen beheben, dann weiter.
+
+| #       | Inhalt                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Fertig wenn                                                                    |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| **R1**  | Tokens aus `tokens-draft.css` übernehmen, Akzent setzen; Bausteine nachjustieren: Steuerhöhe 24 px, Zahlenfeld 22 px, Slider-Griff als Pille 8×14 px, Tabs ohne Unterstrich, Segment-Track `#1c1c1c` / aktiv `#3a3a3a`, Icons 16/14 px mit Strich 1,5, keine Monospace (Timecode/Lineal → Inter tabellarisch); Style-Guide aktualisieren                                                                                                                 | Style-Guide neben der Inspector-Referenz: Höhen ±1 px, Farben aus der Messung  |
+| **R2**  | Layout: Kopfzeile 36 px (Menü, „Gespeichert hh:mm“ mit Akzentpunkt, Name mittig, Export 24 px), Karten mit 6 px Fuge / Radius 6, Splitter unsichtbar bis Hover, Timeline ohne Titelzeile, Panel-Titel 12 px                                                                                                                                                                                                                                              | Vollbild 2560×1440 neben `174745.png`: Kopfzeile, Fugen, Karten deckungsgleich |
+| **R3a** | Timeline-Gerüst: Werkzeugleiste 32 px, Lineal 20 px (Inter 10 px, Ticks), Abspielkopf mit hohlem Kopf, Spurkopf 124 px mit Icons, Cover-Feld, Hauptspur unten + Freiraum, Spurhöhen 76/26/32, Standard-Zoom und Lineal-Länge                                                                                                                                                                                                                             | neben `timeline2.png` gleich frei und flach                                    |
+| **R3b** | Kombinierter Clip: Schema v2 `embedded` + Migration, Clip 74 px (Kopf mit Name-/Dauer-Chips, Ton-Streifen 15 px mit unveränderter Wellenform), Auswahl 1 px weiß, Hover 1 px 35 %, Trim-Griffe bei Hover, 1–2 px Fuge, Speed-Badge bei Auswahl; Audio extrahieren/wiederherstellen                                                                                                                                                                       | neben `timeline1.png`; Undo, Export und Wellenform ohne Regression             |
+| **R3c** | Thumbnail-Streifen: echte Einzelbilder im Seitenverhältnis (Rust-Job erzeugt ein Sprite je Clip in fester Dichte, erst grob, dann fein; Canvas zeichnet nur den sichtbaren Ausschnitt)                                                                                                                                                                                                                                                                   | flüssig bei 10-min-Clip, nie blockierend                                       |
+| **R4**  | Haptik: Drag ab 4 px, Esc bricht ab, ein Drag = ein Undo; Snapping 6–8 px (Kopf, Kanten, Marker, Sekunden) mit Hilfslinie, Alt = aus; Trim-Tooltip (Dauer/Versatz) + Player folgt der Kante; Auto-Scroll am Rand; Zoom um den Mauszeiger mit 80–120 ms Glättung, Zoom-Schieber, Strg+/−, Umschalt+Z; Alt+Rad waagerecht, Mitteltaste/Leertaste = Hand; Cursor je Werkzeug; Seitenwechsel beim Abspielen; Skimming (S); Magnet-Lücke mit 120-ms-Animation | gemessen: 60 fps bei Drag/Zoom, Eingabe → Bild < 16 ms                         |
+| **R5**  | Inspector-Look: Tabs als reiner Text, Segment-Control 24 px, Abschnitte (Checkbox, Titel 11 px mittel, Dreieck, Reset, Raute ‹◇›), Zeilen 34 px, Fußleiste („Als Voreinstellung speichern“, „Auf alle anwenden“), Projekteinstellungen als zweispaltige Liste mit „Ändern“                                                                                                                                                                               | neben `174745.png` / `174713.png`                                              |
+| **R6**  | Asset-Browser (Kategorie-Leiste 41 px, Unternavigation als Pills, Raster, Leerzustand mit großer gestrichelter Fläche + Schnellaktionen), Player-Leiste (Timecode aktuell in Akzent / gesamt, Play mittig, Voll/Proxy, Einpassen, Seitenverhältnis, Vollbild), Startseite (großer „Neues Projekt“-Button, Projektraster mit Bild, Name, „Größe · Dauer“, Suche, Ansicht, Papierkorb), Toasts mit „Nicht mehr erinnern“                                   | neben `174646.png` / `174653.png`                                              |
+| **R7**  | Feinschliff nach Vorher/Nachher-Vergleich; Anti-„KI-Look“-Checkliste (Auftrag, Abschnitt 8) komplett „nein“                                                                                                                                                                                                                                                                                                                                              | Checkliste dokumentiert; keine Regression bei Wellenform, Undo/Redo, Shortcuts |
+
+Danach geht es mit M2 (Command-Registry, Shortcuts) weiter; die Werkzeugleiste aus R3a bekommt dort ihre Befehle.
+
+### 11.5 Risiken
+
+| Risiko                                                                  | Gegenmaßnahme                                                                                                                                       |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thumbnail-Streifen bei langen Clips (viele Bilder, Speicher)            | Sprite je Clip in fester Dichte (z. B. 1 Bild/s, bei Bedarf feiner), JPEG im Cache, Canvas zeichnet nur den sichtbaren Bereich (wie die Wellenform) |
+| Kombinierter Ton verdeckt Sonderfälle (J/L-Schnitte, eigene Lautstärke) | „Audio extrahieren“ trennt sauber; der Inspector-Tab „Audio“ bearbeitet den eingebetteten Ton direkt                                                |
+| Ausgeblendete leere Spuren vs. Ablegen                                  | Ablageziele über/unter vorhandenen Spuren mit Linie; neue Spur entsteht erst beim Loslassen                                                         |
+| 11-px-Schrift bei 4K                                                    | Größen in CSS-px skalieren mit der Windows-Skalierung; Inter bleibt scharf                                                                          |
+| Neue Tokens brechen bestehende Panels                                   | R1 benennt kompatibel um; Style-Guide + Screenshot je Schritt                                                                                       |
+
+### 11.6 Rückfragen
+
+1. **Akzent:** A „Türkis“ (eigener Ton `#22c3cc`, nah an der Vorlage) oder B „Blau“ (`#3d8bfd`, eigenständig, klar
+   unterscheidbar von der türkisen Tonlinie und ihren orangen Spitzen)? _Empfehlung: B._
+2. **Ton kombiniert im Videoclip** als Standard (Audiospur erst nach „Audio extrahieren“)? _Empfehlung: ja._
+3. **Clip-Höhe:** Gemessen sind 74 px (Kopf 17 / Bilder 40 / Ton 15). Messung übernehmen oder bewusst kompakter (≈ 56 px)?
+   _Empfehlung: Messung übernehmen, später eine Einstellung „kompakte Spuren“._
+4. **Noch nicht gebaute Werkzeuge** (Links/Rechts löschen, Schutz, Zuschneiden, Mikrofon …): bis zur Umsetzung
+   **ausblenden** oder deaktiviert zeigen? _Empfehlung: ausblenden, keine toten Knöpfe._

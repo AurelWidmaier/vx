@@ -13,7 +13,8 @@ Farbmanagement, ProRes/DNxHR, exakte Timecodes, Projektsicherheit, 4K-Performanc
 - Material: Handyvideos (HEVC, VFR, Rotation, ggf. HDR) bis 4K.
 - Name: Arbeitstitel „VX“, Projektdatei `.vxproj`, Identifier `dev.vx.editor`.
 - UI-Sprache: Deutsch + Englisch über i18n.
-- Akzentfarbe: eigenes Orange (`--accent`), bewusst nicht CapCut-Türkis.
+- Akzentfarbe: eigenes **Blau** (`--accent`, seit UI-Redesign 2026-10-17; vorher Orange). Genau ein Akzent, nur an
+  Zustandsstellen (aktiver Tab, Schalter, Primärbutton, Fokus), nie auf Clip-Auswahl oder großen Flächen.
 - UI-Referenz: `docs/ui-reference/NOTES.md` (Screenshots selbst sind nicht versioniert).
 
 ## Stack
@@ -214,5 +215,7 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Golden-Tests) + Farbe (Einfach/HSL/Kurven/Farbrad/Presets/LUT/Anpassungsclip) · M7 Masken · M8 Cover, Loudness,
   Animationen, Platzhalter-Tabs · M9 KI (Phase 3/4). Danach: Text, Übergänge.
   Vor Effekten/Übergängen/LUTs/Vorlagen: mit dem Nutzer Quellen klären (er kann Material liefern).
-- Aktuell: M1 Schritt 1.1 (Design-Tokens).
+- M1 Schritte 1.1–1.7 erledigt (Tokens v2, Inter, Bausteine in `src/ui/`, Style-Guide, Menüs/Dialog/Toasts, Layout).
+- Aktuell: **UI-Redesign „CapCut-Gefühl“** (Plan `docs/PLAN-phase2.md` Abschnitt 11, Messungen
+  `docs/ui-reference/MEASUREMENTS.md`, Skripte `scripts/ui-measure/`) – freigegeben (Akzent Blau, Ton im Clip, 74-px-Clips, alle Werkzeuge sichtbar). Danach M2.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
