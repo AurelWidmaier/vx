@@ -37,7 +37,13 @@
     "dropRelease": "Loslassen zum Importieren",
     "addToTimeline": "Zur Timeline hinzufügen",
     "proxyFailed": "PROXY FEHLER",
-    "proxyHint": "Leichte Arbeitskopie für die Vorschau (der Export nutzt das Original)"
+    "proxyHint": "Leichte Arbeitskopie für die Vorschau (der Export nutzt das Original)",
+    "search": "Medien suchen",
+    "groupImported": "Importiert",
+    "navMedia": "Medien",
+    "all": "Alle",
+    "noResults": "Keine Medien zu „{{query}}“",
+    "importHint": "Videos, Fotos und Audiodateien hierher ziehen und ablegen"
   },
   "preview": {
     "aspect": "Format",

@@ -37,7 +37,13 @@
     "dropRelease": "Release to import",
     "addToTimeline": "Add to timeline",
     "proxyFailed": "PROXY ERROR",
-    "proxyHint": "Lightweight preview copy (export uses the original)"
+    "proxyHint": "Lightweight preview copy (export uses the original)",
+    "search": "Search media",
+    "groupImported": "Imported",
+    "navMedia": "Media",
+    "all": "All",
+    "noResults": "No media matching “{{query}}”",
+    "importHint": "Drag and drop videos, photos and audio files here"
   },
   "preview": {
     "aspect": "Format",

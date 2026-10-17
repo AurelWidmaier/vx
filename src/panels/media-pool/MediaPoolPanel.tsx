@@ -2,18 +2,20 @@ import type { MediaAsset } from "@vx/shared-types";
 import {
   AudioLines,
   Blend,
+  ChevronUp,
+  CirclePlus,
   Film,
   Image,
   LoaderCircle,
   Plus,
   Palette,
+  Search,
   SlidersHorizontal,
   Sparkles,
   Type,
-  Upload,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
 import { removeMedia, usedMediaIds } from "../../editor/commands/media";
@@ -59,8 +61,11 @@ export function MediaPoolPanel() {
   const selected = useUi((s) => s.selectedMedia);
   const setSelected = useUi((s) => s.setSelectedMedia);
   const dragActive = useUi((s) => s.fileDragActive);
-  const assets = Object.values(media);
-  const empty = assets.length === 0 && pending.length === 0;
+  const [query, setQuery] = useState("");
+  const all = Object.values(media);
+  const needle = query.trim().toLocaleLowerCase();
+  const assets = needle ? all.filter((m) => m.name.toLocaleLowerCase().includes(needle)) : all;
+  const empty = all.length === 0 && pending.length === 0;
 
   // Vorschaubilder im Hintergrund anfordern, sobald Medien da sind (Import oder Projekt öffnen).
   useEffect(() => {
@@ -90,7 +95,7 @@ export function MediaPoolPanel() {
       setSelected(current.filter((id) => used.has(id)));
     } else if (e.key === "a" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
-      setSelected(assets.map((m) => m.id));
+      setSelected(assets.map((m) => m.id)); // nur die sichtbaren (Suche)
     }
   };
 
@@ -105,64 +110,90 @@ export function MediaPoolPanel() {
             disabled={!enabled}
             title={enabled ? undefined : t("app.comingSoon")}
           >
-            <Icon size={18} strokeWidth={1.75} />
+            <Icon size={16} strokeWidth={1.75} />
             <span>{t(`mediaPool.categories.${id}`)}</span>
           </button>
         ))}
       </nav>
 
-      {empty ? (
-        <div className="drop-zone">
-          <button
-            type="button"
-            className="button button--primary"
-            onClick={() => void importDialog()}
-          >
-            <Upload size={14} strokeWidth={2} />
-            {t("mediaPool.import")}
-          </button>
-          <p className="drop-zone__hint">{t("mediaPool.dropHint")}</p>
-        </div>
-      ) : (
-        <>
-          <div className="media-pool__toolbar">
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => void importDialog()}
-            >
-              <Upload size={14} strokeWidth={2} />
-              {t("mediaPool.import")}
+      <div className="media-pool__main">
+        {/* Navigation links (Vorlage: Gruppen-Pille, Unterpunkte als Text, aktiver in Akzent) */}
+        <nav className="media-nav" aria-label={t("mediaPool.categories.media")}>
+          <span className="media-nav__group">
+            {t("mediaPool.groupImported")}
+            <ChevronUp size={12} strokeWidth={2} aria-hidden />
+          </span>
+          <span className="media-nav__item is-active">{t("mediaPool.navMedia")}</span>
+        </nav>
+
+        <div className="media-pool__content">
+          {!empty && (
+            <div className="media-pool__toolbar">
+              <button
+                type="button"
+                className="media-pool__import"
+                onClick={() => void importDialog()}
+              >
+                <CirclePlus size={14} strokeWidth={2} className="media-pool__import-icon" />
+                {t("mediaPool.import")}
+              </button>
+              <label className="media-search">
+                <Search size={12} strokeWidth={2} aria-hidden />
+                <input
+                  type="search"
+                  value={query}
+                  placeholder={t("mediaPool.search")}
+                  aria-label={t("mediaPool.search")}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </label>
+            </div>
+          )}
+
+          {empty ? (
+            <button type="button" className="drop-zone" onClick={() => void importDialog()}>
+              <span className="drop-zone__title">
+                <CirclePlus size={18} strokeWidth={2} className="media-pool__import-icon" />
+                {t("mediaPool.import")}
+              </span>
+              <span className="drop-zone__hint">{t("mediaPool.importHint")}</span>
             </button>
-            <span className="media-pool__count">
-              {t("mediaPool.count", { count: assets.length })}
-            </span>
-          </div>
-          <div
-            className="media-grid"
-            tabIndex={0}
-            onKeyDown={onKeyDown}
-            onClick={(e) => e.target === e.currentTarget && setSelected([])}
-          >
-            {assets.map((m) => (
-              <MediaCard
-                key={m.id}
-                asset={m}
-                selected={selected.includes(m.id)}
-                onSelect={(e) => select(m.id, e)}
-              />
-            ))}
-            {pending.map((path) => (
-              <div key={path} className="media-card is-pending" title={path}>
-                <span className="media-card__thumb">
-                  <LoaderCircle size={20} className="spin" />
-                </span>
-                <span className="media-card__name">{path.split(/[\\/]/).pop()}</span>
+          ) : (
+            <>
+              <span className="media-pool__heading">
+                {t("mediaPool.all")} · {t("mediaPool.count", { count: assets.length })}
+              </span>
+              <div
+                className="media-grid"
+                tabIndex={0}
+                onKeyDown={onKeyDown}
+                onClick={(e) => e.target === e.currentTarget && setSelected([])}
+              >
+                {assets.map((m) => (
+                  <MediaCard
+                    key={m.id}
+                    asset={m}
+                    selected={selected.includes(m.id)}
+                    onSelect={(e) => select(m.id, e)}
+                  />
+                ))}
+                {!needle &&
+                  pending.map((path) => (
+                    <div key={path} className="media-card is-pending" title={path}>
+                      <span className="media-card__thumb">
+                        <LoaderCircle size={20} className="spin" />
+                      </span>
+                      <span className="media-card__name">{path.split(/[\\/]/).pop()}</span>
+                    </div>
+                  ))}
+                {needle && assets.length === 0 && (
+                  <p className="media-pool__no-results">{t("mediaPool.noResults", { query })}</p>
+                )}
               </div>
-            ))}
-          </div>
-        </>
-      )}
+            </>
+          )}
+        </div>
+      </div>
       {dragActive && <div className="drop-overlay">{t("mediaPool.dropRelease")}</div>}
     </div>
   );
