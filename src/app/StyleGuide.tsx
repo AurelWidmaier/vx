@@ -2,6 +2,12 @@ import { ArrowLeft, Bold, Magnet, Scissors, Trash2, Undo2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, type ButtonVariant } from "../ui/Button";
 import { Checkbox } from "../ui/Checkbox";
+import { Dial } from "../ui/Dial";
+import { KeyframeButton, type KeyframeState } from "../ui/KeyframeButton";
+import { NumberField } from "../ui/NumberField";
+import { ResetButton } from "../ui/ResetButton";
+import { Slider } from "../ui/Slider";
+import type { NumberSpec } from "../ui/value";
 import { IconButton } from "../ui/IconButton";
 import { KeyBadge } from "../ui/KeyBadge";
 import { Switch } from "../ui/Switch";
@@ -24,6 +30,7 @@ export function StyleGuide() {
       <Buttons />
       <IconButtons />
       <Toggles />
+      <Values />
       <Keys />
     </main>
   );
@@ -290,6 +297,195 @@ function Keys() {
             <code>{c}</code>
           </span>
         ))}
+      </div>
+    </Section>
+  );
+}
+
+const SPECS = {
+  scale: { min: 0, max: 500, step: 1 },
+  volume: { min: -60, max: 20, step: 0.1 },
+  speed: { min: 0.1, max: 100, step: 0.01, scale: "log" },
+  temperature: { min: -100, max: 100, step: 1 },
+  position: { min: -10000, max: 10000, step: 1 },
+  rotation: { min: -36000, max: 36000, step: 0.01 },
+} satisfies Record<string, NumberSpec>;
+
+/** Eine Eigenschaftszeile wie im Inspector: Label, Slider, Zahl, Raute (PropertyRow folgt in 1.5). */
+function ValueRow({
+  label,
+  spec,
+  initial,
+  unit,
+  detents,
+  origin,
+  gradient,
+  disabled,
+}: {
+  label: string;
+  spec: NumberSpec;
+  initial: number;
+  unit?: string;
+  detents?: number[];
+  origin?: number;
+  gradient?: string;
+  disabled?: boolean;
+}) {
+  const [v, setV] = useState(initial);
+  const [kf, setKf] = useState<KeyframeState>("none");
+  return (
+    <div className="styleguide__value-row">
+      <span className="styleguide__value-label">{label}</span>
+      <div className="styleguide__value-controls">
+        <Slider
+          value={v}
+          spec={spec}
+          defaultValue={initial}
+          detents={detents}
+          origin={origin}
+          gradient={gradient}
+          ariaLabel={label}
+          disabled={disabled}
+          onChange={setV}
+        />
+        <NumberField
+          value={v}
+          spec={spec}
+          unit={unit}
+          ariaLabel={label}
+          disabled={disabled}
+          onChange={setV}
+        />
+        <KeyframeButton
+          state={kf}
+          hasPrev={kf !== "none"}
+          hasNext={false}
+          disabled={disabled}
+          onToggle={() => setKf(kf === "on" ? "animated" : "on")}
+          onPrev={() => {}}
+          onNext={() => {}}
+        />
+      </div>
+    </div>
+  );
+}
+
+function Values() {
+  const [x, setX] = useState(0);
+  const [y, setY] = useState(0);
+  const [rot, setRot] = useState(0);
+  return (
+    <Section title="Werte: Slider, Zahlenfeld, Drehrad, Keyframe-Raute, Zurücksetzen">
+      <div className="styleguide__values">
+        <div className="styleguide__value-row">
+          <span className="styleguide__value-label styleguide__value-label--head">Verwandeln</span>
+          <span style={{ display: "flex", gap: "var(--sp-1)", alignItems: "center" }}>
+            <ResetButton
+              isDefault={x === 0 && y === 0 && rot === 0}
+              onReset={() => {
+                setX(0);
+                setY(0);
+                setRot(0);
+              }}
+            />
+            <KeyframeButton
+              state="animated"
+              hasPrev
+              hasNext
+              onToggle={() => {}}
+              onPrev={() => {}}
+              onNext={() => {}}
+            />
+          </span>
+        </div>
+        <ValueRow label="Größe" spec={SPECS.scale} initial={100} unit="%" detents={[100]} />
+        <ValueRow
+          label="Lautstärke"
+          spec={SPECS.volume}
+          initial={0}
+          unit="dB"
+          detents={[0]}
+          origin={0}
+        />
+        <ValueRow
+          label="Geschwindigkeit"
+          spec={SPECS.speed}
+          initial={1}
+          unit="x"
+          detents={[0.5, 1, 2, 5, 10]}
+        />
+        <ValueRow
+          label="Temperatur"
+          spec={SPECS.temperature}
+          initial={0}
+          detents={[0]}
+          gradient="linear-gradient(90deg, var(--marker-blue), var(--surface-hover) 50%, var(--marker-yellow))"
+        />
+        <ValueRow label="Deaktiviert" spec={SPECS.scale} initial={40} unit="%" disabled />
+        <div className="styleguide__value-row">
+          <span className="styleguide__value-label">Position</span>
+          <div className="styleguide__value-controls">
+            <NumberField
+              value={x}
+              spec={SPECS.position}
+              prefix="X"
+              ariaLabel="Position X"
+              onChange={setX}
+            />
+            <NumberField
+              value={y}
+              spec={SPECS.position}
+              prefix="Y"
+              ariaLabel="Position Y"
+              onChange={setY}
+            />
+          </div>
+        </div>
+        <div className="styleguide__value-row">
+          <span className="styleguide__value-label">Drehen</span>
+          <div className="styleguide__value-controls">
+            <NumberField
+              value={rot}
+              spec={SPECS.rotation}
+              unit="°"
+              ariaLabel="Drehen"
+              onChange={setRot}
+            />
+            <Dial value={rot} ariaLabel="Drehen" onChange={setRot} />
+          </div>
+        </div>
+        <div className="styleguide__value-row">
+          <span className="styleguide__value-label">Rauten</span>
+          <div className="styleguide__value-controls">
+            <KeyframeButton
+              state="none"
+              hasPrev={false}
+              hasNext={false}
+              onToggle={() => {}}
+              onPrev={() => {}}
+              onNext={() => {}}
+            />
+            <span className="styleguide__label">nicht animiert</span>
+            <KeyframeButton
+              state="animated"
+              hasPrev
+              hasNext
+              onToggle={() => {}}
+              onPrev={() => {}}
+              onNext={() => {}}
+            />
+            <span className="styleguide__label">animiert</span>
+            <KeyframeButton
+              state="on"
+              hasPrev
+              hasNext={false}
+              onToggle={() => {}}
+              onPrev={() => {}}
+              onNext={() => {}}
+            />
+            <span className="styleguide__label">Keyframe am Kopf</span>
+          </div>
+        </div>
       </div>
     </Section>
   );

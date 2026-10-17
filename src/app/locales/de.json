@@ -138,5 +138,12 @@
     "reveal": "Im Explorer zeigen",
     "close": "Schließen",
     "empty": "Die Timeline ist leer"
+  },
+  "ui": {
+    "reset": "Zurücksetzen",
+    "addKeyframe": "Schlüsselbild hinzufügen",
+    "removeKeyframe": "Schlüsselbild entfernen",
+    "prevKeyframe": "Vorheriges Schlüsselbild",
+    "nextKeyframe": "Nächstes Schlüsselbild"
   }
 }

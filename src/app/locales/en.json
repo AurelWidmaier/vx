@@ -138,5 +138,12 @@
     "reveal": "Show in Explorer",
     "close": "Close",
     "empty": "The timeline is empty"
+  },
+  "ui": {
+    "reset": "Reset",
+    "addKeyframe": "Add keyframe",
+    "removeKeyframe": "Remove keyframe",
+    "prevKeyframe": "Previous keyframe",
+    "nextKeyframe": "Next keyframe"
   }
 }

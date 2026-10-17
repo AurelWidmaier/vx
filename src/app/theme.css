@@ -1370,3 +1370,35 @@ button {
   display: flex;
   width: 100%;
 }
+
+.styleguide__values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  max-width: 560px;
+}
+
+.styleguide__value-row {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.styleguide__value-label {
+  color: var(--text-1);
+}
+
+.styleguide__value-label--head {
+  font-weight: 600;
+}
+
+.styleguide__value-row > span:last-child:not(.styleguide__value-label) {
+  justify-self: end;
+}
+
+.styleguide__value-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
