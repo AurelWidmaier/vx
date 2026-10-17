@@ -52,7 +52,12 @@
     "noWebGpu": "Diese Grafikkarte unterstützt kein WebGPU – Vorschau nicht verfügbar.",
     "sourceFailed": "„{{name}}“ kann (noch) nicht in der Vorschau angezeigt werden.",
     "pause": "Pause",
-    "proxyPending": "Proxy für „{{name}}“ wird erstellt … {{pct}} %"
+    "proxyPending": "Proxy für „{{name}}“ wird erstellt … {{pct}} %",
+    "title": "Player – {{name}}",
+    "quality": "Voll",
+    "qualityHint": "Vorschauqualität (Voll/Proxy)",
+    "fit": "Einpassen",
+    "aspectChip": "Verhältnis"
   },
   "inspector": {
     "project": "Projekt",

@@ -1,4 +1,4 @@
-import { LoaderCircle, Maximize, Pause, Play } from "lucide-react";
+import { LoaderCircle, Maximize, Pause, Play, Scan } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sequenceDuration } from "../../editor/commands/timeline";
@@ -128,6 +128,10 @@ export function PreviewPanel() {
 
   return (
     <div className="preview">
+      {/* Titelband 41 px wie Inspector und Medien (Vorlage 174745.png) */}
+      <header className="panel-bar">
+        <span className="panel-bar__title">{t("preview.title", { name: sequence.name })}</span>
+      </header>
       <div className="preview__stage">
         <canvas
           ref={canvasRef}
@@ -156,7 +160,8 @@ export function PreviewPanel() {
       <footer className="preview__controls">
         <span className="timecode">
           <span className="timecode__current">{timecode(playhead)}</span>
-          <span className="timecode__total"> / {timecode(duration)}</span>
+          <span className="timecode__divider" aria-hidden />
+          <span className="timecode__total">{timecode(duration)}</span>
         </span>
         <IconButton
           icon={preparing ? LoaderCircle : playing ? Pause : Play}
@@ -166,10 +171,28 @@ export function PreviewPanel() {
           className={["preview__play", preparing ? "spin" : ""].join(" ")}
         />
         <span className="preview__right">
-          <span className="chip" title={t("preview.aspect")}>
+          {/* Noch ohne Funktion: Qualität/Einpassen (Player-Zoom) folgen mit M4. */}
+          <span
+            className="preview__tag is-disabled"
+            title={`${t("preview.qualityHint")} – ${t("inspector.comingWith", { milestone: "M4" })}`}
+          >
+            {t("preview.quality")}
+          </span>
+          <IconButton
+            icon={Scan}
+            size="sm"
+            label={`${t("preview.fit")} – ${t("inspector.comingWith", { milestone: "M4" })}`}
+            disabled
+          />
+          <span className="preview__tag" title={t("preview.aspect")}>
             {formatAspect(width, height)}
           </span>
-          <IconButton icon={Maximize} label={t("preview.fullscreen")} disabled />
+          <IconButton
+            icon={Maximize}
+            size="sm"
+            label={`${t("preview.fullscreen")} – ${t("inspector.comingWith", { milestone: "M4" })}`}
+            disabled
+          />
         </span>
       </footer>
     </div>

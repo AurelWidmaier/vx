@@ -622,20 +622,48 @@ button {
   color: var(--text-2);
 }
 
+/* Gemeinsames Titelband der Panels (41 px #303030, 1-px-Linie) – Player, später weitere */
+.panel-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 41px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--inspector-bar-line);
+  background: var(--inspector-bar);
+}
+
+.panel-bar__title {
+  overflow: hidden;
+  color: var(--text-1);
+  font-size: var(--fs-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Leiste unten (Vorlage): ohne eigene Fläche und Linie, Elemente 22 px über der Unterkante */
 .preview__controls {
   flex: none;
-  height: 40px;
+  height: 44px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  padding: 0 10px;
-  border-top: 1px solid var(--line-subtle);
+  padding: 0 12px;
 }
 
 .timecode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-ui);
+  font-size: var(--fs-11);
   font-variant-numeric: tabular-nums;
-  font-variant-numeric: tabular-nums;
+}
+
+.timecode__divider {
+  width: 1px;
+  height: 10px;
+  background: var(--line-strong);
 }
 
 .timecode__current {
@@ -643,7 +671,24 @@ button {
 }
 
 .timecode__total {
-  color: var(--text-2);
+  color: var(--text-1);
+}
+
+/* Kleine umrandete Schilder rechts („Voll“, „9:16“) wie in der Vorlage */
+.preview__tag {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xs);
+  color: var(--text-1);
+  font-size: var(--fs-10);
+  font-variant-numeric: tabular-nums;
+}
+
+.preview__tag.is-disabled {
+  color: var(--text-3);
 }
 
 .preview__right {
