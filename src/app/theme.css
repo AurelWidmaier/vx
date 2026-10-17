@@ -1062,6 +1062,26 @@ button {
   background: var(--accent);
 }
 
+/* Einrast-Hilfslinie: gleiche Form wie der Ablage-Hinweis (Zustandsanzeige → Akzent). */
+.snap-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.trim-tooltip {
+  font-variant-numeric: tabular-nums;
+  animation: none;
+}
+
+.trim-tooltip__offset {
+  color: var(--text-2);
+}
+
 /* ---------- Ziehen aus dem Medienpool ---------- */
 
 .media-card {

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
-import { useTransport } from "../../editor/transport";
+import { usePlayerPreview, useTransport } from "../../editor/transport";
 import { togglePlayback, usePlayback } from "../../engine/playback";
 import { useProxies } from "../../engine/proxies";
 import { cacheKey } from "../../engine/thumbnails";
@@ -54,12 +54,24 @@ export function PreviewPanel() {
         e.show(useTransport.getState().playhead);
         unsubscribers.push(
           useEditor.subscribe((state, prev) => {
-            if (state.project === prev.project) return;
+            if (state.project === prev.project || usePlayerPreview.getState().frame) return;
             e.setProject(state.project);
             e.show(useTransport.getState().playhead);
           }),
           useTransport.subscribe((state, prev) => {
-            if (state.playhead !== prev.playhead) e.show(state.playhead);
+            if (state.playhead !== prev.playhead && !usePlayerPreview.getState().frame) {
+              e.show(state.playhead);
+            }
+          }),
+          // Vorübergehendes Bild (Trim-Kante): eigener Projektstand; danach zurück zum Modell.
+          usePlayerPreview.subscribe(({ frame }, prev) => {
+            if (frame) {
+              if (frame.project !== prev.frame?.project) e.setProject(frame.project);
+              e.show(frame.time);
+            } else if (prev.frame) {
+              e.setProject(useEditor.getState().project);
+              e.show(useTransport.getState().playhead);
+            }
           }),
           usePlayback.subscribe((state) => e.setPlaying(state.playing)),
         );

@@ -1,3 +1,4 @@
+import type { ProjectFile } from "@vx/shared-types";
 import { create } from "zustand";
 
 /**
@@ -15,3 +16,12 @@ export const useTransport = create<TransportState>()((set) => ({
   // Flicks sind Ganzzahlen; Rechenreste (z. B. 9.8 × 705600000) hier abfangen.
   setPlayhead: (playhead) => set({ playhead: Math.max(0, Math.round(playhead)) }),
 }));
+
+/**
+ * Bild, das der Player vorübergehend statt des Abspielkopfs zeigt – mit einem noch nicht
+ * übernommenen Projektstand (z. B. die Kante beim Trimmen). `null` = normaler Abspielkopf.
+ * Nie für Wiedergabe oder Export: das Modell bleibt die einzige Wahrheit.
+ */
+export const usePlayerPreview = create<{
+  frame: { project: ProjectFile; time: number } | null;
+}>()(() => ({ frame: null }));

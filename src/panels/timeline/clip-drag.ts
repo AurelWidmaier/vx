@@ -1,52 +1,68 @@
-import type { Clip, Sequence } from "@vx/shared-types";
+import type { Clip, ProjectFile, Sequence } from "@vx/shared-types";
+import { produce } from "immer";
 import { create } from "zustand";
 import { useUi } from "../../app/ui-store";
 import { clampTrim, moveClips, trimClip, withLinked, type Edge } from "../../editor/commands/clips";
 import { clipEnd } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
-import { FLICKS_PER_SECOND } from "../../editor/time";
-import { useTransport } from "../../editor/transport";
+import { FLICKS_PER_SECOND, frameToFlicks } from "../../editor/time";
+import { usePlayerPreview, useTransport } from "../../editor/transport";
+import { snapDelta } from "./snapping";
 import { useTimelineView } from "./view-store";
 
 /**
  * Verschieben und Trimmen von Clips in der Timeline. Während des Ziehens ändert sich nur eine
  * Vorschau; erst beim Loslassen entsteht EIN Befehl (= ein Undo-Schritt).
  */
+/** Gemeinsam für beide Arten: Einrastpunkt (Hilfslinie) und Mauszeiger (Tooltip). */
+interface DragInfo {
+  ids: string[];
+  delta: number;
+  snapAt: number | null;
+  pointer: { x: number; y: number };
+}
+
 export type ClipPreview =
-  | { kind: "move"; ids: string[]; primaryId: string; delta: number; targetTrackId: string | null }
-  | { kind: "trim"; ids: string[]; edge: Edge; delta: number };
+  | (DragInfo & { kind: "move"; primaryId: string; targetTrackId: string | null })
+  | (DragInfo & { kind: "trim"; clipId: string; edge: Edge; duration: number });
 
 export const useClipPreview = create<{ preview: ClipPreview | null }>()(() => ({ preview: null }));
 
-/** Einrast-Abstand in Bildschirmpixeln. */
-const SNAP_PX = 8;
 /** Greifzone an den Clip-Kanten für das Trimmen. */
 export const EDGE_PX = 6;
-const DRAG_THRESHOLD = 3;
+/** Erst ab dieser Mausbewegung wird aus einem Klick ein Ziehen. */
+const DRAG_THRESHOLD = 4;
 
-function snapEdges(seq: Sequence, exclude: Set<string>): number[] {
-  const edges = [0, useTransport.getState().playhead];
+/** Einrastziele: Anfang, Abspielkopf, Marker und die Kanten aller anderen Clips. */
+function snapTargets(seq: Sequence, exclude: Set<string>): number[] {
+  const targets = [0, useTransport.getState().playhead, ...seq.markers.map((m) => m.t)];
   for (const t of seq.tracks) {
-    for (const c of t.clips) if (!exclude.has(c.id)) edges.push(c.start, clipEnd(c));
+    for (const c of t.clips) if (!exclude.has(c.id)) targets.push(c.start, clipEnd(c));
   }
-  return edges;
+  return targets;
 }
 
-/** Verschiebt `delta` so, dass eine der `points` (+delta) auf eine Kante einrastet. */
-function snapDelta(delta: number, points: number[], edges: number[], pxPerSecond: number): number {
-  const tolerance = (SNAP_PX / pxPerSecond) * FLICKS_PER_SECOND;
-  let best = delta;
-  let bestDist = tolerance;
-  for (const p of points) {
-    for (const e of edges) {
-      const dist = Math.abs(p + delta - e);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = e - p;
-      }
-    }
-  }
-  return best;
+/**
+ * Der Player zeigt beim Trimmen das Bild an der neuen Kante: erstes Bild bei „start“, letztes bei
+ * „end“. Dafür wird der Trim nur gerechnet (kein Befehl, kein Undo) und als Projektstand übergeben.
+ */
+function showTrimEdge(
+  project: ProjectFile,
+  seqId: string,
+  clipId: string,
+  edge: Edge,
+  delta: number,
+  magnetic: boolean,
+): void {
+  const next = produce(project, (draft) => {
+    trimClip({ sequenceId: seqId, clipId, edge, delta, magnetic }).apply(draft);
+  });
+  const seq = next.sequences[seqId];
+  const clip = seq.tracks.flatMap((t) => t.clips).find((c) => c.id === clipId);
+  if (!clip) return;
+  const lastFrame = frameToFlicks(1, seq.format.frameRate);
+  const time = edge === "start" ? clip.start : Math.max(clip.start, clipEnd(clip) - lastFrame);
+  usePlayerPreview.setState({ frame: { project: next, time } });
 }
 
 function trackKindAt(x: number, y: number): { id: string; kind: string } | null {
@@ -100,25 +116,51 @@ export function beginClipPointer(
 
   const ids = edge ? withLinked(seq, [clip.id]) : selection;
   const exclude = new Set(ids);
-  const edges = snapEdges(seq, exclude);
+  const targets = snapTargets(seq, exclude);
+  // Player höchstens einmal pro Bild nachführen (der Projektstand wird dafür serialisiert).
+  let edgeFrame = 0;
+  let edgeDelta: number | null = null;
 
   const onMove = (ev: PointerEvent) => {
     if (!active && Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD) return;
     active = true;
     const raw = ((ev.clientX - startX) / pxPerSecond) * FLICKS_PER_SECOND;
     // Einrasten aus (Schalter) oder Alt gedrückt: frei, nur bildgenau.
-    const snapTo = snapping && !ev.altKey ? edges : [];
+    const free = !snapping || ev.altKey;
+    const pointer = { x: ev.clientX, y: ev.clientY };
     if (edge) {
       const point = edge === "start" ? clip.start : clipEnd(clip);
-      const snapped = snapDelta(raw, [point], snapTo, pxPerSecond);
-      const delta = clampTrim(project, seq, clip.id, edge, snapped, magnetic);
-      useClipPreview.setState({ preview: { kind: "trim", ids, edge, delta } });
+      const snap = free ? { delta: raw, at: null } : snapDelta(raw, [point], targets, pxPerSecond);
+      const delta = clampTrim(project, seq, clip.id, edge, snap.delta, magnetic);
+      // Hilfslinie nur, wenn die Begrenzung den eingerasteten Wert nicht verändert hat.
+      const snapAt = delta === snap.delta ? snap.at : null;
+      const duration = clip.duration + (edge === "end" ? delta : -delta);
+      useClipPreview.setState({
+        preview: { kind: "trim", ids, clipId: clip.id, edge, delta, duration, snapAt, pointer },
+      });
+      if (delta !== edgeDelta) {
+        edgeDelta = delta;
+        edgeFrame ||= requestAnimationFrame(() => {
+          edgeFrame = 0;
+          if (edgeDelta !== null) showTrimEdge(project, seq.id, clip.id, edge, edgeDelta, magnetic);
+        });
+      }
     } else {
-      const delta = snapDelta(raw, [clip.start, clipEnd(clip)], snapTo, pxPerSecond);
+      const snap = free
+        ? { delta: raw, at: null }
+        : snapDelta(raw, [clip.start, clipEnd(clip)], targets, pxPerSecond);
       const over = trackKindAt(ev.clientX, ev.clientY);
       const targetTrackId = over && over.kind === trackKind ? over.id : null;
       useClipPreview.setState({
-        preview: { kind: "move", ids, primaryId: clip.id, delta, targetTrackId },
+        preview: {
+          kind: "move",
+          ids,
+          primaryId: clip.id,
+          delta: snap.delta,
+          targetTrackId,
+          snapAt: snap.at,
+          pointer,
+        },
       });
     }
   };
@@ -128,9 +170,16 @@ export function beginClipPointer(
     window.removeEventListener("pointerup", onUp);
     window.removeEventListener("pointercancel", onCancel);
     window.removeEventListener("keydown", onKey);
+    cancelAnimationFrame(edgeFrame);
+    edgeDelta = null;
     const preview = useClipPreview.getState().preview;
     useClipPreview.setState({ preview: null });
-    if (!commit || !active || !preview) return;
+    // Der Player kehrt zum Modell zurück – nach einem Befehl schon zum neuen Stand.
+    const releasePlayer = () => usePlayerPreview.setState({ frame: null });
+    if (!commit || !active || !preview) {
+      releasePlayer();
+      return;
+    }
     const { dispatch } = useEditor.getState();
     if (preview.kind === "trim") {
       if (preview.delta !== 0) {
@@ -163,6 +212,7 @@ export function beginClipPointer(
         );
       }
     }
+    releasePlayer();
   };
   const onUp = () => finish(true);
   const onCancel = () => finish(false);

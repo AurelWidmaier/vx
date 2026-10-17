@@ -26,7 +26,7 @@ import { useUi } from "../../app/ui-store";
 import { magneticInsertPoint, mainTrack, sequenceDuration } from "../../editor/commands/timeline";
 import { useMediaDrag } from "../../editor/media-drag";
 import { selectRootSequence, useEditor } from "../../editor/store";
-import { FLICKS_PER_SECOND, snapToFrame } from "../../editor/time";
+import { FLICKS_PER_SECOND, formatClipDuration, snapToFrame } from "../../editor/time";
 import { useTransport } from "../../editor/transport";
 import { IconButton } from "../../ui/IconButton";
 import { useClipPreview } from "./clip-drag";
@@ -201,9 +201,11 @@ export function TimelinePanel() {
           </div>
 
           <DropIndicator toX={toX} />
+          <SnapGuide toX={toX} />
           <PlayheadLine toX={toX} />
         </div>
       </div>
+      <TrimTooltip />
     </div>
   );
 }
@@ -413,6 +415,35 @@ function DropIndicator({ toX }: { toX: (flicks: number) => number }) {
     ? magneticInsertPoint(main, target.at)
     : snapToFrame(target.at, sequence.format.frameRate);
   return <div className="drop-indicator" style={{ left: LEFT + toX(at) }} />;
+}
+
+/** Hilfslinie beim Ziehen: zeigt, woran gerade eingerastet ist (Alt = frei, keine Linie). */
+function SnapGuide({ toX }: { toX: (flicks: number) => number }) {
+  const at = useClipPreview((s) => s.preview?.snapAt ?? null);
+  if (at === null) return null;
+  return <div className="snap-guide" style={{ left: LEFT + toX(at) }} />;
+}
+
+/** Beim Trimmen neben dem Mauszeiger: neue Dauer und Versatz der Kante (bildgenau). */
+function TrimTooltip() {
+  const { t } = useTranslation();
+  const preview = useClipPreview((s) => (s.preview?.kind === "trim" ? s.preview : null));
+  const rate = useEditor((s) => selectRootSequence(s).format.frameRate);
+  if (!preview) return null;
+  const sign = preview.delta < 0 ? "−" : "+";
+  return (
+    <div
+      className="tooltip trim-tooltip"
+      style={{ left: preview.pointer.x + 14, top: preview.pointer.y - 34 }}
+    >
+      <span>{formatClipDuration(preview.duration, rate)}</span>
+      <span className="trim-tooltip__offset">
+        {t("timeline.trimOffset", {
+          offset: `${sign}${formatClipDuration(Math.abs(preview.delta), rate)}`,
+        })}
+      </span>
+    </div>
+  );
 }
 
 /**
