@@ -7,6 +7,7 @@ import { clipEnd } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, frameToFlicks } from "../../editor/time";
 import { usePlayerPreview, useTransport } from "../../editor/transport";
+import { startEdgeAutoScroll } from "../../ui/edge-auto-scroll";
 import { snapDelta } from "./snapping";
 import { useTimelineView } from "./view-store";
 
@@ -109,6 +110,9 @@ export function beginClipPointer(
 
   const startX = e.clientX;
   const startY = e.clientY;
+  // Auto-Scroll am Rand: der Scrollweg zählt zur Mausbewegung, der Clip bleibt unter der Maus.
+  const scroller = clipEl.closest<HTMLElement>("[data-timeline-scroll]");
+  const startScroll = scroller?.scrollLeft ?? 0;
   const pxPerSecond = useTimelineView.getState().pxPerSecond;
   const magnetic = useUi.getState().magnetic;
   const snapping = useUi.getState().snapping;
@@ -121,13 +125,27 @@ export function beginClipPointer(
   let edgeFrame = 0;
   let edgeDelta: number | null = null;
 
+  let last: { x: number; y: number; altKey: boolean } | null = null;
+  const autoScroll = scroller
+    ? startEdgeAutoScroll(scroller, Number(scroller.dataset.laneLeft ?? 0), () => {
+        if (last) update(last.x, last.y, last.altKey);
+      })
+    : null;
+
   const onMove = (ev: PointerEvent) => {
     if (!active && Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD) return;
     active = true;
-    const raw = ((ev.clientX - startX) / pxPerSecond) * FLICKS_PER_SECOND;
+    last = { x: ev.clientX, y: ev.clientY, altKey: ev.altKey };
+    update(ev.clientX, ev.clientY, ev.altKey);
+    autoScroll?.update(ev.clientX, ev.clientY);
+  };
+
+  const update = (x: number, y: number, altKey: boolean) => {
+    const scrolled = (scroller?.scrollLeft ?? 0) - startScroll;
+    const raw = ((x - startX + scrolled) / pxPerSecond) * FLICKS_PER_SECOND;
     // Einrasten aus (Schalter) oder Alt gedrückt: frei, nur bildgenau.
-    const free = !snapping || ev.altKey;
-    const pointer = { x: ev.clientX, y: ev.clientY };
+    const free = !snapping || altKey;
+    const pointer = { x, y };
     if (edge) {
       const point = edge === "start" ? clip.start : clipEnd(clip);
       const snap = free ? { delta: raw, at: null } : snapDelta(raw, [point], targets, pxPerSecond);
@@ -149,7 +167,7 @@ export function beginClipPointer(
       const snap = free
         ? { delta: raw, at: null }
         : snapDelta(raw, [clip.start, clipEnd(clip)], targets, pxPerSecond);
-      const over = trackKindAt(ev.clientX, ev.clientY);
+      const over = trackKindAt(x, y);
       const targetTrackId = over && over.kind === trackKind ? over.id : null;
       useClipPreview.setState({
         preview: {
@@ -172,6 +190,7 @@ export function beginClipPointer(
     window.removeEventListener("keydown", onKey);
     cancelAnimationFrame(edgeFrame);
     edgeDelta = null;
+    autoScroll?.stop();
     const preview = useClipPreview.getState().preview;
     useClipPreview.setState({ preview: null });
     // Der Player kehrt zum Modell zurück – nach einem Befehl schon zum neuen Stand.

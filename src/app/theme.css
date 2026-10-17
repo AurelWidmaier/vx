@@ -700,6 +700,12 @@ button {
   flex-direction: column;
 }
 
+/* Hand (Mitteltaste): überall geschlossene Hand, auch über Clips und Griffen. */
+.timeline__scroll.is-panning,
+.timeline__scroll.is-panning * {
+  cursor: grabbing !important;
+}
+
 .timeline__space {
   display: flex;
   min-height: 40px;
@@ -848,7 +854,8 @@ button {
   flex-direction: column;
   overflow: hidden;
   border-radius: var(--r-clip);
-  cursor: grab;
+  /* Wie die Vorlage: Pfeil auf dem Clip, Hand erst beim Ziehen, ↔ an den Trimmkanten. */
+  cursor: default;
   touch-action: none;
 }
 

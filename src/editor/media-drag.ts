@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { useUi } from "../app/ui-store";
+import { startEdgeAutoScroll } from "../ui/edge-auto-scroll";
 import { insertMediaClip } from "./commands/timeline";
 import { useEditor } from "./store";
 
@@ -8,7 +9,8 @@ import { useEditor } from "./store";
  * (das belegt Tauri für Datei-Drops aus dem Explorer). Die Timeline wird nur über
  * DOM-Attribute gefunden, damit Pool und Timeline nichts voneinander importieren:
  * - `data-timeline-lanes` + `data-px-per-second` auf dem Container der Spuren,
- * - `data-track-id` auf jeder Spur (leer = Bereich für eine neue Spur).
+ * - `data-track-id` auf jeder Spur (leer = Bereich für eine neue Spur),
+ * - `data-timeline-scroll` + `data-lane-left` auf dem Scrollbereich (Auto-Scroll am Rand).
  */
 export interface DropTarget {
   trackId: string | null;
@@ -50,22 +52,27 @@ export function beginMediaDrag(mediaId: string, e: PointerEvent): void {
   const startX = e.clientX;
   const startY = e.clientY;
   let dragging = false;
+  let last = { x: startX, y: startY };
+  const show = () =>
+    useMediaDrag.setState({ mediaId, x: last.x, y: last.y, target: findTarget(last.x, last.y) });
+  const scroller = document.querySelector<HTMLElement>("[data-timeline-scroll]");
+  const autoScroll = scroller
+    ? startEdgeAutoScroll(scroller, Number(scroller.dataset.laneLeft ?? 0), show)
+    : null;
 
   const onMove = (ev: PointerEvent) => {
     if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD) return;
     dragging = true;
-    useMediaDrag.setState({
-      mediaId,
-      x: ev.clientX,
-      y: ev.clientY,
-      target: findTarget(ev.clientX, ev.clientY),
-    });
+    last = { x: ev.clientX, y: ev.clientY };
+    show();
+    autoScroll?.update(ev.clientX, ev.clientY);
   };
   const finish = (ev: PointerEvent, cancelled: boolean) => {
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
     window.removeEventListener("pointercancel", onCancel);
     window.removeEventListener("keydown", onKey);
+    autoScroll?.stop();
     const target = dragging && !cancelled ? findTarget(ev.clientX, ev.clientY) : null;
     useMediaDrag.setState({ mediaId: null, target: null });
     if (!target) return;

@@ -28,6 +28,7 @@ import { useMediaDrag } from "../../editor/media-drag";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, formatClipDuration, snapToFrame } from "../../editor/time";
 import { useTransport } from "../../editor/transport";
+import { startEdgeAutoScroll, type EdgeAutoScroll } from "../../ui/edge-auto-scroll";
 import { IconButton } from "../../ui/IconButton";
 import { useClipPreview } from "./clip-drag";
 import { ClipView } from "./ClipView";
@@ -124,21 +125,75 @@ export function TimelinePanel() {
     }
   };
 
-  /** Klicken/Ziehen im Lineal setzt den Abspielkopf (bildgenau eingerastet). */
-  const onRulerPointer = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.type === "pointerdown") e.currentTarget.setPointerCapture(e.pointerId);
-    else if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-    const left = e.currentTarget.getBoundingClientRect().left;
-    const seconds = Math.max(0, (e.clientX - left) / pxPerSecond);
+  /**
+   * Klicken/Ziehen im Lineal setzt den Abspielkopf (bildgenau eingerastet). Am Rand scrollt die
+   * Timeline mit, der Kopf bleibt dabei unter der Maus.
+   */
+  const rulerScroll = useRef<EdgeAutoScroll | null>(null);
+  const rulerX = useRef(0);
+  const seekAt = (ruler: HTMLElement) => {
+    const seconds = Math.max(
+      0,
+      (rulerX.current - ruler.getBoundingClientRect().left) / pxPerSecond,
+    );
     useTransport
       .getState()
       .setPlayhead(snapToFrame(seconds * FLICKS_PER_SECOND, sequence.format.frameRate));
+  };
+  const onRulerPointer = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const ruler = e.currentTarget;
+    if (e.type === "pointerdown") {
+      ruler.setPointerCapture(e.pointerId);
+      const el = scrollRef.current;
+      rulerScroll.current?.stop();
+      rulerScroll.current = el ? startEdgeAutoScroll(el, LEFT, () => seekAt(ruler)) : null;
+    } else if (!ruler.hasPointerCapture(e.pointerId)) return;
+    rulerX.current = e.clientX;
+    seekAt(ruler);
+    rulerScroll.current?.update(e.clientX, e.clientY);
+  };
+  const endRulerPointer = () => {
+    rulerScroll.current?.stop();
+    rulerScroll.current = null;
+  };
+
+  /** Hand: mit gedrückter Mitteltaste die Ansicht verschieben (waagerecht und senkrecht). */
+  const onPanStart = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 1) return;
+    // Sonst startet Chromium seinen eigenen Autoscroll-Modus.
+    e.preventDefault();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    el.classList.add("is-panning");
+    const start = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop };
+    const move = (ev: PointerEvent) => {
+      el.scrollLeft = start.left - (ev.clientX - start.x);
+      el.scrollTop = start.top - (ev.clientY - start.y);
+    };
+    const end = () => {
+      el.classList.remove("is-panning");
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", end);
+      el.removeEventListener("pointercancel", end);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
   };
 
   return (
     <div className="timeline">
       <TimelineToolbar onZoom={(pps) => zoomTo(pps)} onFit={() => fit(FIT_SHARE)} />
-      <div className="timeline__scroll" ref={scrollRef} onWheel={onWheel}>
+      <div
+        className="timeline__scroll"
+        ref={scrollRef}
+        onWheel={onWheel}
+        onPointerDown={onPanStart}
+        // Mittelklick öffnet sonst den Autoscroll-Kreis von Chromium.
+        onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+        data-timeline-scroll=""
+        data-lane-left={LEFT}
+      >
         <div className="timeline__canvas" style={{ width: LEFT + contentWidth }}>
           <div className="timeline__ruler-row">
             <div className="timeline__corner" style={{ width: LEFT }} />
@@ -148,6 +203,8 @@ export function TimelinePanel() {
               fps={sequence.format.frameRate.num / sequence.format.frameRate.den}
               onPointerDown={onRulerPointer}
               onPointerMove={onRulerPointer}
+              onPointerUp={endRulerPointer}
+              onPointerCancel={endRulerPointer}
             />
           </div>
 
@@ -324,12 +381,16 @@ function Ruler({
   fps,
   onPointerDown,
   onPointerMove,
+  onPointerUp,
+  onPointerCancel,
 }: {
   width: number;
   pxPerSecond: number;
   fps: number;
   onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerUp: () => void;
+  onPointerCancel: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const view = useScrollWindow(ref);
@@ -366,6 +427,8 @@ function Ruler({
       style={{ width }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
     >
       {marks}
     </div>
