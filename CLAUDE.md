@@ -218,4 +218,11 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
 - M1 Schritte 1.1–1.7 erledigt (Tokens v2, Inter, Bausteine in `src/ui/`, Style-Guide, Menüs/Dialog/Toasts, Layout).
 - Aktuell: **UI-Redesign „CapCut-Gefühl“** (Plan `docs/PLAN-phase2.md` Abschnitt 11, Messungen
   `docs/ui-reference/MEASUREMENTS.md`, Skripte `scripts/ui-measure/`) – freigegeben (Akzent Blau, Ton im Clip, 74-px-Clips, alle Werkzeuge sichtbar). Danach M2.
+  R1–R3a erledigt. R3b erledigt (2026-10-17): Schema 2 – Audioclip `embedded` (deckungsgleich zum verknüpften Video,
+  Validierung `EmbeddedAudioNotAligned`, Migration v1→v2 bettet deckungsgleichen verknüpften Ton ein); Einfügen eines
+  Videos bettet den Ton ein. `src/panels/timeline/ClipView.tsx`: Kopf 17 (Name-/Dauer-Chips, Tempo bei Auswahl) ·
+  Bilder 40 · Tonstreifen 15; Spuren nur mit eingebettetem Ton werden nicht gezeichnet. Kontextmenü „Audio
+  extrahieren/wiederherstellen“ (`extractAudio`/`restoreAudio`). Eingebetteter Ton begrenzt beim Trimmen nicht und
+  weicht bei Überlappung zuerst aus (`resolveOverlaps`). Taste dafür offen: Strg+Umschalt+S ist „Speichern unter“ → M2.
+  Nächster Schritt: R3c (Thumbnail-Streifen).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

@@ -837,17 +837,16 @@ button {
   pointer-events: none;
 }
 
-/* ---------- Clips (Feinschliff folgt in R3b: kombinierter Clip 74 px) ---------- */
+/* ---------- Clips: Kopf 17 · Bilder 40 · Ton 15 = 74 px (gemessen) ---------- */
 
 .clip {
   position: absolute;
   top: 1px;
   bottom: 1px;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   border-radius: var(--r-clip);
-  background-position: left center;
-  background-repeat: repeat-x;
-  background-size: auto 100%;
   cursor: grab;
   touch-action: none;
 }
@@ -856,10 +855,15 @@ button {
   background-color: var(--clip-video);
 }
 
+.clip.is-disabled {
+  opacity: 0.45;
+}
+
 /* Auswahl: 1 px Weiß, kein Glow. Hover: 1 px halbtransparent. */
 .clip::after {
   position: absolute;
   inset: 0;
+  z-index: 1;
   border: 1px solid transparent;
   border-radius: inherit;
   content: "";
@@ -880,8 +884,79 @@ button {
   cursor: grabbing;
 }
 
+.clip__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: var(--clip-head);
+  overflow: hidden;
+  padding: 0 3px;
+  background: var(--clip-video-head);
+  pointer-events: none;
+}
+
+/* Audioclips: Name schwebt über der Wellenform. */
+.clip__head--float {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 100%;
+  background: none;
+}
+
+.clip__chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 4px;
+  border-radius: var(--r-xs);
+  background: var(--clip-video-chip);
+  color: var(--text-1);
+  font-size: var(--fs-10);
+  font-variant-numeric: tabular-nums;
+  line-height: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Der Name darf schrumpfen, Dauer und Tempo nicht. */
+.clip__chip:first-child {
+  flex: 0 1 auto;
+}
+
+.clip__speed {
+  gap: 1px;
+  padding-right: 2px;
+}
+
+.clip__thumbs {
+  flex: 1 1 var(--clip-thumbs);
+  min-height: 0;
+  background-position: left center;
+  background-repeat: repeat-x;
+  background-size: auto 100%;
+}
+
+.clip.has-audio .clip__thumbs {
+  flex: none;
+  height: var(--clip-thumbs);
+}
+
+/* Tonstreifen des eingebetteten Tons, durch eine 1-px-Fuge von den Bildern getrennt. */
+.clip__strip {
+  position: relative;
+  flex: none;
+  height: var(--clip-audio-strip);
+  border-top: 1px solid var(--clip-edge);
+  background: var(--clip-audio);
+}
+
 .clip__handle {
   position: absolute;
+  z-index: 2;
   top: 0;
   bottom: 0;
   width: 10px;
@@ -928,8 +1003,13 @@ button {
 
 .waveform-anchor {
   position: absolute;
-  inset: 16px 0 0;
+  inset: 0;
   pointer-events: none;
+}
+
+/* Audioclip: Platz für den schwebenden Namen (13 px Zeile) über der Wellenform. */
+.waveform-anchor--fill {
+  top: 13px;
 }
 
 /* Breite und linke Kante setzt AudioWaveform (nur der sichtbare Ausschnitt wird gezeichnet). */
@@ -938,23 +1018,6 @@ button {
   top: 0;
   display: block;
   height: 100%; /* Canvas ist ein ersetztes Element: top/bottom allein strecken es nicht */
-}
-
-.clip__label {
-  position: absolute;
-  top: 1px;
-  left: 3px;
-  max-width: calc(100% - 6px);
-  overflow: hidden;
-  padding: 0 4px;
-  border-radius: var(--r-xs);
-  background: var(--clip-video-chip);
-  color: var(--text-1);
-  font-size: var(--fs-11);
-  line-height: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  pointer-events: none;
 }
 
 /* Abspielkopf: 1 px hell über allem, hohler Kopf im Lineal */

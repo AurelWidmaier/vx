@@ -369,7 +369,8 @@ mod tests {
         let path = dir.path().join("old.vxproj");
         fs::write(&path, EXAMPLE_V0).unwrap();
         let json = open_project_file(&path).unwrap();
-        assert!(json.contains(r#""schemaVersion": 1"#));
+        let expected = format!(r#""schemaVersion": {}"#, vx_core::PROJECT_SCHEMA_VERSION);
+        assert!(json.contains(&expected));
     }
 
     #[test]

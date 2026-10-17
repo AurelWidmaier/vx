@@ -63,6 +63,8 @@ function newTrack(seq: Sequence, kind: TrackKind): Track {
   return track;
 }
 
+const isEmbedded = (c: Clip) => c.type === "media" && c.embedded === true;
+
 const fits = (t: Track, start: number, end: number, except?: string) =>
   t.clips.every((c) => c.id === except || clipEnd(c) <= start || c.start >= end);
 
@@ -96,7 +98,16 @@ export function resolveOverlaps(seq: Sequence, moved: Set<string>, skip?: Track)
       const prev = track.clips[i - 1];
       const cur = track.clips[i];
       if (cur.start >= clipEnd(prev)) continue;
-      const evict = moved.has(prev.id) && !moved.has(cur.id) ? prev : cur;
+      // Eingebetteter Ton ist auf seiner Spur unsichtbar – er weicht zuerst aus, damit sichtbare
+      // Clips nie wegen etwas springen, das man nicht sieht.
+      const evict =
+        isEmbedded(prev) !== isEmbedded(cur)
+          ? isEmbedded(prev)
+            ? prev
+            : cur
+          : moved.has(prev.id) && !moved.has(cur.id)
+            ? prev
+            : cur;
       track.clips.splice(track.clips.indexOf(evict), 1);
       const target =
         seq.tracks.find(
@@ -245,7 +256,8 @@ export function clampTrim(
     const speed = speedOf(clip);
     const sourceIn = clip.type === "media" ? clip.sourceIn : 0;
     const limit = sourceDurationLimit(project, clip);
-    const rippling = groupRipples;
+    // Eingebetteter Ton: Nachbarn auf seiner (unsichtbaren) Spur begrenzen nicht, er weicht aus.
+    const rippling = groupRipples || isEmbedded(clip);
     const index = track.clips.indexOf(clip);
     if (edge === "end") {
       d = Math.max(d, frame - clip.duration); // min. 1 Frame
@@ -392,4 +404,69 @@ export function deleteClips(
       normalize(seq, magnetic, new Set());
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Ton im Videoclip (kombiniert) ↔ eigene Spur
+// ---------------------------------------------------------------------------
+
+type MediaClipOf = Extract<Clip, { type: "media" }>;
+
+/** Verknüpfte Audioclips der Auswahl (Auswahl darf Video- oder Audioclips enthalten). */
+function linkedAudio(seq: Sequence, clipIds: string[]): MediaClipOf[] {
+  const ids = new Set(withLinked(seq, clipIds));
+  return seq.tracks
+    .filter((t) => t.kind === "audio")
+    .flatMap((t) => t.clips)
+    .filter((c): c is MediaClipOf => c.type === "media" && ids.has(c.id));
+}
+
+/**
+ * „Audio extrahieren“: Ton aus dem Videoclip auf eine eigene, sichtbare Spur holen. Die Verknüpfung
+ * bleibt (beide wandern beim Verschieben gemeinsam, wie verknüpfte Clips in Profi-Programmen);
+ * unabhängig wird der Ton mit „Verknüpfen“ lösen (M3).
+ */
+export function extractAudio(sequenceId: string, clipIds: string[]): Command {
+  return {
+    labelKey: "commands.extractAudio",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      for (const a of linkedAudio(seq, clipIds)) if (a.embedded) delete a.embedded;
+    },
+  };
+}
+
+/** „Audio wiederherstellen“: Ton wieder deckungsgleich an den Videopartner legen und einbetten. */
+export function restoreAudio(sequenceId: string, clipIds: string[]): Command {
+  return {
+    labelKey: "commands.restoreAudio",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const moved = new Set<string>();
+      for (const a of linkedAudio(seq, clipIds)) {
+        if (a.embedded) continue;
+        const video = seq.tracks
+          .filter((t) => t.kind === "video")
+          .flatMap((t) => t.clips)
+          .find((c) => c.type === "media" && c.linkGroup === a.linkGroup);
+        if (!video || video.type !== "media" || video.mediaId !== a.mediaId) continue;
+        a.start = video.start;
+        a.duration = video.duration;
+        a.sourceIn = video.sourceIn;
+        const timeMap = isDraft(video.timeMap) ? current(video.timeMap) : video.timeMap;
+        a.timeMap = structuredClone(timeMap);
+        a.embedded = true;
+        moved.add(a.id);
+      }
+      // Der wiederhergestellte Ton kann auf seiner Spur andere Clips überlappen → er weicht aus.
+      if (moved.size > 0) resolveOverlaps(seq, moved);
+    },
+  };
+}
+
+/** Enthält die Auswahl eingebetteten Ton? (Umschalter Extrahieren/Wiederherstellen) */
+export function hasEmbeddedAudio(seq: Sequence, clipIds: string[]): boolean {
+  return linkedAudio(seq, clipIds).some((a) => a.embedded === true);
 }

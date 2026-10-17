@@ -141,7 +141,13 @@ export function insertMediaClip(p: InsertMediaParams): Command {
       if (hasAudio) {
         const preferred = target?.kind === "audio" ? target : undefined;
         const track = freeTrack(seq, "audio", start, end, preferred);
-        track.clips.push({ type: "media", ...base("audio") });
+        // Ton eines Videos wird im Videoclip angezeigt (ein Clip in der Timeline); reine Audiodateien
+        // liegen sichtbar auf ihrer Spur.
+        track.clips.push({
+          type: "media",
+          ...base("audio"),
+          ...(hasVideo ? { embedded: true } : {}),
+        });
         sortClips(track);
       }
     },

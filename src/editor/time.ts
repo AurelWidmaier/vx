@@ -42,3 +42,13 @@ export function floorToFrame(t: number, rate: Rational): number {
 
 export const secondsToFlicks = (s: number) => Math.round(s * FLICKS_PER_SECOND);
 export const flicksToSeconds = (t: number) => t / FLICKS_PER_SECOND;
+
+/** Dauer als „hh:mm:ss:ff“ (ohne Drop-Frame) für Clip-Beschriftungen, z. B. „00:00:24:11“. */
+export function formatClipDuration(t: number, rate: Rational): string {
+  const frames = flicksToFrame(t, rate, "floor");
+  const fps = Math.round(rate.num / rate.den);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const ff = frames % fps;
+  const total = Math.floor(frames / fps);
+  return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}:${pad(ff)}`;
+}

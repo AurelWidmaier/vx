@@ -272,6 +272,12 @@ pub struct MediaClip {
     /// Quellzeit am Clip-Anfang.
     pub source_in: Flicks,
     pub time_map: TimeMap,
+    /// Nur Ton: wird im verknüpften Videoclip angezeigt („kombiniert“) statt auf einer eigenen Spur.
+    /// Liegt dann immer deckungsgleich zum Videopartner (Validierung). `false` nach „Audio extrahieren“.
+    /// Seit Schema 2; fehlt in der Datei, wenn `false`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub embedded: bool,
 }
 
 /// Abbildung Clip-Zeit → Quellzeit (Geschwindigkeit).

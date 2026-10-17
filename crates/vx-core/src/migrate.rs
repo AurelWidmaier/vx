@@ -34,7 +34,7 @@ pub enum LoadError {
 type Migration = fn(&mut Map<String, Value>) -> Result<(), String>;
 
 /// `MIGRATIONS[n]` hebt eine Datei von Schema n auf n + 1.
-const MIGRATIONS: [Migration; PROJECT_SCHEMA_VERSION as usize] = [v0_to_v1];
+const MIGRATIONS: [Migration; PROJECT_SCHEMA_VERSION as usize] = [v0_to_v1, v1_to_v2];
 
 /// Lädt, migriert und validiert eine Projektdatei.
 pub fn load_project(json: &str) -> Result<ProjectFile, LoadError> {
@@ -126,23 +126,82 @@ fn v0_to_v1(obj: &mut Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// Schema 1 → 2: Ton, der deckungsgleich zu seinem verknüpften Videoclip liegt, wird im Videoclip
+/// angezeigt (`embedded: true`) – so sieht ein importiertes Video wie ein einziger Clip aus.
+fn v1_to_v2(obj: &mut Map<String, Value>) -> Result<(), String> {
+    let Some(Value::Object(sequences)) = obj.get_mut("sequences") else {
+        return Ok(());
+    };
+    for seq in sequences.values_mut() {
+        let Some(tracks) = seq.get_mut("tracks").and_then(Value::as_array_mut) else {
+            continue;
+        };
+        let clips_of = |t: &Value, kind: &str| -> Vec<Value> {
+            if t.get("kind").and_then(Value::as_str) != Some(kind) {
+                return Vec::new();
+            }
+            t.get("clips")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default()
+        };
+        // (linkGroup, start, duration) aller Videoclips
+        let video: Vec<(String, Value, Value)> = tracks
+            .iter()
+            .flat_map(|t| clips_of(t, "video"))
+            .filter_map(|c| {
+                Some((
+                    c.get("linkGroup")?.as_str()?.to_owned(),
+                    c.get("start")?.clone(),
+                    c.get("duration")?.clone(),
+                ))
+            })
+            .collect();
+        for track in tracks.iter_mut() {
+            if track.get("kind").and_then(Value::as_str) != Some("audio") {
+                continue;
+            }
+            let Some(clips) = track.get_mut("clips").and_then(Value::as_array_mut) else {
+                continue;
+            };
+            for clip in clips.iter_mut().filter_map(Value::as_object_mut) {
+                let aligned = clip
+                    .get("linkGroup")
+                    .and_then(Value::as_str)
+                    .is_some_and(|g| {
+                        video.iter().any(|(vg, s, d)| {
+                            vg == g
+                                && Some(s) == clip.get("start")
+                                && Some(d) == clip.get("duration")
+                        })
+                    });
+                if aligned {
+                    clip.insert("embedded".into(), Value::Bool(true));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::ColorRange;
 
-    const EXAMPLE_V1: &str = include_str!("../fixtures/example-project.json");
+    const EXAMPLE_V2: &str = include_str!("../fixtures/example-project.json");
+    const EXAMPLE_V1: &str = include_str!("../fixtures/example-project-v1.json");
     const EXAMPLE_V0: &str = include_str!("../fixtures/example-project-v0.json");
 
     #[test]
     fn loads_current_version() {
-        let p = load_project(EXAMPLE_V1).unwrap();
+        let p = load_project(EXAMPLE_V2).unwrap();
         assert_eq!(p.schema_version, PROJECT_SCHEMA_VERSION);
     }
 
     #[test]
     fn save_then_load_is_identity() {
-        let p = load_project(EXAMPLE_V1).unwrap();
+        let p = load_project(EXAMPLE_V2).unwrap();
         let again = load_project(&save_project(&p).unwrap()).unwrap();
         assert_eq!(again, p);
     }
@@ -151,7 +210,7 @@ mod tests {
     fn migrates_v0_draft() {
         let p = load_project(EXAMPLE_V0).unwrap();
         assert_eq!(p.format, PROJECT_FORMAT);
-        assert_eq!(p.schema_version, 1);
+        assert_eq!(p.schema_version, PROJECT_SCHEMA_VERSION);
         let video = p.media["m_01"].info.video.as_ref().unwrap();
         assert_eq!(video.bit_depth, 10);
         assert_eq!(video.color.primaries, "bt2020");
@@ -161,8 +220,55 @@ mod tests {
     }
 
     #[test]
+    fn migrates_v1_embeds_aligned_linked_audio() {
+        use crate::model::{Clip, TrackKind};
+        let p = load_project(EXAMPLE_V1).unwrap();
+        assert_eq!(p.schema_version, PROJECT_SCHEMA_VERSION);
+        let seq = &p.sequences[&p.root_sequence_id];
+        let audio: Vec<_> = seq
+            .tracks
+            .iter()
+            .filter(|t| t.kind == TrackKind::Audio)
+            .flat_map(|t| &t.clips)
+            .filter_map(|c| match c {
+                Clip::Media(m) => Some(m),
+                _ => None,
+            })
+            .collect();
+        assert!(!audio.is_empty());
+        // Verknüpft und deckungsgleich → eingebettet; die Datei ist danach identisch zum v2-Beispiel.
+        assert!(
+            audio
+                .iter()
+                .filter(|m| m.base.link_group.is_some())
+                .all(|m| m.embedded)
+        );
+        assert_eq!(p, load_project(EXAMPLE_V2).unwrap());
+    }
+
+    #[test]
+    fn migration_keeps_unaligned_audio_separate() {
+        // Ton um eine Sekunde versetzt → nicht deckungsgleich → bleibt eine eigene Spur.
+        let moved = EXAMPLE_V1.replacen(
+            r#""stream": "audio",
+              "start": 0,"#,
+            r#""stream": "audio",
+              "start": 705600000,"#,
+            1,
+        );
+        assert_ne!(moved, EXAMPLE_V1, "Fixture-Text hat sich geändert");
+        let p = load_project(&moved).unwrap();
+        let seq = &p.sequences[&p.root_sequence_id];
+        let embedded = seq.tracks.iter().flat_map(|t| &t.clips).any(|c| match c {
+            crate::model::Clip::Media(m) => m.embedded,
+            _ => false,
+        });
+        assert!(!embedded);
+    }
+
+    #[test]
     fn rejects_newer_schema() {
-        let newer = EXAMPLE_V1.replacen(r#""schemaVersion": 1"#, r#""schemaVersion": 99"#, 1);
+        let newer = EXAMPLE_V2.replacen(r#""schemaVersion": 2"#, r#""schemaVersion": 99"#, 1);
         assert!(matches!(
             load_project(&newer),
             Err(LoadError::TooNew { found: 99, .. })
@@ -184,7 +290,7 @@ mod tests {
 
     #[test]
     fn rejects_invalid_project() {
-        let broken = EXAMPLE_V1.replacen(r#""width": 1080"#, r#""width": 1081"#, 1);
+        let broken = EXAMPLE_V2.replacen(r#""width": 1080"#, r#""width": 1081"#, 1);
         assert!(
             matches!(load_project(&broken), Err(LoadError::Invalid(issues)) if issues.len() == 1)
         );

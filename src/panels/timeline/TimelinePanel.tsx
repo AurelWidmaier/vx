@@ -1,4 +1,4 @@
-import type { Clip, MediaAsset, Track } from "@vx/shared-types";
+import type { Clip, Track } from "@vx/shared-types";
 import {
   Ellipsis,
   Eye,
@@ -28,10 +28,9 @@ import { useMediaDrag } from "../../editor/media-drag";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, snapToFrame } from "../../editor/time";
 import { useTransport } from "../../editor/transport";
-import { cacheKey, useThumbnails } from "../../engine/thumbnails";
 import { IconButton } from "../../ui/IconButton";
-import { beginClipPointer, useClipPreview } from "./clip-drag";
-import { ClipWaveform } from "./ClipWaveform";
+import { useClipPreview } from "./clip-drag";
+import { ClipView } from "./ClipView";
 import { TimelineToolbar } from "./TimelineToolbar";
 import { formatRulerLabel, minorTicks, rulerStep, useTimelineView, zoomToFit } from "./view-store";
 
@@ -46,6 +45,9 @@ const LEFT = HEADER_WIDTH + 1 + LEAD_WIDTH;
 /** Beim Öffnen belegt der Inhalt so viel der Breite – das Lineal läuft weit darüber hinaus. */
 const OPEN_SHARE = 0.35;
 const FIT_SHARE = 0.9;
+
+type EmbeddedAudio = Extract<Clip, { type: "media" }>;
+const isEmbedded = (c: Clip): c is EmbeddedAudio => c.type === "media" && c.embedded === true;
 
 export function TimelinePanel() {
   const { t } = useTranslation();
@@ -62,7 +64,13 @@ export function TimelinePanel() {
   const visible = [
     ...sequence.tracks.filter((tr) => tr.kind === "video").reverse(),
     ...sequence.tracks.filter((tr) => tr.kind === "audio"),
-  ].filter((tr) => tr.id === main?.id || tr.clips.length > 0);
+  ].filter((tr) => tr.id === main?.id || tr.clips.some((c) => !isEmbedded(c)));
+  // Eingebetteter Ton wird im Videoclip seiner Verknüpfung gezeichnet, nicht auf seiner Spur.
+  const embeddedByGroup = new Map<string, EmbeddedAudio>();
+  for (const tr of sequence.tracks) {
+    if (tr.kind !== "audio") continue;
+    for (const c of tr.clips) if (isEmbedded(c) && c.linkGroup) embeddedByGroup.set(c.linkGroup, c);
+  }
   const durationSec = sequenceDuration(sequence) / FLICKS_PER_SECOND;
   const contentWidth = Math.max(viewport - LEFT, (durationSec * 3 + 30) * pxPerSecond);
   const toX = (flicks: number) => (flicks / FLICKS_PER_SECOND) * pxPerSecond;
@@ -163,9 +171,21 @@ export function TimelinePanel() {
                 isDropTarget={moveTarget === track.id}
                 width={contentWidth}
               >
-                {track.clips.map((clip) => (
-                  <ClipView key={clip.id} clip={clip} trackKind={track.kind} toX={toX} />
-                ))}
+                {track.clips
+                  .filter((clip) => !isEmbedded(clip))
+                  .map((clip) => (
+                    <ClipView
+                      key={clip.id}
+                      clip={clip}
+                      trackKind={track.kind}
+                      toX={toX}
+                      embeddedAudio={
+                        track.kind === "video" && clip.linkGroup
+                          ? embeddedByGroup.get(clip.linkGroup)
+                          : undefined
+                      }
+                    />
+                  ))}
                 {track.id === main?.id && isEmpty && (
                   <span className="track-lane__hint">
                     <Film size={14} strokeWidth={1.5} />
@@ -378,78 +398,6 @@ function useScrollWindow(ref: RefObject<HTMLElement | null>): { left: number; wi
     };
   }, [ref]);
   return view;
-}
-
-function ClipView({
-  clip,
-  trackKind,
-  toX,
-}: {
-  clip: Clip;
-  trackKind: string;
-  toX: (flicks: number) => number;
-}) {
-  const asset = useEditor((s) =>
-    clip.type === "media" ? (s.project.media[clip.mediaId] as MediaAsset | undefined) : undefined,
-  );
-  const thumb = useThumbnails((s) => {
-    const e = asset ? s.byKey[cacheKey(asset.fingerprint)] : undefined;
-    return e?.state === "ready" ? e.url : undefined;
-  });
-  const isAudio = clip.type === "media" && clip.stream === "audio";
-  const pxPerSecond = useTimelineView((s) => s.pxPerSecond);
-  const selected = useUi((s) => s.selectedClips.includes(clip.id));
-  const preview = useClipPreview((s) => (s.preview?.ids.includes(clip.id) ? s.preview : null));
-
-  // Vorschau während des Ziehens: verschoben bzw. getrimmt anzeigen, Modell bleibt unverändert.
-  let start = clip.start;
-  let duration = clip.duration;
-  if (preview?.kind === "move") start += preview.delta;
-  if (preview?.kind === "trim" && preview.edge === "end") duration += preview.delta;
-  if (preview?.kind === "trim" && preview.edge === "start") {
-    start += preview.delta;
-    duration -= preview.delta;
-  }
-
-  return (
-    <div
-      className={[
-        "clip",
-        isAudio ? "clip--audio" : "clip--video",
-        selected ? "is-selected" : "",
-        preview ? "is-dragging" : "",
-      ].join(" ")}
-      onPointerDown={(e) => beginClipPointer(e.nativeEvent, clip, trackKind, e.currentTarget)}
-      style={{
-        left: toX(start),
-        width: Math.max(2, toX(duration)),
-        // Filmstreifen-Optik: Posterbild wiederholt; echte Bildfolge kommt mit dem Thumbnail-Streifen (R3c).
-        backgroundImage: !isAudio && thumb ? `url("${thumb}")` : undefined,
-      }}
-      title={asset?.name}
-    >
-      {isAudio && asset && clip.type === "media" && (
-        <ClipWaveform
-          asset={asset}
-          sourceStart={
-            (clip.sourceIn +
-              (preview?.kind === "trim" && preview.edge === "start" ? preview.delta : 0)) /
-            FLICKS_PER_SECOND
-          }
-          duration={duration / FLICKS_PER_SECOND}
-          speed={clip.timeMap.kind === "constant" ? clip.timeMap.speed : 1}
-          gainDb={Number(
-            clip.effects.find((e) => e.effectId === "core.volume")?.params.gainDb?.value ?? 0,
-          )}
-          pxPerSecond={pxPerSecond}
-          clipLeft={toX(start)}
-        />
-      )}
-      <span className="clip__label">{asset?.name ?? "?"}</span>
-      <span className="clip__handle clip__handle--start" />
-      <span className="clip__handle clip__handle--end" />
-    </div>
-  );
 }
 
 /** Zeigt beim Ziehen aus dem Medienpool, wo der Clip landen wird. */

@@ -18,6 +18,8 @@ interface Props {
   pxPerSecond: number;
   /** Linke Clip-Kante in der Timeline (CSS-px) – ändert sie sich, wird neu gemessen. */
   clipLeft: number;
+  /** Lage im Clip: „strip“ = Tonstreifen unten im Videoclip, „fill“ = ganzer Audioclip. */
+  placement?: "strip" | "fill";
 }
 
 /**
@@ -32,6 +34,7 @@ export function ClipWaveform({
   gainDb,
   pxPerSecond,
   clipLeft,
+  placement = "fill",
 }: Props) {
   const wave = useWaveform(asset);
   const scale = useUi((s) => (s.waveformLog ? "db" : "soft"));
@@ -70,7 +73,7 @@ export function ClipWaveform({
   }, [width]);
 
   return (
-    <div ref={anchor} className="waveform-anchor">
+    <div ref={anchor} className={`waveform-anchor waveform-anchor--${placement}`}>
       {wave && (
         <AudioWaveform
           peaks={wave.peaks}

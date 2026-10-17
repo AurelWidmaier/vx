@@ -4,7 +4,16 @@ import type { Command } from "../command";
 import { emptyHistory, execute, undo } from "../history";
 import { createNewProject } from "../new-project";
 import { FLICKS_PER_SECOND as SEC } from "../time";
-import { deleteClips, moveClips, splitClips, trimClip, withLinked } from "./clips";
+import {
+  deleteClips,
+  extractAudio,
+  hasEmbeddedAudio,
+  moveClips,
+  restoreAudio,
+  splitClips,
+  trimClip,
+  withLinked,
+} from "./clips";
 import { importMedia } from "./media";
 import { insertMediaClip } from "./timeline";
 
@@ -292,5 +301,76 @@ describe("clip commands", () => {
     const { p, sid, id } = threeClips();
     const r = execute(p, emptyHistory(), deleteClips(sid, [id("a")], false, true));
     expect(r && undo(r.project, r.history)?.project).toEqual(p);
+  });
+});
+
+describe("audio embedded in the video clip", () => {
+  const audioClips = (p: ProjectFile) =>
+    seq(p)
+      .tracks.filter((t) => t.kind === "audio")
+      .flatMap((t) => t.clips);
+
+  it("embeds the audio of an inserted video, keeps it aligned when editing", () => {
+    const { p } = threeClips();
+    const audio = audioClips(p);
+    expect(audio.length).toBe(3);
+    expect(audio.every((c) => c.type === "media" && c.embedded === true)).toBe(true);
+    // Jeder eingebettete Ton liegt deckungsgleich zu seinem Video.
+    const video = seq(p).tracks[0].clips;
+    for (const a of audio) {
+      const v = video.find((c) => c.linkGroup === a.linkGroup);
+      expect([a.start, a.duration]).toEqual([v?.start, v?.duration]);
+    }
+  });
+
+  it("extracts to its own track and restores aligned", () => {
+    const { p, sid } = threeClips();
+    const videoId = seq(p).tracks[0].clips[1].id;
+    expect(hasEmbeddedAudio(seq(p), [videoId])).toBe(true);
+    let q = run(p, extractAudio(sid, [videoId]));
+    const extracted = audioClips(q).filter((c) => c.type === "media" && !c.embedded);
+    expect(extracted.length).toBe(1);
+    expect(hasEmbeddedAudio(seq(q), [videoId])).toBe(false);
+    // Ton nachträglich verschieben (z. B. später nach dem Lösen der Verknüpfung) …
+    q = structuredClone(q);
+    const a = seq(q)
+      .tracks.flatMap((t) => t.clips)
+      .find((c) => c.id === extracted[0].id);
+    if (!a) throw new Error("Ton fehlt");
+    a.start += 7 * SEC;
+    // … „Wiederherstellen“ legt ihn wieder deckungsgleich und eingebettet an das Video.
+    const r = run(q, restoreAudio(sid, [videoId]));
+    const v = seq(r).tracks[0].clips[1];
+    const back = audioClips(r).find((c) => c.id === extracted[0].id);
+    expect(back?.type === "media" && back.embedded).toBe(true);
+    expect([back?.start, back?.duration]).toEqual([v.start, v.duration]);
+  });
+
+  it("moves hidden embedded audio aside instead of blocking or bumping visible clips", () => {
+    const { p, sid, id } = threeClips();
+    // b entfernen (Lücke 4–6 s), Ton von c extrahieren, lösen und in die Lücke auf die Spur von a legen.
+    let q = run(p, deleteClips(sid, [id("b")], false, false), extractAudio(sid, [id("c")]));
+    q = structuredClone(q);
+    const tracks = seq(q).tracks.filter((t) => t.kind === "audio");
+    const holder = tracks.find((t) => t.clips.some((c) => c.type === "media" && c.mediaId === "a"));
+    const loose = tracks
+      .flatMap((t) => t.clips)
+      .find((c) => c.type === "media" && c.mediaId === "c");
+    if (!holder || !loose) throw new Error("Aufbau fehlt");
+    for (const t of tracks) t.clips = t.clips.filter((c) => c !== loose);
+    delete loose.linkGroup;
+    loose.start = 4.5 * SEC;
+    holder.clips.push(loose);
+    // a um 1 s verlängern: der unsichtbare Ton von a weicht aus, der sichtbare Ton bleibt liegen.
+    const r = run(
+      q,
+      trimClip({ sequenceId: sid, clipId: id("a"), edge: "end", delta: SEC, magnetic: false }),
+    );
+    const audio = seq(r).tracks.filter((t) => t.kind === "audio");
+    const at = (media: string) =>
+      audio.find((t) => t.clips.some((c) => c.type === "media" && c.mediaId === media))?.id;
+    expect(seq(r).tracks[0].clips[0].duration).toBe(5 * SEC);
+    expect(at("c")).toBe(holder.id);
+    expect(at("a")).not.toBe(holder.id);
   });
 });

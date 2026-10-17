@@ -1,6 +1,6 @@
 {
   "format": "vx-project",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "p_7f3a",
   "name": "Mein TikTok",
   "createdAt": "2026-10-16T10:00:00Z",
@@ -116,6 +116,7 @@
               "sourceIn": 1411200000,
               "enabled": true,
               "linkGroup": "l_01",
+              "embedded": true,
               "timeMap": { "kind": "constant", "speed": 1 },
               "effects": [
                 {

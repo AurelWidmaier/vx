@@ -98,7 +98,11 @@
     "fit": "Fit to window",
     "zoom": "Zoom",
     "more": "More",
-    "cover": "Cover"
+    "cover": "Cover",
+    "splitShort": "Split",
+    "deleteShort": "Delete",
+    "extractAudio": "Extract audio",
+    "restoreAudio": "Restore audio"
   },
   "commands": {
     "renameProject": "Rename project",
@@ -111,7 +115,9 @@
     "splitClip": "Split clip",
     "deleteClips": "Delete clips",
     "rippleDelete": "Ripple delete",
-    "setFrameRate": "Change frame rate"
+    "setFrameRate": "Change frame rate",
+    "extractAudio": "Extract audio",
+    "restoreAudio": "Restore audio"
   },
   "file": {
     "menu": "File",

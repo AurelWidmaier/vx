@@ -22,7 +22,7 @@ beforeAll(() => {
 
 describe("vx-core via WASM", () => {
   it("uses the same schema version as Rust", () => {
-    expect(schemaVersion()).toBe(1);
+    expect(schemaVersion()).toBe(2);
   });
 
   it("computes frames and timecodes exactly like the native core", () => {
@@ -42,7 +42,7 @@ describe("vx-core via WASM", () => {
       "utf8",
     );
     const project = JSON.parse(loadProject(v0)) as { schemaVersion: number; format: string };
-    expect(project.schemaVersion).toBe(1);
+    expect(project.schemaVersion).toBe(2);
     expect(project.format).toBe("vx-project");
     expect(() => loadProject('{"hello":"world"}')).toThrow();
   });

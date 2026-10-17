@@ -89,7 +89,7 @@ fn exports_video_image_and_audio() {
         ])
     };
     let project = serde_json::json!({
-        "format": "vx-project", "schemaVersion": 1, "id": "p", "name": "Test",
+        "format": "vx-project", "schemaVersion": 2, "id": "p", "name": "Test",
         "createdAt": "", "modifiedAt": "",
         "media": { "m_red": media("m_red", "video", &d.join("red.mp4"), &red), "m_blue": media("m_blue", "image", &d.join("blue.png"), &blue) },
         "rootSequenceId": "s",
@@ -169,7 +169,7 @@ fn cancel_removes_partial_files() {
     );
     let info = probe(&d.join("green.mp4")).unwrap();
     let project: ProjectFile = serde_json::from_value(serde_json::json!({
-        "format": "vx-project", "schemaVersion": 1, "id": "p", "name": "T", "createdAt": "", "modifiedAt": "",
+        "format": "vx-project", "schemaVersion": 2, "id": "p", "name": "T", "createdAt": "", "modifiedAt": "",
         "media": { "m": { "id": "m", "kind": "video", "name": "g", "path": d.join("green.mp4").to_string_lossy(),
             "fingerprint": { "size": 1, "mtime": "", "partialHash": "g" }, "info": serde_json::to_value(&info.info).unwrap() } },
         "rootSequenceId": "s",

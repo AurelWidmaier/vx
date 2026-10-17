@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   FLICKS_PER_SECOND as SEC,
   flicksToFrame,
+  formatClipDuration,
   floorToFrame,
   frameToFlicks,
   snapToFrame,
@@ -27,5 +28,14 @@ describe("frontend time math", () => {
     expect(snapToFrame(10 * d + (3 * d) / 4, { num: 30, den: 1 })).toBe(11 * d);
     expect(floorToFrame(10 * d + (3 * d) / 4, { num: 30, den: 1 })).toBe(10 * d);
     expect(flicksToFrame(-d / 4, { num: 30, den: 1 }, "floor")).toBe(-1);
+  });
+});
+
+describe("formatClipDuration", () => {
+  it("formats hh:mm:ss:ff", () => {
+    const r30 = { num: 30, den: 1 };
+    expect(formatClipDuration(24 * 705_600_000 + 11 * (705_600_000 / 30), r30)).toBe("00:00:24:11");
+    expect(formatClipDuration(3725 * 705_600_000, r30)).toBe("01:02:05:00");
+    expect(formatClipDuration(0, { num: 30000, den: 1001 })).toBe("00:00:00:00");
   });
 });

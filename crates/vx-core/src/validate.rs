@@ -24,7 +24,10 @@ pub struct ValidationIssue {
 pub enum IssueKind {
     WrongFormat(String),
     UnsupportedSchemaVersion(u32),
-    MapKeyMismatch { key: String, id: String },
+    MapKeyMismatch {
+        key: String,
+        id: String,
+    },
     DuplicateId(String),
     MissingRootSequence(String),
     InvalidSequenceFormat(&'static str),
@@ -33,12 +36,16 @@ pub enum IssueKind {
     ClipOnWrongTrackKind,
     NonPositiveDuration,
     NegativeStart,
-    ClipsOverlap { previous: String },
+    ClipsOverlap {
+        previous: String,
+    },
     InvalidSpeed,
     SourceOutOfRange,
     KeyframesNotSorted,
     UnknownTransitionClip(String),
     TransitionClipsNotAdjacent,
+    /// Eingebetteter Ton ohne deckungsgleichen, verknüpften Videoclip.
+    EmbeddedAudioNotAligned,
 }
 
 impl fmt::Display for ValidationIssue {
@@ -152,6 +159,42 @@ impl Validator {
         }
         for track in &seq.tracks {
             self.track(&format!("{path}.tracks.{}", track.id), track, media);
+        }
+        self.embedded_audio(path, seq);
+    }
+
+    /// Eingebetteter Ton muss deckungsgleich zu einem verknüpften Videoclip liegen, sonst wäre die
+    /// kombinierte Darstellung (ein Clip in der Timeline) falsch.
+    fn embedded_audio(&mut self, path: &str, seq: &Sequence) {
+        let mut video: BTreeMap<&str, (Flicks, Flicks)> = BTreeMap::new();
+        for track in seq.tracks.iter().filter(|t| t.kind == TrackKind::Video) {
+            for clip in &track.clips {
+                if let Clip::Media(m) = clip
+                    && let Some(group) = &m.base.link_group
+                {
+                    video.insert(group, (m.base.start, m.base.duration));
+                }
+            }
+        }
+        for track in seq.tracks.iter().filter(|t| t.kind == TrackKind::Audio) {
+            for clip in &track.clips {
+                let Clip::Media(m) = clip else { continue };
+                if !m.embedded {
+                    continue;
+                }
+                let aligned = m
+                    .base
+                    .link_group
+                    .as_deref()
+                    .and_then(|g| video.get(g))
+                    .is_some_and(|&(s, d)| s == m.base.start && d == m.base.duration);
+                if !aligned {
+                    self.issue(
+                        format!("{path}.tracks.{}.clips.{}", track.id, m.base.id),
+                        IssueKind::EmbeddedAudioNotAligned,
+                    );
+                }
+            }
         }
     }
 
@@ -332,10 +375,18 @@ mod tests {
         base.id = "c_99".into();
         base.start = start;
         base.duration = Flicks::from_seconds(1);
+        base.link_group = None; // eine Kopie gehört nicht zur Verknüpfung des Originals
         for (i, e) in base.effects.iter_mut().enumerate() {
             e.id = format!("e_9{i}");
         }
         track.clips.push(c);
+    }
+
+    #[test]
+    fn embedded_audio_must_stay_aligned_with_video() {
+        let mut p = example();
+        video_track(&mut p).clips[0].base_mut().start = Flicks::from_seconds(1);
+        assert_eq!(kinds(&p), vec![IssueKind::EmbeddedAudioNotAligned]);
     }
 
     #[test]

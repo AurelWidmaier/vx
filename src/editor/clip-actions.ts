@@ -1,5 +1,11 @@
 import { useUi } from "../app/ui-store";
-import { deleteClips, splitClips } from "./commands/clips";
+import {
+  deleteClips,
+  extractAudio,
+  hasEmbeddedAudio,
+  restoreAudio,
+  splitClips,
+} from "./commands/clips";
 import { useEditor } from "./store";
 import { useTransport } from "./transport";
 
@@ -25,5 +31,19 @@ export function deleteSelectedClips(ripple: boolean): boolean {
   const { project, dispatch } = useEditor.getState();
   dispatch(deleteClips(project.rootSequenceId, ids, ripple, useUi.getState().magnetic));
   useUi.getState().setSelectedClips([]);
+  return true;
+}
+
+/** Ton der Auswahl extrahieren bzw. (wenn schon getrennt) wiederherstellen. */
+export function toggleAudioExtraction(): boolean {
+  const ids = liveSelection();
+  if (ids.length === 0) return false;
+  const { project, dispatch } = useEditor.getState();
+  const seq = project.sequences[project.rootSequenceId];
+  dispatch(
+    hasEmbeddedAudio(seq, ids)
+      ? extractAudio(project.rootSequenceId, ids)
+      : restoreAudio(project.rootSequenceId, ids),
+  );
   return true;
 }
