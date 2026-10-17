@@ -14,6 +14,9 @@ interface UiState {
   /** Magnetische Hauptspur (Einfügen schiebt, keine Lücken). Bearbeitungs-Einstellung. */
   magnetic: boolean;
   toggleMagnetic(): void;
+  /** Einrasten an Kanten/Abspielkopf beim Ziehen und Trimmen (Alt gedrückt = vorübergehend aus). */
+  snapping: boolean;
+  toggleSnapping(): void;
   /** Waveform logarithmisch (dB) statt linear – leise Passagen (Dialog) besser sichtbar. */
   waveformLog: boolean;
   toggleWaveformLog(): void;
@@ -31,6 +34,8 @@ export const useUi = create<UiState>()((set) => ({
   setSelectedClips: (selectedClips) => set({ selectedClips }),
   magnetic: true,
   toggleMagnetic: () => set((s) => ({ magnetic: !s.magnetic })),
+  snapping: true,
+  toggleSnapping: () => set((s) => ({ snapping: !s.snapping })),
   waveformLog: false,
   toggleWaveformLog: () => set((s) => ({ waveformLog: !s.waveformLog })),
   fileDragActive: false,

@@ -1,23 +1,19 @@
 import type { Clip, MediaAsset, Track } from "@vx/shared-types";
 import {
-  AudioWaveform,
+  Ellipsis,
   Eye,
   EyeOff,
   Film,
   Lock,
   LockOpen,
-  Magnet,
-  MousePointer2,
-  Redo2,
-  Scissors,
-  Trash,
-  Undo2,
+  Music2,
+  Pencil,
+  Type,
   Volume2,
   VolumeX,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -27,7 +23,6 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
-import { deleteSelectedClips, splitAtPlayhead } from "../../editor/clip-actions";
 import { magneticInsertPoint, mainTrack, sequenceDuration } from "../../editor/commands/timeline";
 import { useMediaDrag } from "../../editor/media-drag";
 import { selectRootSequence, useEditor } from "../../editor/store";
@@ -37,63 +32,88 @@ import { cacheKey, useThumbnails } from "../../engine/thumbnails";
 import { IconButton } from "../../ui/IconButton";
 import { beginClipPointer, useClipPreview } from "./clip-drag";
 import { ClipWaveform } from "./ClipWaveform";
-import { formatRulerLabel, rulerStep, useTimelineView } from "./view-store";
+import { TimelineToolbar } from "./TimelineToolbar";
+import { formatRulerLabel, minorTicks, rulerStep, useTimelineView, zoomToFit } from "./view-store";
 
-/** Breite der Spurköpfe links (muss zu `--track-header-width` passen). */
-const HEADER_WIDTH = 150;
-/** So viel Leerraum bleibt hinter dem letzten Clip, damit man dorthin ziehen kann. */
-const TAIL_SECONDS = 30;
+/**
+ * Spaltenaufbau links (gemessen an der Vorlage): Spurkopf 124 px + 1 px Linie + 50 px Vorlauf
+ * (dort sitzt das Cover-Feld der Hauptspur). Zeit 0 liegt am Beginn der Spurfläche danach.
+ * Muss zu `--track-header-width` und `.track-head` in theme.css passen.
+ */
+const HEADER_WIDTH = 124;
+const LEAD_WIDTH = 50;
+const LEFT = HEADER_WIDTH + 1 + LEAD_WIDTH;
+/** Beim Öffnen belegt der Inhalt so viel der Breite – das Lineal läuft weit darüber hinaus. */
+const OPEN_SHARE = 0.35;
+const FIT_SHARE = 0.9;
 
 export function TimelinePanel() {
   const { t } = useTranslation();
   const sequence = useEditor(selectRootSequence);
-  const undo = useEditor((s) => s.undo);
-  const redo = useEditor((s) => s.redo);
-  const lastStep = useEditor((s) => s.history.past.at(-1)?.labelKey);
-  const nextStep = useEditor((s) => s.history.future[0]?.labelKey);
-  const magnetic = useUi((s) => s.magnetic);
-  const toggleMagnetic = useUi((s) => s.toggleMagnetic);
+  const projectId = useEditor((s) => s.project.id);
   const pxPerSecond = useTimelineView((s) => s.pxPerSecond);
   const setZoom = useTimelineView((s) => s.setZoom);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const viewport = useViewportWidth(scrollRef);
 
-  // Video oben (oberste Ebene zuerst), Audio darunter – wie im Compositing.
-  const ordered = [
+  const main = mainTrack(sequence);
+  // Oben die höchsten Ebenen, dann die Hauptspur, darunter Ton. Leere Nebenspuren werden nicht
+  // gezeichnet (Freiraum statt leerer Bahnen); neue Spuren entstehen beim Ablegen.
+  const visible = [
     ...sequence.tracks.filter((tr) => tr.kind === "video").reverse(),
     ...sequence.tracks.filter((tr) => tr.kind === "audio"),
-  ];
-  const mainId = mainTrack(sequence)?.id;
+  ].filter((tr) => tr.id === main?.id || tr.clips.length > 0);
   const durationSec = sequenceDuration(sequence) / FLICKS_PER_SECOND;
-  const contentWidth = Math.max((durationSec + TAIL_SECONDS) * pxPerSecond, 600);
+  const contentWidth = Math.max(viewport - LEFT, (durationSec * 3 + 30) * pxPerSecond);
   const toX = (flicks: number) => (flicks / FLICKS_PER_SECOND) * pxPerSecond;
-  const isEmpty = sequence.tracks.every((tr) => tr.clips.length === 0);
-  const hasSelection = useUi((s) => s.selectedClips.length > 0);
+  const isEmpty = durationSec === 0;
   const moveTarget = useClipPreview((s) =>
     s.preview?.kind === "move" ? s.preview.targetTrackId : null,
   );
 
-  /** Zoomen mit fester Zeit unter dem Mauszeiger (bzw. unter dem Abspielkopf bei Buttons). */
-  const zoomAround = (factor: number, clientX?: number) => {
+  /** Zoom mit fester Zeit unter `anchorClientX` (Maus) bzw. unter dem Abspielkopf. */
+  const zoomTo = (next: number, anchorClientX?: number) => {
     const el = scrollRef.current;
     if (!el) {
-      setZoom(pxPerSecond * factor);
+      setZoom(next);
       return;
     }
     const rect = el.getBoundingClientRect();
     const anchorX =
-      clientX !== undefined
-        ? clientX - rect.left - HEADER_WIDTH
+      anchorClientX !== undefined
+        ? anchorClientX - rect.left - LEFT
         : toX(useTransport.getState().playhead) - el.scrollLeft;
     const anchorSec = (el.scrollLeft + anchorX) / pxPerSecond;
-    setZoom(pxPerSecond * factor);
-    const newPps = useTimelineView.getState().pxPerSecond;
-    el.scrollLeft = anchorSec * newPps - anchorX;
+    setZoom(next);
+    const pps = useTimelineView.getState().pxPerSecond;
+    el.scrollLeft = anchorSec * pps - anchorX;
   };
 
+  const fit = (share: number) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setZoom(zoomToFit(durationSec, el.clientWidth - LEFT, share));
+    el.scrollLeft = 0;
+  };
+
+  // Beim Öffnen eines Projekts und beim ersten Clip: Inhalt auf ≈ 35 % der Breite.
+  const hasContent = !isEmpty;
+  useEffect(() => {
+    if (hasContent) fit(OPEN_SHARE);
+    // Nur bei Projektwechsel bzw. leer → gefüllt, nicht bei jeder Bearbeitung.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, hasContent]);
+
   const onWheel = (e: WheelEvent) => {
-    if (!e.ctrlKey) return;
-    e.preventDefault();
-    zoomAround(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX);
+    const el = scrollRef.current;
+    if (e.ctrlKey) {
+      e.preventDefault();
+      zoomTo(pxPerSecond * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX);
+    } else if (e.altKey && el) {
+      // Alt+Rad = waagerecht scrollen (Rad allein scrollt senkrecht)
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    }
   };
 
   /** Klicken/Ziehen im Lineal setzt den Abspielkopf (bildgenau eingerastet). */
@@ -109,100 +129,55 @@ export function TimelinePanel() {
 
   return (
     <div className="timeline">
-      <div className="timeline__toolbar">
-        <IconButton icon={MousePointer2} label={t("timeline.select")} active />
-        <span className="toolbar-divider" />
-        <IconButton
-          icon={Undo2}
-          label={lastStep ? t("timeline.undoWith", { action: t(lastStep) }) : t("timeline.undo")}
-          disabled={!lastStep}
-          onClick={undo}
-        />
-        <IconButton
-          icon={Redo2}
-          label={nextStep ? t("timeline.redoWith", { action: t(nextStep) }) : t("timeline.redo")}
-          disabled={!nextStep}
-          onClick={redo}
-        />
-        <SplitButton />
-        <IconButton
-          icon={Trash}
-          label={t("timeline.delete")}
-          disabled={!hasSelection}
-          onClick={() => deleteSelectedClips(false)}
-        />
-        <span className="toolbar-spacer" />
-        <IconButton
-          icon={Magnet}
-          label={t("timeline.magnet")}
-          active={magnetic}
-          onClick={toggleMagnetic}
-        />
-        <WaveformScaleButton />
-        <IconButton
-          icon={ZoomOut}
-          label={t("timeline.zoomOut")}
-          onClick={() => zoomAround(1 / 1.5)}
-        />
-        <IconButton icon={ZoomIn} label={t("timeline.zoomIn")} onClick={() => zoomAround(1.5)} />
-      </div>
-
+      <TimelineToolbar onZoom={(pps) => zoomTo(pps)} onFit={() => fit(FIT_SHARE)} />
       <div className="timeline__scroll" ref={scrollRef} onWheel={onWheel}>
-        <div className="timeline__canvas" style={{ width: HEADER_WIDTH + contentWidth }}>
+        <div className="timeline__canvas" style={{ width: LEFT + contentWidth }}>
           <div className="timeline__ruler-row">
-            <div className="timeline__corner" />
+            <div className="timeline__corner" style={{ width: LEFT }} />
             <Ruler
               width={contentWidth}
               pxPerSecond={pxPerSecond}
+              fps={sequence.format.frameRate.num / sequence.format.frameRate.den}
               onPointerDown={onRulerPointer}
               onPointerMove={onRulerPointer}
             />
           </div>
 
-          <div className="timeline__rows" data-timeline-lanes="" data-px-per-second={pxPerSecond}>
-            {ordered.map((track) => (
-              <div
+          <div
+            className="timeline__rows"
+            data-timeline-lanes=""
+            data-px-per-second={pxPerSecond}
+            onPointerDown={(e) => {
+              // Klick ins Leere hebt die Auswahl auf.
+              if ((e.target as HTMLElement).closest(".clip") === null) {
+                useUi.getState().setSelectedClips([]);
+              }
+            }}
+          >
+            <NewTrackZone className="timeline__space timeline__space--top" width={contentWidth} />
+            {visible.map((track) => (
+              <TrackRow
                 key={track.id}
-                className={[
-                  "track-row",
-                  `track-row--${track.kind}`,
-                  track.id === mainId ? "is-main" : "",
-                ].join(" ")}
+                track={track}
+                isMain={track.id === main?.id}
+                isDropTarget={moveTarget === track.id}
+                width={contentWidth}
               >
-                <TrackHeader track={track} isMain={track.id === mainId} />
-                <div
-                  className={[
-                    `track-lane track-lane--${track.kind}`,
-                    moveTarget === track.id ? "is-drop-target" : "",
-                  ].join(" ")}
-                  data-track-id={track.id}
-                  data-track-kind={track.kind}
-                  style={{ width: contentWidth }}
-                  onPointerDown={(e) =>
-                    e.target === e.currentTarget && useUi.getState().setSelectedClips([])
-                  }
-                >
-                  {track.clips.map((clip) => (
-                    <ClipView key={clip.id} clip={clip} trackKind={track.kind} toX={toX} />
-                  ))}
-                  {track.id === mainId && isEmpty && (
-                    <span className="track-lane__hint">
-                      <Film size={14} strokeWidth={1.75} />
-                      {t("timeline.dropHint")}
-                    </span>
-                  )}
-                </div>
-              </div>
+                {track.clips.map((clip) => (
+                  <ClipView key={clip.id} clip={clip} trackKind={track.kind} toX={toX} />
+                ))}
+                {track.id === main?.id && isEmpty && (
+                  <span className="track-lane__hint">
+                    <Film size={14} strokeWidth={1.5} />
+                    {t("timeline.dropHint")}
+                  </span>
+                )}
+              </TrackRow>
             ))}
-            {/* Ablagefläche für eine neue Spur */}
-            <div className="track-row track-row--new">
-              <div className="track-header track-header--new" />
-              <div
-                className="track-lane track-lane--new"
-                data-track-id=""
-                style={{ width: contentWidth }}
-              />
-            </div>
+            <NewTrackZone
+              className="timeline__space timeline__space--bottom"
+              width={contentWidth}
+            />
           </div>
 
           <DropIndicator toX={toX} />
@@ -213,14 +188,124 @@ export function TimelinePanel() {
   );
 }
 
+/** Breite des Scrollbereichs (für Lineal-Länge und Einpassen). */
+function useViewportWidth(ref: RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(1200);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
+
+/** Freiraum über bzw. unter den Spuren; Ablegen hier legt eine neue Spur an. */
+function NewTrackZone({ className, width }: { className: string; width: number }) {
+  return (
+    <div className={className}>
+      <div className="track-head track-head--empty" />
+      <div className="track-lane track-lane--new" data-track-id="" style={{ width }} />
+    </div>
+  );
+}
+
+function TrackRow({
+  track,
+  isMain,
+  isDropTarget,
+  width,
+  children,
+}: {
+  track: Track;
+  isMain: boolean;
+  isDropTarget: boolean;
+  width: number;
+  children: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  const LockIcon = track.locked ? Lock : LockOpen;
+  const isAudio = track.kind === "audio";
+  const TypeIcon = isAudio ? Music2 : track.clips.some((c) => c.type === "generator") ? Type : Film;
+  const later = t("app.comingSoon");
+  return (
+    <div
+      className={[
+        "track-row",
+        isMain ? "track-row--main" : isAudio ? "track-row--audio" : "track-row--overlay",
+      ].join(" ")}
+    >
+      <div className="track-head">
+        <div className="track-head__icons">
+          <span className="track-head__type" aria-label={track.name} title={track.name}>
+            <TypeIcon size={12} strokeWidth={1.5} />
+          </span>
+          {/* Sperren/Sichtbar/Stumm werden in M3 zu Befehlen; bis dahin sichtbar, aber inaktiv. */}
+          <IconButton
+            icon={LockIcon}
+            size="sm"
+            label={`${t("timeline.lock")} – ${later}`}
+            disabled
+          />
+          {!isAudio && (
+            <IconButton
+              icon={track.hidden ? EyeOff : Eye}
+              size="sm"
+              label={`${t("timeline.visible")} – ${later}`}
+              disabled
+            />
+          )}
+          <IconButton
+            icon={track.muted ? VolumeX : Volume2}
+            size="sm"
+            label={`${t("timeline.mute")} – ${later}`}
+            disabled
+          />
+          <IconButton
+            icon={Ellipsis}
+            size="sm"
+            label={`${t("timeline.more")} – ${later}`}
+            disabled
+          />
+        </div>
+        <div className="track-head__divider" />
+        <div className="track-head__lead">
+          {isMain && (
+            <button
+              type="button"
+              className="cover-field"
+              disabled
+              title={`${t("timeline.cover")} – ${later}`}
+            >
+              <Pencil size={12} strokeWidth={1.5} />
+              {t("timeline.cover")}
+            </button>
+          )}
+        </div>
+      </div>
+      <div
+        className={["track-lane", isDropTarget ? "is-drop-target" : ""].join(" ")}
+        data-track-id={track.id}
+        data-track-kind={track.kind}
+        style={{ width }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function Ruler({
   width,
   pxPerSecond,
+  fps,
   onPointerDown,
   onPointerMove,
 }: {
   width: number;
   pxPerSecond: number;
+  fps: number;
   onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => void;
 }) {
@@ -228,12 +313,30 @@ function Ruler({
   const view = useScrollWindow(ref);
   const step = rulerStep(pxPerSecond);
   const stepPx = step * pxPerSecond;
+  const minors = minorTicks(stepPx);
   // Nur die sichtbaren Striche (plus Rand): bei starkem Zoom hätte eine lange Timeline sonst tausende.
   const first = Math.max(0, Math.floor((view.left - RULER_OVERSCAN_PX) / stepPx));
   const last = Math.min(
     Math.ceil(width / stepPx),
     Math.ceil((view.left + view.width + RULER_OVERSCAN_PX) / stepPx),
   );
+  const marks: React.ReactNode[] = [];
+  for (let i = first; i <= last; i++) {
+    marks.push(
+      <span key={`M${i}`} className="ruler__major" style={{ left: i * stepPx }}>
+        {formatRulerLabel(i * step, step, fps)}
+      </span>,
+    );
+    for (let m = 1; m < minors; m++) {
+      marks.push(
+        <span
+          key={`m${i}-${m}`}
+          className="ruler__minor"
+          style={{ left: i * stepPx + (m * stepPx) / minors }}
+        />,
+      );
+    }
+  }
   return (
     <div
       ref={ref}
@@ -242,14 +345,7 @@ function Ruler({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
     >
-      {Array.from({ length: Math.max(0, last - first + 1) }, (_, n) => {
-        const i = first + n;
-        return (
-          <span key={i} className="ruler__tick" style={{ left: i * stepPx }}>
-            {formatRulerLabel(i * step, step)}
-          </span>
-        );
-      })}
+      {marks}
     </div>
   );
 }
@@ -282,28 +378,6 @@ function useScrollWindow(ref: RefObject<HTMLElement | null>): { left: number; wi
     };
   }, [ref]);
   return view;
-}
-
-function TrackHeader({ track, isMain }: { track: Track; isMain: boolean }) {
-  const { t } = useTranslation();
-  const LockIcon = track.locked ? Lock : LockOpen;
-  const ViewIcon =
-    track.kind === "video" ? (track.hidden ? EyeOff : Eye) : track.muted ? VolumeX : Volume2;
-  return (
-    <div className={`track-header track-header--${track.kind}`}>
-      <span className="track-header__name">
-        <span className="track-header__label">{track.name}</span>
-        {isMain && <span className="track-header__main">{t("timeline.mainTrack")}</span>}
-      </span>
-      {/* Sperren/Ausblenden/Stumm werden zu Befehlen in einer späteren Aufgabe. */}
-      <IconButton icon={LockIcon} label={t("timeline.lock")} disabled />
-      <IconButton
-        icon={ViewIcon}
-        label={t(track.kind === "video" ? "timeline.visible" : "timeline.mute")}
-        disabled
-      />
-    </div>
-  );
 }
 
 function ClipView({
@@ -349,7 +423,7 @@ function ClipView({
       style={{
         left: toX(start),
         width: Math.max(2, toX(duration)),
-        // Filmstreifen-Optik: Posterbild wiederholt; echte Bildfolge kommt mit dem Thumbnail-Streifen.
+        // Filmstreifen-Optik: Posterbild wiederholt; echte Bildfolge kommt mit dem Thumbnail-Streifen (R3c).
         backgroundImage: !isAudio && thumb ? `url("${thumb}")` : undefined,
       }}
       title={asset?.name}
@@ -390,49 +464,25 @@ function DropIndicator({ toX }: { toX: (flicks: number) => number }) {
   const at = onMain
     ? magneticInsertPoint(main, target.at)
     : snapToFrame(target.at, sequence.format.frameRate);
-  return <div className="drop-indicator" style={{ left: HEADER_WIDTH + toX(at) }} />;
+  return <div className="drop-indicator" style={{ left: LEFT + toX(at) }} />;
 }
 
-/** Eigene Komponente: Beim Abspielen ändert sich der Abspielkopf 60×/s – nur das hier zeichnet neu. */
+/**
+ * Abspielkopf: feine helle Linie über alle Spuren mit hohlem Kopf im Lineal.
+ * Eigene Komponente: Beim Abspielen ändert sich der Kopf 60×/s – nur das hier zeichnet neu.
+ */
 function PlayheadLine({ toX }: { toX: (flicks: number) => number }) {
   const playhead = useTransport((s) => s.playhead);
-  return <div className="playhead" style={{ left: HEADER_WIDTH + toX(playhead) }} />;
-}
-
-function SplitButton() {
-  const { t } = useTranslation();
-  const canSplit = useEditor((s) => {
-    const p = useTransport.getState().playhead;
-    return selectRootSequence(s).tracks.some((tr) =>
-      tr.clips.some((c) => c.start < p && c.start + c.duration > p),
-    );
-  });
-  // Neu bewerten, wenn sich der Abspielkopf ändert (nur das boolesche Ergebnis zählt).
-  const canSplitNow = useTransport((s) =>
-    selectRootSequence(useEditor.getState()).tracks.some((tr) =>
-      tr.clips.some((c) => c.start < s.playhead && c.start + c.duration > s.playhead),
-    ),
-  );
   return (
-    <IconButton
-      icon={Scissors}
-      label={t("timeline.split")}
-      disabled={!(canSplit || canSplitNow)}
-      onClick={splitAtPlayhead}
-    />
-  );
-}
-
-function WaveformScaleButton() {
-  const { t } = useTranslation();
-  const log = useUi((s) => s.waveformLog);
-  const toggle = useUi((s) => s.toggleWaveformLog);
-  return (
-    <IconButton
-      icon={AudioWaveform}
-      label={t(log ? "timeline.waveformLog" : "timeline.waveformLinear")}
-      active={log}
-      onClick={toggle}
-    />
+    <div className="playhead" style={{ left: LEFT + toX(playhead) }}>
+      <svg className="playhead__head" width="11" height="14" viewBox="0 0 11 14" aria-hidden>
+        <path
+          d="M1.5 2.5a1.5 1.5 0 0 1 1.5-1.5h5a1.5 1.5 0 0 1 1.5 1.5v6.2a1.5 1.5 0 0 1-.6 1.2L5.5 12.6 2.1 9.9a1.5 1.5 0 0 1-.6-1.2z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+        />
+      </svg>
+    </div>
   );
 }

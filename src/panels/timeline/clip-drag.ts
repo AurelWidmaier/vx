@@ -95,6 +95,7 @@ export function beginClipPointer(
   const startY = e.clientY;
   const pxPerSecond = useTimelineView.getState().pxPerSecond;
   const magnetic = useUi.getState().magnetic;
+  const snapping = useUi.getState().snapping;
   let active = false;
 
   const ids = edge ? withLinked(seq, [clip.id]) : selection;
@@ -105,13 +106,15 @@ export function beginClipPointer(
     if (!active && Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD) return;
     active = true;
     const raw = ((ev.clientX - startX) / pxPerSecond) * FLICKS_PER_SECOND;
+    // Einrasten aus (Schalter) oder Alt gedrückt: frei, nur bildgenau.
+    const snapTo = snapping && !ev.altKey ? edges : [];
     if (edge) {
       const point = edge === "start" ? clip.start : clipEnd(clip);
-      const snapped = snapDelta(raw, [point], edges, pxPerSecond);
+      const snapped = snapDelta(raw, [point], snapTo, pxPerSecond);
       const delta = clampTrim(project, seq, clip.id, edge, snapped, magnetic);
       useClipPreview.setState({ preview: { kind: "trim", ids, edge, delta } });
     } else {
-      const delta = snapDelta(raw, [clip.start, clipEnd(clip)], edges, pxPerSecond);
+      const delta = snapDelta(raw, [clip.start, clipEnd(clip)], snapTo, pxPerSecond);
       const over = trackKindAt(ev.clientX, ev.clientY);
       const targetTrackId = over && over.kind === trackKind ? over.id : null;
       useClipPreview.setState({

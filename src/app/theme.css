@@ -554,42 +554,91 @@ button {
   color: var(--text-2);
 }
 
-/* ---------- Timeline ---------- */
+/* ---------- Timeline (Maße aus docs/ui-reference/MEASUREMENTS.md) ---------- */
 
 .timeline {
   height: 100%;
   display: flex;
   flex-direction: column;
+  background: var(--tl-area);
 }
 
+/* Werkzeugleiste 32 px, nackte Icons, 1-px-Linie darunter */
 .timeline__toolbar {
   flex: none;
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--line-subtle);
+  height: var(--toolbar-height);
+  padding: 0 var(--sp-2);
+  border-bottom: 1px solid var(--tl-divider);
+  color: var(--text-1);
+}
+
+.timeline__toolbar .icon-button {
+  color: var(--text-1);
+}
+
+.timeline__toolbar .icon-button:disabled {
+  color: var(--text-3);
+}
+
+.timeline__toolbar .icon-button.is-active {
+  color: var(--accent);
 }
 
 .toolbar-divider {
   width: 1px;
-  height: 18px;
-  margin: 0 6px;
-  background: var(--line-subtle);
+  height: 16px;
+  margin: 0 var(--sp-1);
+  background: var(--line-strong);
 }
 
 .toolbar-spacer {
   flex: 1;
 }
 
+/* Auswahlwerkzeug mit kleinem Pfeil für das Werkzeugmenü */
+.toolbar-tool {
+  display: inline-flex;
+  align-items: center;
+}
+
+.toolbar-tool__more {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: var(--h-control);
+  padding: 0;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.toolbar-tool__more:hover {
+  color: var(--text-1);
+}
+
+.toolbar-zoom {
+  display: flex;
+  width: 96px;
+  margin: 0 var(--sp-1);
+}
+
 .timeline__scroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  /* dünne Leiste unten (Vorlage) */
+  scrollbar-width: thin;
 }
 
 .timeline__canvas {
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-height: 100%;
 }
 
@@ -598,7 +647,8 @@ button {
   top: 0;
   z-index: 3;
   display: flex;
-  background: var(--surface-1);
+  flex: none;
+  background: var(--tl-area);
 }
 
 .timeline__corner {
@@ -606,92 +656,155 @@ button {
   left: 0;
   z-index: 4;
   flex: none;
-  width: var(--track-header-width);
   height: var(--ruler-height);
-  border-right: 1px solid var(--line-subtle);
-  border-bottom: 1px solid var(--line-subtle);
-  background: var(--surface-1);
+  background: var(--tl-area);
 }
 
+/* Lineal: kein Band, nur Ticks und Beschriftung (Inter 10 px) */
 .ruler {
   position: relative;
+  flex: none;
   height: var(--ruler-height);
-  border-bottom: 1px solid var(--line-subtle);
-  cursor: col-resize;
+  cursor: pointer;
 }
 
-.ruler__tick {
+.ruler__major {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  padding: 4px 0 0 4px;
-  border-left: 1px solid var(--line-subtle);
-  color: var(--text-2);
+  top: 3px;
+  height: 11px;
+  padding-left: 3px;
+  border-left: 1px solid var(--tl-tick-major);
+  color: var(--tl-label);
   font-family: var(--font-ui);
+  font-size: var(--fs-10);
   font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  pointer-events: none;
+  line-height: 11px;
   white-space: nowrap;
+  pointer-events: none;
+}
+
+.ruler__minor {
+  position: absolute;
+  top: 10px;
+  width: 1px;
+  height: 4px;
+  background: var(--tl-tick);
+  pointer-events: none;
+}
+
+/* Spuren: Freiraum oben (mehr) und unten (weniger) – die Hauptspur sitzt im unteren Drittel. */
+.timeline__rows {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.timeline__space {
+  display: flex;
+  min-height: 40px;
+}
+
+.timeline__space--top {
+  flex: 3 1 40px;
+}
+
+.timeline__space--bottom {
+  flex: 2 1 48px;
 }
 
 .track-row {
   display: flex;
-  height: var(--track-height);
-  border-bottom: 1px solid var(--line-subtle);
+  flex: none;
+}
+
+.track-row--main {
+  height: var(--lane-main);
+}
+
+.track-row--overlay {
+  height: 56px;
 }
 
 .track-row--audio {
-  height: var(--audio-track-height);
+  height: var(--lane-audio);
 }
 
-.track-row.is-main {
-  height: var(--main-track-height);
+.track-row + .track-row {
+  margin-top: 2px;
 }
 
-.track-row--new {
-  height: 36px;
-  border-bottom: none;
-}
-
-.track-header {
+/* Linke Spalte bleibt beim waagerechten Scrollen stehen: Spurkopf | Linie | Vorlauf (Cover) */
+.track-head {
   position: sticky;
   left: 0;
   z-index: 2;
+  display: grid;
   flex: none;
-  width: var(--track-header-width);
+  grid-template-columns: var(--track-header-width) 1px 50px;
+  background: var(--tl-area);
+}
+
+.track-head--empty {
+  width: calc(var(--track-header-width) + 51px);
+}
+
+.track-head--empty::before {
+  grid-column: 2;
+  background: var(--tl-divider);
+  content: "";
+}
+
+.track-head__icons {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 0 6px 0 10px;
-  border-right: 1px solid var(--line-subtle);
-  background: var(--surface-1);
+  padding-left: var(--sp-2);
+  background: var(--tl-header);
+  color: var(--text-1);
 }
 
-.track-header__name {
-  flex: 1;
+.track-head__icons .icon-button:disabled {
+  color: var(--text-1);
+  opacity: 0.85;
+  cursor: default;
+}
+
+.track-head__type {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  color: var(--text-2);
+}
+
+.track-head__divider {
+  background: var(--tl-divider);
+}
+
+.track-head__lead {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-2);
-  white-space: nowrap;
+  padding-left: 4px;
 }
 
-.track-header__label {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.cover-field {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: var(--cover-width);
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--surface-active);
+  color: var(--text-1);
+  font-size: var(--fs-10);
+  cursor: pointer;
 }
 
-.track-header__main {
-  flex: none;
-  padding: 0 4px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  color: var(--accent);
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
+.cover-field:disabled {
+  cursor: default;
 }
 
 .track-lane {
@@ -699,47 +812,66 @@ button {
   flex: none;
 }
 
-.track-lane--video {
-  background: color-mix(in srgb, var(--track-video) 18%, transparent);
+.track-row--main .track-lane {
+  background: var(--tl-lane-main);
 }
 
-.track-lane--audio {
-  background: color-mix(in srgb, var(--track-audio) 18%, transparent);
+.track-lane--new {
+  min-height: 100%;
+}
+
+.track-lane.is-drop-target {
+  outline: 1px solid var(--hover-ring);
+  outline-offset: -1px;
 }
 
 .track-lane__hint {
   position: absolute;
-  inset: 0 auto 0 16px;
-  display: inline-flex;
+  inset: 0;
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
+  padding-left: var(--sp-3);
   color: var(--text-2);
+  font-size: var(--fs-11);
   pointer-events: none;
 }
 
+/* ---------- Clips (Feinschliff folgt in R3b: kombinierter Clip 74 px) ---------- */
+
 .clip {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
+  top: 1px;
+  bottom: 1px;
   overflow: hidden;
-  border: 1px solid var(--clip-edge);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-clip);
   background-position: left center;
   background-repeat: repeat-x;
   background-size: auto 100%;
+  cursor: grab;
+  touch-action: none;
 }
 
 .clip--video {
   background-color: var(--clip-video);
 }
 
-.clip {
-  cursor: grab;
-  touch-action: none;
+/* Auswahl: 1 px Weiß, kein Glow. Hover: 1 px halbtransparent. */
+.clip::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
 }
 
-.clip.is-selected {
-  border: 2px solid var(--accent);
+.clip:hover::after {
+  border-color: var(--hover-ring);
+}
+
+.clip.is-selected::after {
+  border-color: var(--selection-ring);
 }
 
 .clip.is-dragging {
@@ -752,30 +884,45 @@ button {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 6px;
+  width: 10px;
   cursor: ew-resize;
+}
+
+.clip__handle::before {
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  border-radius: 1.5px;
+  background: var(--text-1);
+  content: "";
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity var(--dur-fast) var(--ease-out);
 }
 
 .clip__handle--start {
   left: 0;
 }
 
+.clip__handle--start::before {
+  left: 2px;
+}
+
 .clip__handle--end {
   right: 0;
 }
 
-.clip.is-selected .clip__handle,
-.clip:hover .clip__handle {
-  background: color-mix(in srgb, var(--accent) 70%, transparent);
+.clip__handle--end::before {
+  right: 2px;
 }
 
-.track-lane.is-drop-target {
-  outline: 1px dashed var(--accent);
-  outline-offset: -1px;
+.clip.is-selected .clip__handle::before,
+.clip:hover .clip__handle::before {
+  opacity: 1;
 }
 
 .clip--audio {
-  border-color: color-mix(in srgb, var(--wave-bar) 45%, transparent);
   background-color: var(--clip-audio);
 }
 
@@ -795,31 +942,42 @@ button {
 
 .clip__label {
   position: absolute;
-  top: 2px;
-  left: 4px;
-  max-width: calc(100% - 8px);
+  top: 1px;
+  left: 3px;
+  max-width: calc(100% - 6px);
   overflow: hidden;
   padding: 0 4px;
-  border-radius: 3px;
-  background: var(--overlay);
-  font-size: 10px;
+  border-radius: var(--r-xs);
+  background: var(--clip-video-chip);
+  color: var(--text-1);
+  font-size: var(--fs-11);
+  line-height: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
+  pointer-events: none;
 }
 
+/* Abspielkopf: 1 px hell über allem, hohler Kopf im Lineal */
 .playhead,
 .drop-indicator {
   position: absolute;
   top: 0;
   bottom: 0;
   z-index: 5;
-  width: 2px;
-  margin-left: -1px;
+  width: 1px;
   pointer-events: none;
 }
 
 .playhead {
   background: var(--playhead);
+  color: var(--playhead);
+}
+
+.playhead__head {
+  position: absolute;
+  top: 3px;
+  left: -5px;
+  display: block;
 }
 
 .drop-indicator {

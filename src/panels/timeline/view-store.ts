@@ -22,14 +22,35 @@ export function rulerStep(pxPerSecond: number, minPx = 70): number {
   return STEPS.find((s) => s * pxPerSecond >= minPx) ?? STEPS[STEPS.length - 1];
 }
 
-/** Lineal-Beschriftung: „0:05“, „1:02:03“, bei Sekundenbruchteilen „0:01.5“. */
-export function formatRulerLabel(seconds: number, step: number): string {
+/**
+ * Lineal-Beschriftung wie in Profi-Programmen: „00:05“, ab einer Stunde „1:02:05“; liegt eine Marke
+ * zwischen zwei Sekunden (starker Zoom), zeigt sie die Bildnummer der Sekunde („15f“).
+ */
+export function formatRulerLabel(seconds: number, step: number, fps = 30): string {
   const whole = Math.floor(seconds + 1e-9);
+  const frame = Math.round((seconds - whole) * fps);
+  if (step < 1 && frame > 0 && frame < fps) return `${frame}f`;
   const h = Math.floor(whole / 3600);
   const m = Math.floor((whole % 3600) / 60);
-  const s = String(whole % 60).padStart(2, "0");
-  const base = h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
-  if (step >= 1) return base;
-  const frac = Math.round((seconds - whole) * 10);
-  return frac === 0 ? base : `${base}.${frac}`;
+  const sec = String(whole % 60).padStart(2, "0");
+  return h > 0
+    ? `${h}:${String(m).padStart(2, "0")}:${sec}`
+    : `${String(m).padStart(2, "0")}:${sec}`;
+}
+
+/** Zwischenticks je Beschriftungsabstand: so viele, dass sie mindestens ~10 px auseinanderliegen. */
+export function minorTicks(stepPx: number): number {
+  if (stepPx >= 100) return 10;
+  if (stepPx >= 50) return 5;
+  if (stepPx >= 20) return 2;
+  return 1;
+}
+
+/**
+ * Zoom so, dass der Inhalt `share` der sichtbaren Breite belegt (Vorlage: ≈ 35 % beim Öffnen,
+ * „an Fenster anpassen“ ≈ 90 %).
+ */
+export function zoomToFit(durationSec: number, viewportPx: number, share: number): number {
+  if (durationSec <= 0 || viewportPx <= 0) return 40;
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (viewportPx * share) / durationSec));
 }
