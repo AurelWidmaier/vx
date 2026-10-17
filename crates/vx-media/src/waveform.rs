@@ -1,21 +1,21 @@
 //! Waveform-Daten für die Timeline aus der Vorschau-WAV (48 kHz, 16 bit).
 //!
-//! Format `.vxpk` (Version 2), Little Endian:
+//! Format `.vxpk` (Version 3) = Peak-Pyramide, Little Endian:
 //! ```text
-//! "VXPK" | u8 Version=2 | u8 Kanäle | u16 Abschnitte pro Sekunde | u32 Anzahl Abschnitte
-//! danach je Abschnitt und Kanal: i8 Minimum, i8 Maximum, u8 RMS
+//! "VXPK" | u8 Version=3 | u8 Kanäle | u16 0 | u32 Abtastrate | u32 Frames gesamt | u8 Stufen | 3 × u8 0
+//! je Stufe: u32 Samples pro Peak | u32 Anzahl Peaks | u32 Byte-Offset der Daten (ab Dateianfang)
+//! Daten je Stufe: je Peak und Kanal i16 Minimum, i16 Maximum
 //! ```
-//! Minimum/Maximum zeigen die echte (auch asymmetrische) Form, RMS die gefühlte Lautheit.
-//! Werte sind auf ±127 bzw. 0..255 skaliert (Vollaussteuerung = 127 bzw. 255).
-//! 400 Abschnitte/s reichen bis zur stärksten Timeline-Zoomstufe (~2 px pro Abschnitt).
+//! Die Timeline wählt die Stufe passend zum Zoom und fasst pro Säule neu zusammen (Maximum),
+//! statt eine Grafik zu strecken. 16 bit statt 8 bit: leise Passagen bleiben auch in dB-Darstellung
+//! fein aufgelöst. Feinste Stufe 64 Samples (750 Peaks/s bei 48 kHz) reicht für den stärksten Zoom
+//! auch bei 0,25× Tempo.
 
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
-pub const BUCKETS_PER_SECOND: u16 = 400;
-pub const FORMAT_VERSION: u8 = 2;
-const HEADER_LEN: usize = 12;
+pub const FORMAT_VERSION: u8 = 3;
 
 #[derive(Debug, thiserror::Error)]
 pub enum WaveformError {
@@ -74,32 +74,24 @@ fn read_header(r: &mut (impl Read + Seek)) -> Result<WavFormat, WaveformError> {
     }
 }
 
-/// i16 → ±127 (gerundet, symmetrisch).
-fn to_i8(v: i32) -> i8 {
-    ((v * 127 + if v >= 0 { 16_383 } else { -16_383 }) / 32_767).clamp(-127, 127) as i8
-}
+/// Samples pro Peak je Stufe (jeweils ×4).
+pub const LEVELS: [u32; 6] = [64, 256, 1024, 4096, 16_384, 65_536];
 
-/// Berechnet die Waveform-Datei (Kopf + Daten) einer WAV-Datei.
+/// Berechnet die Waveform-Datei (Kopf + Pyramide) einer WAV-Datei.
 pub fn compute_waveform(wav: &Path) -> Result<Vec<u8>, WaveformError> {
     let mut r = BufReader::new(File::open(wav)?);
     let fmt = read_header(&mut r)?;
     let ch = fmt.channels as usize;
     let frame_bytes = 2 * ch;
-    let per_bucket = (fmt.sample_rate / BUCKETS_PER_SECOND as u32).max(1) as usize;
+    let per_peak = LEVELS[0] as usize;
     let total_frames = fmt.data_len as usize / frame_bytes;
-    let buckets = total_frames.div_ceil(per_bucket);
 
-    let mut out = Vec::with_capacity(HEADER_LEN + buckets * ch * 3);
-    out.extend(b"VXPK");
-    out.push(FORMAT_VERSION);
-    out.push(ch as u8);
-    out.extend(BUCKETS_PER_SECOND.to_le_bytes());
-    out.extend((buckets as u32).to_le_bytes());
-
-    let mut buf = vec![0u8; per_bucket * frame_bytes];
+    // Feinste Stufe direkt aus den Samples: [min, max] je Kanal.
+    let mut base: Vec<[i16; 2]> = Vec::with_capacity(total_frames.div_ceil(per_peak) * ch);
+    let mut buf = vec![0u8; per_peak * frame_bytes * 256];
     let mut remaining = total_frames * frame_bytes;
-    let mut written = 0;
-    while remaining > 0 && written < buckets {
+    let mut frames_read = 0usize;
+    while remaining > 0 {
         let want = buf.len().min(remaining);
         let got = read_fill(&mut r, &mut buf[..want])?;
         let got = got - got % frame_bytes;
@@ -107,26 +99,65 @@ pub fn compute_waveform(wav: &Path) -> Result<Vec<u8>, WaveformError> {
             break;
         }
         remaining -= got;
-        let frames = got / frame_bytes;
-        for c in 0..ch {
-            let (mut min, mut max, mut sum_sq) = (i32::MAX, i32::MIN, 0f64);
-            for f in 0..frames {
-                let o = f * frame_bytes + c * 2;
-                let v = i16::from_le_bytes([buf[o], buf[o + 1]]) as i32;
-                min = min.min(v);
-                max = max.max(v);
-                sum_sq += (v as f64) * (v as f64);
+        frames_read += got / frame_bytes;
+        for chunk in buf[..got].chunks(per_peak * frame_bytes) {
+            let frames = chunk.len() / frame_bytes;
+            for c in 0..ch {
+                let (mut min, mut max) = (i16::MAX, i16::MIN);
+                for f in 0..frames {
+                    let o = f * frame_bytes + c * 2;
+                    let v = i16::from_le_bytes([chunk[o], chunk[o + 1]]);
+                    min = min.min(v);
+                    max = max.max(v);
+                }
+                base.push([min, max]);
             }
-            let rms = (sum_sq / frames as f64).sqrt() / 32_768.0;
-            out.push(to_i8(min) as u8);
-            out.push(to_i8(max) as u8);
-            out.push((rms * 255.0).round().clamp(0.0, 255.0) as u8);
         }
-        written += 1;
     }
-    // Falls die WAV kürzer war als angegeben: Anzahl im Kopf korrigieren.
-    out[8..12].copy_from_slice(&(written as u32).to_le_bytes());
-    out.truncate(HEADER_LEN + written * ch * 3);
+
+    // Gröbere Stufen: je 4 Peaks der vorigen Stufe zusammenfassen.
+    let mut levels: Vec<Vec<[i16; 2]>> = vec![base];
+    for _ in 1..LEVELS.len() {
+        let prev = levels.last().map_or(&[][..], Vec::as_slice);
+        let count = (prev.len() / ch).div_ceil(4);
+        let mut next = Vec::with_capacity(count * ch);
+        for p in 0..count {
+            for c in 0..ch {
+                let mut v = [i16::MAX, i16::MIN];
+                for q in p * 4..((p + 1) * 4).min(prev.len() / ch) {
+                    let [lo, hi] = prev[q * ch + c];
+                    v = [v[0].min(lo), v[1].max(hi)];
+                }
+                next.push(v);
+            }
+        }
+        levels.push(next);
+    }
+
+    let table_len = 20 + 12 * LEVELS.len();
+    let data_len: usize = levels.iter().map(|l| l.len() * 4).sum();
+    let mut out = Vec::with_capacity(table_len + data_len);
+    out.extend(b"VXPK");
+    out.push(FORMAT_VERSION);
+    out.push(ch as u8);
+    out.extend(0u16.to_le_bytes());
+    out.extend(fmt.sample_rate.to_le_bytes());
+    out.extend((frames_read as u32).to_le_bytes());
+    out.push(LEVELS.len() as u8);
+    out.extend([0u8; 3]);
+    let mut offset = table_len;
+    for (spp, level) in LEVELS.iter().zip(&levels) {
+        out.extend(spp.to_le_bytes());
+        out.extend(((level.len() / ch.max(1)) as u32).to_le_bytes());
+        out.extend((offset as u32).to_le_bytes());
+        offset += level.len() * 4;
+    }
+    for level in &levels {
+        for [lo, hi] in level {
+            out.extend(lo.to_le_bytes());
+            out.extend(hi.to_le_bytes());
+        }
+    }
     Ok(out)
 }
 
@@ -187,36 +218,57 @@ mod tests {
         compute_waveform(&p).unwrap()
     }
 
-    #[test]
-    fn header_and_bucket_count() {
-        let per = 48_000 / BUCKETS_PER_SECOND as usize; // 120 Frames
-        let w = compute(&vec![(0, 0); per * 3 + 10]);
-        assert_eq!(&w[0..4], b"VXPK");
-        assert_eq!((w[4], w[5]), (2, 2));
-        assert_eq!(u16::from_le_bytes([w[6], w[7]]), 400);
-        assert_eq!(u32::from_le_bytes([w[8], w[9], w[10], w[11]]), 4);
-        assert_eq!(w.len(), 12 + 4 * 2 * 3);
+    fn u32_at(w: &[u8], o: usize) -> u32 {
+        u32::from_le_bytes([w[o], w[o + 1], w[o + 2], w[o + 3]])
+    }
+
+    /// (Samples pro Peak, Anzahl, Offset) der Stufe `l`.
+    fn level(w: &[u8], l: usize) -> (u32, u32, usize) {
+        let o = 20 + l * 12;
+        (u32_at(w, o), u32_at(w, o + 4), u32_at(w, o + 8) as usize)
+    }
+
+    fn peak(w: &[u8], l: usize, index: usize, ch: usize) -> (i16, i16) {
+        let o = level(w, l).2 + (index * 2 + ch) * 4;
+        (
+            i16::from_le_bytes([w[o], w[o + 1]]),
+            i16::from_le_bytes([w[o + 2], w[o + 3]]),
+        )
     }
 
     #[test]
-    fn min_max_rms_per_channel() {
-        let per = 48_000 / BUCKETS_PER_SECOND as usize;
-        let mut s = vec![(0i16, 0i16); per * 2];
-        // Abschnitt 0: links asymmetrisch (+16384 / -8192), rechts still
+    fn header_and_pyramid_counts() {
+        let w = compute(&vec![(0, 0); 64 * 9 + 10]);
+        assert_eq!(&w[0..4], b"VXPK");
+        assert_eq!((w[4], w[5]), (3, 2));
+        assert_eq!(u32_at(&w, 8), 48_000);
+        assert_eq!(u32_at(&w, 12), 64 * 9 + 10);
+        assert_eq!(w[16] as usize, LEVELS.len());
+        assert_eq!(level(&w, 0).0, 64);
+        assert_eq!(level(&w, 0).1, 10); // 9 volle + 1 angefangener Peak
+        assert_eq!(level(&w, 1).1, 3); // ceil(10 / 4)
+        assert_eq!(level(&w, 5).1, 1);
+        let (_, count, offset) = level(&w, 5);
+        assert_eq!(w.len(), offset + count as usize * 2 * 4);
+    }
+
+    #[test]
+    fn min_max_per_channel_and_level() {
+        let mut s = vec![(0i16, 0i16); 64 * 8];
+        // Peak 0: links asymmetrisch, rechts still
         s[3] = (16_384, 0);
         s[4] = (-8_192, 0);
-        // Abschnitt 1: rechts Rechteck mit voller Aussteuerung → RMS = 255
-        for (i, item) in s.iter_mut().enumerate().skip(per) {
-            item.1 = if i % 2 == 0 { 32_767 } else { -32_768 };
-        }
+        // Peak 5: rechts volle Aussteuerung
+        s[64 * 5 + 1].1 = 32_767;
+        s[64 * 5 + 2].1 = -32_768;
         let w = compute(&s);
-        let b = |bucket: usize, ch: usize| {
-            let o = 12 + (bucket * 2 + ch) * 3;
-            (w[o] as i8, w[o + 1] as i8, w[o + 2])
-        };
-        assert_eq!((b(0, 0).0, b(0, 0).1), (-32, 64)); // -8192 → -32, +16384 → 64
-        assert_eq!(b(0, 1), (0, 0, 0));
-        assert_eq!((b(1, 1).0, b(1, 1).1, b(1, 1).2), (-127, 127, 255));
+        assert_eq!(peak(&w, 0, 0, 0), (-8_192, 16_384));
+        assert_eq!(peak(&w, 0, 0, 1), (0, 0));
+        assert_eq!(peak(&w, 0, 5, 1), (-32_768, 32_767));
+        // Stufe 1 fasst Peaks 0–3 bzw. 4–7 zusammen.
+        assert_eq!(peak(&w, 1, 0, 0), (-8_192, 16_384));
+        assert_eq!(peak(&w, 1, 1, 1), (-32_768, 32_767));
+        assert_eq!(peak(&w, 1, 1, 0), (0, 0));
     }
 
     #[test]

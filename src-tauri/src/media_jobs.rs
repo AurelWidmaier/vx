@@ -191,7 +191,7 @@ pub async fn request_proxy(
     result.map(|()| out.to_string_lossy().into_owned())
 }
 
-/// Waveform-Daten (`.vxpk` v2: Min/Max/RMS je Kanal, 400 pro Sekunde) für die Timeline; nutzt die Vorschau-WAV und
+/// Waveform-Daten (`.vxpk` v3: Peak-Pyramide, Min/Max je Kanal in 16 bit) für die Timeline; nutzt die Vorschau-WAV und
 /// erzeugt sie bei Bedarf mit. Niedrige Priorität: Bild und Ton gehen vor.
 #[tauri::command]
 pub async fn request_waveform(
@@ -205,7 +205,7 @@ pub async fn request_waveform(
         return Err("ungültiger Cache-Schlüssel".into());
     }
     // Endung enthält die Formatversion: alte Cache-Dateien werden so nie falsch gelesen.
-    let out = cache_dir(&app, "waveforms")?.join(format!("{key}.v2.vxpk"));
+    let out = cache_dir(&app, "waveforms")?.join(format!("{key}.v3.vxpk"));
     if out.is_file() {
         return Ok(out.to_string_lossy().into_owned());
     }
