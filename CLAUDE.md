@@ -152,7 +152,11 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
 - Wichtig: Tauri fängt Datei-Drops nativ ab → HTML5-Drag&Drop im WebView ist aus. Interne Ziehvorgänge
   (Pool → Timeline, Clips verschieben) mit Pointer-Events bauen.
 - Offen: FFmpeg ins Release-Bundle legen (Tauri `externalBin`) – beim ersten Release-Build.
-- Offen aus Aufgabe 10: Autosave (in den Backup-Ordner, nicht in die Nutzerdatei) – später ergänzen.
+- Autosave (2026-10-17): `src/editor/autosave.ts` sichert 5 s nach der letzten Änderung (spätestens alle 30 s)
+  nach `%APPDATA%/dev.vx.editor/autosave/<projektId>.vxproj` + `.json` (nie in die Nutzerdatei, ohne Validierung,
+  damit auch Kaputtes rettbar ist). Gelöscht nach Speichern, „Nicht speichern“ oder Undo zum gespeicherten Stand.
+  Startseite zeigt Übriggebliebenes (= Absturz) mit „Wiederherstellen“/„Verwerfen“; wiederhergestellt gilt als
+  geändert (`forcedDirty`) und speichert an den ursprünglichen Ort.
 - Weitere Crates (vx-media, vx-render, …) entstehen erst mit ihrer Aufgabe.
   Aufgabe 20/21 (Wiedergabe, im Fenster gemessen: Dauerwiedergabe 30 fps, max. 1 Bild Verzug, Uhr = Echtzeit;
   Start/Scrub ~0,15–0,25 s bei 1-s-GOP. Takt = Audio-Uhr (`src/engine/playback.ts`), Ton als Vorschau-WAV
@@ -188,7 +192,7 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   räumt auf. Tauri `export_project` als Job (kind/tag "export"); Export-Dialog mit Qualität, Fortschritt,
   Restzeit, Abbruch, „Im Explorer zeigen“. Gemessen: 24-s-Projekt 1080×1920 in 9,3 s (Debug-Build), exakt
   720 Bilder; Bildinhalte = Vorschau).
-- PHASE 1 im Kern fertig. Offen aus Phase 1: Autosave; Golden-Test Vorschau↔Export (Pixelvergleich);
+- PHASE 1 im Kern fertig. Offen aus Phase 1: Golden-Test Vorschau↔Export (Pixelvergleich);
   Sequenz-Bildrate wählbar; FFmpeg ins Release-Bundle; Release-Build (`npm run tauri build`) testen.
 - Nächster Schritt: Phase-1-Abschluss (offene Punkte oben), dann Phase 2 (Text, Übergänge, Keyframe-UI, Speed Ramp,
   Filter/Farbe, Lautstärke-UI).

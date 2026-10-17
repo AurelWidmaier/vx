@@ -1,4 +1,4 @@
-//! Projektdateien auf der Platte: atomar speichern, Backups, öffnen, „Zuletzt geöffnet“.
+//! Projektdateien auf der Platte: atomar speichern, Backups, öffnen, Autosave, „Zuletzt geöffnet“.
 //!
 //! Alle Funktionen hier sind reine Dateisystem-Logik ohne Tauri-Abhängigkeit, damit sie mit
 //! temporären Ordnern getestet werden können. Die Tauri-Commands in `lib.rs` reichen nur durch.
@@ -129,6 +129,93 @@ fn sanitize(id: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
+// Autosave (Absturzschutz)
+// ---------------------------------------------------------------------------
+//
+// Ungespeicherte Stände landen in einem eigenen Ordner, nie in der Projektdatei des Nutzers:
+// `<id>.vxproj` (Projekt) + `<id>.json` (Metadaten). Nach normalem Speichern oder bewusstem
+// Verwerfen wird beides gelöscht; was übrig bleibt, stammt aus einem Absturz.
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AutosaveInfo {
+    pub project_id: String,
+    pub name: String,
+    /// Speicherort der Projektdatei, falls das Projekt schon einmal gespeichert wurde.
+    pub original_path: Option<String>,
+    /// ISO-8601, Zeitpunkt der Sicherung.
+    pub saved_at: String,
+}
+
+fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), ProjectIoError> {
+    let tmp = path.with_extension("tmp");
+    {
+        let mut file = fs::File::create(&tmp)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+    }
+    fs::rename(&tmp, path)?;
+    Ok(())
+}
+
+/// Sichert den aktuellen Stand. Bewusst ohne Validierung: auch ein (durch einen Fehler)
+/// inkonsistentes Projekt soll gerettet werden können – geprüft wird beim Wiederherstellen.
+pub fn write_autosave(
+    dir: &Path,
+    json: &str,
+    original_path: Option<String>,
+    saved_at: &str,
+) -> Result<(), ProjectIoError> {
+    let project: ProjectFile = serde_json::from_str(json)?;
+    fs::create_dir_all(dir)?;
+    let id = sanitize(&project.id);
+    // Projekt zuerst: Metadaten ohne Projektdatei dürfen nie entstehen.
+    write_atomic(&dir.join(format!("{id}.vxproj")), json.as_bytes())?;
+    let info = AutosaveInfo {
+        project_id: project.id.clone(),
+        name: project.name.clone(),
+        original_path,
+        saved_at: saved_at.to_owned(),
+    };
+    write_atomic(
+        &dir.join(format!("{id}.json")),
+        serde_json::to_string_pretty(&info)?.as_bytes(),
+    )?;
+    Ok(())
+}
+
+/// Alle vorhandenen Sicherungen, neueste zuerst. Unvollständige Paare werden übergangen.
+pub fn list_autosaves(dir: &Path) -> Vec<AutosaveInfo> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut list: Vec<AutosaveInfo> = entries
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|e| e == "json"))
+        .filter(|p| p.with_extension("vxproj").is_file())
+        .filter_map(|p| serde_json::from_str(&fs::read_to_string(p).ok()?).ok())
+        .collect();
+    list.sort_by(|a, b| b.saved_at.cmp(&a.saved_at));
+    list
+}
+
+/// Lädt eine Sicherung (mit Migration und Validierung wie beim Öffnen).
+pub fn read_autosave(dir: &Path, project_id: &str) -> Result<String, ProjectIoError> {
+    open_project_file(&dir.join(format!("{}.vxproj", sanitize(project_id))))
+}
+
+pub fn discard_autosave(dir: &Path, project_id: &str) -> Result<(), ProjectIoError> {
+    let id = sanitize(project_id);
+    for ext in ["vxproj", "json"] {
+        match fs::remove_file(dir.join(format!("{id}.{ext}"))) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
 // Zuletzt geöffnet
 // ---------------------------------------------------------------------------
 
@@ -203,6 +290,38 @@ mod tests {
 
     const EXAMPLE: &str = include_str!("../../crates/vx-core/fixtures/example-project.json");
     const EXAMPLE_V0: &str = include_str!("../../crates/vx-core/fixtures/example-project-v0.json");
+
+    #[test]
+    fn autosave_roundtrip_list_and_discard() {
+        let dir = tempfile::tempdir().unwrap();
+        let auto = dir.path().join("autosave");
+        assert!(list_autosaves(&auto).is_empty());
+        write_autosave(
+            &auto,
+            EXAMPLE,
+            Some("C:/x/a.vxproj".into()),
+            "2026-10-17T10:00:00Z",
+        )
+        .unwrap();
+        // Zweites Projekt (andere ID), später gesichert → steht vorne.
+        let other = EXAMPLE.replacen("\"id\": \"", "\"id\": \"zz", 1);
+        write_autosave(&auto, &other, None, "2026-10-17T11:00:00Z").unwrap();
+        let list = list_autosaves(&auto);
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].original_path, None);
+        assert_eq!(list[1].original_path.as_deref(), Some("C:/x/a.vxproj"));
+        // Wiederherstellen liefert ein gültiges Projekt.
+        let restored: ProjectFile =
+            serde_json::from_str(&read_autosave(&auto, &list[1].project_id).unwrap()).unwrap();
+        assert_eq!(restored.id, list[1].project_id);
+        // Überschreiben statt anhäufen; Verwerfen löscht beide Dateien, doppelt ist kein Fehler.
+        write_autosave(&auto, EXAMPLE, None, "2026-10-17T12:00:00Z").unwrap();
+        assert_eq!(list_autosaves(&auto).len(), 2);
+        discard_autosave(&auto, &list[1].project_id).unwrap();
+        discard_autosave(&auto, &list[1].project_id).unwrap();
+        assert_eq!(list_autosaves(&auto).len(), 1);
+        assert_eq!(fs::read_dir(&auto).unwrap().count(), 2);
+    }
 
     #[test]
     fn save_writes_file_and_leaves_no_temp() {

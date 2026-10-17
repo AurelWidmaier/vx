@@ -21,6 +21,8 @@ interface EditorState {
   savedAt: HistoryEntry | undefined;
   /** Speicherort; `null` = noch nie gespeichert. */
   filePath: string | null;
+  /** Geändert, obwohl die History leer ist (z. B. aus dem Autosave wiederhergestellt). */
+  forcedDirty: boolean;
 
   /** Der EINZIGE Weg, das Projekt zu ändern. */
   dispatch(command: Command): void;
@@ -29,7 +31,7 @@ interface EditorState {
   /** Am Ende einer Geste aufrufen, damit die nächste Geste ein eigener Undo-Schritt wird. */
   endGesture(): void;
   /** Ersetzt das Projekt (Neu/Öffnen) und leert die History. */
-  replaceProject(project: ProjectFile, filePath?: string | null): void;
+  replaceProject(project: ProjectFile, filePath?: string | null, opts?: { dirty?: boolean }): void;
   markSaved(filePath: string): void;
 }
 
@@ -53,6 +55,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   history: emptyHistory(),
   savedAt: undefined,
   filePath: null,
+  forcedDirty: false,
 
   dispatch(command) {
     const { project, history } = get();
@@ -76,12 +79,18 @@ export const useEditor = create<EditorState>()((set, get) => ({
     set({ history: seal(get().history) });
   },
 
-  replaceProject(project, filePath = null) {
-    set({ project, history: emptyHistory(), savedAt: undefined, filePath });
+  replaceProject(project, filePath = null, opts = {}) {
+    set({
+      project,
+      history: emptyHistory(),
+      savedAt: undefined,
+      filePath,
+      forcedDirty: opts.dirty ?? false,
+    });
   },
 
   markSaved(filePath) {
-    set({ savedAt: get().history.past.at(-1), filePath });
+    set({ savedAt: get().history.past.at(-1), filePath, forcedDirty: false });
   },
 }));
 
@@ -90,4 +99,5 @@ export const useEditor = create<EditorState>()((set, get) => ({
 export const selectRootSequence = (s: EditorState): Sequence =>
   s.project.sequences[s.project.rootSequenceId];
 
-export const selectIsDirty = (s: EditorState): boolean => s.history.past.at(-1) !== s.savedAt;
+export const selectIsDirty = (s: EditorState): boolean =>
+  s.forcedDirty || s.history.past.at(-1) !== s.savedAt;

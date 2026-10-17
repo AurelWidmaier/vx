@@ -837,9 +837,25 @@ button {
 }
 
 .home__heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 14px;
   font-size: 14px;
   font-weight: 600;
+}
+
+.recovery .home__heading {
+  color: var(--accent);
+}
+
+.recovery .home__empty {
+  margin: -6px 0 12px;
+}
+
+.recovery__actions {
+  display: flex;
+  gap: 6px;
 }
 
 .home__formats {

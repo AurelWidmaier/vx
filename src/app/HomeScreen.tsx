@@ -1,19 +1,32 @@
-import { FolderOpen, Plus, TriangleAlert, X } from "lucide-react";
+import { FolderOpen, LifeBuoy, Plus, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { newProject, openProjectAt, openProjectDialog } from "../editor/project-actions";
+import { discardAutosave } from "../editor/autosave";
+import {
+  newProject,
+  openProjectAt,
+  openProjectDialog,
+  restoreAutosave,
+} from "../editor/project-actions";
 import { ASPECT_PRESETS, type AspectPreset } from "../editor/new-project";
-import { projectIpc, type RecentProject } from "../ipc/project";
+import { projectIpc, type AutosaveInfo, type RecentProject } from "../ipc/project";
 import { IconButton } from "../ui/IconButton";
 
 /** Startseite: neues Projekt in einem Format anlegen, Projekt öffnen, zuletzt geöffnete Projekte. */
 export function HomeScreen() {
   const { t, i18n } = useTranslation();
   const [recent, setRecent] = useState<RecentProject[]>([]);
+  const [autosaves, setAutosaves] = useState<AutosaveInfo[]>([]);
 
   const reload = useCallback(() => {
     projectIpc.listRecent().then(setRecent, (err: unknown) => console.error(err));
+    projectIpc.listAutosaves().then(setAutosaves, (err: unknown) => console.error(err));
   }, []);
+
+  const discard = async (projectId: string) => {
+    await discardAutosave(projectId);
+    reload();
+  };
   useEffect(reload, [reload]);
 
   const remove = async (path: string) => {
@@ -29,6 +42,49 @@ export function HomeScreen() {
       <header className="home__header">
         <span className="title-bar__brand">VX</span>
       </header>
+
+      {autosaves.length > 0 && (
+        <section className="home__section recovery">
+          <h2 className="home__heading">
+            <LifeBuoy size={16} /> {t("home.recovery")}
+          </h2>
+          <p className="home__empty">{t("home.recoveryHint")}</p>
+          <ul className="recent-list">
+            {autosaves.map((a) => (
+              <li key={a.projectId} className="recent-item">
+                <button
+                  type="button"
+                  className="recent-item__open"
+                  onClick={() => void restoreAutosave(a)}
+                  title={a.originalPath ?? undefined}
+                >
+                  <span className="recent-item__name">{a.name}</span>
+                  <span className="recent-item__path">
+                    {a.originalPath ?? t("home.neverSaved")}
+                  </span>
+                </button>
+                <span className="recent-item__date">{formatDate(a.savedAt)}</span>
+                <span className="recovery__actions">
+                  <button
+                    type="button"
+                    className="button button--primary"
+                    onClick={() => void restoreAutosave(a)}
+                  >
+                    {t("home.restore")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => void discard(a.projectId)}
+                  >
+                    {t("home.discard")}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="home__section">
         <h2 className="home__heading">{t("home.newProject")}</h2>

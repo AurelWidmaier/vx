@@ -9,6 +9,14 @@ export interface RecentProject {
   missing: boolean;
 }
 
+/** Sicherung aus dem Autosave (siehe src-tauri/src/project_io.rs). */
+export interface AutosaveInfo {
+  projectId: string;
+  name: string;
+  originalPath: string | null;
+  savedAt: string;
+}
+
 // Typisierte Wrapper um die Tauri-Commands; Fehler kommen als lesbarer Text.
 export const projectIpc = {
   save: (path: string, json: string) => invoke<null>("save_project", { path, json }),
@@ -17,4 +25,9 @@ export const projectIpc = {
   touchRecent: (path: string, name: string, lastOpened: string) =>
     invoke<null>("touch_recent_project", { path, name, lastOpened }),
   removeRecent: (path: string) => invoke<null>("remove_recent_project", { path }),
+  writeAutosave: (json: string, originalPath: string | null, savedAt: string) =>
+    invoke<null>("write_autosave", { json, originalPath, savedAt }),
+  listAutosaves: () => invoke<AutosaveInfo[]>("list_autosaves"),
+  readAutosave: (projectId: string) => invoke<string>("read_autosave", { projectId }),
+  discardAutosave: (projectId: string) => invoke<null>("discard_autosave", { projectId }),
 };

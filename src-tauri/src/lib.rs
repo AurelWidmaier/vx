@@ -2,7 +2,7 @@ mod media_jobs;
 mod media_protocol;
 mod project_io;
 
-use project_io::{ProjectIoError, RecentProject};
+use project_io::{AutosaveInfo, ProjectIoError, RecentProject};
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 
@@ -20,6 +20,39 @@ fn backup_dir(app: &AppHandle) -> Result<PathBuf, ProjectIoError> {
         .app_data_dir()
         .map_err(std::io::Error::other)?
         .join("backups"))
+}
+
+fn autosave_dir(app: &AppHandle) -> Result<PathBuf, ProjectIoError> {
+    Ok(app
+        .path()
+        .app_data_dir()
+        .map_err(std::io::Error::other)?
+        .join("autosave"))
+}
+
+#[tauri::command]
+async fn write_autosave(
+    app: AppHandle,
+    json: String,
+    original_path: Option<String>,
+    saved_at: String,
+) -> Result<(), ProjectIoError> {
+    project_io::write_autosave(&autosave_dir(&app)?, &json, original_path, &saved_at)
+}
+
+#[tauri::command]
+async fn list_autosaves(app: AppHandle) -> Result<Vec<AutosaveInfo>, ProjectIoError> {
+    Ok(project_io::list_autosaves(&autosave_dir(&app)?))
+}
+
+#[tauri::command]
+async fn read_autosave(app: AppHandle, project_id: String) -> Result<String, ProjectIoError> {
+    project_io::read_autosave(&autosave_dir(&app)?, &project_id)
+}
+
+#[tauri::command]
+async fn discard_autosave(app: AppHandle, project_id: String) -> Result<(), ProjectIoError> {
+    project_io::discard_autosave(&autosave_dir(&app)?, &project_id)
 }
 
 // Commands sind `async`, damit Datei-IO nicht im UI-Thread des Fensters läuft.
@@ -89,6 +122,10 @@ pub fn run() {
             list_recent_projects,
             touch_recent_project,
             remove_recent_project,
+            write_autosave,
+            list_autosaves,
+            read_autosave,
+            discard_autosave,
             inspect_media,
             media_jobs::request_thumbnail,
             media_jobs::cancel_jobs,

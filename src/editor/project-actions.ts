@@ -4,7 +4,8 @@ import { message, open, save } from "@tauri-apps/plugin-dialog";
 import { i18n } from "../app/i18n";
 import { useUi } from "../app/ui-store";
 import { mediaIpc } from "../ipc/media";
-import { projectIpc } from "../ipc/project";
+import { projectIpc, type AutosaveInfo } from "../ipc/project";
+import { discardAutosave } from "./autosave";
 import { renameProject } from "./commands/project";
 import { createNewProject, type AspectPreset } from "./new-project";
 import { selectIsDirty, useEditor } from "./store";
@@ -41,7 +42,11 @@ export async function confirmDiscardChanges(): Promise<boolean> {
   );
   // Je nach Plattform kommt der Button-Text oder der Standardname zurück.
   if (answer === buttons.yes || answer === "Yes") return saveProject();
-  if (answer === buttons.no || answer === "No") return true;
+  if (answer === buttons.no || answer === "No") {
+    // Bewusst verworfen → auch die Sicherung ist nicht mehr gewollt.
+    await discardAutosave(useEditor.getState().project.id);
+    return true;
+  }
   return false;
 }
 
@@ -111,10 +116,30 @@ async function writeProject(path: string): Promise<boolean> {
   try {
     await projectIpc.save(path, JSON.stringify(toSave));
     useEditor.getState().markSaved(path);
+    // Vor dem Rückgabewert löschen: beim Schließen wird das Fenster direkt danach zerstört.
+    await discardAutosave(project.id);
     await projectIpc.touchRecent(path, project.name, toSave.modifiedAt);
     return true;
   } catch (err) {
     await showError("file.saveFailed", err);
+    return false;
+  }
+}
+
+/**
+ * Stellt einen Stand aus dem Autosave wieder her. Das Projekt gilt danach als geändert, bis es
+ * gespeichert wird (an den ursprünglichen Ort, falls es einen gab). Die Sicherung bleibt bis dahin.
+ */
+export async function restoreAutosave(info: AutosaveInfo): Promise<boolean> {
+  if (!(await confirmDiscardChanges())) return false;
+  try {
+    const project = JSON.parse(await projectIpc.readAutosave(info.projectId)) as ProjectFile;
+    cancelProjectJobs();
+    useEditor.getState().replaceProject(project, info.originalPath, { dirty: true });
+    useUi.getState().setView("editor");
+    return true;
+  } catch (err) {
+    await showError("file.openFailed", err);
     return false;
   }
 }

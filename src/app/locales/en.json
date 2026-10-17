@@ -111,7 +111,12 @@
       "9x16": "Vertical · TikTok, Reels, Shorts",
       "16x9": "Landscape · YouTube",
       "1x1": "Square · Feed"
-    }
+    },
+    "recovery": "Recover unsaved changes",
+    "recoveryHint": "VX did not close normally. These versions were saved automatically.",
+    "neverSaved": "Never saved",
+    "restore": "Restore",
+    "discard": "Discard"
   },
   "export": {
     "title": "Export",

@@ -111,7 +111,12 @@
       "9x16": "Hochkant · TikTok, Reels, Shorts",
       "16x9": "Querformat · YouTube",
       "1x1": "Quadrat · Feed"
-    }
+    },
+    "recovery": "Nicht gespeicherte Änderungen wiederherstellen",
+    "recoveryHint": "VX wurde nicht normal beendet. Diese Stände wurden automatisch gesichert.",
+    "neverSaved": "Noch nie gespeichert",
+    "restore": "Wiederherstellen",
+    "discard": "Verwerfen"
   },
   "export": {
     "title": "Exportieren",
