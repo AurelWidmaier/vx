@@ -27,9 +27,10 @@ export interface AudioWaveformProps {
 }
 
 /**
- * Tonlinie eines Audio-Clips: Säulen fester Breite von unten nach oben, leichter Verlauf, helle
- * Grundlinie; an deutlichen Spitzen sind die obersten Pixel eines Strichs orange (rot = übersteuert). Beim Zoomen wird aus der Peak-Pyramide neu
- * zusammengefasst (nie gestreckt), und gezeichnet wird nur der sichtbare Ausschnitt.
+ * Tonlinie eines Clips wie die Vorlage: 1-px-Balken mit 1 px Lücke von der Unterkante nach oben
+ * (Höhe = Amplitude), oberhalb 85 % / 93 % der Bandhöhe orange bzw. rot, darüber eine halb-
+ * durchsichtige Hilfslinie. Beim Zoomen wird aus der Peak-Pyramide neu zusammengefasst (nie
+ * gestreckt), und gezeichnet wird nur der sichtbare Ausschnitt.
  */
 export function AudioWaveform(props: AudioWaveformProps) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -52,7 +53,7 @@ export function AudioWaveform(props: AudioWaveformProps) {
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx || height <= 0 || secondsPerPx <= 0) return;
     const dpr = window.devicePixelRatio || 1;
-    const { bar, pitch } = barGrid(1 / secondsPerPx, dpr);
+    const { bar, pitch } = barGrid(dpr);
 
     // Sichtbare Säulen (Raster ab linkem Clip-Rand, damit es beim Scrollen nicht flimmert).
     const total = Math.ceil((width * dpr) / pitch);
@@ -80,39 +81,40 @@ export function AudioWaveform(props: AudioWaveformProps) {
     if (count === 0) return;
     const c = { ...readWaveformColors(canvas), ...colors };
     const step = (pitch / dpr) * secondsPerPx; // Quellzeit je Säule
-    // Rand für die Nachbarprüfung der Spitzen (Clip-Grenzen begrenzen ihn).
-    const m0 = Math.min(k0, WAVEFORM.capMinGapBars);
-    const m1 = Math.min(total - k1, WAVEFORM.capMinGapBars);
-    const base = Math.max(1, Math.round(WAVEFORM.baselineHeight * dpr));
-    const usable = (h - base) * WAVEFORM.headroom;
-    const { bars, caps } = layoutWaveform({
-      cols: columnPeaks(peaks, sourceStart + (k0 - m0) * step, step, m0 + count + m1),
-      margin: m0,
-      count,
-      firstIndex: k0 - m0,
+    const bars = layoutWaveform({
+      cols: columnPeaks(peaks, sourceStart + k0 * step, step, count),
       bar,
       pitch,
       height: h,
-      baseline: base,
-      usable,
-      minBar: WAVEFORM.minBarHeight * dpr,
-      norm: Math.min(1 / Math.max(peaks.maxPeak, 1e-6), WAVEFORM.normalizeMaxBoost),
       gain: WAVEFORM.scaleWithGain ? gain : 1,
       scale,
     });
 
-    // Erst die Striche, dann ihre obersten Pixel als Spitze – dieselben Rechtecke, Vollfarbe.
-    const gradient = ctx.createLinearGradient(0, h - base - usable, 0, h - base);
-    gradient.addColorStop(0, c.barTop);
-    gradient.addColorStop(1, c.barBottom);
-    ctx.fillStyle = gradient;
-    for (const r of bars) ctx.fillRect(r.x, r.y, r.width, r.height);
-    for (const r of caps) {
-      ctx.fillStyle = r.kind === "clip" ? c.clip : c.marker;
-      ctx.fillRect(r.x, r.y, r.width, r.height);
+    // Jeder Balken in bis zu drei Rechtecken: oben Rot, darunter Orange, unten die Grundfarbe.
+    for (const b of bars) {
+      const top = h - b.height;
+      if (b.red > 0) {
+        ctx.fillStyle = c.red;
+        ctx.fillRect(b.x, top, b.width, b.red);
+      }
+      if (b.orange > 0) {
+        ctx.fillStyle = c.orange;
+        ctx.fillRect(b.x, top + b.red, b.width, b.orange);
+      }
+      if (b.base > 0) {
+        ctx.fillStyle = c.bar;
+        ctx.fillRect(b.x, h - b.base, b.width, b.base);
+      }
     }
-    ctx.fillStyle = c.baseline;
-    ctx.fillRect(0, h - base, w, base);
+    // Hilfslinie über den Balken: Kern 24 %, darüber 1 Zeile 8 %, darunter 1 Zeile 12 % (Vorlage).
+    const line = Math.max(1, Math.round(dpr));
+    const y = Math.round(h * WAVEFORM.levelLine);
+    ctx.fillStyle = c.levelAbove;
+    ctx.fillRect(0, y - 1, w, 1);
+    ctx.fillStyle = c.level;
+    ctx.fillRect(0, y, w, line);
+    ctx.fillStyle = c.levelBelow;
+    ctx.fillRect(0, y + line, w, 1);
   }, [
     peaks,
     sourceStart,

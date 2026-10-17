@@ -334,7 +334,6 @@ fn filmstrip_has_one_tile_per_interval() {
             source: &d.join("clip.mp4"),
             duration: info.info.duration,
             transfer: "bt709",
-            aspect: 1080.0 / 1920.0,
             detail,
         };
         let meta = create_filmstrip(&req, &out, &AtomicBool::new(false)).unwrap();
@@ -343,10 +342,11 @@ fn filmstrip_has_one_tile_per_interval() {
         let range = if detail == Detail::Fine { 8..=8 } else { 7..=8 };
         assert!(range.contains(&meta.count), "{detail:?}: {}", meta.count);
         assert_eq!(meta.interval, 1.0);
-        assert_eq!((meta.tile_width, meta.tile_height), (46, 80));
+        // Immer 5:4 (cover), auch bei Hochkant-Quellen.
+        assert_eq!((meta.tile_width, meta.tile_height), (100, 80));
         assert_eq!(read_meta(&out), Some(meta.clone()));
         let sprite = probe(&out).unwrap().info.video.unwrap();
-        assert_eq!((sprite.width, sprite.height), (46 * meta.columns, 80));
+        assert_eq!((sprite.width, sprite.height), (100 * meta.columns, 80));
         assert!(!d.join(format!("strip-{detail:?}.tmp.jpg")).exists());
     }
 
@@ -356,7 +356,6 @@ fn filmstrip_has_one_tile_per_interval() {
         source: &d.join("clip.mp4"),
         duration: info.info.duration,
         transfer: "bt709",
-        aspect: 0.5625,
         detail: Detail::Fine,
     };
     assert!(create_filmstrip(&req, &out, &AtomicBool::new(true)).is_err());

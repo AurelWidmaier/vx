@@ -16,7 +16,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use vx_core::time::{FLICKS_PER_SECOND, Flicks};
 
-/// Kachelhöhe in Pixeln: 40 CSS-px Bildband × 2 (scharf bis 200 % Skalierung).
+/// Kachel im Sprite: 100 × 80 px = die 50 × 40 px der Vorlage (timeline-ziel.png) in doppelter
+/// Auflösung (scharf bis 200 % Skalierung). Seitenverhältnis immer 5:4, das Bild wird mittig
+/// zugeschnitten („cover“) – unabhängig vom Format der Quelle.
+pub const TILE_WIDTH: u32 = 100;
 pub const TILE_HEIGHT: u32 = 80;
 /// Kacheln pro Sprite-Zeile (hält die Bildbreite weit unter dem JPEG-Limit von 65 535 px).
 const COLUMNS: u32 = 30;
@@ -47,8 +50,6 @@ pub struct FilmstripRequest<'a> {
     pub source: &'a Path,
     pub duration: Flicks,
     pub transfer: &'a str,
-    /// Seitenverhältnis des angezeigten Bilds (nach Drehung), Breite / Höhe.
-    pub aspect: f64,
     pub detail: Detail,
 }
 
@@ -62,12 +63,6 @@ pub struct FilmstripMeta {
     pub columns: u32,
     pub tile_width: u32,
     pub tile_height: u32,
-}
-
-/// Kachelbreite: gerade, mindestens 16 px.
-pub fn tile_width(aspect: f64) -> u32 {
-    let w = (TILE_HEIGHT as f64 * aspect.clamp(0.1, 10.0) / 2.0).round() as u32 * 2;
-    w.max(16)
 }
 
 /// Erzeugt `out` (JPEG) und `out` + `.json` (Raster). Erst Temp-Dateien, dann umbenennen – die
@@ -127,7 +122,6 @@ fn render(
     let interval = req.detail.interval(duration);
     let expected = (duration / interval).ceil().max(1.0) as u32;
     let rows = expected.div_ceil(COLUMNS);
-    let tile_w = tile_width(req.aspect);
 
     let mut args: Vec<OsString> = ["-hide_banner", "-nostats", "-loglevel", "info", "-y"]
         .map(OsString::from)
@@ -139,7 +133,7 @@ fn render(
     args.extend(["-i".into(), req.source.as_os_str().to_owned()]);
     // showinfo meldet jedes Bild, das ins Raster geht → echte Anzahl (tile füllt am Ende schwarz auf).
     let filter = format!(
-        "{}fps=1/{interval},scale={tile_w}:{TILE_HEIGHT}:flags=bicubic,setsar=1,showinfo,tile={COLUMNS}x{rows}",
+        "{}fps=1/{interval},scale={TILE_WIDTH}:{TILE_HEIGHT}:force_original_aspect_ratio=increase:flags=bicubic,crop={TILE_WIDTH}:{TILE_HEIGHT},setsar=1,showinfo,tile={COLUMNS}x{rows}",
         if tonemap { TONEMAP } else { "" },
     );
     args.extend(
@@ -224,7 +218,7 @@ fn render(
         count,
         interval,
         columns: COLUMNS,
-        tile_width: tile_w,
+        tile_width: TILE_WIDTH,
         tile_height: TILE_HEIGHT,
     })
 }
@@ -247,14 +241,6 @@ mod tests {
         assert_eq!(Detail::Fine.interval(3600.0), 3.0);
         assert_eq!(Detail::Coarse.interval(30.0), 1.0);
         assert_eq!(Detail::Coarse.interval(600.0), 10.0);
-    }
-
-    #[test]
-    fn tile_width_follows_aspect() {
-        assert_eq!(tile_width(9.0 / 16.0), 46);
-        assert_eq!(tile_width(16.0 / 9.0), 142);
-        assert_eq!(tile_width(1.0), 80);
-        assert_eq!(tile_width(0.01), 16);
     }
 
     #[test]

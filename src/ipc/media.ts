@@ -47,10 +47,8 @@ export const mediaIpc = {
     key: string,
     duration: number,
     transfer: string,
-    aspect: number,
     detail: "coarse" | "fine",
-  ) =>
-    invoke<FilmstripFile>("request_filmstrip", { path, key, duration, transfer, aspect, detail }),
+  ) => invoke<FilmstripFile>("request_filmstrip", { path, key, duration, transfer, detail }),
   cancelJobs: (kind: string) => invoke<null>("cancel_jobs", { kind }),
   /** Pfad zur Vorschau-WAV (48 kHz Stereo) im App-Cache; wird bei Bedarf erzeugt. */
   requestPreviewAudio: (path: string, key: string) =>

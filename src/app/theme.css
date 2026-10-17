@@ -44,8 +44,8 @@
   --info: #4ea4f5;
 
   /* ---- Timeline ---- */
-  --tl-area: #252525;
-  --tl-lane-main: #2e2e2e; /* Hauptspur-Band, etwas heller als die Fläche */
+  --tl-area: #262626;
+  --tl-lane-main: #292929; /* Hauptspur-Band, etwas heller als die Fläche */
   --tl-header: #2a2a2a; /* Spurkopf-Spalte */
   --tl-divider: #141414; /* Linie Spurkopf | Spuren */
   --tl-tick: #555;
@@ -61,10 +61,12 @@
   --letterbox: #000;
 
   /* Clips (gedämpft; Kopf dunkler, Chips eine Stufe heller) */
-  --clip-video: #0a4549;
-  --clip-video-head: #0a4549;
-  --clip-video-chip: #1a5c60;
-  --clip-audio: #10494f;
+  /* Medienclips wie die Vorlage (gemessen in timeline1.png): Kopf und Tonstreifen dieselbe Fläche */
+  --clip-video: #004d52;
+  --clip-video-head: #004d52;
+  --clip-video-chip: #1a5f64;
+  --clip-chip-text: #bbbbbb;
+  --clip-audio: #004d52;
   --clip-image: #34503f;
   --clip-text: #6a3b37;
   --clip-effect: #57496b;
@@ -72,11 +74,13 @@
   --clip-edge: rgb(0 0 0 / 0.35);
 
   /* Tonlinie (unverändert) */
-  --wave-bar: #2fc8c8;
-  --wave-bar-top: #5adbd8;
-  --wave-baseline: #8ae8e4;
-  --wave-marker: #f59e0b;
-  --wave-clip: #ef4444; /* Spitze bei Übersteuerung */
+  /* Tonlinie (gemessen in timeline-ziel.png): Balken, Farbzonen ab 85 % / 93 %, Hilfslinie */
+  --wave-bar: #00777e;
+  --wave-marker: #f08a34;
+  --wave-marker-top: #ea3223;
+  --wave-level: rgb(255 255 255 / 0.24);
+  --wave-level-above: rgb(255 255 255 / 0.08);
+  --wave-level-below: rgb(255 255 255 / 0.12);
 
   /* ---- Marker ---- */
   --marker-red: #e5484d;
@@ -95,7 +99,7 @@
   --sp-4: 16px;
   --sp-6: 24px;
   --r-xs: 2px;
-  --r-clip: 3px;
+  --r-clip: 4px; /* Clip-Ecken (timeline-ziel.png) */
   --r-sm: 4px;
   --r-md: 6px;
   --r-lg: 8px;
@@ -135,7 +139,7 @@
   --lane-main: 76px;
   --clip-head: 17px;
   --clip-thumbs: 40px;
-  --clip-audio-strip: 15px;
+  --clip-audio-strip: 16px;
   --lane-overlay: 26px;
   --lane-audio: 32px;
   --cover-width: 38px;
@@ -860,7 +864,10 @@ button {
   touch-action: none;
 }
 
+/* Videoclip wie timeline-ziel.png: Höhe ergibt sich aus den Zonen (Kopf 17 + Bilder 40 + Ton 16 =
+   73 px, ohne Ton 57 px), oben 1 px Abstand zur Spurkante – nicht auf die Spurhöhe gestreckt. */
 .clip--video {
+  bottom: auto;
   background-color: var(--clip-video);
 }
 
@@ -887,9 +894,9 @@ button {
   border-color: var(--selection-ring);
 }
 
+/* Beim Ziehen nur nach vorn holen: die Bildzone sieht in jedem Zustand gleich aus. */
 .clip.is-dragging {
   z-index: 4;
-  opacity: 0.85;
   cursor: grabbing;
 }
 
@@ -923,7 +930,7 @@ button {
   padding: 0 4px;
   border-radius: var(--r-xs);
   background: var(--clip-video-chip);
-  color: var(--text-1);
+  color: var(--clip-chip-text);
   font-size: var(--fs-10);
   font-variant-numeric: tabular-nums;
   line-height: 13px;
@@ -942,8 +949,8 @@ button {
 }
 
 .clip__thumbs {
-  flex: 1 1 var(--clip-thumbs);
-  min-height: 0;
+  flex: none;
+  height: var(--clip-thumbs);
   background-position: left center;
   background-repeat: repeat-x;
   background-size: auto 100%;
@@ -963,17 +970,21 @@ button {
   display: block;
 }
 
-.clip.has-audio .clip__thumbs {
-  flex: none;
-  height: var(--clip-thumbs);
+/* Vorlage: die Bilder sitzen 1 px innerhalb der Clipkante, links und rechts bleibt ein Rand in Clipfarbe. */
+.clip--video .clip__thumbs {
+  margin: 0 1px;
 }
 
-/* Tonstreifen des eingebetteten Tons, durch eine 1-px-Fuge von den Bildern getrennt. */
+/* Ohne Tonband: 1 px Rand unten, damit der Auswahlrahmen nie auf den Bildern liegt. */
+.clip--video:not(.has-audio) .clip__thumbs {
+  margin-bottom: 1px;
+}
+
+/* Tonband des eingebetteten Tons, direkt unter den Bildern (keine Fuge). */
 .clip__strip {
   position: relative;
   flex: none;
   height: var(--clip-audio-strip);
-  border-top: 1px solid var(--clip-edge);
   background: var(--clip-audio);
 }
 
@@ -986,38 +997,13 @@ button {
   cursor: ew-resize;
 }
 
-.clip__handle::before {
-  position: absolute;
-  top: 50%;
-  width: 3px;
-  height: 16px;
-  border-radius: 1.5px;
-  background: var(--text-1);
-  content: "";
-  opacity: 0;
-  transform: translateY(-50%);
-  transition: opacity var(--dur-fast) var(--ease-out);
-}
-
+/* Greifzonen zum Trimmen (↔). Bewusst ohne sichtbare Striche: die Bildzone bleibt in jedem Zustand gleich. */
 .clip__handle--start {
   left: 0;
 }
 
-.clip__handle--start::before {
-  left: 2px;
-}
-
 .clip__handle--end {
   right: 0;
-}
-
-.clip__handle--end::before {
-  right: 2px;
-}
-
-.clip.is-selected .clip__handle::before,
-.clip:hover .clip__handle::before {
-  opacity: 1;
 }
 
 .clip--audio {

@@ -190,12 +190,9 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Daten/Rechnen `src/engine/waveforms.ts` (pickLevel, columnPeaks = pro Säule neu zusammenfassen, nie strecken;
   detectPeakMarkers → `WaveMarker[]`, auch für spätere Beat-Marker). Zeichnen `src/panels/timeline/AudioWaveform.tsx`
   (Säulen fester Breite 1 px + 1 px Lücke in Gerätepixeln, < 12 px/s Quellzeit 1-px-Linien; Verlauf, Grundlinie;
-  Spitzen = oberste 2 Gerätepixel eines einzelnen Strichs, orange bzw. rot bei Übersteuerung, pro gezeichnetem Strich
-  entschieden (`layoutWaveform` in `waveform-style.ts`: ≥ 85 %, kein höherer Strich in ±6, Gleichstand über
-  Strichnummer mod 7); die Marker-Liste ist dafür nicht mehr im Einsatz (nur noch für Beats); Canvas waagerecht und
-  senkrecht auf Gerätepixel ausgerichtet; nur sichtbarer Ausschnitt), Anbindung `ClipWaveform.tsx`,
-  Konstanten `waveform-style.ts`, Farben `--wave-*`. Skala: Standard leicht logarithmisch (Pegel^0,5, normalisiert
-  max. +12 dB) oder dB. Lineal zeichnet nur sichtbare Striche. Gemessen mit 10-min-Audio: Scrollen und Zoomen
+  Stand 2026-10-17 abends: siehe „Clip-Design“ unten – Raster 1 + 1 px, Höhe linear, Farbzonen statt Kappen;
+  Canvas waagerecht und senkrecht auf Gerätepixel ausgerichtet; nur sichtbarer Ausschnitt), Anbindung `ClipWaveform.tsx`,
+  Konstanten `waveform-style.ts`, Farben `--wave-*`. Skala: Standard linear (absolute Amplitude), umschaltbar dB. Lineal zeichnet nur sichtbare Striche. Gemessen mit 10-min-Audio: Scrollen und Zoomen
   konstant 60 fps, Zeichnen 0,2–0,4 ms).
   Aufgabe 28–30 (Export: Geometrie EINMAL in `vx-core::geometry::layer_quad`, Vorschau nutzt sie per WASM.
   `crates/vx-export`: `renderer.rs` wgpu 30 offscreen (Rgba8Unorm, gleiche Überblendung, Readback mit
@@ -246,5 +243,12 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Ausschnitte werden daraus gerechnet (ein Durchgang pro Zoom-Schritt). Gemessen: Ziehen 60 fps (p95 16,9 ms,
   Eingabe 0,5 ms), Zoomen Median 60 fps, p95 21–25 ms. Offen: Leertaste als Hand (Halte-Geste, M2), Ton beim Skimmen,
   Zoom-p95 (Canvas nicht bei jedem Zwischenschritt neu anlegen).
+  Clip-Design exakt nach `docs/ui-reference/timeline-ziel.png` (2026-10-17): Videoclip = Kopf 17 + Bilder 40 + Tonband 16
+  = 73 px (ohne Ton 57 + 1 px Rand), oben 1 px zur Spurkante, Radius 4, `#004d52`; Spurband `#292929`, Fläche `#262626`.
+  Bildstreifen-Kacheln immer 50 × 40 (Sprite 100 × 80, 5:4, mittig zugeschnitten; Cache `…-c100v2.jpg`).
+  Tonband: Balken 1 px + 1 px Lücke bei jedem Zoom, Höhe = absolute Amplitude (linear, keine Normalisierung,
+  Stille = nichts), Farbzonen `barSegments`: Zeilen ab ⌈0,85·Band⌉ orange, ab ⌈0,93·Band⌉ rot (keine lokalen
+  Maxima/Kappen mehr); Hilfslinie auf halber Höhe (8/24/12 % Weiß). Bildzone in jedem Zustand pixelgleich
+  (keine Griffstriche, keine Transparenz beim Ziehen). Vergleich `progress/07-clip-ziel-vergleich.png`.
   Nächster Schritt: R5 (Inspector-Look).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

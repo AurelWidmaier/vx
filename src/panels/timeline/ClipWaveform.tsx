@@ -35,7 +35,7 @@ export function ClipWaveform({
   placement = "fill",
 }: Props) {
   const wave = useWaveform(asset);
-  const scale = useUi((s) => (s.waveformLog ? "db" : "soft"));
+  const scale = useUi((s) => (s.waveformLog ? "db" : "linear"));
   const anchor = useRef<HTMLDivElement>(null);
   const width = duration * pxPerSecond;
   const visible = useVisibleSpan(width, clipLeft);

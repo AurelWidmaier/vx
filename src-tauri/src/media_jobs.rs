@@ -9,7 +9,7 @@ use vx_core::time::Flicks;
 use vx_jobs::{JobQueue, Priority};
 use vx_media::audio::extract_preview_wav;
 use vx_media::filmstrip::{
-    Detail, FilmstripMeta, FilmstripRequest, create_filmstrip, read_meta, tile_width,
+    Detail, FilmstripMeta, FilmstripRequest, TILE_WIDTH, create_filmstrip, read_meta,
 };
 use vx_media::proxy::{ProxyRequest, create_proxy};
 use vx_media::thumbnail::{ThumbnailRequest, create_thumbnail};
@@ -119,20 +119,19 @@ pub async fn request_filmstrip(
     key: String,
     duration: f64,
     transfer: String,
-    aspect: f64,
     detail: Detail,
 ) -> Result<Filmstrip, String> {
     let key = sanitize_key(&key);
-    if key.is_empty() || !aspect.is_finite() || aspect <= 0.0 {
+    if key.is_empty() {
         return Err("ungültige Anfrage".into());
     }
     let level = match detail {
         Detail::Coarse => "c",
         Detail::Fine => "f",
     };
-    // Kachelbreite im Namen: ein geändertes Seitenverhältnis bekommt ein eigenes Sprite.
-    let out =
-        cache_dir(&app, "filmstrips")?.join(format!("{key}-{level}{}.jpg", tile_width(aspect)));
+    // Kachelbreite + Stand im Namen: Sprites eines älteren Formats (v1: Breite nach Seitenverhältnis)
+    // werden nie wiederverwendet.
+    let out = cache_dir(&app, "filmstrips")?.join(format!("{key}-{level}{TILE_WIDTH}v2.jpg"));
     if let Some(meta) = read_meta(&out) {
         return Ok(Filmstrip {
             path: out.to_string_lossy().into_owned(),
@@ -162,7 +161,6 @@ pub async fn request_filmstrip(
                 source: Path::new(&path),
                 duration: Flicks(duration as i64),
                 transfer: &transfer,
-                aspect,
                 detail,
             };
             let cancel = ctx.cancel_flag();

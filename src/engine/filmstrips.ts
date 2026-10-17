@@ -25,13 +25,6 @@ const setEntry = (key: string, entry: Entry | null) =>
     return { byKey: entry ? { ...byKey, [key]: entry } : byKey };
   });
 
-/** Seitenverhältnis des angezeigten Bilds (nach Drehung). */
-export function displayAspect(asset: MediaAsset): number {
-  const v = asset.info.video;
-  if (!v || v.width <= 0 || v.height <= 0) return 16 / 9;
-  return v.rotation % 180 === 0 ? v.width / v.height : v.height / v.width;
-}
-
 async function loadImage(path: string): Promise<HTMLImageElement> {
   const image = new Image();
   image.src = convertFileSrc(path);
@@ -53,7 +46,6 @@ export function ensureFilmstrip(asset: MediaAsset): void {
       key,
       asset.info.duration,
       transfer,
-      displayAspect(asset),
       detail,
     );
     return { image: await loadImage(file.path), meta: file.meta, detail };

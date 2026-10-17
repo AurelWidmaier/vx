@@ -1,57 +1,49 @@
 /**
- * Zentrale Einstellungen der Tonlinie (Wellenform). Größen in CSS-Pixeln; gezeichnet wird in
- * Gerätepixeln (gerundet), damit Balken bei jeder Bildschirmskalierung scharf bleiben.
- * Farben kommen aus Design-Tokens (`--wave-*` in theme.css) und sind damit per Theme austauschbar.
+ * Zentrale Einstellungen der Tonlinie (Wellenform), gemessen an `docs/ui-reference/timeline-ziel.png`.
+ * Größen in CSS-Pixeln; gezeichnet wird in Gerätepixeln (gerundet), damit Balken bei jeder
+ * Bildschirmskalierung scharf bleiben. Farben kommen aus Design-Tokens (`--wave-*` in theme.css).
  */
 export const WAVEFORM = {
-  /** Balkenbreite und Lücke – fest, unabhängig vom Zoom. Der Zoom ändert nur die Audiozeit je Balken. */
+  /**
+   * Raster der Vorlage: 1 px Strich, 1 px Lücke – bei jedem Zoom. Der Zoom ändert nur, wie viel
+   * Audiozeit ein Strich zeigt (Maximum je Abschnitt).
+   */
   barWidth: 1,
   barGap: 1,
-  /**
-   * Unter so vielen Pixeln pro Sekunde Quellzeit (stark herausgezoomt) werden die Säulen zu 1-px-Linien
-   * ohne Lücke – lange Dateien wirken dann wie ein feiner Streifen statt eines Balkengewimmels.
-   */
-  fineBelowPxPerSecond: 12,
-  /** Mindesthöhe eines Balkens (auch bei Stille sichtbar). */
-  minBarHeight: 1.5,
-  /** Luft oben, damit Spitzen und Marker nicht am Clip-Rand kleben (Anteil der Höhe). */
-  headroom: 0.88,
-  baselineHeight: 1,
-  /** Standard-Skala „leicht logarithmisch“: Höhe = Pegel^gamma (−6 dB ≈ 71 %, −20 dB ≈ 32 %). */
-  softGamma: 0.5,
   /** dB-Skala (umschaltbar): Untergrenze in dBFS. */
   dbFloor: -48,
-  /** Leise Aufnahmen werden auf das Dateimaximum normalisiert, aber höchstens um diesen Faktor (+12 dB). */
-  normalizeMaxBoost: 4,
-  /** Clip-Lautstärke verändert die Balkenhöhe mit. */
+  /** Clip-Lautstärke verändert die Balkenhöhe mit (man sieht, was man hört). */
   scaleWithGain: true,
-  /**
-   * Spitzen (wie die Vorlage): die obersten Gerätepixel eines einzelnen Strichs eingefärbt – gleiche
-   * Breite und Lage wie der Strich, nie ein eigenes Kästchen. Höhe in Gerätepixeln (≤ 2 CSS-px).
-   */
-  capHeightPx: 2,
-  /** Ab dieser angezeigten Höhe (Anteil 0..1) kann ein Strich eine Spitze bekommen. */
-  capThreshold: 0.85,
-  /** Eine Spitze nur, wenn kein Strich in ±so vielen Strichen höher ist → nie zusammenhängende Blöcke. */
-  capMinGapBars: 6,
-  /** Rohpegel × Clip-Lautstärke ab hier (≈ −0,2 dBFS) gilt als übersteuert → rote Spitze. */
-  clipLevel: 0.98,
+  /** Hilfslinie (Vorlage) auf halber Bandhöhe; wird in M4 zum Griff für die Clip-Lautstärke. */
+  levelLine: 0.5,
 } as const;
 
+/**
+ * Farbzonen der Balken (Vorlage): Der Teil eines Balkens oberhalb dieser Anteile der Bandhöhe ist
+ * orange bzw. rot. Eine Pixelzeile zählt, wenn ihre Unterkante auf oder über der Schwelle liegt.
+ */
+export const PEAK_ORANGE_FROM = 0.85;
+export const PEAK_RED_FROM = 0.93;
+
 export interface WaveformColors {
-  barTop: string;
-  barBottom: string;
-  baseline: string;
-  marker: string;
-  clip: string;
+  bar: string;
+  /** Farbzone ab PEAK_ORANGE_FROM … */
+  orange: string;
+  /** … und ab PEAK_RED_FROM. */
+  red: string;
+  /** Hilfslinie: Kernzeile sowie die weichen Zeilen darüber/darunter. */
+  level: string;
+  levelAbove: string;
+  levelBelow: string;
 }
 
 const FALLBACK: WaveformColors = {
-  barTop: "#5adbd8", // tokens-ok (Rückfall, falls CSS fehlt)
-  barBottom: "#2fc8c8", // tokens-ok
-  baseline: "#8ae8e4", // tokens-ok
-  marker: "#f59e0b", // tokens-ok
-  clip: "#ef4444", // tokens-ok
+  bar: "#00777e", // tokens-ok (Rückfall, falls CSS fehlt)
+  orange: "#f08a34", // tokens-ok
+  red: "#ea3223", // tokens-ok
+  level: "rgb(255 255 255 / 0.24)", // tokens-ok
+  levelAbove: "rgb(255 255 255 / 0.08)", // tokens-ok
+  levelBelow: "rgb(255 255 255 / 0.12)", // tokens-ok
 };
 
 /** Liest die Farb-Tokens am Element (Theme), mit Rückfallwerten. */
@@ -59,20 +51,22 @@ export function readWaveformColors(el: Element): WaveformColors {
   const style = getComputedStyle(el);
   const get = (token: string, fallback: string) => style.getPropertyValue(token).trim() || fallback;
   return {
-    barTop: get("--wave-bar-top", FALLBACK.barTop),
-    barBottom: get("--wave-bar", FALLBACK.barBottom),
-    baseline: get("--wave-baseline", FALLBACK.baseline),
-    marker: get("--wave-marker", FALLBACK.marker),
-    clip: get("--wave-clip", FALLBACK.clip),
+    bar: get("--wave-bar", FALLBACK.bar),
+    orange: get("--wave-marker", FALLBACK.orange),
+    red: get("--wave-marker-top", FALLBACK.red),
+    level: get("--wave-level", FALLBACK.level),
+    levelAbove: get("--wave-level-above", FALLBACK.levelAbove),
+    levelBelow: get("--wave-level-below", FALLBACK.levelBelow),
   };
 }
 
-export type WaveformScale = "soft" | "db";
+/** „linear“ (Standard, Vorlage): Höhe = Amplitude; „db“: logarithmisch, leise Stellen sichtbarer. */
+export type WaveformScale = "linear" | "db";
 
-/** Pegel (linear, 0..1 nach Normalisierung/Gain) → relative Balkenhöhe 0..1. */
+/** Pegel (linear, 0..1, Vollaussteuerung = 1) → Anteil der Bandhöhe 0..1. */
 export function levelToHeight(level: number, scale: WaveformScale): number {
   const a = Math.min(1, Math.max(0, level));
-  if (scale === "soft") return Math.pow(a, WAVEFORM.softGamma);
+  if (scale === "linear") return a;
   if (a <= 0) return 0;
   return Math.max(0, 1 - (20 * Math.log10(a)) / WAVEFORM.dbFloor);
 }
@@ -81,88 +75,65 @@ export function levelToHeight(level: number, scale: WaveformScale): number {
  * Säulenraster in Gerätepixeln. Bewusst ganzzahlig: Balken liegen exakt auf Pixeln (scharf), und
  * ihre Breite hängt nie vom Zoom ab.
  */
-export function barGrid(
-  pxPerSourceSecond: number,
-  dpr: number,
-): { bar: number; pitch: number; fine: boolean } {
-  const fine = pxPerSourceSecond < WAVEFORM.fineBelowPxPerSecond;
-  const bar = Math.max(1, Math.round((fine ? 1 : WAVEFORM.barWidth) * dpr));
-  const gap = fine ? 0 : Math.max(1, Math.round(WAVEFORM.barGap * dpr));
-  return { bar, pitch: bar + gap, fine };
+export function barGrid(dpr: number): { bar: number; pitch: number } {
+  const bar = Math.max(1, Math.round(WAVEFORM.barWidth * dpr));
+  const gap = Math.max(1, Math.round(WAVEFORM.barGap * dpr));
+  return { bar, pitch: bar + gap };
 }
 
-/** Rechteck in ganzen Gerätepixeln (Canvas-Koordinaten). */
-export interface WaveformRect {
+/** Zeilen eines Balkens von unten: Grundfarbe, darüber Orange, ganz oben Rot (Gerätepixel). */
+export interface BarSegments {
+  base: number;
+  orange: number;
+  red: number;
+}
+
+/**
+ * Teilt einen Balken (`barPx` hoch, in einem `bandPx` hohen Band) in Farbzonen. Zeile r (von unten,
+ * 0-basiert) ist orange ab r ≥ ⌈0,85 · Band⌉ und rot ab r ≥ ⌈0,93 · Band⌉ – genau die Zeilen, deren
+ * Unterkante die Schwelle erreicht. Beispiele (gemessen): Band 16 → Höhe 15 = 1 orange, 16 = 1 orange
+ * + 1 rot; Band 35 → 31/32/33 = 1/2/3 orange, 34 = 3 + 1 rot, 35 = 3 + 2 rot.
+ */
+export function barSegments(barPx: number, bandPx: number): BarSegments {
+  // Kleiner Abzug gegen Rundungsfehler (0,85 · 20 darf nicht 17,000…1 werden).
+  const orangeFrom = Math.ceil(PEAK_ORANGE_FROM * bandPx - 1e-9);
+  const redFrom = Math.ceil(PEAK_RED_FROM * bandPx - 1e-9);
+  const h = Math.max(0, Math.min(bandPx, barPx));
+  const red = Math.max(0, h - redFrom);
+  const orange = Math.max(0, Math.min(h, redFrom) - orangeFrom);
+  return { base: h - orange - red, orange, red };
+}
+
+/** Ein Balken in Gerätepixeln: Lage, Breite, Höhe ab Unterkante und Farbzonen. */
+export interface WaveformBar extends BarSegments {
   x: number;
-  y: number;
   width: number;
   height: number;
 }
 
-export interface WaveformCap extends WaveformRect {
-  /** Index des Strichs, zu dem die Spitze gehört. */
-  bar: number;
-  kind: "peak" | "clip";
-}
-
 export interface WaveformLayoutInput {
-  /** Rohpegel 0..1 je Strich (`columnPeaks`), inkl. `margin` Strichen Rand links und rechts. */
+  /** Rohpegel 0..1 je Strich (`columnPeaks`, Vollaussteuerung = 1). */
   cols: Float32Array;
-  /** Randstriche links in `cols` – nur für die Nachbarprüfung, nicht gezeichnet. */
-  margin: number;
-  /** Zu zeichnende Striche ab `cols[margin]`. */
-  count: number;
-  /** Strichnummer von `cols[0]` ab linkem Clip-Rand (Raster des ganzen Clips). */
-  firstIndex: number;
   /** Aus `barGrid` (Gerätepixel). */
   bar: number;
   pitch: number;
-  /** Canvas-Höhe, Grundlinie, nutzbare Höhe, Mindesthöhe – Gerätepixel. */
+  /** Bandhöhe in Gerätepixeln (= Vollaussteuerung). */
   height: number;
-  baseline: number;
-  usable: number;
-  minBar: number;
-  /** Normalisierung auf das Dateimaximum und Clip-Lautstärke (linear). */
-  norm: number;
+  /** Clip-Lautstärke (linear). */
   gain: number;
   scale: WaveformScale;
 }
 
 /**
- * Striche und Spitzen der Tonlinie. Die Spitze entsteht aus genau dem Wert, den ihr Strich anzeigt:
- * Strich ≥ Schwelle und kein höherer Strich in ±`capMinGapBars`. Gleich hohe Striche (z. B. eine lange
- * Übersteuerung bei 100 %) entscheidet die Strichnummer modulo `capMinGapBars + 1` – auf solchen
- * Plateaus sitzt so genau jede 7. Strich eine Spitze statt nur der erste. Die Regel ist lokal und
- * nutzt das Raster des ganzen Clips: Sie hängt nicht vom sichtbaren Ausschnitt ab (beim Scrollen
- * springt nichts) und garantiert den Mindestabstand – nie ein Block.
+ * Balken der Tonlinie: Höhe = absolute Amplitude × Bandhöhe (keine Normalisierung, keine
+ * Mindesthöhe – Stille zeichnet nichts), jeder Balken mit seinen Farbzonen.
  */
-export function layoutWaveform(o: WaveformLayoutInput): {
-  bars: WaveformRect[];
-  caps: WaveformCap[];
-} {
-  const rel = Array.from(o.cols, (v) => levelToHeight(v * o.norm * o.gain, o.scale));
-  const bars: WaveformRect[] = [];
-  const caps: WaveformCap[] = [];
-  const gap = WAVEFORM.capMinGapBars;
-  // Zwei Striche mit Abstand ≤ gap haben verschiedene Ränge → bei Gleichstand gewinnt genau einer.
-  const rank = (n: number) => (o.firstIndex + n) % (gap + 1);
-  for (let i = 0; i < o.count; i++) {
-    const j = i + o.margin;
-    const h = Math.round(Math.max(o.minBar, rel[j] * o.usable));
-    const rect = { x: i * o.pitch, y: o.height - o.baseline - h, width: o.bar, height: h };
-    bars.push(rect);
-    if (rel[j] < WAVEFORM.capThreshold) continue;
-    let isPeak = true;
-    for (let n = Math.max(0, j - gap); n <= Math.min(rel.length - 1, j + gap) && isPeak; n++) {
-      if (rel[n] > rel[j] || (n !== j && rel[n] === rel[j] && rank(n) < rank(j))) isPeak = false;
-    }
-    if (!isPeak) continue;
-    caps.push({
-      ...rect,
-      height: Math.min(WAVEFORM.capHeightPx, h),
-      bar: i,
-      kind: o.cols[j] * o.gain >= WAVEFORM.clipLevel ? "clip" : "peak",
-    });
+export function layoutWaveform(o: WaveformLayoutInput): WaveformBar[] {
+  const bars: WaveformBar[] = [];
+  for (let i = 0; i < o.cols.length; i++) {
+    const height = Math.round(levelToHeight(o.cols[i] * o.gain, o.scale) * o.height);
+    if (height <= 0) continue;
+    bars.push({ x: i * o.pitch, width: o.bar, height, ...barSegments(height, o.height) });
   }
-  return { bars, caps };
+  return bars;
 }
