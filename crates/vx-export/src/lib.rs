@@ -1,0 +1,9 @@
+//! Export: Projekt → MP4. Bilder kommen aus ffmpeg-Decodern (pro Clip, im Sequenz-Takt),
+//! werden auf der GPU mit derselben Geometrie wie die Vorschau zusammengesetzt, Ton wird in Rust
+//! gemischt, ffmpeg kodiert. Der Export verwendet immer die Originale, nie Proxys.
+
+pub mod decode;
+pub mod export;
+pub mod renderer;
+
+pub use export::{ExportError, Quality, export_project, with_mp4_extension};

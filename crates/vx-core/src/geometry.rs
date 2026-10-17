@@ -1,0 +1,152 @@
+//! Bildgeometrie einer Video-Ebene – EINE Rechnung für Vorschau (WASM) und Export (nativ).
+//!
+//! Koordinaten: Sequenz-Pixel, Ursprung Bildmitte, y nach unten.
+//! 1. Quelle um ihre Metadaten-Rotation drehen (Handy hochkant),
+//! 2. ins Sequenzformat einpassen („contain“) – das ist Skalierung 1,
+//! 3. Clip-Transform: Skalierung, Drehung (im Uhrzeigersinn), Position.
+
+use crate::resolve::VideoLayer;
+
+/// Vier Ecken als Triangle-Strip (oben links, unten links, oben rechts, unten rechts),
+/// je `[x_ndc, y_ndc, u, v]` – NDC mit y nach oben, Texturkoordinaten mit v nach unten.
+pub fn layer_quad(
+    layer: &VideoLayer,
+    source_width: f64,
+    source_height: f64,
+    seq_width: f64,
+    seq_height: f64,
+    // Bereits gedrehte Quelle (Proxy, Export-Decoder): Metadaten-Rotation ignorieren.
+    pre_rotated: bool,
+) -> [f32; 16] {
+    let rotation = if pre_rotated {
+        0
+    } else {
+        layer.source_rotation
+    };
+    let quarter = rotation == 90 || rotation == 270;
+    let (w0, h0) = if quarter {
+        (source_height, source_width)
+    } else {
+        (source_width, source_height)
+    };
+    let fit = (seq_width / w0).min(seq_height / h0);
+    let hw = w0 * fit * layer.transform.scale / 2.0;
+    let hh = h0 * fit * layer.transform.scale / 2.0;
+    let a = layer.transform.rotation.to_radians();
+    let (sin, cos) = a.sin_cos();
+    let [px, py] = layer.transform.position;
+
+    let corners = [
+        (-hw, -hh, 0.0, 0.0),
+        (-hw, hh, 0.0, 1.0),
+        (hw, -hh, 1.0, 0.0),
+        (hw, hh, 1.0, 1.0),
+    ];
+    let mut out = [0f32; 16];
+    for (i, (x, y, u, v)) in corners.into_iter().enumerate() {
+        // Drehung im Uhrzeigersinn bei y nach unten.
+        let rx = x * cos - y * sin + px;
+        let ry = x * sin + y * cos + py;
+        // Anzeige-UV auf die Quell-UV zurückdrehen (Quelle wurde für die Anzeige gedreht).
+        let (su, sv) = match rotation {
+            90 => (v, 1.0 - u),
+            180 => (1.0 - u, 1.0 - v),
+            270 => (1.0 - v, u),
+            _ => (u, v),
+        };
+        out[i * 4] = (rx / (seq_width / 2.0)) as f32;
+        out[i * 4 + 1] = (-ry / (seq_height / 2.0)) as f32;
+        out[i * 4 + 2] = su as f32;
+        out[i * 4 + 3] = sv as f32;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::MediaKind;
+    use crate::resolve::Transform;
+    use crate::time::Flicks;
+
+    fn layer(rotation: u16, position: [f64; 2], scale: f64, rot: f64) -> VideoLayer {
+        VideoLayer {
+            clip_id: "c".into(),
+            media_id: "m".into(),
+            kind: MediaKind::Video,
+            source_time: Flicks::ZERO,
+            source_rotation: rotation,
+            transform: Transform {
+                position,
+                scale,
+                rotation: rot,
+            },
+            opacity: 1.0,
+        }
+    }
+
+    fn round(q: [f32; 16]) -> Vec<f32> {
+        q.iter().map(|v| (v * 1000.0).round() / 1000.0).collect()
+    }
+
+    #[test]
+    fn letterboxes_landscape_into_portrait() {
+        let q = round(layer_quad(
+            &layer(0, [0.0, 0.0], 1.0, 0.0),
+            1920.0,
+            1080.0,
+            1080.0,
+            1920.0,
+            false,
+        ));
+        assert_eq!(&q[0..4], &[-1.0, 0.316, 0.0, 0.0]);
+        assert_eq!(&q[12..16], &[1.0, -0.316, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn rotated_phone_video_fills_portrait() {
+        let q = round(layer_quad(
+            &layer(90, [0.0, 0.0], 1.0, 0.0),
+            1920.0,
+            1080.0,
+            1080.0,
+            1920.0,
+            false,
+        ));
+        assert_eq!(&q[0..4], &[-1.0, 1.0, 0.0, 1.0]);
+        assert_eq!(&q[8..12], &[1.0, 1.0, 0.0, 0.0]);
+        // Bereits gedrehte Quelle (1080x1920): keine UV-Drehung mehr.
+        let pre = round(layer_quad(
+            &layer(90, [0.0, 0.0], 1.0, 0.0),
+            1080.0,
+            1920.0,
+            1080.0,
+            1920.0,
+            true,
+        ));
+        assert_eq!(&pre[0..4], &[-1.0, 1.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn scale_position_and_clockwise_rotation() {
+        let q = round(layer_quad(
+            &layer(0, [540.0, 0.0], 0.5, 0.0),
+            1080.0,
+            1920.0,
+            1080.0,
+            1920.0,
+            false,
+        ));
+        assert_eq!(&q[0..2], &[0.5, 0.5]);
+        assert_eq!(&q[12..14], &[1.5, -0.5]);
+        let r = round(layer_quad(
+            &layer(0, [0.0, 0.0], 1.0, 90.0),
+            1000.0,
+            1000.0,
+            1000.0,
+            1000.0,
+            false,
+        ));
+        assert_eq!(&r[0..2], &[1.0, 1.0]);
+    }
+}

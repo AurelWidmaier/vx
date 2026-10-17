@@ -1,0 +1,19 @@
+[package]
+name = "vx-export"
+description = "Export: decode via ffmpeg pipes, composite with wgpu (same geometry as the preview), mix audio, encode."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "1"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+vx-core = { path = "../vx-core" }
+vx-media = { path = "../vx-media" }
+wgpu = "30"
+
+[dev-dependencies]
+serde_json = "1"
+tempfile = "3"

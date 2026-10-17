@@ -68,6 +68,7 @@ async fn inspect_media(path: String) -> Result<vx_media::InspectedMedia, String>
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(media_protocol::AllowedMedia::default())
         .register_asynchronous_uri_scheme_protocol("vxmedia", |ctx, request, responder| {
             // Datei-IO nicht im Protokoll-Thread des WebViews.
@@ -94,6 +95,7 @@ pub fn run() {
             media_jobs::request_preview_audio,
             media_jobs::request_proxy,
             media_jobs::request_waveform,
+            media_jobs::export_project,
             media_protocol::allow_media_paths
         ])
         .run(tauri::generate_context!())

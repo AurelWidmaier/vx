@@ -88,7 +88,8 @@ export class PreviewEngine {
   private constructor(private readonly compositor: Compositor) {}
 
   static async create(canvas: HTMLCanvasElement): Promise<PreviewEngine> {
-    const [compositor, core] = await Promise.all([Compositor.create(canvas), loadCore()]);
+    const core = await loadCore();
+    const compositor = await Compositor.create(canvas, core);
     const engine = new PreviewEngine(compositor);
     engine.timeline = new core.Timeline();
     return engine;
@@ -176,7 +177,8 @@ export class PreviewEngine {
               : source.frameAt(seconds));
             if (!frame) return null;
             return {
-              layer: this.proxied.has(asset.id) ? { ...layer, sourceRotation: 0 } : layer,
+              layer,
+              preRotated: this.proxied.has(asset.id),
               frame,
             };
           } catch {

@@ -175,6 +175,17 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   `docs/ui-reference/tonlinie*.png`: schmale türkise Balken von unten auf Petrol, nur der Teil über −3 dBFS
   orange, über −0,5 dBFS rot (nach Clip-Lautstärke); Umschalter linear/logarithmisch (dB) in der Timeline-Leiste;
   Audiospuren 72 px hoch).
-- Nächste Aufgabe: 28–30 – Export als MP4 (wgpu-Renderer mit derselben Geometrie wie `layerQuad`, Decode-Pipes,
-  Audio-Mix, QSV/x264, Export-Dialog mit Fortschritt und Abbruch).
+  Aufgabe 28–30 (Export: Geometrie EINMAL in `vx-core::geometry::layer_quad`, Vorschau nutzt sie per WASM.
+  `crates/vx-export`: `renderer.rs` wgpu 30 offscreen (Rgba8Unorm, gleiche Überblendung, Readback mit
+  256-Byte-Zeilen), `decode.rs` ffmpeg je Clip (−ss vor −i, setpts/speed, fps-Filter = Sequenz-Takt, autorotate,
+  HDR-Tonemapping, Decode-Größe ≤ 2× lange Sequenzkante), Ton per asetrate wie `playbackRate`; `export.rs`
+  mischt Ton (Lautstärke inkl. Keyframes in 10-ms-Blöcken), rendert Bild für Bild über `resolve()`,
+  kodiert QSV/x264 (BT.709 TV-Range, Keyframe alle 2 s, AAC 192k, faststart), atomar umbenennen, Abbruch
+  räumt auf. Tauri `export_project` als Job (kind/tag "export"); Export-Dialog mit Qualität, Fortschritt,
+  Restzeit, Abbruch, „Im Explorer zeigen“. Gemessen: 24-s-Projekt 1080×1920 in 9,3 s (Debug-Build), exakt
+  720 Bilder; Bildinhalte = Vorschau).
+- PHASE 1 im Kern fertig. Offen aus Phase 1: Autosave; Golden-Test Vorschau↔Export (Pixelvergleich);
+  Sequenz-Bildrate wählbar; FFmpeg ins Release-Bundle; Release-Build (`npm run tauri build`) testen.
+- Nächster Schritt: Phase-1-Abschluss (offene Punkte oben), dann Phase 2 (Text, Übergänge, Keyframe-UI, Speed Ramp,
+  Filter/Farbe, Lautstärke-UI).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

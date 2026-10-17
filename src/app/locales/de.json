@@ -112,5 +112,24 @@
       "16x9": "Querformat · YouTube",
       "1x1": "Quadrat · Feed"
     }
+  },
+  "export": {
+    "title": "Exportieren",
+    "format": "Format",
+    "duration": "Länge",
+    "quality": "Qualität",
+    "q": {
+      "high": "Hoch (zum Weiterverarbeiten)",
+      "standard": "Standard (Social Media)",
+      "small": "Klein (Messenger)"
+    },
+    "start": "Speicherort wählen und exportieren",
+    "preparing": "Ton wird gemischt …",
+    "remaining": "noch ca. {{time}}",
+    "done": "Fertig in {{seconds}} s",
+    "failed": "Export fehlgeschlagen",
+    "reveal": "Im Explorer zeigen",
+    "close": "Schließen",
+    "empty": "Die Timeline ist leer"
   }
 }

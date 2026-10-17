@@ -9,7 +9,7 @@ use crate::model::{
     Sequence, StreamKind, TimeMap, TrackKind,
 };
 use crate::time::Flicks;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Alles, was für einen Zeitpunkt gerendert werden muss.
@@ -25,7 +25,7 @@ pub struct RenderGraph {
     pub audio: Vec<AudioSource>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct VideoLayer {
@@ -42,7 +42,7 @@ pub struct VideoLayer {
 
 /// Clip-Transform. Position in Pixeln relativ zur Bildmitte, Rotation in Grad im Uhrzeigersinn,
 /// Skalierung 1 = Quelle passend eingepasst („contain“).
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Transform {

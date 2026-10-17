@@ -130,3 +130,27 @@ impl Default for Timeline {
         Self::new()
     }
 }
+
+/// Eckpunkte + Texturkoordinaten einer Video-Ebene (gleiche Rechnung wie der Export).
+/// `layer_json`: `VideoLayer` aus dem RenderGraph.
+#[wasm_bindgen(js_name = layerQuad)]
+pub fn layer_quad(
+    layer_json: &str,
+    source_width: f64,
+    source_height: f64,
+    seq_width: f64,
+    seq_height: f64,
+    pre_rotated: bool,
+) -> Result<Vec<f32>, JsError> {
+    let layer: vx_core::resolve::VideoLayer =
+        serde_json::from_str(layer_json).map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(vx_core::geometry::layer_quad(
+        &layer,
+        source_width,
+        source_height,
+        seq_width,
+        seq_height,
+        pre_rotated,
+    )
+    .to_vec())
+}

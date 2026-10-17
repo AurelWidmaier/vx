@@ -241,3 +241,53 @@ pub async fn request_waveform(
         .map_err(|_| "abgebrochen".to_owned())?;
     result.map(|()| out.to_string_lossy().into_owned())
 }
+
+/// Exportiert das übergebene Projekt (aktuelles Schema) als MP4. Läuft als Job
+/// (kind "export", tag "export"): Fortschritt über `job-update`, Abbruch über `cancel_jobs("export")`.
+/// Gibt den tatsächlichen Zielpfad zurück (mit `.mp4`).
+#[tauri::command]
+pub async fn export_project(
+    jobs: State<'_, Jobs>,
+    json: String,
+    path: String,
+    quality: vx_export::Quality,
+) -> Result<String, String> {
+    let project: vx_core::model::ProjectFile =
+        serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    vx_core::validate::validate(&project).map_err(|issues| {
+        issues
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(
+                "
+",
+            )
+    })?;
+    let out = vx_export::with_mp4_extension(Path::new(&path));
+    let label = out
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let (tx, rx) = mpsc::channel();
+    let target = out.clone();
+    jobs.0.submit_tagged(
+        "export",
+        &label,
+        "export",
+        Priority::High,
+        Box::new(move |ctx| {
+            let cancel = ctx.cancel_flag();
+            let result =
+                vx_export::export_project(&project, &target, quality, &cancel, |p| ctx.progress(p))
+                    .map_err(|e| e.to_string());
+            let _ = tx.send(result.clone());
+            result
+        }),
+    );
+    let result = tauri::async_runtime::spawn_blocking(move || rx.recv())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "Export abgebrochen".to_owned())?;
+    result.map(|()| out.to_string_lossy().into_owned())
+}

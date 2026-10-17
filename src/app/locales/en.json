@@ -112,5 +112,24 @@
       "16x9": "Landscape · YouTube",
       "1x1": "Square · Feed"
     }
+  },
+  "export": {
+    "title": "Export",
+    "format": "Format",
+    "duration": "Duration",
+    "quality": "Quality",
+    "q": {
+      "high": "High (for further editing)",
+      "standard": "Standard (social media)",
+      "small": "Small (messenger)"
+    },
+    "start": "Choose location and export",
+    "preparing": "Mixing audio …",
+    "remaining": "about {{time}} left",
+    "done": "Done in {{seconds}} s",
+    "failed": "Export failed",
+    "reveal": "Show in Explorer",
+    "close": "Close",
+    "empty": "The timeline is empty"
   }
 }

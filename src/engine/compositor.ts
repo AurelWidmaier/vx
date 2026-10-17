@@ -1,13 +1,11 @@
 import type { VideoLayer } from "@vx/shared-types";
+import type { Core } from "./core";
 
 /**
  * WebGPU-Compositor der Vorschau: legt Video-Ebenen (unten → oben) übereinander.
  *
- * Geometrie in Sequenz-Pixeln mit Ursprung in der Bildmitte (y nach unten):
- * 1. Quelle um ihre Metadaten-Rotation drehen (Handy hochkant),
- * 2. ins Sequenzformat einpassen („contain“) – das ist Skalierung 1,
- * 3. Clip-Transform: Skalierung, Drehung (im Uhrzeigersinn), Position.
- * Der Export (wgpu) muss dieselbe Rechnung verwenden; die Formeln stehen deshalb hier zentral.
+ * Die Geometrie (Drehung der Quelle, Einpassen, Clip-Transform) kommt aus vx-core
+ * (`geometry::layer_quad`, per WASM) – dieselbe Rechnung wie im Export.
  */
 
 const SHADER = /* wgsl */ `
@@ -34,54 +32,13 @@ struct VsOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f };
 export interface LayerFrame {
   layer: VideoLayer;
   frame: VideoFrame;
-}
-
-/** Eckpunkte (NDC) und Texturkoordinaten eines Layers – reine Mathematik, testbar. */
-export function layerQuad(
-  layer: VideoLayer,
-  sourceWidth: number,
-  sourceHeight: number,
-  seqWidth: number,
-  seqHeight: number,
-): Float32Array {
-  const quarter = layer.sourceRotation === 90 || layer.sourceRotation === 270;
-  const w0 = quarter ? sourceHeight : sourceWidth;
-  const h0 = quarter ? sourceWidth : sourceHeight;
-  const fit = Math.min(seqWidth / w0, seqHeight / h0);
-  const hw = (w0 * fit * layer.transform.scale) / 2;
-  const hh = (h0 * fit * layer.transform.scale) / 2;
-  const a = (layer.transform.rotation * Math.PI) / 180;
-  const [cos, sin] = [Math.cos(a), Math.sin(a)];
-  const [px, py] = layer.transform.position;
-
-  // Ecken in Anzeige-Reihenfolge für einen Triangle-Strip: oben links, unten links, oben rechts, unten rechts.
-  const corners: [number, number, number, number][] = [
-    [-hw, -hh, 0, 0],
-    [-hw, hh, 0, 1],
-    [hw, -hh, 1, 0],
-    [hw, hh, 1, 1],
-  ];
-  const out = new Float32Array(16);
-  corners.forEach(([x, y, u, v], i) => {
-    // Drehung im Uhrzeigersinn bei y nach unten.
-    const rx = x * cos - y * sin + px;
-    const ry = x * sin + y * cos + py;
-    // Anzeige-UV auf die Quell-UV zurückdrehen (Quelle wurde für die Anzeige gedreht).
-    const [su, sv] =
-      layer.sourceRotation === 90
-        ? [v, 1 - u]
-        : layer.sourceRotation === 180
-          ? [1 - u, 1 - v]
-          : layer.sourceRotation === 270
-            ? [1 - v, u]
-            : [u, v];
-    out.set([rx / (seqWidth / 2), -ry / (seqHeight / 2), su, sv], i * 4);
-  });
-  return out;
+  /** Quelle ist schon gedreht (Proxy) → Metadaten-Rotation nicht noch einmal anwenden. */
+  preRotated: boolean;
 }
 
 export class Compositor {
   private constructor(
+    private readonly core: Core,
     private readonly device: GPUDevice,
     private readonly context: GPUCanvasContext,
     private readonly format: GPUTextureFormat,
@@ -97,7 +54,7 @@ export class Compositor {
   private vertexBuffers: GPUBuffer[] = [];
   private uniformBuffers: GPUBuffer[] = [];
 
-  static async create(canvas: HTMLCanvasElement): Promise<Compositor> {
+  static async create(canvas: HTMLCanvasElement, core: Core): Promise<Compositor> {
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
     if (!adapter) throw new Error("Keine WebGPU-Grafikkarte verfügbar");
     const device = await adapter.requestDevice();
@@ -137,7 +94,7 @@ export class Compositor {
       primitive: { topology: "triangle-strip" },
     });
     const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
-    return new Compositor(device, context, format, pipeline, sampler);
+    return new Compositor(core, device, context, format, pipeline, sampler);
   }
 
   /** Zeichnet ein Bild. `background` linear RGBA 0..1; Ebenen von unten nach oben. */
@@ -168,8 +125,15 @@ export class Compositor {
       ],
     });
     pass.setPipeline(this.pipeline);
-    layers.forEach(({ layer, frame }, i) => {
-      const quad = layerQuad(layer, frame.displayWidth, frame.displayHeight, seqWidth, seqHeight);
+    layers.forEach(({ layer, frame, preRotated }, i) => {
+      const quad = this.core.layerQuad(
+        JSON.stringify(layer),
+        frame.displayWidth,
+        frame.displayHeight,
+        seqWidth,
+        seqHeight,
+        preRotated,
+      );
       device.queue.writeBuffer(this.vertexBuffers[i], 0, quad);
       device.queue.writeBuffer(
         this.uniformBuffers[i],

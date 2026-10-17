@@ -1,0 +1,204 @@
+#![recursion_limit = "512"]
+//! Ende-zu-Ende-Export mit echten Dateien (übersprungen ohne ffmpeg oder GPU).
+
+use std::path::Path;
+use std::process::Command;
+use std::sync::atomic::AtomicBool;
+use vx_core::model::ProjectFile;
+use vx_export::{Quality, export_project};
+use vx_media::probe;
+use vx_media::tools::{Tool, locate};
+
+fn ffmpeg(dir: &Path, args: &str) {
+    let ok = Command::new(locate(Tool::Ffmpeg).unwrap())
+        .current_dir(dir)
+        .args(["-hide_banner", "-loglevel", "error", "-y"])
+        .args(args.split_whitespace())
+        .status()
+        .unwrap()
+        .success();
+    assert!(ok, "ffmpeg {args}");
+}
+
+/// Mittelwert-Farbe eines kleinen Bereichs von Bild `t` (Sekunden) einer Videodatei.
+fn pixel(video: &Path, t: f64, x: u32, y: u32) -> [u8; 3] {
+    let out = Command::new(locate(Tool::Ffmpeg).unwrap())
+        .args([
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-ss",
+            &format!("{t}"),
+            "-i",
+        ])
+        .arg(video)
+        .args([
+            "-frames:v",
+            "1",
+            "-vf",
+            &format!("crop=8:8:{x}:{y},scale=1:1:flags=area"),
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-",
+        ])
+        .output()
+        .unwrap();
+    [out.stdout[0], out.stdout[1], out.stdout[2]]
+}
+
+fn near(a: [u8; 3], b: [u8; 3]) -> bool {
+    a.iter()
+        .zip(b)
+        .all(|(x, y)| (*x as i32 - y as i32).abs() <= 24)
+}
+
+#[test]
+fn exports_video_image_and_audio() {
+    if locate(Tool::Ffmpeg).is_err() || vx_export::renderer::Renderer::new(16, 16).is_err() {
+        eprintln!("ffmpeg oder GPU fehlt – übersprungen");
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    ffmpeg(
+        d,
+        "-f lavfi -i color=c=red:s=1920x1080:r=30 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 2 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest red.mp4",
+    );
+    ffmpeg(
+        d,
+        "-f lavfi -i color=c=blue:s=1080x1920 -frames:v 1 blue.png",
+    );
+    let red = probe(&d.join("red.mp4")).unwrap();
+    let blue = probe(&d.join("blue.png")).unwrap();
+
+    let sec = 705_600_000i64;
+    let media = |id: &str, kind: &str, path: &Path, info: &vx_media::ProbeResult| {
+        serde_json::json!({
+            "id": id, "kind": kind, "name": id, "path": path.to_string_lossy(),
+            "fingerprint": { "size": 1, "mtime": "", "partialHash": id },
+            "info": serde_json::to_value(&info.info).unwrap()
+        })
+    };
+    let effects_v = |n: u32| {
+        serde_json::json!([
+            { "id": format!("e{n}a"), "effectId": "core.transform", "effectVersion": 1, "enabled": true,
+              "params": { "position": { "value": [0, 0] }, "scale": { "value": 1 }, "rotation": { "value": 0 } } },
+            { "id": format!("e{n}b"), "effectId": "core.opacity", "effectVersion": 1, "enabled": true, "params": { "opacity": { "value": 1 } } }
+        ])
+    };
+    let project = serde_json::json!({
+        "format": "vx-project", "schemaVersion": 1, "id": "p", "name": "Test",
+        "createdAt": "", "modifiedAt": "",
+        "media": { "m_red": media("m_red", "video", &d.join("red.mp4"), &red), "m_blue": media("m_blue", "image", &d.join("blue.png"), &blue) },
+        "rootSequenceId": "s",
+        "sequences": { "s": {
+            "id": "s", "name": "S",
+            "format": { "width": 1080, "height": 1920, "frameRate": { "num": 30, "den": 1 }, "sampleRate": 48000, "background": [0, 0, 0, 1] },
+            "markers": [],
+            "tracks": [
+                { "id": "v1", "kind": "video", "name": "Video 1", "muted": false, "locked": false, "hidden": false, "transitions": [], "effects": [],
+                  "clips": [
+                    { "type": "media", "id": "c1", "mediaId": "m_red", "stream": "video", "start": 0, "duration": 2 * sec, "sourceIn": 0, "enabled": true, "linkGroup": "l1", "timeMap": { "kind": "constant", "speed": 1 }, "effects": effects_v(1) },
+                    { "type": "media", "id": "c2", "mediaId": "m_blue", "stream": "video", "start": 2 * sec, "duration": sec, "sourceIn": 0, "enabled": true, "timeMap": { "kind": "constant", "speed": 1 }, "effects": effects_v(2) }
+                  ] },
+                { "id": "a1", "kind": "audio", "name": "Audio 1", "muted": false, "locked": false, "hidden": false, "transitions": [], "effects": [],
+                  "clips": [
+                    { "type": "media", "id": "c3", "mediaId": "m_red", "stream": "audio", "start": 0, "duration": 2 * sec, "sourceIn": 0, "enabled": true, "linkGroup": "l1", "timeMap": { "kind": "constant", "speed": 1 },
+                      "effects": [{ "id": "e3", "effectId": "core.volume", "effectVersion": 1, "enabled": true, "params": { "gainDb": { "value": 0 } } }] }
+                  ] }
+            ]
+        } }
+    });
+    let project: ProjectFile = serde_json::from_value(project).unwrap();
+    vx_core::validate::validate(&project).unwrap();
+
+    let out = d.join("export.mp4");
+    let mut last = 0.0;
+    let started = std::time::Instant::now();
+    export_project(
+        &project,
+        &out,
+        Quality::Standard,
+        &AtomicBool::new(false),
+        |p| last = p,
+    )
+    .unwrap();
+    eprintln!("Export dauerte {:?}", started.elapsed());
+    assert_eq!(last, 1.0);
+    assert!(!d.join("export.vx-export.tmp.mp4").exists());
+
+    let result = probe(&out).unwrap();
+    let v = result.info.video.unwrap();
+    assert_eq!((v.codec.as_str(), v.width, v.height), ("h264", 1080, 1920));
+    assert_eq!(v.frame_rate, vx_core::time::FrameRate::FPS_30);
+    assert_eq!(v.color.primaries, "bt709");
+    let secs = result.info.duration.as_seconds_f64();
+    assert!((2.95..3.1).contains(&secs), "Dauer {secs}");
+    assert_eq!(result.info.audio.unwrap().codec, "aac");
+
+    // Bild bei 1 s: rotes 16:9 in 9:16 → Mitte rot, oben schwarz. Bei 2,5 s: blau.
+    assert!(
+        near(pixel(&out, 1.0, 536, 956), [255, 0, 0]),
+        "Mitte bei 1 s: {:?}",
+        pixel(&out, 1.0, 536, 956)
+    );
+    assert!(
+        near(pixel(&out, 1.0, 536, 100), [0, 0, 0]),
+        "oben bei 1 s: {:?}",
+        pixel(&out, 1.0, 536, 100)
+    );
+    assert!(
+        near(pixel(&out, 2.5, 536, 956), [0, 0, 255]),
+        "Mitte bei 2,5 s: {:?}",
+        pixel(&out, 2.5, 536, 956)
+    );
+}
+
+#[test]
+fn cancel_removes_partial_files() {
+    if locate(Tool::Ffmpeg).is_err() || vx_export::renderer::Renderer::new(16, 16).is_err() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    ffmpeg(
+        d,
+        "-f lavfi -i color=c=green:s=640x360:r=30 -t 3 -c:v libx264 green.mp4",
+    );
+    let info = probe(&d.join("green.mp4")).unwrap();
+    let project: ProjectFile = serde_json::from_value(serde_json::json!({
+        "format": "vx-project", "schemaVersion": 1, "id": "p", "name": "T", "createdAt": "", "modifiedAt": "",
+        "media": { "m": { "id": "m", "kind": "video", "name": "g", "path": d.join("green.mp4").to_string_lossy(),
+            "fingerprint": { "size": 1, "mtime": "", "partialHash": "g" }, "info": serde_json::to_value(&info.info).unwrap() } },
+        "rootSequenceId": "s",
+        "sequences": { "s": { "id": "s", "name": "S",
+            "format": { "width": 640, "height": 360, "frameRate": { "num": 30, "den": 1 }, "sampleRate": 48000, "background": [0, 0, 0, 1] },
+            "markers": [],
+            "tracks": [{ "id": "v", "kind": "video", "name": "V", "muted": false, "locked": false, "hidden": false, "transitions": [], "effects": [],
+                "clips": [{ "type": "media", "id": "c", "mediaId": "m", "stream": "video", "start": 0, "duration": 2_116_800_000i64, "sourceIn": 0, "enabled": true, "timeMap": { "kind": "constant", "speed": 1 }, "effects": [] }] }] } }
+    }))
+    .unwrap();
+    let out = d.join("x.mp4");
+    let r = export_project(
+        &project,
+        &out,
+        Quality::Small,
+        &AtomicBool::new(true),
+        |_| {},
+    );
+    assert!(matches!(r, Err(vx_export::ExportError::Cancelled)));
+    let leftovers: Vec<_> = std::fs::read_dir(d)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name())
+        .collect();
+    assert!(
+        !out.exists()
+            && leftovers
+                .iter()
+                .all(|n| !n.to_string_lossy().contains("vx-export")),
+        "{leftovers:?}"
+    );
+}

@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { App } from "./app/App";
 import "./app/theme.css";
 import { useUi } from "./app/ui-store";
+import * as exporter from "./editor/export";
 import * as mediaImport from "./editor/media-import";
 import * as projectActions from "./editor/project-actions";
 import { setProjectValidator, useEditor } from "./editor/store";
@@ -19,6 +20,7 @@ if (import.meta.env.DEV) {
       actions: projectActions,
       media: mediaImport,
       transport: useTransport,
+      exporter,
     },
   });
   void loadCore().then((core) =>
