@@ -170,5 +170,9 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   `needsProxy` (Container mp4/mov/m4v + Codec h264/hevc/vp9/av1, sonst Proxy), automatischer Rückfall auf Proxy,
   wenn das Original in der Vorschau scheitert; Badge an der Kachel, Hinweis im Player; Proxys nur für die Vorschau.
   Jobqueue hat jetzt `submit_tagged`. Gemessen: 4K-ProRes 6 s → Proxy in ~3 s).
-- Nächste Aufgabe: 15 – Waveforms in Audio-Clips; dann Export (28–30).
+  Aufgabe 15 (Waveforms: `vx-media::waveform` liest die Vorschau-WAV, 100 Spitzen/s als Bytes (`.peaks`,
+  6 KB/min) in `%LOCALAPPDATA%/dev.vx.editor/waveforms`; Tauri `request_waveform` (Hintergrund-Priorität);
+  `src/panels/timeline/Waveform.tsx` zeichnet den Clip-Ausschnitt (sourceIn, Dauer, Tempo, Lautstärke)).
+- Nächste Aufgabe: 28–30 – Export als MP4 (wgpu-Renderer mit derselben Geometrie wie `layerQuad`, Decode-Pipes,
+  Audio-Mix, QSV/x264, Export-Dialog mit Fortschritt und Abbruch).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

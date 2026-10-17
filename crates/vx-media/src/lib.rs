@@ -7,6 +7,7 @@ pub mod probe;
 pub mod proxy;
 pub mod thumbnail;
 pub mod tools;
+pub mod waveform;
 
 pub use fingerprint::fingerprint;
 pub use probe::{ProbeError, ProbeResult, probe};

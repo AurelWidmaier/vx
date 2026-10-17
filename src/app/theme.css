@@ -17,6 +17,7 @@
   --letterbox: #000;
   --clip-video: #2f5b70;
   --clip-audio: #2e6a46;
+  --waveform: #9fe0b0;
   --warning: #e5a50a;
   --warning-text: #f0c050;
 
@@ -633,6 +634,14 @@ button {
 
 .clip--audio {
   background-color: var(--clip-audio);
+}
+
+.waveform {
+  position: absolute;
+  inset: auto 0 0 0;
+  width: 100%;
+  height: calc(100% - 14px);
+  pointer-events: none;
 }
 
 .clip__label {

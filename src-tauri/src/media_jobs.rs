@@ -10,6 +10,7 @@ use vx_jobs::{JobQueue, Priority};
 use vx_media::audio::extract_preview_wav;
 use vx_media::proxy::{ProxyRequest, create_proxy};
 use vx_media::thumbnail::{ThumbnailRequest, create_thumbnail};
+use vx_media::waveform::write_peaks;
 
 pub struct Jobs(pub JobQueue);
 
@@ -179,6 +180,56 @@ pub async fn request_proxy(
             let cancel = ctx.cancel_flag();
             let result = create_proxy(&req, &target, &cancel, |p| ctx.progress(p))
                 .map_err(|e| e.to_string());
+            let _ = tx.send(result.clone());
+            result
+        }),
+    );
+    let result = tauri::async_runtime::spawn_blocking(move || rx.recv())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "abgebrochen".to_owned())?;
+    result.map(|()| out.to_string_lossy().into_owned())
+}
+
+/// Waveform-Spitzen (`.peaks`, 100 pro Sekunde) für die Timeline; nutzt die Vorschau-WAV und
+/// erzeugt sie bei Bedarf mit. Niedrige Priorität: Bild und Ton gehen vor.
+#[tauri::command]
+pub async fn request_waveform(
+    app: AppHandle,
+    jobs: State<'_, Jobs>,
+    path: String,
+    key: String,
+) -> Result<String, String> {
+    let key = sanitize_key(&key);
+    if key.is_empty() {
+        return Err("ungültiger Cache-Schlüssel".into());
+    }
+    let out = cache_dir(&app, "waveforms")?.join(format!("{key}.peaks"));
+    if out.is_file() {
+        return Ok(out.to_string_lossy().into_owned());
+    }
+    let wav = cache_dir(&app, "audio")?.join(format!("{key}.wav"));
+    let (tx, rx) = mpsc::channel();
+    let label = Path::new(&path)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let target = out.clone();
+    jobs.0.submit_tagged(
+        "waveform",
+        &label,
+        &key,
+        Priority::Background,
+        Box::new(move |ctx| {
+            if ctx.is_cancelled() {
+                return Ok(());
+            }
+            let result = (|| {
+                if !wav.is_file() {
+                    extract_preview_wav(Path::new(&path), &wav).map_err(|e| e.to_string())?;
+                }
+                write_peaks(&wav, &target).map_err(|e| e.to_string())
+            })();
             let _ = tx.send(result.clone());
             result
         }),

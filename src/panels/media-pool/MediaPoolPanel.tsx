@@ -23,6 +23,7 @@ import { importDialog, useImport } from "../../editor/media-import";
 import { useEditor } from "../../editor/store";
 import { ensureProxies, needsProxy, useProxies } from "../../engine/proxies";
 import { cacheKey, ensureThumbnails, useThumbnailUrl } from "../../engine/thumbnails";
+import { ensureWaveforms } from "../../engine/waveforms";
 import { formatDuration } from "../../ui/format";
 
 // Vorläufig fest verdrahtet. Effekte/Übergänge/Filter kommen später aus den Effekt-Manifesten.
@@ -66,6 +67,7 @@ export function MediaPoolPanel() {
     if (!("__TAURI_INTERNALS__" in window)) return;
     ensureThumbnails(Object.values(media));
     ensureProxies(Object.values(media));
+    ensureWaveforms(Object.values(media));
   }, [media]);
 
   const select = (id: string, e: MouseEvent) => {

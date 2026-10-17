@@ -26,8 +26,10 @@ import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, snapToFrame } from "../../editor/time";
 import { useTransport } from "../../editor/transport";
 import { cacheKey, useThumbnails } from "../../engine/thumbnails";
+import { useWaveform } from "../../engine/waveforms";
 import { IconButton } from "../../ui/IconButton";
 import { beginClipPointer, useClipPreview } from "./clip-drag";
+import { Waveform } from "./Waveform";
 import { formatRulerLabel, rulerStep, useTimelineView } from "./view-store";
 
 /** Breite der Spurköpfe links (muss zu `--track-header-width` passen). */
@@ -267,6 +269,7 @@ function ClipView({
     return e?.state === "ready" ? e.url : undefined;
   });
   const isAudio = clip.type === "media" && clip.stream === "audio";
+  const peaks = useWaveform(isAudio ? asset : undefined);
   const selected = useUi((s) => s.selectedClips.includes(clip.id));
   const preview = useClipPreview((s) => (s.preview?.ids.includes(clip.id) ? s.preview : null));
 
@@ -297,6 +300,22 @@ function ClipView({
       }}
       title={asset?.name}
     >
+      {isAudio && peaks && clip.type === "media" && (
+        <Waveform
+          peaks={peaks}
+          sourceIn={
+            clip.sourceIn +
+            (preview?.kind === "trim" && preview.edge === "start" ? preview.delta : 0)
+          }
+          duration={duration}
+          speed={clip.timeMap.kind === "constant" ? clip.timeMap.speed : 1}
+          gainDb={Number(
+            clip.effects.find((e) => e.effectId === "core.volume")?.params.gainDb?.value ?? 0,
+          )}
+          width={toX(duration)}
+          height={36}
+        />
+      )}
       <span className="clip__label">{asset?.name ?? "?"}</span>
       <span className="clip__handle clip__handle--start" />
       <span className="clip__handle clip__handle--end" />
