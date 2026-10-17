@@ -1,6 +1,8 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { App } from "./app/App";
+// Inter lokal gebündelt (OFL-1.1): funktioniert offline, gleiche Darstellung auf allen Rechnern.
+import "@fontsource-variable/inter";
 import "./app/theme.css";
 import { useUi } from "./app/ui-store";
 import * as exporter from "./editor/export";

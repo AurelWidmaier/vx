@@ -39,10 +39,10 @@ export interface WaveformColors {
 }
 
 const FALLBACK: WaveformColors = {
-  barTop: "#5adbd8",
-  barBottom: "#2fc8c8",
-  baseline: "#8ae8e4",
-  marker: "#f59e0b",
+  barTop: "#5adbd8", // tokens-ok (Rückfall, falls CSS fehlt)
+  barBottom: "#2fc8c8", // tokens-ok
+  baseline: "#8ae8e4", // tokens-ok
+  marker: "#f59e0b", // tokens-ok
 };
 
 /** Liest die Farb-Tokens am Element (Theme), mit Rückfallwerten. */
