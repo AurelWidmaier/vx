@@ -1,0 +1,334 @@
+/*
+ * Stile der UI-Bausteine (src/ui). Nur Design-Tokens aus src/app/theme.css.
+ * Jeder Zustand ist zusätzlich über eine Klasse erzwingbar (.is-hover, .is-pressed, .is-focus),
+ * damit die Style-Guide-Seite alle Zustände gleichzeitig zeigen kann.
+ */
+
+/* ---------- Fokus (einheitlich, nur bei Tastaturbedienung) ---------- */
+
+:where(button, [role="switch"], a, input, select, textarea, [tabindex]):focus-visible,
+.is-focus {
+  outline: 2px solid var(--line-focus);
+  outline-offset: 1px;
+}
+
+/* ---------- Button ---------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  height: var(--h-control);
+  padding: 0 var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.button--sm {
+  height: var(--h-control-sm);
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-11);
+}
+
+.button--secondary {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+
+.button--secondary:hover:not(:disabled),
+.button--secondary.is-hover {
+  background: var(--surface-hover);
+}
+
+.button--secondary:active:not(:disabled),
+.button--secondary.is-pressed {
+  background: var(--surface-active);
+}
+
+.button--primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.button--primary:hover:not(:disabled),
+.button--primary.is-hover {
+  background: var(--accent-hover);
+}
+
+.button--primary:active:not(:disabled),
+.button--primary.is-pressed {
+  background: var(--accent-pressed);
+}
+
+.button--ghost {
+  background: transparent;
+  color: var(--text-1);
+}
+
+.button--ghost:hover:not(:disabled),
+.button--ghost.is-hover {
+  background: var(--surface-hover);
+}
+
+.button--ghost:active:not(:disabled),
+.button--ghost.is-pressed {
+  background: var(--surface-active);
+}
+
+.button--danger {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--error);
+}
+
+.button--danger:hover:not(:disabled),
+.button--danger.is-hover {
+  border-color: var(--error);
+}
+
+.button--danger:active:not(:disabled),
+.button--danger.is-pressed {
+  background: var(--surface-active);
+}
+
+/* Deaktiviert: einheitlich grau statt transparent (ein blasser Akzent wirkt sonst schmutzig). */
+.button:disabled {
+  border-color: var(--line-subtle);
+  background: var(--surface-2);
+  color: var(--text-3);
+  cursor: default;
+}
+
+.button--ghost:disabled {
+  border-color: transparent;
+  background: transparent;
+}
+
+/* ---------- Icon-Button ---------- */
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--h-control);
+  height: var(--h-control);
+  padding: 0;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-1);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.icon-button--sm {
+  width: var(--h-control-sm);
+  height: var(--h-control-sm);
+}
+
+.icon-button:hover:not(:disabled),
+.icon-button.is-hover {
+  background: var(--surface-hover);
+}
+
+.icon-button:active:not(:disabled),
+.icon-button.is-pressed {
+  background: var(--surface-active);
+}
+
+/* Umschalter eingeschaltet: Akzentfarbe auf zarter Akzentfläche. */
+.icon-button.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.icon-button:disabled {
+  color: var(--text-3);
+  cursor: default;
+}
+
+/* ---------- Tooltip ---------- */
+
+.tooltip {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  max-width: 320px;
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-1);
+  font-size: var(--fs-11);
+  pointer-events: none;
+  animation: tooltip-in var(--dur) var(--ease-out);
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- Tasten-Badges ---------- */
+
+.key-chord {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.key-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--r-sm);
+  background: var(--surface-input);
+  color: var(--text-1);
+  font-family: var(--font-ui);
+  font-size: var(--fs-11);
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* ---------- Schalter ---------- */
+
+.switch-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.switch-row__label {
+  color: var(--text-1);
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface-input);
+  cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease-out),
+    border-color var(--dur) var(--ease-out);
+}
+
+.switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-2);
+  transition:
+    transform var(--dur) var(--ease-out),
+    background-color var(--dur) var(--ease-out);
+}
+
+.switch:hover:not(:disabled) .switch__thumb,
+.switch.is-hover .switch__thumb {
+  background: var(--text-1);
+}
+
+.switch.is-on {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.switch.is-on .switch__thumb {
+  background: var(--accent-text);
+  transform: translateX(14px);
+}
+
+.switch:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---------- Kontrollkästchen ---------- */
+
+.checkbox {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  cursor: pointer;
+}
+
+.checkbox__input {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.checkbox__box {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface-input);
+  color: var(--accent-text);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.checkbox:hover .checkbox__box,
+.checkbox.is-hover .checkbox__box {
+  border-color: var(--text-2);
+}
+
+.checkbox__input:checked + .checkbox__box,
+.checkbox__input[aria-checked="mixed"] + .checkbox__box {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.checkbox__input:focus-visible + .checkbox__box,
+.checkbox.is-focus .checkbox__box {
+  outline: 2px solid var(--line-focus);
+  outline-offset: 1px;
+}
+
+.checkbox.is-focus {
+  outline: none;
+}
+
+.checkbox.is-disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.checkbox__label {
+  color: var(--text-1);
+}

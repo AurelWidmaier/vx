@@ -27,7 +27,11 @@ export class PanelErrorBoundary extends Component<{ children: ReactNode }, State
       <div className="panel-error">
         <p>{i18n.t("app.panelCrashed")}</p>
         <code>{this.state.error.message}</code>
-        <button type="button" className="button" onClick={() => this.setState({ error: null })}>
+        <button
+          type="button"
+          className="button button--secondary"
+          onClick={() => this.setState({ error: null })}
+        >
           {i18n.t("app.retry")}
         </button>
       </div>

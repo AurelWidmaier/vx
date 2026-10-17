@@ -61,6 +61,13 @@ export function useShortcuts(): void {
     const onKeyDown = (e: KeyboardEvent) => {
       // Ein Panel hat die Taste schon behandelt (z. B. Entf im Medienpool).
       if (e.defaultPrevented) return;
+      // Dev: Style-Guide (wandert in M2 als Aktion `dev.styleGuide` in die Command-Registry).
+      if (import.meta.env.DEV && e.ctrlKey && e.altKey && e.shiftKey && e.code === "KeyG") {
+        e.preventDefault();
+        const ui = useUi.getState();
+        ui.setView(ui.view === "styleguide" ? "home" : "styleguide");
+        return;
+      }
       const inEditorView = useUi.getState().view === "editor";
       if (
         inEditorView &&

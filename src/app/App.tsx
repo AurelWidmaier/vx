@@ -5,6 +5,7 @@ import { AppShell } from "./AppShell";
 import { useAutosave } from "./useAutosave";
 import { DragGhost } from "./DragGhost";
 import { HomeScreen } from "./HomeScreen";
+import { StyleGuide } from "./StyleGuide";
 import { useUi } from "./ui-store";
 import { useCloseGuard } from "./useCloseGuard";
 import { useFileDrop } from "./useFileDrop";
@@ -19,6 +20,7 @@ export function App() {
   useJobEvents();
   useMediaAccess();
   const view = useUi((s) => s.view);
+  if (view === "styleguide" && import.meta.env.DEV) return <StyleGuide />;
   return view === "home" ? (
     <HomeScreen />
   ) : (

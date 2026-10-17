@@ -126,7 +126,11 @@ export function MediaPoolPanel() {
       ) : (
         <>
           <div className="media-pool__toolbar">
-            <button type="button" className="button" onClick={() => void importDialog()}>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => void importDialog()}
+            >
               <Upload size={14} strokeWidth={2} />
               {t("mediaPool.import")}
             </button>

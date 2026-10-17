@@ -2,7 +2,8 @@ import { create } from "zustand";
 
 /** Zustand der Oberfläche, der NICHT ins Projekt gehört (kein Undo, nicht gespeichert). */
 interface UiState {
-  view: "home" | "editor";
+  /** „styleguide“ nur im Dev-Modus (src/app/StyleGuide.tsx). */
+  view: "home" | "editor" | "styleguide";
   setView(view: UiState["view"]): void;
   /** Ausgewählte Medien im Medienpool. */
   selectedMedia: string[];

@@ -130,14 +130,14 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 
         <footer className="modal__footer">
           {running ? (
-            <button type="button" className="button" onClick={cancelExport}>
+            <button type="button" className="button button--secondary" onClick={cancelExport}>
               {t("file.cancel")}
             </button>
           ) : status.state === "done" ? (
             <>
               <button
                 type="button"
-                className="button"
+                className="button button--secondary"
                 onClick={() => void revealItemInDir(status.path)}
               >
                 <FolderOpen size={14} />

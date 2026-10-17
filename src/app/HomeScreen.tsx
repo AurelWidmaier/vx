@@ -74,7 +74,7 @@ export function HomeScreen() {
                   </button>
                   <button
                     type="button"
-                    className="button"
+                    className="button button--secondary"
                     onClick={() => void discard(a.projectId)}
                   >
                     {t("home.discard")}
