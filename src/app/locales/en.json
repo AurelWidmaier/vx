@@ -63,7 +63,28 @@
     "notSaved": "Not saved yet",
     "change": "Change",
     "settingsTitle": "Project settings",
-    "done": "Done"
+    "done": "Done",
+    "tabVideo": "Video",
+    "tabAudio": "Audio",
+    "tabSpeed": "Speed",
+    "tabAnimation": "Animation",
+    "tabAdjust": "Adjust",
+    "segBasic": "Basic",
+    "segMask": "Mask",
+    "transform": "Transform",
+    "size": "Size",
+    "uniformScale": "Uniform scale",
+    "position": "Position",
+    "rotate": "Rotate",
+    "align": "Align",
+    "blend": "Blend",
+    "opacity": "Opacity",
+    "volume": "Volume",
+    "fadeIn": "Fade in",
+    "fadeOut": "Fade out",
+    "applyAll": "Apply to all",
+    "savePreset": "Save as preset",
+    "comingWith": "coming with {{milestone}}"
   },
   "timeline": {
     "select": "Select",
@@ -125,7 +146,9 @@
     "rippleDelete": "Ripple delete",
     "setFrameRate": "Change frame rate",
     "extractAudio": "Extract audio",
-    "restoreAudio": "Restore audio"
+    "restoreAudio": "Restore audio",
+    "setParam": "Change property",
+    "toggleEffect": "Toggle effect"
   },
   "file": {
     "menu": "File",

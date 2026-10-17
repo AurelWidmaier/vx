@@ -47,6 +47,8 @@
   --inspector-bar: #303030; /* Reiter- und Fußleiste */
   --inspector-bar-line: #1b1b1c;
   --inspector-label: #757575;
+  --inspector-title: #d5d5d5; /* Abschnittstitel „Verwandeln“ */
+  --inspector-row-label: #cdcdcd; /* Zeilen-Label „Größe“ */
   --inspector-value: #c4c4c4;
   --inspector-divider: #373737;
   --inspector-button: #4f4f4f;
@@ -625,6 +627,76 @@ button {
   margin: 8px -12px;
   border: none;
   background: var(--inspector-divider);
+}
+
+.inspector__footer-button:disabled {
+  color: var(--text-3);
+  cursor: default;
+}
+
+.inspector__footer-button--primary {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.inspector__footer-button--primary:disabled {
+  background: var(--inspector-button);
+}
+
+.inspector__later {
+  margin: var(--sp-4) 0;
+  color: var(--inspector-label);
+  font-size: var(--fs-11);
+}
+
+/* Clip-Inspector (174745.png): Segment 24 px, 13 px unter der Reiterleiste */
+.inspector__body > .inspector__segment {
+  margin: 6px 0 11px;
+}
+
+.inspector__segment .tabs__tab {
+  height: 20px;
+}
+
+/* Abschnitte: Kopf 54 px, Linie #373737; Eigenschaftszeilen im Raster 38 px */
+.inspector .section {
+  padding: 0 0 9px;
+  border-top: 1px solid var(--inspector-divider);
+}
+
+.inspector .section__header {
+  min-height: 54px;
+}
+
+.inspector .section__title {
+  color: var(--inspector-title);
+  font-size: var(--fs-11);
+  font-weight: 500;
+}
+
+.inspector .section__body {
+  gap: 0;
+  padding-top: 0;
+}
+
+.inspector .property-row {
+  min-height: 38px;
+  font-size: var(--fs-11);
+}
+
+.inspector .property-row__label {
+  color: var(--inspector-row-label);
+}
+
+.inspector .property-row--stacked {
+  padding-top: 0;
+}
+
+.inspector__align {
+  display: flex;
+  gap: 2px;
+  height: 38px;
+  align-items: center;
 }
 
 .details-form {

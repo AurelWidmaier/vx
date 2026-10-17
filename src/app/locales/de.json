@@ -63,7 +63,28 @@
     "notSaved": "Noch nicht gespeichert",
     "change": "Ändern",
     "settingsTitle": "Projekteinstellungen",
-    "done": "Fertig"
+    "done": "Fertig",
+    "tabVideo": "Video",
+    "tabAudio": "Audio",
+    "tabSpeed": "Geschw.",
+    "tabAnimation": "Animation",
+    "tabAdjust": "Anpassen",
+    "segBasic": "Einfach",
+    "segMask": "Maske",
+    "transform": "Verwandeln",
+    "size": "Größe",
+    "uniformScale": "Einheitliche Skalierung",
+    "position": "Position",
+    "rotate": "Drehen",
+    "align": "Ausrichten",
+    "blend": "Mischung",
+    "opacity": "Deckkraft",
+    "volume": "Lautstärke",
+    "fadeIn": "Einblenden",
+    "fadeOut": "Ausblenden",
+    "applyAll": "Auf alle anwenden",
+    "savePreset": "Als Voreinstellung speichern",
+    "comingWith": "kommt mit {{milestone}}"
   },
   "timeline": {
     "select": "Auswahl",
@@ -125,7 +146,9 @@
     "rippleDelete": "Löschen und Lücke schließen",
     "setFrameRate": "Bildrate ändern",
     "extractAudio": "Audio extrahieren",
-    "restoreAudio": "Audio wiederherstellen"
+    "restoreAudio": "Audio wiederherstellen",
+    "setParam": "Eigenschaft ändern",
+    "toggleEffect": "Effekt ein-/ausschalten"
   },
   "file": {
     "menu": "Datei",

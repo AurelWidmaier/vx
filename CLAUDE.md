@@ -250,5 +250,12 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Stille = nichts), Farbzonen `barSegments`: Zeilen ab ⌈0,85·Band⌉ orange, ab ⌈0,93·Band⌉ rot (keine lokalen
   Maxima/Kappen mehr); Hilfslinie auf halber Höhe (8/24/12 % Weiß). Bildzone in jedem Zustand pixelgleich
   (keine Griffstriche, keine Transparenz beim Ziehen). Vergleich `progress/07-clip-ziel-vergleich.png`.
-  Nächster Schritt: R5 (Inspector-Look).
+  R5 erledigt (2026-10-17): R5a „Einzelheiten“ ohne Auswahl (`ProjectDetails.tsx`: Kopfband 41 px, Liste 139 px/32 px,
+  Fußleiste 36 px mit „Ändern“ → Dialog Format/Bildrate). R5b Clip-Inspector (`ClipInspector.tsx`): Reiter Video/Audio/
+  Geschw./Animation/Anpassen, Segment Einfach (Maske deaktiviert), Abschnitte Verwandeln (Größe, Position, Drehen,
+  Ausrichten deaktiviert) und Mischung (Checkbox = `effect.enabled`), Audio: Lautstärke dB; Abschnittskopf 54 px,
+  Zeilen 38 px. Feste Werte sind schon bearbeitbar (`commands/params.ts`: `setClipParams` mit Gesten-`mergeKey`,
+  `setEffectEnabled`; animierte Parameter bleiben unangetastet) – vorgezogener Teil aus M4. Offen bis M4: Keyframe-
+  Raute, Einheitliche Skalierung aus, Ausrichten, Ein-/Ausblenden; Reiter Geschw. (M5), Animation (M8), Anpassen (M6).
+  Nächster Schritt: R6 (Asset-Browser, Player-Leiste, Startseite, Toasts).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
