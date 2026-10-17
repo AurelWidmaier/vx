@@ -12,6 +12,10 @@ use vx_media::proxy::{ProxyRequest, create_proxy};
 use vx_media::thumbnail::{ThumbnailRequest, create_thumbnail};
 use vx_media::waveform::write_waveform;
 
+/// Stand der Ton-Ableitungen im Cache (Vorschau-WAV, Waveform). Erhöhen, wenn sich ihr Inhalt ändert –
+/// r2: Mono als Dual-Mono mit vollem Pegel statt −3 dB.
+const AUDIO_CACHE_REV: &str = "r2";
+
 pub struct Jobs(pub JobQueue);
 
 /// Erstellt die Queue; jede Zustandsänderung geht als Event `job-update` ans Frontend.
@@ -111,7 +115,7 @@ pub async fn request_preview_audio(
     if key.is_empty() {
         return Err("ungültiger Cache-Schlüssel".into());
     }
-    let out = cache_dir(&app, "audio")?.join(format!("{key}.wav"));
+    let out = cache_dir(&app, "audio")?.join(format!("{key}.{AUDIO_CACHE_REV}.wav"));
     if out.is_file() {
         return Ok(out.to_string_lossy().into_owned());
     }
@@ -205,11 +209,11 @@ pub async fn request_waveform(
         return Err("ungültiger Cache-Schlüssel".into());
     }
     // Endung enthält die Formatversion: alte Cache-Dateien werden so nie falsch gelesen.
-    let out = cache_dir(&app, "waveforms")?.join(format!("{key}.v3.vxpk"));
+    let out = cache_dir(&app, "waveforms")?.join(format!("{key}.v3.{AUDIO_CACHE_REV}.vxpk"));
     if out.is_file() {
         return Ok(out.to_string_lossy().into_owned());
     }
-    let wav = cache_dir(&app, "audio")?.join(format!("{key}.wav"));
+    let wav = cache_dir(&app, "audio")?.join(format!("{key}.{AUDIO_CACHE_REV}.wav"));
     let (tx, rx) = mpsc::channel();
     let label = Path::new(&path)
         .file_name()

@@ -227,5 +227,7 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Bilder 40 · Tonstreifen 15; Spuren nur mit eingebettetem Ton werden nicht gezeichnet. Kontextmenü „Audio
   extrahieren/wiederherstellen“ (`extractAudio`/`restoreAudio`). Eingebetteter Ton begrenzt beim Trimmen nicht und
   weicht bei Überlappung zuerst aus (`resolveOverlaps`). Taste dafür offen: Strg+Umschalt+S ist „Speichern unter“ → M2.
+  Mono-Ton (2026-10-17, Nutzerentscheidung): Dual-Mono mit vollem Pegel statt −3 dB (`vx_media::audio::stereo_filter`,
+  gleich in Vorschau-WAV und Export-Decode; Cache-Stand `AUDIO_CACHE_REV` = r2 in `media_jobs.rs`).
   Nächster Schritt: R3c (Thumbnail-Streifen).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

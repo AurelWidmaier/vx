@@ -212,6 +212,27 @@ fn extracts_preview_audio_as_48k_stereo_wav() {
     let secs = r.info.duration.as_seconds_f64();
     assert!((1.45..1.6).contains(&secs), "{secs}");
 
+    // Mono liegt mit vollem Pegel auf beiden Kanälen (Dual-Mono), nicht mit −3 dB.
+    ffmpeg(
+        d,
+        "-f lavfi -i aevalsrc=0.5*sin(2*PI*1000*t):s=48000:d=1 -c:a pcm_s16le level.wav",
+    );
+    let out = d.join("level-preview.wav");
+    extract_preview_wav(&d.join("level.wav"), &out).unwrap();
+    let bytes = std::fs::read(&out).unwrap();
+    let data = bytes.windows(4).position(|w| w == b"data").unwrap() + 8;
+    let mut peak = [0i32; 2];
+    for (i, s) in bytes[data..].as_chunks::<2>().0.iter().enumerate() {
+        let v = i16::from_le_bytes(*s) as i32;
+        peak[i % 2] = peak[i % 2].max(v.abs());
+    }
+    for p in peak {
+        assert!(
+            (p - 16384).abs() < 200,
+            "Spitze {p} statt ≈ 16384 (−3 dB wären ≈ 11585)"
+        );
+    }
+
     // Video ohne Ton → Fehler statt leerer Datei.
     ffmpeg(
         d,

@@ -202,3 +202,44 @@ fn cancel_removes_partial_files() {
         "{leftovers:?}"
     );
 }
+
+#[test]
+fn mono_audio_is_dual_mono_at_full_level() {
+    if locate(Tool::Ffmpeg).is_err() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    // Sinus mit Spitze 0,5 (−6 dBFS), Mono, unkomprimiert.
+    ffmpeg(
+        d,
+        "-f lavfi -i aevalsrc=0.5*sin(2*PI*1000*t):s=48000:d=1 -c:a pcm_s16le mono.wav",
+    );
+    let info = probe(&d.join("mono.wav")).unwrap();
+    assert_eq!(info.info.audio.as_ref().unwrap().channels, 1);
+    let asset: vx_core::model::MediaAsset = serde_json::from_value(serde_json::json!({
+        "id": "m", "kind": "audio", "name": "m", "path": d.join("mono.wav").to_string_lossy(),
+        "fingerprint": { "size": 1, "mtime": "", "partialHash": "m" },
+        "info": serde_json::to_value(&info.info).unwrap()
+    }))
+    .unwrap();
+    let samples = vx_export::decode::decode_clip_audio(&vx_export::decode::ClipSource {
+        asset: &asset,
+        source_in: vx_core::time::Flicks(0),
+        duration: vx_core::time::Flicks(705_600_000 / 2),
+        speed: 1.0,
+        frames: 15,
+    })
+    .unwrap();
+    let peak = |ch: usize| {
+        samples
+            .iter()
+            .skip(ch)
+            .step_by(2)
+            .fold(0f32, |m, v| m.max(v.abs()))
+    };
+    // −3 dB (Pan-Gesetz von `-ac 2`) wären ≈ 0,354.
+    for ch in 0..2 {
+        assert!((peak(ch) - 0.5).abs() < 0.01, "Kanal {ch}: {}", peak(ch));
+    }
+}

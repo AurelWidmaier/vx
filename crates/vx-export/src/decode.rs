@@ -11,6 +11,7 @@ use std::path::Path;
 use std::process::{Child, ChildStdout, Command, Stdio};
 use vx_core::model::{MediaAsset, MediaKind};
 use vx_core::time::{FLICKS_PER_SECOND, Flicks, FrameRate};
+use vx_media::audio::stereo_filter;
 use vx_media::thumbnail::is_hdr_transfer;
 use vx_media::tools::{Tool, ToolError, locate};
 
@@ -177,8 +178,10 @@ pub fn decode_clip_audio(src: &ClipSource) -> Result<Vec<f32>, ToolError> {
     args.push(secs(src.source_in).into());
     args.push("-i".into());
     args.push(Path::new(&src.asset.path).as_os_str().to_owned());
+    let channels = src.asset.info.audio.as_ref().map_or(2, |a| a.channels);
     let filter = format!(
-        "aresample=48000,asetrate={},aresample=48000",
+        "{}aresample=48000,asetrate={},aresample=48000",
+        stereo_filter(channels).map_or(String::new(), |f| format!("{f},")),
         (48_000.0 * src.speed).round()
     );
     args.extend(
