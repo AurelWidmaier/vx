@@ -2,13 +2,13 @@ import { useTranslation } from "react-i18next";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
 import { getPanel } from "./panel-registry";
 
-/** Rahmen um ein registriertes Panel: Titelzeile + Inhalt. */
+/** Rahmen (Karte) um ein registriertes Panel; Titelzeile nur, wenn das Panel sie wünscht. */
 export function PanelFrame({ panelId }: { panelId: string }) {
   const { t } = useTranslation();
-  const { titleKey, component: Content } = getPanel(panelId);
+  const { titleKey, component: Content, showTitle } = getPanel(panelId);
   return (
     <section className="panel" aria-label={t(titleKey)}>
-      <header className="panel__header">{t(titleKey)}</header>
+      {showTitle && <header className="panel__header">{t(titleKey)}</header>}
       <div className="panel__body">
         <PanelErrorBoundary>
           <Content />

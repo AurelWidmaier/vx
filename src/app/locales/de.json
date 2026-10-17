@@ -6,7 +6,9 @@
     "backgroundJobs_one": "{{count}} Hintergrundaufgabe läuft",
     "backgroundJobs_other": "{{count}} Hintergrundaufgaben laufen",
     "panelCrashed": "Dieses Panel ist auf einen Fehler gestoßen. Dein Projekt ist nicht betroffen.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "menu": "Menü",
+    "share": "Teilen"
   },
   "panels": {
     "mediaPool": "Medien",
@@ -154,6 +156,12 @@
     "mediaPool": "Medien",
     "inspector": "Eigenschaften",
     "timeline": "Timeline",
-    "resetLayout": "Layout zurücksetzen"
+    "resetLayout": "Layout zurücksetzen",
+    "layout": "Layout"
+  },
+  "status": {
+    "autosaved": "Automatisch gespeichert: {{time}}",
+    "saved": "Gespeichert: {{time}}",
+    "unsaved": "Nicht gespeichert"
   }
 }

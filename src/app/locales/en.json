@@ -6,7 +6,9 @@
     "backgroundJobs_one": "{{count}} background task running",
     "backgroundJobs_other": "{{count}} background tasks running",
     "panelCrashed": "This panel ran into an error. Your project is not affected.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "menu": "Menu",
+    "share": "Share"
   },
   "panels": {
     "mediaPool": "Media",
@@ -154,6 +156,12 @@
     "mediaPool": "Media",
     "inspector": "Properties",
     "timeline": "Timeline",
-    "resetLayout": "Reset layout"
+    "resetLayout": "Reset layout",
+    "layout": "Layout"
+  },
+  "status": {
+    "autosaved": "Auto-saved: {{time}}",
+    "saved": "Saved: {{time}}",
+    "unsaved": "Not saved"
   }
 }

@@ -6,6 +6,11 @@ import { PreviewPanel } from "./preview/PreviewPanel";
 import { TimelinePanel } from "./timeline/TimelinePanel";
 
 registerPanel({ id: "media-pool", titleKey: "panels.mediaPool", component: MediaPoolPanel });
-registerPanel({ id: "preview", titleKey: "panels.preview", component: PreviewPanel });
+registerPanel({
+  id: "preview",
+  titleKey: "panels.preview",
+  component: PreviewPanel,
+  showTitle: true,
+});
 registerPanel({ id: "inspector", titleKey: "panels.inspector", component: InspectorPanel });
 registerPanel({ id: "timeline", titleKey: "panels.timeline", component: TimelinePanel });

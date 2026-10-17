@@ -6,6 +6,7 @@ import { useUi } from "../app/ui-store";
 import { mediaIpc } from "../ipc/media";
 import { projectIpc, type AutosaveInfo } from "../ipc/project";
 import { discardAutosave } from "./autosave";
+import { reportSaved, resetSaveStatus } from "./save-status";
 import { renameProject } from "./commands/project";
 import { createNewProject, type AspectPreset } from "./new-project";
 import { selectIsDirty, useEditor } from "./store";
@@ -59,6 +60,7 @@ function cancelProjectJobs(): void {
 export async function newProject(preset: AspectPreset): Promise<void> {
   if (!(await confirmDiscardChanges())) return;
   cancelProjectJobs();
+  resetSaveStatus();
   useEditor.getState().replaceProject(createNewProject(i18n.t("app.untitledProject"), preset));
   useUi.getState().setView("editor");
 }
@@ -78,6 +80,8 @@ export async function openProjectAt(
     // Rust migriert und validiert; zurück kommt immer das aktuelle Schema.
     const project = JSON.parse(await projectIpc.open(path)) as ProjectFile;
     cancelProjectJobs();
+    resetSaveStatus();
+    resetSaveStatus();
     useEditor.getState().replaceProject(project, path);
     useEditor.getState().markSaved(path);
     useUi.getState().setView("editor");
@@ -116,6 +120,7 @@ async function writeProject(path: string): Promise<boolean> {
   try {
     await projectIpc.save(path, JSON.stringify(toSave));
     useEditor.getState().markSaved(path);
+    reportSaved("save");
     // Vor dem Rückgabewert löschen: beim Schließen wird das Fenster direkt danach zerstört.
     await discardAutosave(project.id);
     await projectIpc.touchRecent(path, project.name, toSave.modifiedAt);
@@ -135,6 +140,8 @@ export async function restoreAutosave(info: AutosaveInfo): Promise<boolean> {
   try {
     const project = JSON.parse(await projectIpc.readAutosave(info.projectId)) as ProjectFile;
     cancelProjectJobs();
+    resetSaveStatus();
+    resetSaveStatus();
     useEditor.getState().replaceProject(project, info.originalPath, { dirty: true });
     useUi.getState().setView("editor");
     return true;
@@ -147,6 +154,7 @@ export async function restoreAutosave(info: AutosaveInfo): Promise<boolean> {
 export async function goHome(): Promise<void> {
   if (!(await confirmDiscardChanges())) return;
   cancelProjectJobs();
+  resetSaveStatus();
   // Verworfene Änderungen nicht weiter mitschleppen, sonst fragt „Neu“ gleich noch einmal.
   useEditor.getState().replaceProject(createNewProject(i18n.t("app.untitledProject")));
   useUi.getState().setView("home");

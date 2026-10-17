@@ -1,4 +1,5 @@
 import { projectIpc } from "../ipc/project";
+import { reportSaved } from "./save-status";
 import { selectIsDirty, useEditor } from "./store";
 
 /**
@@ -32,6 +33,7 @@ export async function flushAutosave(): Promise<void> {
       new Date().toISOString(),
     );
     written.add(state.project.id);
+    reportSaved("autosave");
   } catch (err) {
     // Ein fehlgeschlagener Autosave darf die Arbeit nie unterbrechen; beim nächsten Mal erneut.
     console.error("Autosave fehlgeschlagen:", err);

@@ -204,10 +204,11 @@ button {
   flex-direction: column;
 }
 
+/* Karten auf dunklem Grund: rundum 6 px Fuge (die Trenner sind genau so breit). */
 .app-shell__workspace {
   flex: 1;
   min-height: 0;
-  padding: 0 var(--sp-2) var(--sp-2);
+  padding: 0 var(--card-gap) var(--card-gap);
 }
 
 .title-bar {
@@ -216,24 +217,47 @@ button {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  padding: 0 12px;
+  padding: 0 var(--sp-3);
+  background: var(--surface-0);
 }
 
 .title-bar__brand {
+  color: var(--text-1);
+  font-size: var(--fs-12);
   font-weight: 700;
-  letter-spacing: 0.18em;
-  color: var(--accent);
+  letter-spacing: 0.08em;
 }
 
 .title-bar__project {
-  color: var(--text-2);
+  color: var(--text-1);
+  font-size: var(--fs-12);
+  font-weight: 500;
 }
 
 .title-bar__right {
   justify-self: end;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--sp-2);
+}
+
+.save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: var(--fs-11);
+}
+
+.save-status__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.save-status--pending {
+  color: var(--text-3);
 }
 
 .job-indicator {
@@ -303,12 +327,13 @@ button {
 
 .panel__header {
   flex: none;
-  height: 32px;
+  height: 30px;
   display: flex;
   align-items: center;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--line-subtle);
-  font-weight: 600;
+  padding: 0 var(--sp-3);
+  color: var(--text-1);
+  font-size: var(--fs-12);
+  font-weight: 500;
 }
 
 .panel__body {
@@ -862,11 +887,7 @@ button {
   justify-self: start;
   display: flex;
   align-items: center;
-  gap: 14px;
-}
-
-.title-bar__dirty {
-  color: var(--accent);
+  gap: var(--sp-3);
 }
 
 /* ---------- Startseite ---------- */

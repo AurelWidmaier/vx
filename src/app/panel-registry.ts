@@ -10,6 +10,11 @@ export interface PanelDefinition {
   /** i18n-Schlüssel für den Titel */
   titleKey: string;
   component: ComponentType;
+  /**
+   * Eigene Titelzeile im Rahmen. Die meisten Panels beginnen direkt mit ihrem Inhalt
+   * (Kategorie-Leiste, Reiter, Werkzeugleiste) – wie in der UI-Vorlage.
+   */
+  showTitle?: boolean;
 }
 
 const panels = new Map<string, PanelDefinition>();
