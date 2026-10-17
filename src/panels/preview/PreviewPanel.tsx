@@ -93,7 +93,8 @@ export function PreviewPanel() {
   const timecode = (flicks: number) => {
     if (!core) return PENDING_TIMECODE;
     try {
-      return core.timecodeAt(Math.round(flicks), frameRate.num, frameRate.den, false);
+      // Drop-Frame bei 29,97/59,94 (Standard in Profi-Programmen); andere Raten ignorieren das Flag.
+      return core.timecodeAt(Math.round(flicks), frameRate.num, frameRate.den, true);
     } catch {
       return PENDING_TIMECODE; // nie wegen einer Anzeige das Panel abstürzen lassen
     }

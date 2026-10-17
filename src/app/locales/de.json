@@ -53,7 +53,8 @@
     "resolution": "Auflösung",
     "frameRate": "Bildrate",
     "emptyHint": "Wähle einen Clip aus, um seine Eigenschaften zu bearbeiten.",
-    "custom": "Benutzerdefiniert"
+    "custom": "Benutzerdefiniert",
+    "dropFrame": "Drop-Frame"
   },
   "timeline": {
     "select": "Auswahl",
@@ -84,7 +85,8 @@
     "trimClip": "Clip trimmen",
     "splitClip": "Clip teilen",
     "deleteClips": "Clips löschen",
-    "rippleDelete": "Löschen und Lücke schließen"
+    "rippleDelete": "Löschen und Lücke schließen",
+    "setFrameRate": "Bildrate ändern"
   },
   "file": {
     "menu": "Datei",

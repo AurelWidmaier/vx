@@ -53,7 +53,8 @@
     "resolution": "Resolution",
     "frameRate": "Frame rate",
     "emptyHint": "Select a clip to edit its properties.",
-    "custom": "Custom"
+    "custom": "Custom",
+    "dropFrame": "drop frame"
   },
   "timeline": {
     "select": "Select",
@@ -84,7 +85,8 @@
     "trimClip": "Trim clip",
     "splitClip": "Split clip",
     "deleteClips": "Delete clips",
-    "rippleDelete": "Ripple delete"
+    "rippleDelete": "Ripple delete",
+    "setFrameRate": "Change frame rate"
   },
   "file": {
     "menu": "File",

@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { setSequenceSize } from "../../editor/commands/project";
+import { FRAME_RATES, setSequenceFrameRate, setSequenceSize } from "../../editor/commands/project";
 import { ASPECT_PRESETS, presetForSize, type AspectPreset } from "../../editor/new-project";
 import { selectRootSequence, useEditor } from "../../editor/store";
+import { snapToFrame } from "../../editor/time";
+import { useTransport } from "../../editor/transport";
 import { formatFrameRate } from "../../ui/format";
 
 const CUSTOM = "custom";
@@ -20,6 +22,17 @@ export function InspectorPanel() {
     const size = ASPECT_PRESETS[value as AspectPreset];
     dispatch(setSequenceSize(sequence.id, size.width, size.height));
   };
+
+  const rateKey = (r: { num: number; den: number }) => `${r.num}/${r.den}`;
+  const onFrameRateChange = (value: string) => {
+    const rate = FRAME_RATES.find((r) => rateKey(r) === value);
+    if (!rate) return;
+    dispatch(setSequenceFrameRate(sequence.id, rate));
+    // Abspielkopf auf das neue Bildraster setzen.
+    const { playhead, setPlayhead } = useTransport.getState();
+    setPlayhead(snapToFrame(playhead, rate));
+  };
+  const knownRate = FRAME_RATES.some((r) => rateKey(r) === rateKey(frameRate));
 
   return (
     <div className="inspector">
@@ -56,8 +69,29 @@ export function InspectorPanel() {
           </dd>
         </div>
         <div className="property-list__row">
-          <dt>{t("inspector.frameRate")}</dt>
-          <dd>{formatFrameRate(frameRate, i18n.language)}</dd>
+          <dt>
+            <label htmlFor="inspector-frame-rate">{t("inspector.frameRate")}</label>
+          </dt>
+          <dd>
+            <select
+              id="inspector-frame-rate"
+              className="select"
+              value={rateKey(frameRate)}
+              onChange={(e) => onFrameRateChange(e.target.value)}
+            >
+              {FRAME_RATES.map((r) => (
+                <option key={rateKey(r)} value={rateKey(r)}>
+                  {formatFrameRate(r, i18n.language)}
+                  {r.den === 1001 && r.num !== 24000 ? ` (${t("inspector.dropFrame")})` : ""}
+                </option>
+              ))}
+              {!knownRate && (
+                <option value={rateKey(frameRate)}>
+                  {formatFrameRate(frameRate, i18n.language)}
+                </option>
+              )}
+            </select>
+          </dd>
         </div>
       </dl>
       <p className="inspector__hint">{t("inspector.emptyHint")}</p>

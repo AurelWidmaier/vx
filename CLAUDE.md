@@ -192,8 +192,10 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   räumt auf. Tauri `export_project` als Job (kind/tag "export"); Export-Dialog mit Qualität, Fortschritt,
   Restzeit, Abbruch, „Im Explorer zeigen“. Gemessen: 24-s-Projekt 1080×1920 in 9,3 s (Debug-Build), exakt
   720 Bilder; Bildinhalte = Vorschau).
-- PHASE 1 im Kern fertig. Offen aus Phase 1: Golden-Test Vorschau↔Export (Pixelvergleich);
-  Sequenz-Bildrate wählbar; FFmpeg ins Release-Bundle; Release-Build (`npm run tauri build`) testen.
+- Bildrate wählbar (2026-10-17): Inspector, `setSequenceFrameRate` (commands/project.ts) rastet Clip-Grenzen und
+  Marker auf das neue Raster ein (gleiche Grenzen → lückenlos, Ende nie über die Quelle), Undo exakt. Player zeigt
+  bei 29,97/59,94 Drop-Frame-Timecode (`;`).
+- PHASE 1 im Kern fertig. Offen aus Phase 1: Golden-Test Vorschau↔Export (Pixelvergleich); FFmpeg ins Release-Bundle; Release-Build (`npm run tauri build`) testen.
 - Nächster Schritt: Phase-1-Abschluss (offene Punkte oben), dann Phase 2 (Text, Übergänge, Keyframe-UI, Speed Ramp,
   Filter/Farbe, Lautstärke-UI).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
