@@ -1183,52 +1183,10 @@ button {
 
 /* ---------- Dialoge / Export ---------- */
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 500;
-  display: grid;
-  place-items: center;
-  background: var(--overlay);
-}
-
-.modal {
-  width: min(520px, calc(100vw - 32px));
+.export-progress {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px 20px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  box-shadow: var(--shadow-dialog);
-}
-
-.modal__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.modal__footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.export-progress__bar {
-  height: 8px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: var(--surface-input);
-}
-
-.export-progress__bar > div {
-  height: 100%;
-  background: var(--accent);
-  transition: width 0.2s;
+  gap: var(--sp-2);
 }
 
 .export-progress__text {
@@ -1412,4 +1370,30 @@ button {
   border: 1px solid var(--line-subtle);
   border-radius: var(--r-md);
   background: var(--surface-1);
+}
+
+.styleguide__context-target {
+  display: grid;
+  place-items: center;
+  width: 160px;
+  height: var(--h-control);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+}
+
+.styleguide__input {
+  height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--r-sm);
+  background: var(--surface-input);
+  color: var(--text-1);
+  font: inherit;
+  user-select: text;
+}
+
+.styleguide__input:focus {
+  border-color: var(--accent);
+  outline: none;
 }

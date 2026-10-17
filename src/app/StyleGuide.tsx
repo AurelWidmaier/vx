@@ -1,5 +1,8 @@
 import {
   ArrowLeft,
+  Copy,
+  FolderInput,
+  Clipboard,
   Bold,
   Brush,
   Circle,
@@ -17,6 +20,10 @@ import { useState, type ReactNode } from "react";
 import { Button, type ButtonVariant } from "../ui/Button";
 import { Checkbox } from "../ui/Checkbox";
 import { AddChip, Chip } from "../ui/Chip";
+import { Dialog } from "../ui/Dialog";
+import { EmptyState, ProgressBar, Skeleton } from "../ui/Feedback";
+import { openContextMenu, openMenuAt, type MenuEntry } from "../ui/menu-store";
+import { toast } from "../ui/toast-store";
 import { PropertyRow } from "../ui/PropertyRow";
 import { Section as PanelSection } from "../ui/Section";
 import { Select } from "../ui/Select";
@@ -52,6 +59,7 @@ export function StyleGuide() {
       <Toggles />
       <Values />
       <PanelDemo />
+      <Overlays />
       <Keys />
     </main>
   );
@@ -725,6 +733,144 @@ function PanelDemo() {
           </PropertyRow>
         </PanelSection>
       </div>
+    </Section>
+  );
+}
+
+const DEMO_MENU: MenuEntry[] = [
+  {
+    label: "Kopieren",
+    icon: Copy,
+    shortcut: "Mod+C",
+    onSelect: () => toast({ kind: "info", title: "Kopiert" }),
+  },
+  { label: "Einfügen", icon: Clipboard, shortcut: "Mod+V", disabled: true, onSelect: () => {} },
+  { kind: "separator" },
+  {
+    label: "Teilen",
+    icon: Scissors,
+    shortcut: "Mod+B",
+    onSelect: () => toast({ kind: "info", title: "Geteilt" }),
+  },
+  { label: "Hauptspurmagnet", checked: true, shortcut: "P", onSelect: () => {} },
+  {
+    kind: "submenu",
+    label: "Geschwindigkeit",
+    items: [
+      { label: "0,5×", onSelect: () => toast({ kind: "info", title: "0,5×" }) },
+      { label: "1×", checked: true, onSelect: () => {} },
+      { label: "2×", onSelect: () => toast({ kind: "info", title: "2×" }) },
+    ],
+  },
+  { kind: "separator" },
+  {
+    label: "Löschen",
+    icon: Trash2,
+    shortcut: "Backspace",
+    danger: true,
+    onSelect: () => toast({ kind: "warning", title: "Gelöscht" }),
+  },
+];
+
+function Overlays() {
+  const [dialog, setDialog] = useState(false);
+  const [name, setName] = useState("Mein Projekt");
+  return (
+    <Section title="Menü, Dialog, Toast, Skeleton, Fortschritt, Leerzustand">
+      <div style={{ display: "flex", gap: "var(--sp-3)", flexWrap: "wrap", alignItems: "center" }}>
+        <div
+          className="styleguide__context-target"
+          onContextMenu={(e) => openContextMenu(e, DEMO_MENU)}
+        >
+          Rechtsklick hier
+        </div>
+        <Button onClick={(e) => openMenuAt(e.currentTarget, DEMO_MENU)}>Menü öffnen</Button>
+        <Button onClick={() => setDialog(true)}>Dialog öffnen</Button>
+        <Button
+          onClick={() =>
+            toast({
+              kind: "success",
+              title: "Export fertig",
+              message: "Video.mp4 · 9,3 s",
+              action: { label: "Im Explorer zeigen", run: () => {} },
+            })
+          }
+        >
+          Toast Erfolg
+        </Button>
+        <Button
+          onClick={() =>
+            toast({
+              kind: "error",
+              title: "Export fehlgeschlagen",
+              message: "Prüfe den freien Speicherplatz.",
+            })
+          }
+        >
+          Toast Fehler
+        </Button>
+        <Button
+          onClick={() =>
+            toast({
+              kind: "warning",
+              title: "Proxy wird erstellt",
+              message: "Die Vorschau nutzt bis dahin das Original.",
+            })
+          }
+        >
+          Toast Warnung
+        </Button>
+        <Button onClick={() => toast({ kind: "info", title: "Automatisch gespeichert" })}>
+          Toast Info
+        </Button>
+      </div>
+      <h3>Skeleton und Fortschritt</h3>
+      <div style={{ display: "flex", gap: "var(--sp-3)", alignItems: "center" }}>
+        <Skeleton width={96} height={54} />
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-2)", width: 220 }}>
+          <Skeleton width="80%" height={10} />
+          <Skeleton width="50%" height={10} />
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-2)", width: 240 }}>
+          <ProgressBar value={0.42} ariaLabel="Export" />
+          <ProgressBar ariaLabel="Analyse" />
+        </div>
+      </div>
+      <h3>Leerzustand</h3>
+      <div
+        style={{ width: 320, border: "1px dashed var(--line-strong)", borderRadius: "var(--r-md)" }}
+      >
+        <EmptyState
+          icon={FolderInput}
+          title="Noch keine Medien"
+          text="Importiere Videos, Fotos oder Musik – oder ziehe Dateien hierher."
+          action={<Button variant="primary">Medien importieren</Button>}
+        />
+      </div>
+      {dialog && (
+        <Dialog
+          title="Projekt umbenennen"
+          onClose={() => setDialog(false)}
+          footer={
+            <>
+              <Button onClick={() => setDialog(false)}>Abbrechen</Button>
+              <Button variant="primary" onClick={() => setDialog(false)}>
+                Speichern
+              </Button>
+            </>
+          }
+        >
+          <label className="styleguide__label" htmlFor="sg-name">
+            Name
+          </label>
+          <input
+            id="sg-name"
+            className="styleguide__input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Dialog>
+      )}
     </Section>
   );
 }

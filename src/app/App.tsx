@@ -1,6 +1,8 @@
 import "./i18n";
 import "../panels";
 import { useJobEvents } from "../engine/jobs";
+import { MenuHost } from "../ui/Menu";
+import { ToastHost } from "../ui/Toast";
 import { AppShell } from "./AppShell";
 import { useAutosave } from "./useAutosave";
 import { DragGhost } from "./DragGhost";
@@ -20,6 +22,17 @@ export function App() {
   useJobEvents();
   useMediaAccess();
   const view = useUi((s) => s.view);
+  return (
+    <>
+      <View view={view} />
+      {/* Ein Menü- und ein Meldungs-Host für die ganze App (Kontextmenüs, Toasts). */}
+      <MenuHost />
+      <ToastHost />
+    </>
+  );
+}
+
+function View({ view }: { view: ReturnType<typeof useUi.getState>["view"] }) {
   if (view === "styleguide" && import.meta.env.DEV) return <StyleGuide />;
   return view === "home" ? (
     <HomeScreen />

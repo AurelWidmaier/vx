@@ -137,7 +137,8 @@
     "failed": "Export fehlgeschlagen",
     "reveal": "Im Explorer zeigen",
     "close": "Schließen",
-    "empty": "Die Timeline ist leer"
+    "empty": "Die Timeline ist leer",
+    "failedHint": "Prüfe den freien Speicherplatz und ob die Zieldatei in einem anderen Programm geöffnet ist."
   },
   "ui": {
     "reset": "Zurücksetzen",
@@ -145,6 +146,7 @@
     "removeKeyframe": "Schlüsselbild entfernen",
     "prevKeyframe": "Vorheriges Schlüsselbild",
     "nextKeyframe": "Nächstes Schlüsselbild",
-    "remove": "{{name}} entfernen"
+    "remove": "{{name}} entfernen",
+    "close": "Schließen"
   }
 }

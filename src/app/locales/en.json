@@ -137,7 +137,8 @@
     "failed": "Export failed",
     "reveal": "Show in Explorer",
     "close": "Close",
-    "empty": "The timeline is empty"
+    "empty": "The timeline is empty",
+    "failedHint": "Check free disk space and whether the target file is open in another program."
   },
   "ui": {
     "reset": "Reset",
@@ -145,6 +146,7 @@
     "removeKeyframe": "Remove keyframe",
     "prevKeyframe": "Previous keyframe",
     "nextKeyframe": "Next keyframe",
-    "remove": "Remove {{name}}"
+    "remove": "Remove {{name}}",
+    "close": "Close"
   }
 }
