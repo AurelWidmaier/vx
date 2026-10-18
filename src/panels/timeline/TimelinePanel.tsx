@@ -22,15 +22,18 @@ import {
   type WheelEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { commandEntry } from "../../app/commands/menu";
 import { useUi } from "../../app/ui-store";
 import { magneticInsertPoint, mainTrack, sequenceDuration } from "../../editor/commands/timeline";
+import { renameTrack } from "../../editor/commands/tracks";
 import { useMediaDrag } from "../../editor/media-drag";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, formatClipDuration, snapToFrame } from "../../editor/time";
 import { markerMenuEntries, openMarkerList } from "../../editor/marker-actions";
+import { runOnTrack } from "../../editor/track-actions";
 import { usePlayerPreview, useTransport } from "../../editor/transport";
 import { usePlayback } from "../../engine/playback";
-import { openContextMenu } from "../../ui/menu-store";
+import { openContextMenu, openMenuAt, type MenuEntry } from "../../ui/menu-store";
 import { startEdgeAutoScroll, type EdgeAutoScroll } from "../../ui/edge-auto-scroll";
 import { IconButton } from "../../ui/IconButton";
 import { useClipPreview } from "./clip-drag";
@@ -77,12 +80,15 @@ export function TimelinePanel() {
   const viewport = useViewportWidth(scrollRef);
 
   const main = mainTrack(sequence);
-  // Oben die höchsten Ebenen, dann die Hauptspur, darunter Ton. Leere Nebenspuren werden nicht
-  // gezeichnet (Freiraum statt leerer Bahnen); neue Spuren entstehen beim Ablegen.
+  // Oben die höchsten Ebenen, dann die Hauptspur, darunter Ton. Leer gewordene Spuren entfernt die
+  // nächste Clip-Bearbeitung (normalize); neue Spuren entstehen beim Ablegen oder über „…“.
   const visible = [
     ...sequence.tracks.filter((tr) => tr.kind === "video").reverse(),
     ...sequence.tracks.filter((tr) => tr.kind === "audio"),
-  ].filter((tr) => tr.id === main?.id || tr.clips.some((c) => !isEmbedded(c)));
+    // Leere Spuren (gerade über „…“ angelegt) werden gezeichnet; Spuren nur mit eingebettetem Ton nicht.
+  ].filter(
+    (tr) => tr.id === main?.id || tr.clips.length === 0 || tr.clips.some((c) => !isEmbedded(c)),
+  );
   // Eingebetteter Ton wird im Videoclip seiner Verknüpfung gezeichnet, nicht auf seiner Spur.
   const embeddedByGroup = new Map<string, EmbeddedAudio>();
   for (const tr of sequence.tracks) {
@@ -456,6 +462,39 @@ function NewTrackZone({ className, width }: { className: string; width: number }
   );
 }
 
+/** Spur umbenennen: Feld über dem Spurkopf; Enter/Verlassen übernimmt, Esc bricht ab. */
+function TrackNameField({ track }: { track: Track }) {
+  const { t } = useTranslation();
+  const close = () => {
+    useEditor.getState().endGesture();
+    useUi.getState().setRenamingTrack(null);
+  };
+  return (
+    <input
+      className="track-head__rename"
+      defaultValue={track.name}
+      aria-label={t("timeline.trackName")}
+      autoFocus
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => {
+        const { project, dispatch } = useEditor.getState();
+        dispatch(renameTrack(project.rootSequenceId, track.id, e.target.value));
+      }}
+      onBlur={close}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          // Abbrechen: die Umbenennung dieser Geste zurücknehmen (falls schon getippt wurde).
+          const { history, undo } = useEditor.getState();
+          if (history.past.at(-1)?.mergeKey === `track:${track.id}:name`) undo();
+          e.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
+
 function TrackRow({
   track,
   isMain,
@@ -471,6 +510,7 @@ function TrackRow({
 }) {
   const { t } = useTranslation();
   const LockIcon = track.locked ? Lock : LockOpen;
+  const renaming = useUi((s) => s.renamingTrack === track.id);
   const isAudio = track.kind === "audio";
   const TypeIcon = isAudio ? Music2 : track.clips.some((c) => c.type === "generator") ? Type : Film;
   const later = t("app.comingSoon");
@@ -486,34 +526,55 @@ function TrackRow({
           <span className="track-head__type" aria-label={track.name} title={track.name}>
             <TypeIcon size={12} strokeWidth={1.5} />
           </span>
-          {/* Sperren/Sichtbar/Stumm werden in M3 zu Befehlen; bis dahin sichtbar, aber inaktiv. */}
           <IconButton
             icon={LockIcon}
             size="sm"
-            label={`${t("timeline.lock")} – ${later}`}
-            disabled
+            label={t(track.locked ? "timeline.unlock" : "timeline.lock")}
+            active={track.locked}
+            onClick={() => runOnTrack("track.toggleLock", track.id)}
           />
           {!isAudio && (
             <IconButton
               icon={track.hidden ? EyeOff : Eye}
               size="sm"
-              label={`${t("timeline.visible")} – ${later}`}
-              disabled
+              label={t(track.hidden ? "timeline.show" : "timeline.visible")}
+              active={track.hidden}
+              onClick={() => runOnTrack("track.toggleHidden", track.id)}
             />
           )}
           <IconButton
             icon={track.muted ? VolumeX : Volume2}
             size="sm"
-            label={`${t("timeline.mute")} – ${later}`}
-            disabled
+            label={t(track.muted ? "timeline.unmute" : "timeline.mute")}
+            active={track.muted}
+            onClick={() => runOnTrack("track.toggleMute", track.id)}
           />
           <IconButton
             icon={Ellipsis}
             size="sm"
-            label={`${t("timeline.more")} – ${later}`}
-            disabled
+            label={t("timeline.more")}
+            aria-haspopup="menu"
+            onClick={(e) => {
+              useUi.getState().setTargetTrack(track.id);
+              // Einträge aus der Registry, ausgeführt für genau diese Spur.
+              const entry = (id: string, danger = false): MenuEntry => {
+                const item = commandEntry(id, t);
+                return item.kind === "separator" || item.kind === "submenu"
+                  ? item
+                  : { ...item, danger, onSelect: () => runOnTrack(id, track.id) };
+              };
+              openMenuAt(e.currentTarget, [
+                entry("track.rename"),
+                { kind: "separator" },
+                entry("track.addVideo"),
+                entry("track.addAudio"),
+                { kind: "separator" },
+                entry("track.delete", true),
+              ]);
+            }}
           />
         </div>
+        {renaming && <TrackNameField track={track} />}
         <div className="track-head__divider" />
         <div className="track-head__lead">
           {isMain && (
@@ -530,7 +591,16 @@ function TrackRow({
         </div>
       </div>
       <div
-        className={["track-lane", isDropTarget ? "is-drop-target" : ""].join(" ")}
+        className={[
+          "track-lane",
+          isDropTarget ? "is-drop-target" : "",
+          track.locked ? "is-locked" : "",
+          track.hidden ? "is-hidden" : "",
+          track.muted ? "is-muted" : "",
+        ]
+          .join(" ")
+          .replace(/\s+/g, " ")
+          .trim()}
         data-track-id={track.id}
         data-track-kind={track.kind}
         style={{ width }}

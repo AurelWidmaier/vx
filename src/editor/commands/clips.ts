@@ -134,6 +134,9 @@ function normalize(seq: Sequence, magnetic: boolean, moved: Set<string>): void {
   // Ohne Magnet ist die Hauptspur eine normale Spur und muss ebenfalls überlappungsfrei werden.
   resolveOverlaps(seq, moved, magnetic ? mainTrack(seq) : undefined);
   for (const t of seq.tracks) sortTrack(t);
+  // Leer gewordene Spuren verschwinden (wie in CapCut); die Hauptspur bleibt immer.
+  const main = mainTrack(seq);
+  seq.tracks = seq.tracks.filter((t) => t === main || t.clips.length > 0);
 }
 
 // ---------------------------------------------------------------------------

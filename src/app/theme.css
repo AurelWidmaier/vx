@@ -104,6 +104,8 @@
   --wave-level-above: rgb(255 255 255 / 0.08);
   --wave-level-below: rgb(255 255 255 / 0.12);
 
+  --lock-stripe: rgb(255 255 255 / 0.05); /* Schraffur gesperrter Spuren */
+
   /* ---- Marker ---- */
   --marker-red: #e5484d;
   --marker-orange: #f2883a;
@@ -1158,6 +1160,49 @@ button {
 .track-lane {
   position: relative;
   flex: none;
+}
+
+/* Gesperrt: dezente Schraffur über der Spur, Clips nehmen keine Maus an. */
+.track-lane.is-locked::after {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: repeating-linear-gradient(135deg, var(--lock-stripe) 0 2px, transparent 2px 8px);
+  content: "";
+  pointer-events: none;
+}
+
+.track-lane.is-locked .clip {
+  pointer-events: none;
+}
+
+/* Ausgeblendet (Video) bzw. stumm: Inhalt zurückgenommen – Bild bzw. Tonlinie. */
+.track-lane.is-hidden .clip__thumbs,
+.track-lane.is-hidden .clip__head {
+  opacity: 0.35;
+}
+
+.track-lane.is-muted .waveform-anchor {
+  opacity: 0.3;
+}
+
+.track-head__rename {
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  z-index: 3;
+  width: calc(var(--track-header-width) - 8px);
+  height: var(--h-control-sm);
+  padding: 0 var(--sp-2);
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--surface-input);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-12);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+  transform: translateY(-50%);
 }
 
 .track-row--main .track-lane {

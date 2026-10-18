@@ -1,7 +1,7 @@
-import type { MediaAsset, ProjectFile, Track } from "@vx/shared-types";
+import type { Clip, MediaAsset, ProjectFile } from "@vx/shared-types";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { create } from "zustand";
-import { sequenceDuration } from "../editor/commands/timeline";
+import { audioMuted, sequenceDuration } from "../editor/commands/timeline";
 import { useEditor } from "../editor/store";
 import { FLICKS_PER_SECOND, frameToFlicks, flicksToFrame } from "../editor/time";
 import { useTransport } from "../editor/transport";
@@ -59,9 +59,12 @@ function audioBuffer(asset: MediaAsset): Promise<AudioBuffer | null> {
 
 const gainFromDb = (db: number) => Math.pow(10, db / 20);
 
-function audibleTracks(project: ProjectFile): Track[] {
+/** Hörbare Tonclips (Stumm-Regel wie im Export, siehe `audioMuted`). */
+function audibleClips(project: ProjectFile): Clip[] {
   const seq = project.sequences[project.rootSequenceId];
-  return seq.tracks.filter((t) => t.kind === "audio" && !t.muted);
+  return seq.tracks
+    .filter((t) => t.kind === "audio")
+    .flatMap((t) => t.clips.filter((c) => !audioMuted(seq, t, c)));
 }
 
 /** Startet die Wiedergabe ab dem aktuellen Abspielkopf. */
@@ -78,8 +81,8 @@ export async function play(): Promise<void> {
   await ctx.resume();
 
   // Ton aller hörbaren Clips ab `from` vorbereiten.
-  const clips = audibleTracks(project).flatMap((t) =>
-    t.clips.filter((c) => c.enabled && c.type === "media" && c.start + c.duration > from),
+  const clips = audibleClips(project).filter(
+    (c) => c.enabled && c.type === "media" && c.start + c.duration > from,
   );
   usePlayback.setState({ preparing: true });
   const prepared = await Promise.all(

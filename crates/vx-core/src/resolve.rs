@@ -5,8 +5,8 @@
 //! Effektwerte (inkl. Keyframes) gelten, entscheidet ausschließlich dieser Code.
 
 use crate::model::{
-    Clip, EffectInstance, Interpolation, Keyframe, MediaKind, Param, ParamValue, ProjectFile,
-    Sequence, StreamKind, TimeMap, TrackKind,
+    Clip, EffectInstance, Interpolation, Keyframe, MediaClip, MediaKind, Param, ParamValue,
+    ProjectFile, Sequence, StreamKind, TimeMap, Track, TrackKind,
 };
 use crate::time::Flicks;
 use serde::{Deserialize, Serialize};
@@ -63,6 +63,27 @@ pub struct AudioSource {
     pub gain_db: f64,
 }
 
+/// Ist ein Tonclip stumm? Ja, wenn seine Spur stumm ist – oder wenn er im Videoclip eingebettet ist
+/// und dessen Videospur stumm geschaltet wurde (der Nutzer sieht nur den Videoclip und schaltet
+/// dort). Gilt gleich für Vorschau, Wiedergabe und Export.
+pub fn audio_muted(seq: &Sequence, track: &Track, clip: &MediaClip) -> bool {
+    if track.muted {
+        return true;
+    }
+    let (true, Some(group)) = (clip.embedded, clip.base.link_group.as_deref()) else {
+        return false;
+    };
+    seq.tracks
+        .iter()
+        .filter(|t| t.kind == TrackKind::Video)
+        .any(|t| {
+            t.muted
+                && t.clips
+                    .iter()
+                    .any(|c| c.base().link_group.as_deref() == Some(group))
+        })
+}
+
 pub fn resolve(project: &ProjectFile, sequence_id: &str, t: Flicks) -> Option<RenderGraph> {
     let seq = project.sequences.get(sequence_id)?;
     Some(resolve_sequence(project, seq, t))
@@ -73,10 +94,8 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
     let mut audio = Vec::new();
     // Spuren in Modellreihenfolge: Index 0 = unterste Ebene.
     for track in &seq.tracks {
-        let skip = match track.kind {
-            TrackKind::Video => track.hidden,
-            TrackKind::Audio => track.muted,
-        };
+        // Stumm wird je Clip geprüft (eingebetteter Ton folgt der Videospur), siehe `audio_muted`.
+        let skip = track.kind == TrackKind::Video && track.hidden;
         if skip {
             continue;
         }
@@ -84,7 +103,7 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
             continue;
         };
         let Clip::Media(mc) = clip else { continue }; // Generatoren: Phase 2
-        if !mc.base.enabled {
+        if !mc.base.enabled || (track.kind == TrackKind::Audio && audio_muted(seq, track, mc)) {
             continue;
         }
         let Some(asset) = project.media.get(&mc.media_id) else {
@@ -300,6 +319,23 @@ mod tests {
         seq.tracks[1].muted = true;
         let g = resolve(&p, "s_main", Flicks::from_seconds(1)).unwrap();
         assert!(g.layers.is_empty() && g.audio.is_empty());
+    }
+
+    #[test]
+    fn muting_the_video_track_mutes_its_embedded_audio_only() {
+        let mut p = project();
+        let seq = p.sequences.get_mut("s_main").unwrap();
+        seq.tracks[0].muted = true; // Videospur
+        let g = resolve(&p, "s_main", Flicks::from_seconds(1)).unwrap();
+        assert_eq!(g.layers.len(), 1, "Bild bleibt sichtbar");
+        assert!(g.audio.is_empty(), "eingebetteter Ton ist stumm");
+        // Extrahierter (nicht eingebetteter) Ton hängt nicht an der Videospur.
+        let seq = p.sequences.get_mut("s_main").unwrap();
+        if let Clip::Media(m) = &mut seq.tracks[1].clips[0] {
+            m.embedded = false;
+        }
+        let g = resolve(&p, "s_main", Flicks::from_seconds(1)).unwrap();
+        assert_eq!(g.audio.len(), 1);
     }
 
     #[test]

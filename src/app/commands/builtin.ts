@@ -41,6 +41,13 @@ import {
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { deleteSelectedMedia, selectAllMedia } from "../../editor/media-actions";
 import { importDialog } from "../../editor/media-import";
+import {
+  addTrackOfKind,
+  canDeleteTarget,
+  deleteTargetTrack,
+  targetTrack,
+  toggleTrackFlag,
+} from "../../editor/track-actions";
 import { copySelection, cutSelection, pasteAtPlayhead, useClipboard } from "../../editor/clipboard";
 import { addMarkerAtPlayhead, jumpToMarker, openMarkerList } from "../../editor/marker-actions";
 import { allMarkerTimes } from "../../editor/commands/markers";
@@ -470,6 +477,71 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     defaultBindings: key("Mod+Shift+M"),
     enabled: hasMarkers,
     run: () => void jumpToMarker(-1),
+  },
+  // ---- Spuren (Spurkopf; Ziel = useUi.targetTrack, sonst Hauptspur) ----
+  {
+    id: "track.toggleLock",
+    titleKey: "cmd.track.toggleLock",
+    category: "timeline",
+    context: "timeline",
+    bindable: false,
+    enabled: inEditor,
+    checked: () => targetTrack()?.locked ?? false,
+    run: () => toggleTrackFlag("locked"),
+  },
+  {
+    id: "track.toggleHidden",
+    titleKey: "cmd.track.toggleHidden",
+    category: "timeline",
+    context: "timeline",
+    bindable: false,
+    enabled: () => inEditor() && targetTrack()?.kind === "video",
+    checked: () => targetTrack()?.hidden ?? false,
+    run: () => toggleTrackFlag("hidden"),
+  },
+  {
+    id: "track.toggleMute",
+    titleKey: "cmd.track.toggleMute",
+    category: "timeline",
+    context: "timeline",
+    bindable: false,
+    enabled: inEditor,
+    checked: () => targetTrack()?.muted ?? false,
+    run: () => toggleTrackFlag("muted"),
+  },
+  {
+    id: "track.rename",
+    titleKey: "cmd.track.rename",
+    category: "timeline",
+    context: "timeline",
+    bindable: false,
+    enabled: inEditor,
+    run: () => useUi.getState().setRenamingTrack(targetTrack()?.id ?? null),
+  },
+  {
+    id: "track.addVideo",
+    titleKey: "cmd.track.addVideo",
+    category: "timeline",
+    context: "timeline",
+    enabled: inEditor,
+    run: () => addTrackOfKind("video"),
+  },
+  {
+    id: "track.addAudio",
+    titleKey: "cmd.track.addAudio",
+    category: "timeline",
+    context: "timeline",
+    enabled: inEditor,
+    run: () => addTrackOfKind("audio"),
+  },
+  {
+    id: "track.delete",
+    titleKey: "cmd.track.delete",
+    category: "timeline",
+    context: "timeline",
+    bindable: false,
+    enabled: () => inEditor() && canDeleteTarget(),
+    run: deleteTargetTrack,
   },
   {
     id: "timeline.toggleMagnet",

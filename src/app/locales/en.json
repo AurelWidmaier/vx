@@ -146,7 +146,11 @@
     "restoreAudio": "Restore audio",
     "trimOffset": "Edge {{offset}}",
     "disableClip": "Disable clip",
-    "enableClip": "Enable clip"
+    "enableClip": "Enable clip",
+    "unlock": "Unlock track",
+    "show": "Show track",
+    "unmute": "Unmute track",
+    "trackName": "Track name"
   },
   "commands": {
     "renameProject": "Rename project",
@@ -171,7 +175,15 @@
     "marker": "Marker",
     "editMarker": "Edit marker",
     "deleteMarker": "Delete marker",
-    "paste": "Paste"
+    "paste": "Paste",
+    "track": {
+      "locked": "Lock track",
+      "hidden": "Hide track",
+      "muted": "Mute track",
+      "rename": "Rename track",
+      "add": "Add track",
+      "delete": "Delete track"
+    }
   },
   "file": {
     "menu": "File",
@@ -323,6 +335,15 @@
     },
     "app": {
       "shortcuts": "Keyboard shortcuts …"
+    },
+    "track": {
+      "toggleLock": "Lock track",
+      "toggleHidden": "Hide track",
+      "toggleMute": "Mute track",
+      "rename": "Rename track",
+      "addVideo": "Add video track",
+      "addAudio": "Add audio track",
+      "delete": "Delete track"
     }
   },
   "shortcuts": {

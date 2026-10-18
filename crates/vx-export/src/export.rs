@@ -62,14 +62,10 @@ pub fn mix_audio(
     let seq = &project.sequences[seq_id];
     let frames = flicks_to_sample(length, SAMPLE_RATE, Rounding::Ceil) as usize;
     let mut mix = vec![0f32; frames * 2];
-    for track in seq
-        .tracks
-        .iter()
-        .filter(|t| t.kind == TrackKind::Audio && !t.muted)
-    {
+    for track in seq.tracks.iter().filter(|t| t.kind == TrackKind::Audio) {
         for clip in &track.clips {
             let Clip::Media(m) = clip else { continue };
-            if !m.base.enabled {
+            if !m.base.enabled || vx_core::resolve::audio_muted(seq, track, m) {
                 continue;
             }
             let Some(asset) = project.media.get(&m.media_id) else {

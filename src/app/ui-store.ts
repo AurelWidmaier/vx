@@ -46,6 +46,12 @@ interface UiState {
   /** Marker-Dialog offen (`focus` = Marker, dessen Name gleich bearbeitet wird). */
   markerDialog: { focus: MarkerRef | null } | null;
   setMarkerDialog(dialog: { focus: MarkerRef | null } | null): void;
+  /** Spur, auf die sich der nächste Spurbefehl bezieht (Spurkopf-Knopf bzw. „…“-Menü). */
+  targetTrack: string | null;
+  setTargetTrack(id: string | null): void;
+  /** Spur, deren Name gerade bearbeitet wird. */
+  renamingTrack: string | null;
+  setRenamingTrack(id: string | null): void;
   /** Kurzbefehle-Dialog offen (Befehl „app.shortcuts“). */
   shortcutsOpen: boolean;
   setShortcutsOpen(open: boolean): void;
@@ -81,6 +87,10 @@ export const useUi = create<UiState>()((set) => ({
   setExportOpen: (exportOpen) => set({ exportOpen }),
   markerDialog: null,
   setMarkerDialog: (markerDialog) => set({ markerDialog }),
+  targetTrack: null,
+  setTargetTrack: (targetTrack) => set({ targetTrack }),
+  renamingTrack: null,
+  setRenamingTrack: (renamingTrack) => set({ renamingTrack }),
   shortcutsOpen: false,
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
   fileDragActive: false,

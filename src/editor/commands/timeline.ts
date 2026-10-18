@@ -10,6 +10,18 @@ export const IMAGE_DEFAULT_DURATION = secondsToFlicks(5);
 
 export const clipEnd = (c: Clip) => c.start + c.duration;
 
+/**
+ * Ist ein Tonclip stumm? Spur stumm – oder eingebetteter Ton, dessen Videospur stumm ist.
+ * Gleiche Regel wie `vx_core::resolve::audio_muted` (Vorschau/Export).
+ */
+export function audioMuted(seq: Sequence, track: Track, clip: Clip): boolean {
+  if (track.muted) return true;
+  if (clip.type !== "media" || clip.embedded !== true || !clip.linkGroup) return false;
+  return seq.tracks.some(
+    (t) => t.kind === "video" && t.muted && t.clips.some((c) => c.linkGroup === clip.linkGroup),
+  );
+}
+
 export function sequenceDuration(seq: Sequence): number {
   let end = 0;
   for (const t of seq.tracks) for (const c of t.clips) end = Math.max(end, clipEnd(c));
@@ -30,7 +42,7 @@ function sortClips(track: Track): void {
 }
 
 /** Neue Spur: Video über der obersten Videospur, Audio unter der untersten Audiospur. */
-function addTrack(seq: Sequence, kind: TrackKind): Track {
+export function addTrack(seq: Sequence, kind: TrackKind): Track {
   const count = seq.tracks.filter((t) => t.kind === kind).length;
   const track: Track = {
     id: newId("t"),
@@ -49,7 +61,13 @@ function addTrack(seq: Sequence, kind: TrackKind): Track {
 }
 
 /** Erste freie Spur der Art (bevorzugt `preferred`), sonst eine neue. */
-function freeTrack(seq: Sequence, kind: TrackKind, start: number, end: number, preferred?: Track) {
+export function freeTrack(
+  seq: Sequence,
+  kind: TrackKind,
+  start: number,
+  end: number,
+  preferred?: Track,
+) {
   if (preferred?.kind === kind && !preferred.locked && isFree(preferred, start, end)) {
     return preferred;
   }

@@ -146,7 +146,11 @@
     "restoreAudio": "Audio wiederherstellen",
     "trimOffset": "Kante {{offset}}",
     "disableClip": "Clip deaktivieren",
-    "enableClip": "Clip aktivieren"
+    "enableClip": "Clip aktivieren",
+    "unlock": "Spur entsperren",
+    "show": "Spur einblenden",
+    "unmute": "Ton einschalten",
+    "trackName": "Spurname"
   },
   "commands": {
     "renameProject": "Projekt umbenennen",
@@ -171,7 +175,15 @@
     "marker": "Marker",
     "editMarker": "Marker bearbeiten",
     "deleteMarker": "Marker löschen",
-    "paste": "Einfügen"
+    "paste": "Einfügen",
+    "track": {
+      "locked": "Spur sperren",
+      "hidden": "Spur ausblenden",
+      "muted": "Spur stumm",
+      "rename": "Spur umbenennen",
+      "add": "Spur hinzufügen",
+      "delete": "Spur löschen"
+    }
   },
   "file": {
     "menu": "Datei",
@@ -323,6 +335,15 @@
     },
     "app": {
       "shortcuts": "Kurzbefehle …"
+    },
+    "track": {
+      "toggleLock": "Spur sperren",
+      "toggleHidden": "Spur ausblenden",
+      "toggleMute": "Spur stumm schalten",
+      "rename": "Spur umbenennen",
+      "addVideo": "Videospur hinzufügen",
+      "addAudio": "Audiospur hinzufügen",
+      "delete": "Spur löschen"
     }
   },
   "shortcuts": {
