@@ -1,7 +1,7 @@
 //! Effekt-Manifeste (`effects/<id>/manifest.json`): Parameter-Schema für UI, Validierung und
 //! Standardwerte. Vorschau und Export lesen dieselben Dateien (Regel 6/7).
 
-use crate::model::{Param, ParamValue};
+use crate::model::{Param, ParamValue, ProjectFile};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use ts_rs::TS;
@@ -184,6 +184,33 @@ pub fn default_params(m: &EffectManifest) -> BTreeMap<String, Param> {
         .collect()
 }
 
+/// Effekt-Migration beim Laden: Instanzen mit älterer `effect_version` bekommen die Parameter, die
+/// neuere Manifest-Versionen hinzugefügt haben (mit ihrem Standardwert). Unbekannte Effekte bleiben
+/// unangetastet. So braucht ein neuer Parameter kein neues Projektschema.
+pub fn upgrade_effects(project: &mut ProjectFile) {
+    let Ok(manifests) = builtin_manifests() else {
+        return;
+    };
+    for seq in project.sequences.values_mut() {
+        for track in &mut seq.tracks {
+            for clip in &mut track.clips {
+                for effect in &mut clip.base_mut().effects {
+                    let Some(m) = manifests.iter().find(|m| m.id == effect.effect_id) else {
+                        continue;
+                    };
+                    if effect.effect_version >= m.version {
+                        continue;
+                    }
+                    for (name, param) in default_params(m) {
+                        effect.params.entry(name).or_insert(param);
+                    }
+                    effect.effect_version = m.version;
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -193,6 +220,25 @@ mod tests {
         let all = builtin_manifests().unwrap();
         let ids: Vec<&str> = all.iter().map(|m| m.id.as_str()).collect();
         assert_eq!(ids, ["core.opacity", "core.transform", "core.volume"]);
+    }
+
+    #[test]
+    fn upgrade_adds_new_parameters_with_defaults() {
+        // Ältere Datei (Transform noch Version 1 ohne scaleY/uniformScale/flip): Laden hebt sie an.
+        let project =
+            crate::migrate::load_project(include_str!("../fixtures/example-project-v2.json"))
+                .unwrap();
+        let seq = project.sequences.values().next().unwrap();
+        let tf = seq.tracks[0].clips[0]
+            .base()
+            .effects
+            .iter()
+            .find(|e| e.effect_id == "core.transform")
+            .unwrap();
+        assert_eq!(tf.effect_version, 2);
+        assert_eq!(tf.params["uniformScale"].value, ParamValue::Bool(true));
+        assert_eq!(tf.params["flipX"].value, ParamValue::Bool(false));
+        assert_eq!(tf.params["scaleY"].value, ParamValue::Number(1.0));
     }
 
     #[test]

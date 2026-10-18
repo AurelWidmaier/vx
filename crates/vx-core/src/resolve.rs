@@ -47,8 +47,11 @@ pub struct VideoLayer {
 #[ts(export)]
 pub struct Transform {
     pub position: [f64; 2],
-    pub scale: f64,
+    /// Skalierung X/Y (bei „einheitlich“ beide gleich).
+    pub scale: [f64; 2],
     pub rotation: f64,
+    /// Spiegeln horizontal/vertikal (in Anzeigerichtung).
+    pub flip: [bool; 2],
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -127,10 +130,25 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
                     kind: asset.kind,
                     source_time,
                     source_rotation: asset.info.video.as_ref().map_or(0, |v| v.rotation),
-                    transform: Transform {
-                        position: vec2(tf, "position", source_time, [0.0, 0.0]),
-                        scale: number(tf, "scale", source_time, 1.0),
-                        rotation: number(tf, "rotation", source_time, 0.0),
+                    transform: {
+                        let scale = number(tf, "scale", source_time, 1.0);
+                        let uniform = flag(tf, "uniformScale", source_time, true);
+                        Transform {
+                            position: vec2(tf, "position", source_time, [0.0, 0.0]),
+                            scale: [
+                                scale,
+                                if uniform {
+                                    scale
+                                } else {
+                                    number(tf, "scaleY", source_time, 1.0)
+                                },
+                            ],
+                            rotation: number(tf, "rotation", source_time, 0.0),
+                            flip: [
+                                flag(tf, "flipX", source_time, false),
+                                flag(tf, "flipY", source_time, false),
+                            ],
+                        }
                     },
                     opacity: opacity.clamp(0.0, 1.0),
                 });
@@ -178,6 +196,16 @@ fn number(effect: Option<&EffectInstance>, name: &str, t: Flicks, default: f64) 
         .map(|p| evaluate(p, t))
     {
         Some(ParamValue::Number(n)) => n,
+        _ => default,
+    }
+}
+
+fn flag(effect: Option<&EffectInstance>, name: &str, t: Flicks, default: bool) -> bool {
+    match effect
+        .and_then(|e| e.params.get(name))
+        .map(|p| evaluate(p, t))
+    {
+        Some(ParamValue::Bool(b)) => b,
         _ => default,
     }
 }

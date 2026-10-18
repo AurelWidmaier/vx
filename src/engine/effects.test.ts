@@ -16,10 +16,15 @@ describe("effect manifests", () => {
       position: { value: [0, 0] },
       scale: { value: 1 },
       rotation: { value: 0 },
+      // Version 2: getrennte Y-Größe, Spiegeln – Standard = keine Änderung am Bild
+      scaleY: { value: 1 },
+      uniformScale: { value: true },
+      flipX: { value: false },
+      flipY: { value: false },
     });
     expect(opacityEffect().params).toEqual({ opacity: { value: 1 } });
     expect(volumeEffect().params).toEqual({ gainDb: { value: 0 } });
-    expect(transformEffect().effectVersion).toBe(1);
+    expect(transformEffect().effectVersion).toBe(2);
   });
 
   it("describes the parameters for the inspector", () => {

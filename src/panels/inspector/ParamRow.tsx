@@ -43,19 +43,22 @@ export function ParamRow({
   onEnd,
   trailing,
   at,
+  label: labelOverride,
 }: {
   effectId: string;
   name: string;
   effect: EffectInstance | undefined;
   /** Clip-Inhaltszeit des Abspielkopfs (`null` = außerhalb des Clips). */
   at: number | null;
+  /** Abweichende Beschriftung (z. B. „Größe X“, solange nicht einheitlich skaliert wird). */
+  label?: string;
   onChange(value: ParamValue, gesture: string): void;
   onEnd(): void;
   trailing?: ReactNode;
 }) {
   const { i18n } = useTranslation();
   const spec = paramSpec(effectId, name);
-  const label = paramLabel(spec, i18n.language);
+  const label = labelOverride ?? paramLabel(spec, i18n.language);
   const { k, ui } = displaySpec(spec);
   const core = useCore();
   const value = evaluateParam(core, effect?.params[name], spec.default, at);

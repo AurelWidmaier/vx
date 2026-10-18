@@ -3,7 +3,8 @@
 //! Koordinaten: Sequenz-Pixel, Ursprung Bildmitte, y nach unten.
 //! 1. Quelle um ihre Metadaten-Rotation drehen (Handy hochkant),
 //! 2. ins Sequenzformat einpassen („contain“) – das ist Skalierung 1,
-//! 3. Clip-Transform: Skalierung, Drehung (im Uhrzeigersinn), Position.
+//! 3. Clip-Transform: Spiegeln (Texturkoordinaten in Anzeigerichtung), Skalierung X/Y,
+//!    Drehung (im Uhrzeigersinn), Position.
 
 use crate::resolve::VideoLayer;
 
@@ -30,8 +31,9 @@ pub fn layer_quad(
         (source_width, source_height)
     };
     let fit = (seq_width / w0).min(seq_height / h0);
-    let hw = w0 * fit * layer.transform.scale / 2.0;
-    let hh = h0 * fit * layer.transform.scale / 2.0;
+    let hw = w0 * fit * layer.transform.scale[0] / 2.0;
+    let hh = h0 * fit * layer.transform.scale[1] / 2.0;
+    let [flip_x, flip_y] = layer.transform.flip;
     let a = layer.transform.rotation.to_radians();
     let (sin, cos) = a.sin_cos();
     let [px, py] = layer.transform.position;
@@ -47,6 +49,9 @@ pub fn layer_quad(
         // Drehung im Uhrzeigersinn bei y nach unten.
         let rx = x * cos - y * sin + px;
         let ry = x * sin + y * cos + py;
+        // Spiegeln = Bild in Anzeigerichtung umkehren (kein Shader nötig, gleich in Vorschau und Export).
+        let u = if flip_x { 1.0 - u } else { u };
+        let v = if flip_y { 1.0 - v } else { v };
         // Anzeige-UV auf die Quell-UV zurückdrehen (Quelle wurde für die Anzeige gedreht).
         let (su, sv) = match rotation {
             90 => (v, 1.0 - u),
@@ -78,8 +83,9 @@ mod tests {
             source_rotation: rotation,
             transform: Transform {
                 position,
-                scale,
+                scale: [scale, scale],
                 rotation: rot,
+                flip: [false, false],
             },
             opacity: 1.0,
         }
@@ -148,5 +154,29 @@ mod tests {
             false,
         ));
         assert_eq!(&r[0..2], &[1.0, 1.0]);
+    }
+
+    #[test]
+    fn scales_x_and_y_separately_and_flips_in_display_direction() {
+        let mut l = layer(0, [0.0, 0.0], 1.0, 0.0);
+        l.transform.scale = [0.5, 1.0];
+        let q = round(layer_quad(&l, 1000.0, 1000.0, 1000.0, 1000.0, false));
+        assert_eq!(&q[0..4], &[-0.5, 1.0, 0.0, 0.0]); // halb so breit, volle Höhe
+        l.transform.flip = [true, false];
+        let f = round(layer_quad(&l, 1000.0, 1000.0, 1000.0, 1000.0, false));
+        assert_eq!(&f[0..4], &[-0.5, 1.0, 1.0, 0.0]); // links oben zeigt jetzt rechts oben
+        // Handyvideo (90°): Spiegeln wirkt auf das angezeigte Bild, nicht auf die Datei.
+        let mut p = layer(90, [0.0, 0.0], 1.0, 0.0);
+        p.transform.flip = [true, false];
+        let r = round(layer_quad(&p, 1920.0, 1080.0, 1080.0, 1920.0, false));
+        let plain = round(layer_quad(
+            &layer(90, [0.0, 0.0], 1.0, 0.0),
+            1920.0,
+            1080.0,
+            1080.0,
+            1920.0,
+            false,
+        ));
+        assert_eq!(&r[2..4], &plain[10..12]); // links oben = vorher rechts oben
     }
 }

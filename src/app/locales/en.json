@@ -97,7 +97,14 @@
     "fadeOut": "Fade out",
     "applyAll": "Apply to all",
     "savePreset": "Save as preset",
-    "comingWith": "coming with {{milestone}}"
+    "comingWith": "coming with {{milestone}}",
+    "alignLeft": "Align left",
+    "alignHCenter": "Centre horizontally",
+    "alignRight": "Align right",
+    "alignTop": "Align top",
+    "alignVCenter": "Centre vertically",
+    "alignBottom": "Align bottom",
+    "scaleX": "Scale X"
   },
   "timeline": {
     "select": "Select",
@@ -350,6 +357,11 @@
       "addVideo": "Add video track",
       "addAudio": "Add audio track",
       "delete": "Delete track"
+    },
+    "clip": {
+      "flipHorizontal": "Flip horizontally",
+      "flipVertical": "Flip vertically",
+      "rotate90": "Rotate 90°"
     }
   },
   "shortcuts": {

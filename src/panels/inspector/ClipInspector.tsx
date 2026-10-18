@@ -1,5 +1,8 @@
 import type { Clip, ParamValue } from "@vx/shared-types";
 import {
+  FlipHorizontal,
+  FlipVertical,
+  type LucideIcon,
   AlignCenterHorizontal,
   AlignCenterVertical,
   AlignEndHorizontal,
@@ -10,7 +13,10 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { setClipParams, setEffectEnabled } from "../../editor/commands/params";
-import { effectManifest } from "../../engine/effects";
+import { alignClip, type Alignment } from "../../editor/transform-actions";
+import { effectManifest, paramSpec } from "../../engine/effects";
+import { evaluateParam } from "../../engine/params";
+import { useCore } from "../../engine/useCore";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { IconButton } from "../../ui/IconButton";
 import { PropertyRow } from "../../ui/PropertyRow";
@@ -130,7 +136,17 @@ function useParamEditor(clip: MediaClip, effectId: string, at: number | null) {
   };
 }
 
-const TRANSFORM = ["scale", "position", "rotation"];
+/** Reset im Abschnitt „Verwandeln“: alle Werte inkl. Schalter. */
+const TRANSFORM_ALL = ["scale", "scaleY", "uniformScale", "position", "rotation", "flipX", "flipY"];
+
+const ALIGN: { mode: Alignment; icon: LucideIcon; key: string }[] = [
+  { mode: "left", icon: AlignStartVertical, key: "inspector.alignLeft" },
+  { mode: "hcenter", icon: AlignCenterVertical, key: "inspector.alignHCenter" },
+  { mode: "right", icon: AlignEndVertical, key: "inspector.alignRight" },
+  { mode: "top", icon: AlignStartHorizontal, key: "inspector.alignTop" },
+  { mode: "vcenter", icon: AlignCenterHorizontal, key: "inspector.alignVCenter" },
+  { mode: "bottom", icon: AlignEndHorizontal, key: "inspector.alignBottom" },
+];
 
 function VideoTab({ clip }: { clip: MediaClip }) {
   const { t, i18n } = useTranslation();
@@ -143,8 +159,17 @@ function VideoTab({ clip }: { clip: MediaClip }) {
   const keyframes = (effectId: string, names: string[]) => (
     <KeyframeControl clip={clip} effectId={effectId} names={names} at={at} />
   );
-  const later = t("inspector.comingWith", { milestone: "M4" });
   const title = (id: string) => paramLabelOf(id, i18n.language);
+  const core = useCore();
+  const value = (name: string) =>
+    evaluateParam(core, tf?.params[name], paramSpec("core.transform", name).default, at);
+  const uniform = value("uniformScale") !== false;
+  const flipX = value("flipX") === true;
+  const flipY = value("flipY") === true;
+  const scaleNow = value("scale");
+  const animatable = uniform
+    ? ["scale", "position", "rotation"]
+    : ["scale", "scaleY", "position", "rotation"];
 
   return (
     <>
@@ -163,31 +188,43 @@ function VideoTab({ clip }: { clip: MediaClip }) {
         actions={
           <>
             <ResetButton
-              isDefault={isAtDefault("core.transform", tf, TRANSFORM)}
-              onReset={() => transform.set(defaultsOf("core.transform", TRANSFORM))}
+              isDefault={isAtDefault("core.transform", tf, TRANSFORM_ALL)}
+              onReset={() => transform.set(defaultsOf("core.transform", TRANSFORM_ALL))}
             />
-            {keyframes("core.transform", TRANSFORM)}
+            {keyframes("core.transform", animatable)}
           </>
         }
       >
         <ParamRow
           effectId="core.transform"
           name="scale"
+          label={uniform ? undefined : t("inspector.scaleX")}
           effect={tf}
           at={at}
           onChange={(v, g) => transform.set({ scale: v }, g)}
           onEnd={transform.end}
           trailing={keyframes("core.transform", ["scale"])}
         />
-        <PropertyRow label={t("inspector.uniformScale")} layout="split" disabled>
-          <span title={later}>
-            <Switch
-              checked
-              onChange={() => undefined}
-              ariaLabel={t("inspector.uniformScale")}
-              disabled
-            />
-          </span>
+        {!uniform && (
+          <ParamRow
+            effectId="core.transform"
+            name="scaleY"
+            effect={tf}
+            at={at}
+            onChange={(v, g) => transform.set({ scaleY: v }, g)}
+            onEnd={transform.end}
+            trailing={keyframes("core.transform", ["scaleY"])}
+          />
+        )}
+        <PropertyRow label={t("inspector.uniformScale")} layout="split">
+          <Switch
+            checked={uniform}
+            // Ausschalten: Y übernimmt den aktuellen Wert, damit das Bild nicht springt.
+            onChange={(on) =>
+              transform.set(on ? { uniformScale: true } : { uniformScale: false, scaleY: scaleNow })
+            }
+            ariaLabel={t("inspector.uniformScale")}
+          />
         </PropertyRow>
         {["position", "rotation"].map((name) => (
           <ParamRow
@@ -202,22 +239,30 @@ function VideoTab({ clip }: { clip: MediaClip }) {
           />
         ))}
         <div className="inspector__align" role="group" aria-label={t("inspector.align")}>
-          {[
-            AlignStartVertical,
-            AlignCenterVertical,
-            AlignEndVertical,
-            AlignStartHorizontal,
-            AlignCenterHorizontal,
-            AlignEndHorizontal,
-          ].map((icon, i) => (
+          {ALIGN.map(({ mode, icon, key }) => (
             <IconButton
-              key={i}
+              key={mode}
               icon={icon}
               size="sm"
-              label={`${t("inspector.align")} – ${later}`}
-              disabled
+              label={t(key)}
+              onClick={() => alignClip(clip.id, mode)}
             />
           ))}
+          <span className="inspector__align-gap" />
+          <IconButton
+            icon={FlipHorizontal}
+            size="sm"
+            label={t("cmd.clip.flipHorizontal")}
+            active={flipX}
+            onClick={() => transform.set({ flipX: !flipX })}
+          />
+          <IconButton
+            icon={FlipVertical}
+            size="sm"
+            label={t("cmd.clip.flipVertical")}
+            active={flipY}
+            onClick={() => transform.set({ flipY: !flipY })}
+          />
         </div>
       </Section>
       <Section

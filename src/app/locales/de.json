@@ -97,7 +97,14 @@
     "fadeOut": "Ausblenden",
     "applyAll": "Auf alle anwenden",
     "savePreset": "Als Voreinstellung speichern",
-    "comingWith": "kommt mit {{milestone}}"
+    "comingWith": "kommt mit {{milestone}}",
+    "alignLeft": "Links ausrichten",
+    "alignHCenter": "Waagerecht zentrieren",
+    "alignRight": "Rechts ausrichten",
+    "alignTop": "Oben ausrichten",
+    "alignVCenter": "Senkrecht zentrieren",
+    "alignBottom": "Unten ausrichten",
+    "scaleX": "Größe X"
   },
   "timeline": {
     "select": "Auswahl",
@@ -350,6 +357,11 @@
       "addVideo": "Videospur hinzufügen",
       "addAudio": "Audiospur hinzufügen",
       "delete": "Spur löschen"
+    },
+    "clip": {
+      "flipHorizontal": "Horizontal spiegeln",
+      "flipVertical": "Vertikal spiegeln",
+      "rotate90": "Um 90° drehen"
     }
   },
   "shortcuts": {

@@ -333,8 +333,9 @@ mod tests {
             source_rotation: 0,
             transform: Transform {
                 position: [0.0, 0.0],
-                scale,
+                scale: [scale, scale],
                 rotation: 0.0,
+                flip: [false, false],
             },
             opacity,
         }

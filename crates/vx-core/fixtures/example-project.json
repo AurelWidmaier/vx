@@ -98,7 +98,7 @@
                 {
                   "id": "e_01",
                   "effectId": "core.transform",
-                  "effectVersion": 1,
+                  "effectVersion": 2,
                   "enabled": true,
                   "params": {
                     "position": {
@@ -109,6 +109,18 @@
                     },
                     "rotation": {
                       "value": 0
+                    },
+                    "scaleY": {
+                      "value": 1
+                    },
+                    "uniformScale": {
+                      "value": true
+                    },
+                    "flipX": {
+                      "value": false
+                    },
+                    "flipY": {
+                      "value": false
                     }
                   }
                 },

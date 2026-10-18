@@ -61,7 +61,10 @@ pub fn migrate_to_current(value: Value) -> Result<ProjectFile, LoadError> {
         version += 1;
         obj.insert("schemaVersion".into(), version.into());
     }
-    Ok(serde_json::from_value(Value::Object(obj))?)
+    let mut project: ProjectFile = serde_json::from_value(Value::Object(obj))?;
+    // Effekt-Parameter auf den Stand der Manifeste heben (neue Parameter mit Standardwert).
+    crate::effects::upgrade_effects(&mut project);
+    Ok(project)
 }
 
 fn detect_version(obj: &Map<String, Value>) -> Result<u32, LoadError> {

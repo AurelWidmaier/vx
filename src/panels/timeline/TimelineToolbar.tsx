@@ -3,13 +3,11 @@ import {
   ChevronDown,
   Crop,
   Expand,
-  FlipHorizontal,
   Magnet,
   Mic,
   Plus,
   Redo2,
   Rewind,
-  RotateCw,
   ScanLine,
   ScanEye,
   SeparatorVertical,
@@ -101,8 +99,8 @@ export function TimelineToolbar({
       <span className="toolbar-divider" />
       {soon(Snowflake, "timeline.freeze")}
       {soon(Rewind, "timeline.reverse")}
-      {soon(FlipHorizontal, "timeline.mirror")}
-      {soon(RotateCw, "timeline.rotate")}
+      <CommandButton id="clip.flipHorizontal" />
+      <CommandButton id="clip.rotate90" />
       <CommandButton id="timeline.addMarker" />
       <CommandButton id="timeline.addKeyframe" />
 

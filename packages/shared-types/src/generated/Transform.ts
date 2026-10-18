@@ -4,4 +4,12 @@
  * Clip-Transform. Position in Pixeln relativ zur Bildmitte, Rotation in Grad im Uhrzeigersinn,
  * Skalierung 1 = Quelle passend eingepasst („contain“).
  */
-export type Transform = { position: [number, number], scale: number, rotation: number, };
+export type Transform = { position: [number, number], 
+/**
+ * Skalierung X/Y (bei „einheitlich“ beide gleich).
+ */
+scale: [number, number], rotation: number, 
+/**
+ * Spiegeln horizontal/vertikal (in Anzeigerichtung).
+ */
+flip: [boolean, boolean], };

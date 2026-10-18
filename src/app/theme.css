@@ -879,6 +879,14 @@ button {
   align-items: center;
 }
 
+/* Trenner zwischen Ausrichten und Spiegeln */
+.inspector__align-gap {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--sp-2);
+  background: var(--line-strong);
+}
+
 .details-form {
   display: grid;
   grid-template-columns: auto 1fr;

@@ -9,6 +9,8 @@ import {
   Copy,
   Diamond,
   Flag,
+  FlipHorizontal,
+  RotateCw,
   FolderOpen,
   House,
   Keyboard,
@@ -42,6 +44,11 @@ import {
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { deleteSelectedMedia, selectAllMedia } from "../../editor/media-actions";
 import { importDialog } from "../../editor/media-import";
+import {
+  flipSelection,
+  hasVideoSelection,
+  rotateSelection90,
+} from "../../editor/transform-actions";
 import { addKeyframesAtPlayhead, toggleKeyframeDisplay } from "../../editor/keyframe-actions";
 import {
   addTrackOfKind,
@@ -564,6 +571,32 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     enabled: inEditor,
     checked: () => useUi.getState().showKeyframes,
     run: toggleKeyframeDisplay,
+  },
+  {
+    id: "clip.flipHorizontal",
+    titleKey: "cmd.clip.flipHorizontal",
+    category: "timeline",
+    context: "timeline",
+    icon: FlipHorizontal,
+    enabled: () => inEditor() && hasVideoSelection(),
+    run: () => flipSelection("flipX"),
+  },
+  {
+    id: "clip.flipVertical",
+    titleKey: "cmd.clip.flipVertical",
+    category: "timeline",
+    context: "timeline",
+    enabled: () => inEditor() && hasVideoSelection(),
+    run: () => flipSelection("flipY"),
+  },
+  {
+    id: "clip.rotate90",
+    titleKey: "cmd.clip.rotate90",
+    category: "timeline",
+    context: "timeline",
+    icon: RotateCw,
+    enabled: () => inEditor() && hasVideoSelection(),
+    run: rotateSelection90,
   },
   {
     id: "timeline.toggleMagnet",

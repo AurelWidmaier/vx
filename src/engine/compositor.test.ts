@@ -16,7 +16,7 @@ const layer = (sourceRotation: number): VideoLayer => ({
   kind: "video",
   sourceTime: 0,
   sourceRotation,
-  transform: { position: [0, 0], scale: 1, rotation: 0 },
+  transform: { position: [0, 0], scale: [1, 1], rotation: 0, flip: [false, false] },
   opacity: 1,
 });
 
