@@ -183,7 +183,9 @@
       "rename": "Rename track",
       "add": "Add track",
       "delete": "Delete track"
-    }
+    },
+    "keyframe": "Keyframe",
+    "keyframeEasing": "Keyframe curve"
   },
   "file": {
     "menu": "File",
@@ -407,5 +409,15 @@
       "purple": "Purple",
       "pink": "Pink"
     }
+  },
+  "keyframes": {
+    "easing": {
+      "linear": "Linear",
+      "easeIn": "Ease in",
+      "easeOut": "Ease out",
+      "easeInOut": "Ease in and out",
+      "hold": "Hold (jump)"
+    },
+    "easingHint": "Right-click: curve from this keyframe"
   }
 }

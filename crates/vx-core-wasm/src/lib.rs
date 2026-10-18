@@ -94,6 +94,16 @@ pub fn validate_project(json: &str) -> Result<Vec<String>, JsError> {
 }
 
 /// Hält ein geparstes Projekt, damit pro Bild nur `resolve` läuft (kein erneutes JSON-Parsen).
+/// Wert eines Effekt-Parameters (JSON `Param`) zur Clip-Inhaltszeit `t` (Flicks) – dieselbe
+/// Keyframe-Auswertung wie Vorschau und Export (`resolve::evaluate`); Ergebnis als JSON `ParamValue`.
+#[wasm_bindgen(js_name = evaluateParam)]
+pub fn evaluate_param(param_json: &str, t: f64) -> Result<String, JsError> {
+    let param: vx_core::model::Param =
+        serde_json::from_str(param_json).map_err(|e| JsError::new(&e.to_string()))?;
+    serde_json::to_string(&vx_core::resolve::evaluate(&param, to_flicks(t)?))
+        .map_err(|e| JsError::new(&e.to_string()))
+}
+
 #[wasm_bindgen]
 pub struct Timeline {
     project: Option<vx_core::model::ProjectFile>,

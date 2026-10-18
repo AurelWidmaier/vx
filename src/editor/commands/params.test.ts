@@ -4,7 +4,14 @@ import { emptyHistory, execute, seal, undo } from "../history";
 import { createNewProject } from "../new-project";
 import { FLICKS_PER_SECOND as SEC } from "../time";
 import { importMedia } from "./media";
-import { setClipParams, setEffectEnabled } from "./params";
+import {
+  easingOf,
+  keyframeTimes,
+  setClipParams,
+  setEffectEnabled,
+  setKeyframeEasing,
+  toggleKeyframes,
+} from "./params";
 import { insertMediaClip } from "./timeline";
 
 const asset: MediaAsset = {
@@ -79,7 +86,7 @@ describe("clip parameter commands", () => {
     expect(s.run(setClipParams(s.sid, s.clipId, "core.transform", { rotation: 45 }))).toBeNull();
   });
 
-  it("leaves animated parameters alone (keyframes are M4)", () => {
+  it("leaves animated parameters alone when no keyframe time is given", () => {
     const s = setup();
     const p = structuredClone(s.get().project);
     const tf = transform(p, s.clipId);
@@ -102,5 +109,45 @@ describe("clip parameter commands", () => {
         (e) => e.effectId === "core.opacity",
       );
     expect(opacity?.enabled).toBe(false);
+  });
+
+  it("diamond adds keyframes with the current values, removes them, the last one becomes the value", () => {
+    const s = setup();
+    const at1 = 30_000_000;
+    const at2 = 60_000_000;
+    s.run(toggleKeyframes(s.sid, s.clipId, "core.transform", { scale: 1, rotation: 0 }, at1));
+    s.run(toggleKeyframes(s.sid, s.clipId, "core.transform", { scale: 1, rotation: 0 }, at2));
+    let tf = transform(s.get().project, s.clipId);
+    expect(keyframeTimes(tf, ["scale", "rotation"])).toEqual([at1, at2]);
+    // Wert bei at2 ändern → Keyframe dort (ein Ziehen = ein Schritt)
+    const steps = s.get().history.past.length;
+    for (const v of [1.2, 1.5]) {
+      s.run(setClipParams(s.sid, s.clipId, "core.transform", { scale: v }, "scale", at2));
+    }
+    s.setHistory(seal(s.get().history));
+    expect(s.get().history.past.length).toBe(steps + 1);
+    tf = transform(s.get().project, s.clipId);
+    expect(tf?.params.scale.keyframes?.map((k) => k.v)).toEqual([1, 1.5]);
+    // Raute bei at1 → entfernt; dann bei at2 → letzter weg, Wert bleibt 1.5
+    s.run(toggleKeyframes(s.sid, s.clipId, "core.transform", { scale: 1, rotation: 0 }, at1));
+    s.run(toggleKeyframes(s.sid, s.clipId, "core.transform", { scale: 1.5, rotation: 0 }, at2));
+    tf = transform(s.get().project, s.clipId);
+    expect(tf?.params.scale).toEqual({ value: 1.5 });
+    expect(tf?.params.rotation).toEqual({ value: 0 });
+  });
+
+  it("sets easing presets per keyframe", () => {
+    const s = setup();
+    const at = 30_000_000;
+    s.run(toggleKeyframes(s.sid, s.clipId, "core.opacity", { opacity: 1 }, at));
+    for (const preset of ["easeIn", "easeOut", "easeInOut", "hold", "linear"] as const) {
+      s.run(setKeyframeEasing(s.sid, s.clipId, "core.opacity", ["opacity"], at, preset));
+      const k = s
+        .get()
+        .project.sequences[s.sid].tracks[0].clips[0].effects.find(
+          (e) => e.effectId === "core.opacity",
+        )?.params.opacity.keyframes?.[0];
+      expect(k && easingOf(k)).toBe(preset);
+    }
   });
 });

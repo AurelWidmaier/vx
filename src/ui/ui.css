@@ -569,12 +569,12 @@
 }
 
 /* animiert, aber kein Keyframe am Kopf: Akzent-Umriss */
-.keyframe-nav__diamond--animated {
+.keyframe-nav .keyframe-nav__diamond--animated {
   color: var(--accent);
 }
 
 /* Keyframe am Kopf: gefüllt */
-.keyframe-nav__diamond--on {
+.keyframe-nav .keyframe-nav__diamond--on {
   color: var(--accent);
 }
 

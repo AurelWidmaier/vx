@@ -183,7 +183,9 @@
       "rename": "Spur umbenennen",
       "add": "Spur hinzufügen",
       "delete": "Spur löschen"
-    }
+    },
+    "keyframe": "Keyframe",
+    "keyframeEasing": "Keyframe-Kurve"
   },
   "file": {
     "menu": "Datei",
@@ -407,5 +409,15 @@
       "purple": "Lila",
       "pink": "Pink"
     }
+  },
+  "keyframes": {
+    "easing": {
+      "linear": "Linear",
+      "easeIn": "Sanfter Einstieg",
+      "easeOut": "Sanfter Ausstieg",
+      "easeInOut": "Sanfter Ein- und Ausstieg",
+      "hold": "Halten (Sprung)"
+    },
+    "easingHint": "Rechtsklick: Kurve ab diesem Keyframe"
   }
 }

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SCHEMA_VERSION, createNewProject } from "../editor/new-project";
 import {
+  evaluateParam,
   initSync,
   frameAt,
   loadProject,
@@ -57,5 +58,23 @@ describe("vx-core via WASM", () => {
     const project = createNewProject("Neu");
     project.sequences[project.rootSequenceId].format.width = 1081;
     expect(validateProject(JSON.stringify(project))).toHaveLength(1);
+  });
+
+  it("evaluates keyframed parameters exactly like resolve() (linear, bezier, hold)", () => {
+    const param = (interp: string, ease?: number[]) =>
+      JSON.stringify({
+        value: 0,
+        keyframes: [
+          { t: 0, v: 0, interp, ...(ease ? { ease } : {}) },
+          { t: 1000, v: 10, interp: "linear" },
+        ],
+      });
+    const at = (json: string, t: number) => JSON.parse(evaluateParam(json, t)) as number;
+    expect(at(param("linear"), 500)).toBeCloseTo(5);
+    expect(at(param("hold"), 999)).toBe(0);
+    expect(at(param("bezier", [0.42, 0, 1, 1]), 500)).toBeLessThan(5); // sanfter Einstieg
+    expect(at(param("linear"), -100)).toBe(0); // vor dem ersten Keyframe
+    expect(at(param("linear"), 5000)).toBe(10); // nach dem letzten
+    expect(JSON.parse(evaluateParam(JSON.stringify({ value: [1, 2] }), 0))).toEqual([1, 2]);
   });
 });

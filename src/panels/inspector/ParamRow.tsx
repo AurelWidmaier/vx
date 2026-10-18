@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { isAnimated } from "../../editor/commands/params";
 import { paramSpec } from "../../engine/effects";
+import { evaluateParam } from "../../engine/params";
+import { useCore } from "../../engine/useCore";
 import { paramLabel } from "./param-utils";
 import { Dial } from "../../ui/Dial";
 import { NumberField } from "../../ui/NumberField";
@@ -31,7 +33,7 @@ const asVec2 = (v: ParamValue | undefined): [number, number] =>
 /**
  * Eine Zeile im Inspector für einen Effekt-Parameter – gebaut aus dem Manifest (Steuerelement,
  * Grenzen, Einheit, Beschriftung). Ein Ziehen/Tippen ist eine Geste (= ein Undo-Schritt).
- * Animierte Parameter sind gesperrt, bis die Keyframe-Bearbeitung (M4.2) da ist.
+ * Zeigt den Wert am Abspielkopf; bei animierten Parametern setzt eine Änderung dort einen Keyframe.
  */
 export function ParamRow({
   effectId,
@@ -40,10 +42,13 @@ export function ParamRow({
   onChange,
   onEnd,
   trailing,
+  at,
 }: {
   effectId: string;
   name: string;
   effect: EffectInstance | undefined;
+  /** Clip-Inhaltszeit des Abspielkopfs (`null` = außerhalb des Clips). */
+  at: number | null;
   onChange(value: ParamValue, gesture: string): void;
   onEnd(): void;
   trailing?: ReactNode;
@@ -52,8 +57,10 @@ export function ParamRow({
   const spec = paramSpec(effectId, name);
   const label = paramLabel(spec, i18n.language);
   const { k, ui } = displaySpec(spec);
-  const value = effect?.params[name]?.value ?? spec.default;
-  const disabled = isAnimated(effect, name);
+  const core = useCore();
+  const value = evaluateParam(core, effect?.params[name], spec.default, at);
+  // Animiert: Ändern setzt einen Keyframe am Kopf – geht nur, wenn er im Clip steht.
+  const disabled = isAnimated(effect, name) && at === null;
   const set = (v: ParamValue) => onChange(v, name);
 
   if (spec.control === "vec2") {

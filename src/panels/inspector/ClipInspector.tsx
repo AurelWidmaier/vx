@@ -13,13 +13,14 @@ import { setClipParams, setEffectEnabled } from "../../editor/commands/params";
 import { effectManifest } from "../../engine/effects";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { IconButton } from "../../ui/IconButton";
-import { KeyframeButton } from "../../ui/KeyframeButton";
 import { PropertyRow } from "../../ui/PropertyRow";
 import { ResetButton } from "../../ui/ResetButton";
 import { Section } from "../../ui/Section";
 import { Switch } from "../../ui/Switch";
 import { Tabs } from "../../ui/Tabs";
 import { NumberField } from "../../ui/NumberField";
+import { useClipTime } from "./clip-time";
+import { KeyframeControl } from "./KeyframeControl";
 import { ParamRow } from "./ParamRow";
 import { defaultsOf, isAtDefault } from "./param-utils";
 
@@ -115,33 +116,18 @@ function paramLabelOf(effectId: string, language: string): string {
 }
 
 /** Ändern/Geste-beenden für einen Effekt eines Clips. */
-function useParamEditor(clip: MediaClip, effectId: string) {
+function useParamEditor(clip: MediaClip, effectId: string, at: number | null) {
   const sequenceId = useEditor((s) => s.project.rootSequenceId);
   const dispatch = useEditor((s) => s.dispatch);
   const endGesture = useEditor((s) => s.endGesture);
   return {
+    // Animierte Parameter bekommen den Wert als Keyframe am Kopf (`at`).
     set: (values: Record<string, ParamValue>, gesture?: string) =>
-      dispatch(setClipParams(sequenceId, clip.id, effectId, values, gesture)),
+      dispatch(setClipParams(sequenceId, clip.id, effectId, values, gesture, at ?? undefined)),
     end: endGesture,
     setEnabled: (enabled: boolean) =>
       dispatch(setEffectEnabled(sequenceId, clip.id, effectId, enabled)),
   };
-}
-
-/** Raute ‹◇› – Keyframes kommen mit M4; bis dahin sichtbar, aber ohne Funktion. */
-function LaterKeyframe() {
-  const noop = () => undefined;
-  return (
-    <KeyframeButton
-      state="none"
-      hasPrev={false}
-      hasNext={false}
-      onToggle={noop}
-      onPrev={noop}
-      onNext={noop}
-      disabled
-    />
-  );
 }
 
 const TRANSFORM = ["scale", "position", "rotation"];
@@ -151,8 +137,12 @@ function VideoTab({ clip }: { clip: MediaClip }) {
   const [segment, setSegment] = useState<"basic" | "mask">("basic");
   const tf = effectOf(clip, "core.transform");
   const op = effectOf(clip, "core.opacity");
-  const transform = useParamEditor(clip, "core.transform");
-  const blend = useParamEditor(clip, "core.opacity");
+  const at = useClipTime(clip);
+  const transform = useParamEditor(clip, "core.transform", at);
+  const blend = useParamEditor(clip, "core.opacity", at);
+  const keyframes = (effectId: string, names: string[]) => (
+    <KeyframeControl clip={clip} effectId={effectId} names={names} at={at} />
+  );
   const later = t("inspector.comingWith", { milestone: "M4" });
   const title = (id: string) => paramLabelOf(id, i18n.language);
 
@@ -176,7 +166,7 @@ function VideoTab({ clip }: { clip: MediaClip }) {
               isDefault={isAtDefault("core.transform", tf, TRANSFORM)}
               onReset={() => transform.set(defaultsOf("core.transform", TRANSFORM))}
             />
-            <LaterKeyframe />
+            {keyframes("core.transform", TRANSFORM)}
           </>
         }
       >
@@ -184,9 +174,10 @@ function VideoTab({ clip }: { clip: MediaClip }) {
           effectId="core.transform"
           name="scale"
           effect={tf}
+          at={at}
           onChange={(v, g) => transform.set({ scale: v }, g)}
           onEnd={transform.end}
-          trailing={<LaterKeyframe />}
+          trailing={keyframes("core.transform", ["scale"])}
         />
         <PropertyRow label={t("inspector.uniformScale")} layout="split" disabled>
           <span title={later}>
@@ -204,9 +195,10 @@ function VideoTab({ clip }: { clip: MediaClip }) {
             effectId="core.transform"
             name={name}
             effect={tf}
+            at={at}
             onChange={(v, g) => transform.set({ [name]: v }, g)}
             onEnd={transform.end}
-            trailing={<LaterKeyframe />}
+            trailing={keyframes("core.transform", [name])}
           />
         ))}
         <div className="inspector__align" role="group" aria-label={t("inspector.align")}>
@@ -238,7 +230,7 @@ function VideoTab({ clip }: { clip: MediaClip }) {
               isDefault={isAtDefault("core.opacity", op, ["opacity"])}
               onReset={() => blend.set(defaultsOf("core.opacity", ["opacity"]))}
             />
-            <LaterKeyframe />
+            {keyframes("core.opacity", ["opacity"])}
           </>
         }
       >
@@ -246,9 +238,10 @@ function VideoTab({ clip }: { clip: MediaClip }) {
           effectId="core.opacity"
           name="opacity"
           effect={op}
+          at={at}
           onChange={(v, g) => blend.set({ opacity: v }, g)}
           onEnd={blend.end}
-          trailing={<LaterKeyframe />}
+          trailing={keyframes("core.opacity", ["opacity"])}
         />
       </Section>
     </>
@@ -258,7 +251,11 @@ function VideoTab({ clip }: { clip: MediaClip }) {
 function AudioTab({ clip }: { clip: MediaClip }) {
   const { t } = useTranslation();
   const vol = effectOf(clip, "core.volume");
-  const volume = useParamEditor(clip, "core.volume");
+  const at = useClipTime(clip);
+  const volume = useParamEditor(clip, "core.volume", at);
+  const keyframes = (
+    <KeyframeControl clip={clip} effectId="core.volume" names={["gainDb"]} at={at} />
+  );
   const later = t("inspector.comingWith", { milestone: "M4" });
   return (
     <Section
@@ -269,7 +266,7 @@ function AudioTab({ clip }: { clip: MediaClip }) {
             isDefault={isAtDefault("core.volume", vol, ["gainDb"])}
             onReset={() => volume.set(defaultsOf("core.volume", ["gainDb"]))}
           />
-          <LaterKeyframe />
+          {keyframes}
         </>
       }
     >
@@ -277,9 +274,10 @@ function AudioTab({ clip }: { clip: MediaClip }) {
         effectId="core.volume"
         name="gainDb"
         effect={vol}
+        at={at}
         onChange={(v, g) => volume.set({ gainDb: v }, g)}
         onEnd={volume.end}
-        trailing={<LaterKeyframe />}
+        trailing={keyframes}
       />
       <PropertyRow label={t("inspector.fadeIn")} disabled>
         <span title={later}>
