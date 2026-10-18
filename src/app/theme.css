@@ -40,6 +40,7 @@
   --ok: #3dbd7d;
   --warn: #e5a50a;
   --warn-text: #f0c050;
+  --blade-line: #ffb020; /* Schnittlinie des Teilen-Werkzeugs (gelb-orange) */
   --error: #ec5b5b;
   --info: #4ea4f5;
 
@@ -1194,18 +1195,20 @@ button {
   background-color: var(--clip-video);
 }
 
-/* Teilen-Werkzeug: Fadenkreuz und weiße Schnittlinie unter der Maus (gerastet wie der Schnitt) */
+/* Teilen-Werkzeug: Fadenkreuz und gelb-orange Schnittlinie unter der Maus (gerastet wie der Schnitt) */
 .clip.is-blade {
   cursor: crosshair;
 }
 
+/* 2 px, gestrichelt (4 px Strich, 3 px Lücke), mittig auf der Schnittstelle */
 .clip__blade {
   position: absolute;
   top: 0;
   bottom: 0;
   z-index: 3;
-  width: 1px;
-  background: var(--text-1);
+  width: 2px;
+  margin-left: -1px;
+  background: repeating-linear-gradient(to bottom, var(--blade-line) 0 4px, transparent 4px 7px);
   pointer-events: none;
 }
 
