@@ -1,4 +1,4 @@
-import type { Clip, EffectInstance, ParamValue } from "@vx/shared-types";
+import type { Clip, ParamValue } from "@vx/shared-types";
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -9,30 +9,22 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { isAnimated, setClipParams, setEffectEnabled } from "../../editor/commands/params";
+import { setClipParams, setEffectEnabled } from "../../editor/commands/params";
+import { effectManifest } from "../../engine/effects";
 import { selectRootSequence, useEditor } from "../../editor/store";
-import { Dial } from "../../ui/Dial";
 import { IconButton } from "../../ui/IconButton";
 import { KeyframeButton } from "../../ui/KeyframeButton";
-import { NumberField } from "../../ui/NumberField";
 import { PropertyRow } from "../../ui/PropertyRow";
 import { ResetButton } from "../../ui/ResetButton";
 import { Section } from "../../ui/Section";
-import { Slider } from "../../ui/Slider";
 import { Switch } from "../../ui/Switch";
 import { Tabs } from "../../ui/Tabs";
-import type { NumberSpec } from "../../ui/value";
+import { NumberField } from "../../ui/NumberField";
+import { ParamRow } from "./ParamRow";
+import { defaultsOf, isAtDefault } from "./param-utils";
 
 type MediaClip = Extract<Clip, { type: "media" }>;
 type Tab = "video" | "audio" | "speed" | "animation" | "adjust";
-
-const SPEC = {
-  scale: { min: 0, max: 500, step: 1 },
-  position: { min: -10000, max: 10000, step: 1 },
-  rotation: { min: -36000, max: 36000, step: 0.01 },
-  opacity: { min: 0, max: 100, step: 1 },
-  volume: { min: -60, max: 20, step: 0.1 },
-} satisfies Record<string, NumberSpec>;
 
 /** Was der Inspector bearbeitet: der Videoclip und/oder sein verknüpfter Ton (bzw. ein reiner Audioclip). */
 function useTarget(selected: string[]): { video?: MediaClip; audio?: MediaClip } {
@@ -50,10 +42,6 @@ function useTarget(selected: string[]): { video?: MediaClip; audio?: MediaClip }
 
 const effectOf = (clip: MediaClip | undefined, id: string) =>
   clip?.effects.find((e) => e.effectId === id);
-const num = (e: EffectInstance | undefined, p: string, fallback: number) => {
-  const v = e?.params[p]?.value;
-  return typeof v === "number" ? v : fallback;
-};
 
 /**
  * Inspector eines ausgewählten Clips (Vorlage 174745.png): Reiter, Segment „Einfach“, Abschnitte
@@ -120,6 +108,12 @@ export function ClipInspector({ selected }: { selected: string[] }) {
   );
 }
 
+/** Abschnittstitel = Name des Effekts aus seinem Manifest. */
+function paramLabelOf(effectId: string, language: string): string {
+  const { label } = effectManifest(effectId);
+  return language.startsWith("de") ? label.de : label.en;
+}
+
 /** Ändern/Geste-beenden für einen Effekt eines Clips. */
 function useParamEditor(clip: MediaClip, effectId: string) {
   const sequenceId = useEditor((s) => s.project.rootSequenceId);
@@ -150,21 +144,17 @@ function LaterKeyframe() {
   );
 }
 
+const TRANSFORM = ["scale", "position", "rotation"];
+
 function VideoTab({ clip }: { clip: MediaClip }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [segment, setSegment] = useState<"basic" | "mask">("basic");
   const tf = effectOf(clip, "core.transform");
   const op = effectOf(clip, "core.opacity");
   const transform = useParamEditor(clip, "core.transform");
   const blend = useParamEditor(clip, "core.opacity");
-  const scale = num(tf, "scale", 1) * 100;
-  const pos = tf?.params.position?.value;
-  const [x, y] = Array.isArray(pos) && pos.length === 2 ? pos : [0, 0];
-  const rotation = num(tf, "rotation", 0);
-  const opacity = num(op, "opacity", 1) * 100;
-  const animated = (p: string) => isAnimated(tf, p);
-  const isDefault = scale === 100 && x === 0 && y === 0 && rotation === 0;
   const later = t("inspector.comingWith", { milestone: "M4" });
+  const title = (id: string) => paramLabelOf(id, i18n.language);
 
   return (
     <>
@@ -179,38 +169,25 @@ function VideoTab({ clip }: { clip: MediaClip }) {
         ]}
       />
       <Section
-        title={t("inspector.transform")}
+        title={title("core.transform")}
         actions={
           <>
             <ResetButton
-              isDefault={isDefault}
-              onReset={() => transform.set({ scale: 1, position: [0, 0], rotation: 0 })}
+              isDefault={isAtDefault("core.transform", tf, TRANSFORM)}
+              onReset={() => transform.set(defaultsOf("core.transform", TRANSFORM))}
             />
             <LaterKeyframe />
           </>
         }
       >
-        <PropertyRow label={t("inspector.size")} layout="stacked" trailing={<LaterKeyframe />}>
-          <Slider
-            value={scale}
-            spec={SPEC.scale}
-            defaultValue={100}
-            detents={[100]}
-            ariaLabel={t("inspector.size")}
-            disabled={animated("scale")}
-            onChange={(v) => transform.set({ scale: v / 100 }, "scale")}
-            onChangeEnd={transform.end}
-          />
-          <NumberField
-            value={scale}
-            spec={SPEC.scale}
-            unit="%"
-            ariaLabel={t("inspector.size")}
-            disabled={animated("scale")}
-            onChange={(v) => transform.set({ scale: v / 100 }, "scale")}
-            onChangeEnd={transform.end}
-          />
-        </PropertyRow>
+        <ParamRow
+          effectId="core.transform"
+          name="scale"
+          effect={tf}
+          onChange={(v, g) => transform.set({ scale: v }, g)}
+          onEnd={transform.end}
+          trailing={<LaterKeyframe />}
+        />
         <PropertyRow label={t("inspector.uniformScale")} layout="split" disabled>
           <span title={later}>
             <Switch
@@ -221,46 +198,17 @@ function VideoTab({ clip }: { clip: MediaClip }) {
             />
           </span>
         </PropertyRow>
-        <PropertyRow label={t("inspector.position")} trailing={<LaterKeyframe />}>
-          <NumberField
-            value={x}
-            spec={SPEC.position}
-            prefix="X"
-            size={4}
-            ariaLabel={`${t("inspector.position")} X`}
-            disabled={animated("position")}
-            onChange={(v) => transform.set({ position: [v, y] }, "position")}
-            onChangeEnd={transform.end}
+        {["position", "rotation"].map((name) => (
+          <ParamRow
+            key={name}
+            effectId="core.transform"
+            name={name}
+            effect={tf}
+            onChange={(v, g) => transform.set({ [name]: v }, g)}
+            onEnd={transform.end}
+            trailing={<LaterKeyframe />}
           />
-          <NumberField
-            value={y}
-            spec={SPEC.position}
-            prefix="Y"
-            size={4}
-            ariaLabel={`${t("inspector.position")} Y`}
-            disabled={animated("position")}
-            onChange={(v) => transform.set({ position: [x, v] }, "position")}
-            onChangeEnd={transform.end}
-          />
-        </PropertyRow>
-        <PropertyRow label={t("inspector.rotate")} trailing={<LaterKeyframe />}>
-          <NumberField
-            value={rotation}
-            spec={SPEC.rotation}
-            unit="°"
-            ariaLabel={t("inspector.rotate")}
-            disabled={animated("rotation")}
-            onChange={(v) => transform.set({ rotation: v }, "rotation")}
-            onChangeEnd={transform.end}
-          />
-          <Dial
-            value={rotation}
-            ariaLabel={t("inspector.rotate")}
-            disabled={animated("rotation")}
-            onChange={(v) => transform.set({ rotation: v }, "rotation")}
-            onChangeEnd={transform.end}
-          />
-        </PropertyRow>
+        ))}
         <div className="inspector__align" role="group" aria-label={t("inspector.align")}>
           {[
             AlignStartVertical,
@@ -281,36 +229,27 @@ function VideoTab({ clip }: { clip: MediaClip }) {
         </div>
       </Section>
       <Section
-        title={t("inspector.blend")}
+        title={title("core.opacity")}
         enabled={op?.enabled ?? true}
         onEnabledChange={blend.setEnabled}
         actions={
           <>
-            <ResetButton isDefault={opacity === 100} onReset={() => blend.set({ opacity: 1 })} />
+            <ResetButton
+              isDefault={isAtDefault("core.opacity", op, ["opacity"])}
+              onReset={() => blend.set(defaultsOf("core.opacity", ["opacity"]))}
+            />
             <LaterKeyframe />
           </>
         }
       >
-        <PropertyRow label={t("inspector.opacity")} layout="stacked" trailing={<LaterKeyframe />}>
-          <Slider
-            value={opacity}
-            spec={SPEC.opacity}
-            defaultValue={100}
-            ariaLabel={t("inspector.opacity")}
-            disabled={isAnimated(op, "opacity")}
-            onChange={(v) => blend.set({ opacity: v / 100 }, "opacity")}
-            onChangeEnd={blend.end}
-          />
-          <NumberField
-            value={opacity}
-            spec={SPEC.opacity}
-            unit="%"
-            ariaLabel={t("inspector.opacity")}
-            disabled={isAnimated(op, "opacity")}
-            onChange={(v) => blend.set({ opacity: v / 100 }, "opacity")}
-            onChangeEnd={blend.end}
-          />
-        </PropertyRow>
+        <ParamRow
+          effectId="core.opacity"
+          name="opacity"
+          effect={op}
+          onChange={(v, g) => blend.set({ opacity: v }, g)}
+          onEnd={blend.end}
+          trailing={<LaterKeyframe />}
+        />
       </Section>
     </>
   );
@@ -320,40 +259,28 @@ function AudioTab({ clip }: { clip: MediaClip }) {
   const { t } = useTranslation();
   const vol = effectOf(clip, "core.volume");
   const volume = useParamEditor(clip, "core.volume");
-  const gainDb = num(vol, "gainDb", 0);
   const later = t("inspector.comingWith", { milestone: "M4" });
   return (
     <Section
       title={t("inspector.segBasic")}
       actions={
         <>
-          <ResetButton isDefault={gainDb === 0} onReset={() => volume.set({ gainDb: 0 })} />
+          <ResetButton
+            isDefault={isAtDefault("core.volume", vol, ["gainDb"])}
+            onReset={() => volume.set(defaultsOf("core.volume", ["gainDb"]))}
+          />
           <LaterKeyframe />
         </>
       }
     >
-      <PropertyRow label={t("inspector.volume")} layout="stacked" trailing={<LaterKeyframe />}>
-        <Slider
-          value={gainDb}
-          spec={SPEC.volume}
-          defaultValue={0}
-          detents={[0]}
-          origin={0}
-          ariaLabel={t("inspector.volume")}
-          disabled={isAnimated(vol, "gainDb")}
-          onChange={(v) => volume.set({ gainDb: v }, "gainDb")}
-          onChangeEnd={volume.end}
-        />
-        <NumberField
-          value={gainDb}
-          spec={SPEC.volume}
-          unit="dB"
-          ariaLabel={t("inspector.volume")}
-          disabled={isAnimated(vol, "gainDb")}
-          onChange={(v) => volume.set({ gainDb: v }, "gainDb")}
-          onChangeEnd={volume.end}
-        />
-      </PropertyRow>
+      <ParamRow
+        effectId="core.volume"
+        name="gainDb"
+        effect={vol}
+        onChange={(v, g) => volume.set({ gainDb: v }, g)}
+        onEnd={volume.end}
+        trailing={<LaterKeyframe />}
+      />
       <PropertyRow label={t("inspector.fadeIn")} disabled>
         <span title={later}>
           <NumberField

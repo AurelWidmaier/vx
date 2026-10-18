@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { opacityEffect, transformEffect, volumeEffect } from "../editor/default-effects";
+import { EFFECT_MANIFESTS, defaultParams, paramSpec } from "./effects";
+
+describe("effect manifests", () => {
+  it("are found automatically, the same set as in Rust", () => {
+    expect(Object.keys(EFFECT_MANIFESTS).sort()).toEqual([
+      "core.opacity",
+      "core.transform",
+      "core.volume",
+    ]);
+  });
+
+  it("base effects keep their previous defaults (no change for existing projects)", () => {
+    expect(transformEffect().params).toEqual({
+      position: { value: [0, 0] },
+      scale: { value: 1 },
+      rotation: { value: 0 },
+    });
+    expect(opacityEffect().params).toEqual({ opacity: { value: 1 } });
+    expect(volumeEffect().params).toEqual({ gainDb: { value: 0 } });
+    expect(transformEffect().effectVersion).toBe(1);
+  });
+
+  it("describes the parameters for the inspector", () => {
+    expect(paramSpec("core.opacity", "opacity")).toMatchObject({
+      displayScale: 100,
+      unit: "%",
+      control: "slider",
+    });
+    expect(paramSpec("core.transform", "rotation").control).toBe("dial");
+    // Kopie: Ändern verändert das Manifest nicht
+    const d = defaultParams("core.transform");
+    (d.position.value as number[])[0] = 5;
+    expect(defaultParams("core.transform").position.value).toEqual([0, 0]);
+  });
+});
