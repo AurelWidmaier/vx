@@ -1,16 +1,19 @@
 import type { MediaAsset, ProjectFile } from "@vx/shared-types";
 import { describe, expect, it } from "vitest";
 import type { EditCommand } from "../command";
-import { emptyHistory, execute } from "../history";
+import { emptyHistory, execute, seal } from "../history";
 import { createNewProject } from "../new-project";
 import { FLICKS_PER_SECOND as SEC } from "../time";
 import { splitClips, trimClip } from "./clips";
 import {
   adjacentMarker,
   allMarkerTimes,
+  deleteMarkers,
+  listMarkers,
   nextMarkerColor,
   toggleClipMarkers,
   toggleSequenceMarker,
+  updateMarker,
   visibleClipMarkers,
 } from "./markers";
 import { importMedia } from "./media";
@@ -128,5 +131,45 @@ describe("markers", () => {
   it("cycles through the eight colours", () => {
     expect(nextMarkerColor("red")).toBe("orange");
     expect(nextMarkerColor("pink")).toBe("red");
+  });
+
+  it("lists, edits (typing = one undo step) and deletes sequence and clip markers", () => {
+    const s = setup();
+    s.p = run(
+      s.p,
+      toggleSequenceMarker(s.sid, 6 * SEC, "red"),
+      toggleClipMarkers(s.sid, [s.clipId], 2 * SEC, "blue"),
+    );
+    const items = listMarkers(s.seq());
+    expect(items.map((i) => [i.at / SEC, i.ref.clipId === null])).toEqual([
+      [2, false],
+      [6, true],
+    ]);
+    let state = { project: s.p, history: emptyHistory() };
+    for (const label of ["L", "La", "Lac"]) {
+      const next = execute(
+        state.project,
+        state.history,
+        updateMarker(s.sid, items[0].ref, { label }, "label"),
+      );
+      if (next) state = next;
+    }
+    state = { ...state, history: seal(state.history) };
+    expect(state.history.past.length).toBe(1);
+    s.p = run(state.project, updateMarker(s.sid, items[1].ref, { color: "green", note: "Hook" }));
+    expect(
+      listMarkers(s.seq()).map((i) => [i.marker.label, i.marker.color, i.marker.note]),
+    ).toEqual([
+      ["Lac", "blue", ""],
+      ["", "green", "Hook"],
+    ]);
+    s.p = run(
+      s.p,
+      deleteMarkers(
+        s.sid,
+        items.map((i) => i.ref),
+      ),
+    );
+    expect(listMarkers(s.seq())).toEqual([]);
   });
 });

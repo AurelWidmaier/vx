@@ -119,3 +119,80 @@ export function toggleClipMarkers(
     },
   };
 }
+
+/** Verweis auf einen Marker: an der Sequenz oder an einem Clip. */
+export type MarkerRef = { clipId: string | null; id: string };
+
+/** Eintrag der Marker-Liste: Marker, Sequenzzeit und (bei Clip-Markern) der Clip. */
+export interface MarkerItem {
+  ref: MarkerRef;
+  marker: Marker;
+  at: number;
+  clip: Clip | null;
+}
+
+/** Alle sichtbaren Marker der Sequenz, nach Zeit sortiert (Liste, Navigation). */
+export function listMarkers(seq: Sequence): MarkerItem[] {
+  const items: MarkerItem[] = seq.markers.map((marker) => ({
+    ref: { clipId: null, id: marker.id },
+    marker,
+    at: marker.t,
+    clip: null,
+  }));
+  for (const track of seq.tracks) {
+    for (const clip of track.clips) {
+      for (const { marker, at } of visibleClipMarkers(clip)) {
+        items.push({ ref: { clipId: clip.id, id: marker.id }, marker, at, clip });
+      }
+    }
+  }
+  return items.sort((a, b) => a.at - b.at);
+}
+
+function markerList(seq: Sequence, ref: MarkerRef): Marker[] | undefined {
+  if (ref.clipId === null) return seq.markers;
+  for (const track of seq.tracks) {
+    const clip = track.clips.find((c) => c.id === ref.clipId);
+    if (clip) return track.locked ? undefined : clip.markers;
+  }
+  return undefined;
+}
+
+/**
+ * Name, Farbe oder Notiz ändern. `gesture` (z. B. „label“) fasst das Tippen in einem Feld zu einem
+ * Undo-Schritt zusammen; die Geste endet mit `endGesture()` (beim Verlassen des Felds).
+ */
+export function updateMarker(
+  sequenceId: string,
+  ref: MarkerRef,
+  patch: Partial<Pick<Marker, "label" | "color" | "note">>,
+  gesture?: string,
+): EditCommand {
+  return {
+    labelKey: "commands.editMarker",
+    mergeKey: gesture === undefined ? undefined : `marker:${ref.id}:${gesture}`,
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      const marker = seq ? markerList(seq, ref)?.find((m) => m.id === ref.id) : undefined;
+      if (!marker) return;
+      if (patch.label !== undefined) marker.label = patch.label;
+      if (patch.color !== undefined) marker.color = patch.color;
+      if (patch.note !== undefined) marker.note = patch.note;
+    },
+  };
+}
+
+export function deleteMarkers(sequenceId: string, refs: MarkerRef[]): EditCommand {
+  return {
+    labelKey: "commands.deleteMarker",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      for (const ref of refs) {
+        const list = markerList(seq, ref);
+        const i = list?.findIndex((m) => m.id === ref.id) ?? -1;
+        if (list && i >= 0) list.splice(i, 1);
+      }
+    },
+  };
+}

@@ -7,6 +7,7 @@ import { useUi } from "../../app/ui-store";
 import { splitClipAt } from "../../editor/clip-actions";
 import { hasEmbeddedAudio, withLinked } from "../../editor/commands/clips";
 import { visibleClipMarkers } from "../../editor/commands/markers";
+import { markerMenuEntries, openMarkerList } from "../../editor/marker-actions";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, formatClipDuration } from "../../editor/time";
 import { cacheKey, useThumbnails } from "../../engine/thumbnails";
@@ -215,6 +216,14 @@ export function ClipView({
           className="clip__marker"
           style={{ left: toX(at) - toX(start), background: `var(--marker-${marker.color})` }}
           title={marker.label || undefined}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            openMarkerList({ clipId: clip.id, id: marker.id });
+          }}
+          onContextMenu={(e) => {
+            e.stopPropagation();
+            openContextMenu(e, markerMenuEntries({ clipId: clip.id, id: marker.id }, marker.color));
+          }}
         />
       ))}
       {blade && bladeHoverAt !== null && (

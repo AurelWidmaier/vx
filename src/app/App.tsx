@@ -8,6 +8,7 @@ import { AppShell } from "./AppShell";
 import { useAutosave } from "./useAutosave";
 import { DragGhost } from "./DragGhost";
 import { HomeScreen } from "./HomeScreen";
+import { MarkerDialog } from "./MarkerDialog";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { StyleGuide } from "./StyleGuide";
 import { useUi } from "./ui-store";
@@ -25,9 +26,16 @@ export function App() {
   useMediaAccess();
   const view = useUi((s) => s.view);
   const shortcutsOpen = useUi((s) => s.shortcutsOpen);
+  const markerDialog = useUi((s) => s.markerDialog);
   return (
     <>
       <View view={view} />
+      {markerDialog && view === "editor" && (
+        <MarkerDialog
+          focus={markerDialog.focus}
+          onClose={() => useUi.getState().setMarkerDialog(null)}
+        />
+      )}
       {shortcutsOpen && (
         <ShortcutsDialog onClose={() => useUi.getState().setShortcutsOpen(false)} />
       )}

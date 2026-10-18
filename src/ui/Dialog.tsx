@@ -40,6 +40,26 @@ export function Dialog({ title, onClose, children, footer, width = 520 }: Dialog
     return () => previous?.focus?.();
   }, []);
 
+  // Fällt der Fokus aus dem Dialog (z. B. die fokussierte Zeile wurde gelöscht), landet er auf
+  // <body>: Dann würden Tasten die App dahinter steuern und Esc nicht schließen. Abfangen, bevor
+  // die globale Tastenzentrale (window) sie sieht; Menüs aus dem Dialog behalten ihre Tasten.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const dialog = ref.current;
+      const active = document.activeElement;
+      if (!dialog || dialog.contains(active) || active?.closest(".menu")) return;
+      e.stopPropagation();
+      if (e.key === "Escape" && closeRef.current) {
+        e.preventDefault();
+        closeRef.current();
+      } else {
+        dialog.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, []);
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape" && closeRef.current) {
       e.preventDefault();

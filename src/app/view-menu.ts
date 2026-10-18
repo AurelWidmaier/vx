@@ -9,6 +9,8 @@ export function viewMenuEntries(t: TFunction): MenuEntry[] {
     commandEntry("view.toggleInspector", t, { checkable: true }),
     commandEntry("view.toggleTimeline", t, { checkable: true }),
     { kind: "separator" },
+    commandEntry("timeline.markerList", t),
+    { kind: "separator" },
     commandEntry("view.resetLayout", t),
   ];
 }

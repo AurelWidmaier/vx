@@ -38,7 +38,7 @@ import {
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { deleteSelectedMedia, selectAllMedia } from "../../editor/media-actions";
 import { importDialog } from "../../editor/media-import";
-import { addMarkerAtPlayhead, jumpToMarker } from "../../editor/marker-actions";
+import { addMarkerAtPlayhead, jumpToMarker, openMarkerList } from "../../editor/marker-actions";
 import { allMarkerTimes } from "../../editor/commands/markers";
 import {
   goHome,
@@ -410,6 +410,14 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     defaultBindings: key("Alt+M"),
     enabled: inEditor,
     run: () => addMarkerAtPlayhead(true),
+  },
+  {
+    id: "timeline.markerList",
+    titleKey: "cmd.timeline.markerList",
+    category: "timeline",
+    context: "global",
+    enabled: inEditor,
+    run: () => openMarkerList(),
   },
   {
     id: "timeline.nextMarker",

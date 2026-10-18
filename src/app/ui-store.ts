@@ -1,4 +1,5 @@
 import type { MarkerColor } from "@vx/shared-types";
+import type { MarkerRef } from "../editor/commands/markers";
 import { create } from "zustand";
 import type { ShortcutContext } from "./commands/types";
 
@@ -42,6 +43,9 @@ interface UiState {
   /** Export-Dialog offen (Befehl „file.export“ und Knopf in der Kopfzeile). */
   exportOpen: boolean;
   setExportOpen(open: boolean): void;
+  /** Marker-Dialog offen (`focus` = Marker, dessen Name gleich bearbeitet wird). */
+  markerDialog: { focus: MarkerRef | null } | null;
+  setMarkerDialog(dialog: { focus: MarkerRef | null } | null): void;
   /** Kurzbefehle-Dialog offen (Befehl „app.shortcuts“). */
   shortcutsOpen: boolean;
   setShortcutsOpen(open: boolean): void;
@@ -75,6 +79,8 @@ export const useUi = create<UiState>()((set) => ({
   setFocusArea: (focusArea) => set((s) => (s.focusArea === focusArea ? s : { focusArea })),
   exportOpen: false,
   setExportOpen: (exportOpen) => set({ exportOpen }),
+  markerDialog: null,
+  setMarkerDialog: (markerDialog) => set({ markerDialog }),
   shortcutsOpen: false,
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
   fileDragActive: false,

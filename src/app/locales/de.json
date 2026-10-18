@@ -168,7 +168,9 @@
     "deleteLeft": "Links löschen",
     "deleteRight": "Rechts löschen",
     "toggleClips": "Clip aktivieren/deaktivieren",
-    "marker": "Marker"
+    "marker": "Marker",
+    "editMarker": "Marker bearbeiten",
+    "deleteMarker": "Marker löschen"
   },
   "file": {
     "menu": "Datei",
@@ -303,7 +305,8 @@
       "addMarker": "Marker setzen/entfernen",
       "addMarkerNewColor": "Marker mit neuer Farbe",
       "nextMarker": "Nächster Marker",
-      "prevMarker": "Vorheriger Marker"
+      "prevMarker": "Vorheriger Marker",
+      "markerList": "Marker-Liste …"
     },
     "view": {
       "toggleMediaPool": "Medien",
@@ -356,5 +359,28 @@
     "fileFailed": "Datei konnte nicht gelesen/geschrieben werden: {{error}}",
     "fileFilter": "Tastenprofil",
     "renameLabel": "Profilname"
+  },
+  "markers": {
+    "title": "Marker",
+    "edit": "Bearbeiten …",
+    "color": "Farbe",
+    "delete": "Löschen",
+    "empty": "Noch keine Marker. Mit M am Abspielkopf setzen.",
+    "name": "Name",
+    "note": "Notiz",
+    "jump": "Hinspringen",
+    "onClip": "Clip: {{name}}",
+    "onSequence": "Sequenz",
+    "count": "{{count}} Marker",
+    "colors": {
+      "red": "Rot",
+      "orange": "Orange",
+      "yellow": "Gelb",
+      "green": "Grün",
+      "cyan": "Türkis",
+      "blue": "Blau",
+      "purple": "Lila",
+      "pink": "Pink"
+    }
   }
 }

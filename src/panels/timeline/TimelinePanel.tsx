@@ -27,8 +27,10 @@ import { magneticInsertPoint, mainTrack, sequenceDuration } from "../../editor/c
 import { useMediaDrag } from "../../editor/media-drag";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, formatClipDuration, snapToFrame } from "../../editor/time";
+import { markerMenuEntries, openMarkerList } from "../../editor/marker-actions";
 import { usePlayerPreview, useTransport } from "../../editor/transport";
 import { usePlayback } from "../../engine/playback";
+import { openContextMenu } from "../../ui/menu-store";
 import { startEdgeAutoScroll, type EdgeAutoScroll } from "../../ui/edge-auto-scroll";
 import { IconButton } from "../../ui/IconButton";
 import { useClipPreview } from "./clip-drag";
@@ -608,6 +610,17 @@ function Ruler({
             background: `var(--marker-${m.color})`,
           }}
           title={m.label || undefined}
+          // Klick springt genau auf den Marker (statt auf die Mausposition im Lineal).
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            useTransport.getState().setPlayhead(m.t);
+          }}
+          onDoubleClick={() => openMarkerList({ clipId: null, id: m.id })}
+          onContextMenu={(e) => {
+            e.stopPropagation();
+            openContextMenu(e, markerMenuEntries({ clipId: null, id: m.id }, m.color));
+          }}
         />
       ))}
     </div>

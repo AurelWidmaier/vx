@@ -168,7 +168,9 @@
     "deleteLeft": "Delete left",
     "deleteRight": "Delete right",
     "toggleClips": "Enable/disable clip",
-    "marker": "Marker"
+    "marker": "Marker",
+    "editMarker": "Edit marker",
+    "deleteMarker": "Delete marker"
   },
   "file": {
     "menu": "File",
@@ -303,7 +305,8 @@
       "addMarker": "Add/remove marker",
       "addMarkerNewColor": "Marker with new colour",
       "nextMarker": "Next marker",
-      "prevMarker": "Previous marker"
+      "prevMarker": "Previous marker",
+      "markerList": "Marker list …"
     },
     "view": {
       "toggleMediaPool": "Media",
@@ -356,5 +359,28 @@
     "fileFailed": "Could not read/write the file: {{error}}",
     "fileFilter": "Shortcut profile",
     "renameLabel": "Profile name"
+  },
+  "markers": {
+    "title": "Markers",
+    "edit": "Edit …",
+    "color": "Colour",
+    "delete": "Delete",
+    "empty": "No markers yet. Press M at the playhead.",
+    "name": "Name",
+    "note": "Note",
+    "jump": "Go to",
+    "onClip": "Clip: {{name}}",
+    "onSequence": "Sequence",
+    "count": "{{count}} markers",
+    "colors": {
+      "red": "Red",
+      "orange": "Orange",
+      "yellow": "Yellow",
+      "green": "Green",
+      "cyan": "Cyan",
+      "blue": "Blue",
+      "purple": "Purple",
+      "pink": "Pink"
+    }
   }
 }
