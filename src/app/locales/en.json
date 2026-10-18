@@ -294,5 +294,10 @@
     "dev": {
       "styleGuide": "Style guide (development)"
     }
+  },
+  "shortcuts": {
+    "conflictsTitle": "Shortcut conflicts in profile",
+    "conflictsMessage": "{{count}} key(s) are assigned twice: {{keys}}. Resolve them under Keyboard shortcuts.",
+    "saveFailed": "Could not save the shortcut profile"
   }
 }

@@ -14,6 +14,41 @@ fn recent_file(app: &AppHandle) -> Result<PathBuf, ProjectIoError> {
         .join("recent.json"))
 }
 
+fn shortcuts_file(app: &AppHandle) -> Result<PathBuf, ProjectIoError> {
+    Ok(app
+        .path()
+        .app_config_dir()
+        .map_err(std::io::Error::other)?
+        .join("shortcuts.json"))
+}
+
+/// Tastenprofile (App-Konfiguration, nie im Projekt). `None` = noch keine Datei → Standard.
+#[tauri::command]
+async fn read_shortcuts(app: AppHandle) -> Result<Option<String>, ProjectIoError> {
+    project_io::read_config_file(&shortcuts_file(&app)?)
+}
+
+#[tauri::command]
+async fn write_shortcuts(app: AppHandle, json: String) -> Result<(), ProjectIoError> {
+    project_io::write_config_file(&shortcuts_file(&app)?, &json)
+}
+
+/// Profil exportieren/importieren an einen vom Nutzer gewählten Ort (nur .json, ≤ 1 MB).
+#[tauri::command]
+async fn write_json_file(path: String, json: String) -> Result<(), ProjectIoError> {
+    let path = PathBuf::from(path);
+    project_io::check_json_path(&path)?;
+    project_io::write_config_file(&path, &json)
+}
+
+#[tauri::command]
+async fn read_json_file(path: String) -> Result<String, ProjectIoError> {
+    let path = PathBuf::from(path);
+    project_io::check_json_path(&path)?;
+    project_io::read_config_file(&path)?
+        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound).into())
+}
+
 fn backup_dir(app: &AppHandle) -> Result<PathBuf, ProjectIoError> {
     Ok(app
         .path()
@@ -127,6 +162,10 @@ pub fn run() {
             save_project,
             open_project,
             list_recent_projects,
+            read_shortcuts,
+            write_shortcuts,
+            read_json_file,
+            write_json_file,
             touch_recent_project,
             remove_recent_project,
             write_autosave,

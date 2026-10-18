@@ -294,5 +294,10 @@
     "dev": {
       "styleGuide": "Style-Guide (Entwicklung)"
     }
+  },
+  "shortcuts": {
+    "conflictsTitle": "Tastenkonflikte im Profil",
+    "conflictsMessage": "{{count}} Taste(n) sind doppelt belegt: {{keys}}. Unter Kurzbefehle lösen.",
+    "saveFailed": "Tastenprofil konnte nicht gespeichert werden"
   }
 }

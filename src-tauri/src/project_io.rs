@@ -28,6 +28,10 @@ pub enum ProjectIoError {
     Load(#[from] LoadError),
     #[error("Projekt wird nicht gespeichert, weil es inkonsistent ist:\n{0}")]
     Invalid(String),
+    #[error("Die Datei ist zu groß (höchstens 1 MB).")]
+    TooLarge,
+    #[error("Nur .json-Dateien sind erlaubt.")]
+    NotJson,
 }
 
 // Tauri-Commands brauchen serialisierbare Fehler; für die UI reicht der Text.
@@ -156,6 +160,50 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), ProjectIoError> {
     }
     fs::rename(&tmp, path)?;
     Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Kleine JSON-Dateien der App-Konfiguration (Tastenprofile) und Export/Import
+// ---------------------------------------------------------------------------
+
+/// Obergrenze für Konfigurations- und Profildateien (schützt vor versehentlich gewählten Riesendateien).
+pub const MAX_JSON_FILE: u64 = 1024 * 1024;
+
+/// Liest eine Konfigurationsdatei; fehlt sie, ist das kein Fehler (`None` = Standard verwenden).
+pub fn read_config_file(path: &Path) -> Result<Option<String>, ProjectIoError> {
+    match fs::metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
+        Ok(meta) if meta.len() > MAX_JSON_FILE => Err(ProjectIoError::TooLarge),
+        Ok(_) => Ok(Some(fs::read_to_string(path)?)),
+    }
+}
+
+/// Schreibt eine Konfigurationsdatei atomar; der vorige Stand bleibt als `.bak` erhalten.
+pub fn write_config_file(path: &Path, text: &str) -> Result<(), ProjectIoError> {
+    if text.len() as u64 > MAX_JSON_FILE {
+        return Err(ProjectIoError::TooLarge);
+    }
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    if path.is_file() {
+        fs::copy(path, path.with_extension("json.bak"))?;
+    }
+    write_atomic(path, text.as_bytes())
+}
+
+/// Export/Import (vom Nutzer gewählter Pfad): nur `.json`, nur kleine Dateien.
+pub fn check_json_path(path: &Path) -> Result<(), ProjectIoError> {
+    let is_json = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"));
+    if is_json {
+        Ok(())
+    } else {
+        Err(ProjectIoError::NotJson)
+    }
 }
 
 /// Sichert den aktuellen Stand. Bewusst ohne Validierung: auch ein (durch einen Fehler)
@@ -401,6 +449,34 @@ mod tests {
         assert!(matches!(
             open_project_file(&dir.path().join("nope.vxproj")),
             Err(ProjectIoError::Io(_))
+        ));
+    }
+
+    #[test]
+    fn config_file_roundtrip_keeps_backup_and_rejects_large_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("cfg").join("shortcuts.json");
+        assert_eq!(read_config_file(&path).unwrap(), None);
+        write_config_file(&path, "{\"a\":1}").unwrap();
+        write_config_file(&path, "{\"a\":2}").unwrap();
+        assert_eq!(
+            read_config_file(&path).unwrap().as_deref(),
+            Some("{\"a\":2}")
+        );
+        assert_eq!(
+            fs::read_to_string(path.with_extension("json.bak")).unwrap(),
+            "{\"a\":1}"
+        );
+        assert!(!path.with_extension("tmp").exists());
+        let big = "x".repeat(MAX_JSON_FILE as usize + 1);
+        assert!(matches!(
+            write_config_file(&path, &big),
+            Err(ProjectIoError::TooLarge)
+        ));
+        assert!(check_json_path(Path::new("C:/a/profil.JSON")).is_ok());
+        assert!(matches!(
+            check_json_path(Path::new("C:/a/profil.exe")),
+            Err(ProjectIoError::NotJson)
         ));
     }
 
