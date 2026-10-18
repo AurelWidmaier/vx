@@ -1,4 +1,4 @@
-import type { EffectInstance, Keyframe, Param, ParamValue, Sequence } from "@vx/shared-types";
+import type { Clip, EffectInstance, Keyframe, Param, ParamValue, Sequence } from "@vx/shared-types";
 import type { EditCommand } from "../command";
 
 function findEffect(seq: Sequence, clipId: string, effectId: string): EffectInstance | undefined {
@@ -141,6 +141,18 @@ export function easingOf(k: Keyframe<ParamValue>): EasingPreset | null {
   return found ?? null;
 }
 
+function applyEasing(k: Keyframe<ParamValue>, preset: EasingPreset): void {
+  if (easingOf(k) === preset) return;
+  const bezier = BEZIER[preset];
+  if (bezier) {
+    k.interp = "bezier";
+    k.ease = [...bezier];
+  } else {
+    k.interp = preset === "hold" ? "hold" : "linear";
+    delete k.ease;
+  }
+}
+
 export function setKeyframeEasing(
   sequenceId: string,
   clipId: string,
@@ -157,15 +169,7 @@ export function setKeyframeEasing(
       if (!effect) return;
       for (const name of names) {
         const k = effect.params[name]?.keyframes?.find((x) => x.t === at);
-        if (!k || easingOf(k) === preset) continue;
-        const bezier = BEZIER[preset];
-        if (bezier) {
-          k.interp = "bezier";
-          k.ease = [...bezier];
-        } else {
-          k.interp = preset === "hold" ? "hold" : "linear";
-          delete k.ease;
-        }
+        if (k) applyEasing(k, preset);
       }
     },
   };
@@ -184,6 +188,141 @@ export function setEffectEnabled(
       const seq = draft.sequences[sequenceId];
       const effect = seq ? findEffect(seq, clipId, effectId) : undefined;
       if (effect && effect.enabled !== enabled) effect.enabled = enabled;
+    },
+  };
+}
+
+/**
+ * Alle Keyframe-Zeiten (Clip-Inhaltszeit) eines Clips über alle Effekte und Parameter – für die
+ * Rauten auf dem Clip in der Timeline. `partners`: z. B. eingebetteter Ton (gleiche Inhaltszeit).
+ */
+export function clipKeyframeTimes(clip: Clip, partners: readonly Clip[] = []): number[] {
+  const times = [clip, ...partners].flatMap((c) =>
+    c.effects.flatMap((e) => keyframeTimes(e, Object.keys(e.params))),
+  );
+  return [...new Set(times)].sort((a, b) => a - b);
+}
+
+/** Clip und sein eingebetteter Ton (gleiche Inhaltszeit) – Keyframe-Aktionen auf dem Clip gelten für beide. */
+function clipWithEmbedded(seq: Sequence, clipId: string): Clip[] {
+  const all = seq.tracks.filter((t) => !t.locked).flatMap((t) => t.clips);
+  const clip = all.find((c) => c.id === clipId);
+  if (!clip) return [];
+  const partners = all.filter(
+    (c) =>
+      c.id !== clip.id &&
+      c.type === "media" &&
+      c.embedded === true &&
+      clip.linkGroup !== undefined &&
+      c.linkGroup === clip.linkGroup,
+  );
+  return [clip, ...partners];
+}
+
+/** Alle Parameter eines Clips (inkl. eingebettetem Ton) mit Keyframe bei `t`. */
+function paramsWithKeyframeAt(seq: Sequence, clipId: string, t: number): Param[] {
+  return clipWithEmbedded(seq, clipId).flatMap((c) =>
+    c.effects.flatMap((e) =>
+      Object.values(e.params).filter((p) => p.keyframes?.some((k) => k.t === t)),
+    ),
+  );
+}
+
+/**
+ * Keyframes eines Zeitpunkts auf dem Clip verschieben (Ziehen der Raute). Liegt am Ziel schon ein
+ * Keyframe desselben Parameters, ersetzt der verschobene ihn. `gesture`: ein Ziehen = ein Schritt.
+ */
+export function moveClipKeyframes(
+  sequenceId: string,
+  clipId: string,
+  from: number,
+  to: number,
+  gesture?: string,
+): EditCommand {
+  return {
+    labelKey: "commands.moveKeyframe",
+    mergeKey: gesture === undefined ? undefined : `kfmove:${clipId}:${gesture}`,
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq || from === to) return;
+      for (const param of paramsWithKeyframeAt(seq, clipId, from)) {
+        const keyframes = (param.keyframes ?? []).filter((k) => k.t !== to);
+        const moved = keyframes.find((k) => k.t === from);
+        if (moved) moved.t = to;
+        param.keyframes = keyframes.sort((a, b) => a.t - b.t);
+      }
+    },
+  };
+}
+
+/** Keyframes eines Zeitpunkts auf dem Clip löschen; der letzte hinterlässt seinen Wert. */
+export function deleteClipKeyframes(sequenceId: string, clipId: string, t: number): EditCommand {
+  return {
+    labelKey: "commands.deleteKeyframe",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      for (const param of paramsWithKeyframeAt(seq, clipId, t)) {
+        const gone = param.keyframes?.find((k) => k.t === t);
+        param.keyframes = param.keyframes?.filter((k) => k.t !== t);
+        if (param.keyframes?.length === 0) {
+          delete param.keyframes;
+          if (gone) param.value = gone.v;
+        }
+      }
+    },
+  };
+}
+
+/** Kurve für alle Keyframes eines Zeitpunkts auf dem Clip. */
+export function setClipKeyframeEasing(
+  sequenceId: string,
+  clipId: string,
+  t: number,
+  preset: EasingPreset,
+): EditCommand {
+  return {
+    labelKey: "commands.keyframeEasing",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      for (const param of paramsWithKeyframeAt(seq, clipId, t)) {
+        const k = param.keyframes?.find((x) => x.t === t);
+        if (k) applyEasing(k, preset);
+      }
+    },
+  };
+}
+
+/** Kurve des ersten Keyframes bei `t` auf dem Clip (Haken im Menü). */
+export function clipEasingAt(seq: Sequence, clipId: string, t: number): EasingPreset | null {
+  const k = paramsWithKeyframeAt(seq, clipId, t)[0]?.keyframes?.find((x) => x.t === t);
+  return k ? easingOf(k) : null;
+}
+
+/** Keyframes hinzufügen: je Clip, Inhaltszeit und Effekt die aktuellen Werte (Umschalt+Alt+K). */
+export function addClipKeyframes(
+  sequenceId: string,
+  entries: {
+    clipId: string;
+    at: number;
+    values: Record<string, Record<string, ParamValue>>;
+  }[],
+): EditCommand {
+  return {
+    labelKey: "commands.keyframe",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      for (const { clipId, at, values } of entries) {
+        for (const [effectId, params] of Object.entries(values)) {
+          const effect = findEffect(seq, clipId, effectId);
+          if (!effect) continue;
+          for (const [name, value] of Object.entries(params)) {
+            upsertKeyframe((effect.params[name] ??= { value }), at, value);
+          }
+        }
+      }
     },
   };
 }

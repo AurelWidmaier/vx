@@ -185,7 +185,9 @@
       "delete": "Spur löschen"
     },
     "keyframe": "Keyframe",
-    "keyframeEasing": "Keyframe-Kurve"
+    "keyframeEasing": "Keyframe-Kurve",
+    "moveKeyframe": "Keyframe verschieben",
+    "deleteKeyframe": "Keyframe löschen"
   },
   "file": {
     "menu": "Datei",
@@ -324,7 +326,9 @@
       "addMarkerNewColor": "Marker mit neuer Farbe",
       "nextMarker": "Nächster Marker",
       "prevMarker": "Vorheriger Marker",
-      "markerList": "Marker-Liste …"
+      "markerList": "Marker-Liste …",
+      "addKeyframe": "Keyframe hinzufügen",
+      "toggleKeyframes": "Keyframes auf Clips zeigen"
     },
     "view": {
       "toggleMediaPool": "Medien",
@@ -418,6 +422,8 @@
       "easeInOut": "Sanfter Ein- und Ausstieg",
       "hold": "Halten (Sprung)"
     },
-    "easingHint": "Rechtsklick: Kurve ab diesem Keyframe"
+    "easingHint": "Rechtsklick: Kurve ab diesem Keyframe",
+    "delete": "Keyframe löschen",
+    "jump": "Hinspringen (Klick), verschieben (Ziehen), Kurve (Rechtsklick)"
   }
 }

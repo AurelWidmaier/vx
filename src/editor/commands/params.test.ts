@@ -5,7 +5,13 @@ import { createNewProject } from "../new-project";
 import { FLICKS_PER_SECOND as SEC } from "../time";
 import { importMedia } from "./media";
 import {
+  addClipKeyframes,
+  clipEasingAt,
+  clipKeyframeTimes,
+  deleteClipKeyframes,
   easingOf,
+  moveClipKeyframes,
+  setClipKeyframeEasing,
   keyframeTimes,
   setClipParams,
   setEffectEnabled,
@@ -149,5 +155,52 @@ describe("clip parameter commands", () => {
         )?.params.opacity.keyframes?.[0];
       expect(k && easingOf(k)).toBe(preset);
     }
+  });
+
+  it("adds, moves (one drag = one step), eases and deletes keyframes clip-wide incl. embedded audio", () => {
+    const s = setup();
+    const at = 30_000_000;
+    s.run(
+      addClipKeyframes(s.sid, [
+        {
+          clipId: s.clipId,
+          at,
+          values: { "core.transform": { scale: 1.2 }, "core.opacity": { opacity: 0.5 } },
+        },
+      ]),
+    );
+    // eingebetteter Ton bekommt einen Lautstärke-Keyframe zur selben Zeit
+    const seq = () => s.get().project.sequences[s.sid];
+    const audio = seq().tracks.find((t) => t.kind === "audio")?.clips[0];
+    if (!audio) throw new Error("kein Ton");
+    s.run(
+      addClipKeyframes(s.sid, [
+        { clipId: audio.id, at, values: { "core.volume": { gainDb: -3 } } },
+      ]),
+    );
+    const video = () => seq().tracks[0].clips[0];
+    const audioNow = () => {
+      const a = seq().tracks.find((t) => t.kind === "audio")?.clips[0];
+      if (!a) throw new Error("kein Ton");
+      return a;
+    };
+    expect(clipKeyframeTimes(video(), [audioNow()])).toEqual([at]);
+
+    const steps = s.get().history.past.length;
+    for (const to of [40_000_000, 50_000_000]) {
+      const from = to === 40_000_000 ? at : 40_000_000;
+      s.run(moveClipKeyframes(s.sid, s.clipId, from, to, "drag"));
+    }
+    s.setHistory(seal(s.get().history));
+    expect(s.get().history.past.length).toBe(steps + 1);
+    expect(clipKeyframeTimes(video())).toEqual([50_000_000]);
+    expect(clipKeyframeTimes(audioNow())).toEqual([50_000_000]); // Ton wandert mit
+
+    s.run(setClipKeyframeEasing(s.sid, s.clipId, 50_000_000, "easeOut"));
+    expect(clipEasingAt(seq(), s.clipId, 50_000_000)).toBe("easeOut");
+
+    s.run(deleteClipKeyframes(s.sid, s.clipId, 50_000_000));
+    expect(clipKeyframeTimes(video(), [audioNow()])).toEqual([]);
+    expect(transform(s.get().project, s.clipId)?.params.scale).toEqual({ value: 1.2 });
   });
 });

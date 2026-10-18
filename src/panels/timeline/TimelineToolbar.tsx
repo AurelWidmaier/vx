@@ -2,7 +2,6 @@ import {
   AudioWaveform,
   ChevronDown,
   Crop,
-  Diamond,
   Expand,
   FlipHorizontal,
   Magnet,
@@ -105,7 +104,7 @@ export function TimelineToolbar({
       {soon(FlipHorizontal, "timeline.mirror")}
       {soon(RotateCw, "timeline.rotate")}
       <CommandButton id="timeline.addMarker" />
-      {soon(Diamond, "timeline.keyframe", "Shift+Alt+K")}
+      <CommandButton id="timeline.addKeyframe" />
 
       <span className="toolbar-spacer" />
 

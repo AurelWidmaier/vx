@@ -9,6 +9,13 @@ let loading: Promise<Core> | null = null;
  * damit sie exakt dem nativen Export entsprechen.
  */
 export function loadCore(): Promise<Core> {
-  loading ??= init().then(() => wasm);
+  loading ??= init().then(() => (loaded = wasm));
   return loading;
+}
+
+let loaded: Core | null = null;
+
+/** Der Kern, falls schon geladen (Startup lädt ihn sofort) – für synchrone Aktionen aus Befehlen. */
+export function coreIfLoaded(): Core | null {
+  return loaded;
 }

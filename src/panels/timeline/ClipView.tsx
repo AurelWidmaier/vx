@@ -9,16 +9,18 @@ import { hasEmbeddedAudio, withLinked } from "../../editor/commands/clips";
 import { visibleClipMarkers } from "../../editor/commands/markers";
 import { markerMenuEntries, openMarkerList } from "../../editor/marker-actions";
 import { selectRootSequence, useEditor } from "../../editor/store";
-import { FLICKS_PER_SECOND, formatClipDuration } from "../../editor/time";
+import { FLICKS_PER_SECOND, formatClipDuration, snapToFrame } from "../../editor/time";
 import { cacheKey, useThumbnails } from "../../engine/thumbnails";
 import { openContextMenu } from "../../ui/menu-store";
 import { beginClipPointer, useClipPreview } from "./clip-drag";
 import { ClipFilmstrip } from "./ClipFilmstrip";
+import { ClipKeyframes } from "./ClipKeyframes";
 import { ClipWaveform } from "./ClipWaveform";
 import { useSlideOnMove } from "./use-slide-on-move";
 import { useTimelineView } from "./view-store";
 import { bladeTime } from "./blade";
 import { useTransport } from "../../editor/transport";
+import { addKeyframesAt } from "../../editor/keyframe-actions";
 
 type MediaClip = Extract<Clip, { type: "media" }>;
 
@@ -97,6 +99,17 @@ export function ClipView({
     });
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Umschalt+Klick: Keyframe an der Klickstelle (Kopf springt dorthin).
+    if (!blade && e.shiftKey && e.button === 0) {
+      e.stopPropagation();
+      const offset = e.clientX - e.currentTarget.getBoundingClientRect().left;
+      const t = snapToFrame(clip.start + (offset / pxPerSecond) * FLICKS_PER_SECOND, rate);
+      const seq = selectRootSequence(useEditor.getState());
+      useUi.getState().setSelectedClips(withLinked(seq, [clip.id], useUi.getState().linked));
+      useTransport.getState().setPlayhead(t);
+      addKeyframesAt(t, [clip.id]);
+      return;
+    }
     if (!blade) {
       beginClipPointer(e.nativeEvent, clip, trackKind, e.currentTarget);
       return;
@@ -106,6 +119,16 @@ export function ClipView({
     const at = bladeAt(e);
     if (at !== null) splitClipAt(clip.id, at);
   };
+
+  const diamonds = (
+    <ClipKeyframes
+      clip={clip}
+      partners={embeddedAudio ? [embeddedAudio] : []}
+      start={start}
+      duration={duration}
+      toX={toX}
+    />
+  );
 
   const onContextMenu = (e: React.MouseEvent) => {
     const { selectedClips, setSelectedClips } = useUi.getState();
@@ -179,6 +202,7 @@ export function ClipView({
       {isAudio ? (
         <>
           {clip.type === "media" && waveform(clip, "fill")}
+          {diamonds}
           <span className="clip__head clip__head--float">
             <span className="clip__chip">{name}</span>
           </span>
@@ -210,6 +234,7 @@ export function ClipView({
                 clipLeft={toX(start)}
               />
             )}
+            {diamonds}
           </span>
           {embeddedAudio && <span className="clip__strip">{waveform(embeddedAudio, "strip")}</span>}
         </>

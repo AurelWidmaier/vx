@@ -185,7 +185,9 @@
       "delete": "Delete track"
     },
     "keyframe": "Keyframe",
-    "keyframeEasing": "Keyframe curve"
+    "keyframeEasing": "Keyframe curve",
+    "moveKeyframe": "Move keyframe",
+    "deleteKeyframe": "Delete keyframe"
   },
   "file": {
     "menu": "File",
@@ -324,7 +326,9 @@
       "addMarkerNewColor": "Marker with new colour",
       "nextMarker": "Next marker",
       "prevMarker": "Previous marker",
-      "markerList": "Marker list …"
+      "markerList": "Marker list …",
+      "addKeyframe": "Add keyframe",
+      "toggleKeyframes": "Show keyframes on clips"
     },
     "view": {
       "toggleMediaPool": "Media",
@@ -418,6 +422,8 @@
       "easeInOut": "Ease in and out",
       "hold": "Hold (jump)"
     },
-    "easingHint": "Right-click: curve from this keyframe"
+    "easingHint": "Right-click: curve from this keyframe",
+    "delete": "Delete keyframe",
+    "jump": "Jump (click), move (drag), curve (right-click)"
   }
 }

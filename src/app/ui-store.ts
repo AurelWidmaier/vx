@@ -31,6 +31,9 @@ interface UiState {
   /** Waveform logarithmisch (dB) statt linear – leise Passagen (Dialog) besser sichtbar. */
   waveformLog: boolean;
   toggleWaveformLog(): void;
+  /** Keyframe-Rauten auf den Clips zeigen (Alt+K). */
+  showKeyframes: boolean;
+  setShowKeyframes(show: boolean): void;
   /** Farbe für neue Marker (Alt+M wechselt zur nächsten). */
   markerColor: MarkerColor;
   setMarkerColor(color: MarkerColor): void;
@@ -77,6 +80,8 @@ export const useUi = create<UiState>()((set) => ({
   toggleSkimming: () => set((s) => ({ skimming: !s.skimming })),
   waveformLog: false,
   toggleWaveformLog: () => set((s) => ({ waveformLog: !s.waveformLog })),
+  showKeyframes: true,
+  setShowKeyframes: (showKeyframes) => set({ showKeyframes }),
   markerColor: "orange",
   setMarkerColor: (markerColor) => set({ markerColor }),
   tool: "select",

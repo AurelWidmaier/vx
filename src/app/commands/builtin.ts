@@ -7,6 +7,7 @@ import {
   ArrowRightToLine,
   ClipboardPaste,
   Copy,
+  Diamond,
   Flag,
   FolderOpen,
   House,
@@ -41,6 +42,7 @@ import {
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { deleteSelectedMedia, selectAllMedia } from "../../editor/media-actions";
 import { importDialog } from "../../editor/media-import";
+import { addKeyframesAtPlayhead, toggleKeyframeDisplay } from "../../editor/keyframe-actions";
 import {
   addTrackOfKind,
   canDeleteTarget,
@@ -542,6 +544,26 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     bindable: false,
     enabled: () => inEditor() && canDeleteTarget(),
     run: deleteTargetTrack,
+  },
+  {
+    id: "timeline.addKeyframe",
+    titleKey: "cmd.timeline.addKeyframe",
+    category: "timeline",
+    context: "timeline",
+    icon: Diamond,
+    defaultBindings: key("Alt+Shift+K"),
+    enabled: hasContent,
+    run: () => void addKeyframesAtPlayhead(),
+  },
+  {
+    id: "timeline.toggleKeyframes",
+    titleKey: "cmd.timeline.toggleKeyframes",
+    category: "timeline",
+    context: "timeline",
+    defaultBindings: key("Alt+K"),
+    enabled: inEditor,
+    checked: () => useUi.getState().showKeyframes,
+    run: toggleKeyframeDisplay,
   },
   {
     id: "timeline.toggleMagnet",
