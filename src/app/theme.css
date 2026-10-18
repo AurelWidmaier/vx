@@ -1200,14 +1200,13 @@ button {
   cursor: none;
 }
 
-/* 2 px, gestrichelt (4 px Strich, 3 px Lücke), mittig auf der Schnittstelle */
+/* 1 px, gestrichelt (4 px Strich, 3 px Lücke), auf der Schnittstelle */
 .clip__blade {
   position: absolute;
   top: 0;
   bottom: 0;
   z-index: 3;
-  width: 2px;
-  margin-left: -1px;
+  width: 1px;
   background: repeating-linear-gradient(to bottom, var(--blade-line) 0 4px, transparent 4px 7px);
   pointer-events: none;
 }
@@ -1418,10 +1417,8 @@ button {
   pointer-events: none;
 }
 
-/* Skimming im Teilen-Modus: durchgezogen gelb-orange, 2 px; über dem Clip ausgespart (Maske) */
+/* Skimming im Teilen-Modus: durchgezogen gelb-orange, 1 px; über dem Clip ausgespart (Maske) */
 .skim-line--blade {
-  width: 2px;
-  margin-left: -1px;
   background: var(--blade-line);
 }
 
