@@ -1195,9 +1195,9 @@ button {
   background-color: var(--clip-video);
 }
 
-/* Teilen-Werkzeug: Fadenkreuz und gelb-orange Schnittlinie unter der Maus (gerastet wie der Schnitt) */
+/* Teilen-Werkzeug: über dem Clip nur die gestrichelte gelb-orange Schnittlinie (kein Mauszeiger) */
 .clip.is-blade {
-  cursor: crosshair;
+  cursor: none;
 }
 
 /* 2 px, gestrichelt (4 px Strich, 3 px Lücke), mittig auf der Schnittstelle */
@@ -1416,6 +1416,13 @@ button {
   width: 1px;
   background: var(--skim-line);
   pointer-events: none;
+}
+
+/* Skimming im Teilen-Modus: durchgezogen gelb-orange, 2 px; über dem Clip ausgespart (Maske) */
+.skim-line--blade {
+  width: 2px;
+  margin-left: -1px;
+  background: var(--blade-line);
 }
 
 .trim-tooltip {

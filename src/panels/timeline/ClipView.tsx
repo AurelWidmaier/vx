@@ -1,6 +1,6 @@
 import type { Clip, MediaAsset } from "@vx/shared-types";
 import { ChevronRight } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { commandEntry } from "../../app/commands/menu";
 import { useUi } from "../../app/ui-store";
@@ -52,7 +52,9 @@ export function ClipView({
   const preview = useClipPreview((s) => (s.preview?.ids.includes(clip.id) ? s.preview : null));
   const rootRef = useRef<HTMLDivElement>(null);
   const blade = useUi((s) => s.tool === "blade");
-  const [bladeX, setBladeX] = useState<number | null>(null);
+  const bladeHoverAt = useTimelineView((s) =>
+    s.bladeHover?.clipId === clip.id ? s.bladeHover.at : null,
+  );
   useSlideOnMove(rootRef, clip.start, pxPerSecond, preview !== null);
 
   // Vorschau während des Ziehens: verschoben bzw. getrimmt anzeigen, Modell bleibt unverändert.
@@ -150,11 +152,18 @@ export function ClipView({
         blade
           ? (e) => {
               const at = bladeAt(e);
-              setBladeX(at === null ? null : toX(at) - toX(clip.start));
+              useTimelineView.setState({
+                bladeHover: at === null ? null : { clipId: clip.id, at },
+              });
             }
           : undefined
       }
-      onPointerLeave={() => setBladeX(null)}
+      onPointerLeave={() => {
+        if (useTimelineView.getState().bladeHover?.clipId === clip.id) {
+          useTimelineView.setState({ bladeHover: null });
+        }
+      }}
+      data-clip-id={clip.id}
       onContextMenu={onContextMenu}
       // 1 px Fuge zum Nachbarclip (Vorlage): Breite um 1 px kürzer.
       style={{ left: toX(start), width: Math.max(2, toX(duration) - 1) }}
@@ -200,7 +209,9 @@ export function ClipView({
       )}
       <span className="clip__handle clip__handle--start" />
       <span className="clip__handle clip__handle--end" />
-      {blade && bladeX !== null && <span className="clip__blade" style={{ left: bladeX }} />}
+      {blade && bladeHoverAt !== null && (
+        <span className="clip__blade" style={{ left: toX(bladeHoverAt) - toX(clip.start) }} />
+      )}
     </div>
   );
 }

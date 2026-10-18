@@ -246,7 +246,10 @@ export function TimelinePanel() {
         stopSkim(); // über den Spurköpfen
         return;
       }
-      skimTo(snapToFrame((x / pps) * FLICKS_PER_SECOND, sequence.format.frameRate));
+      // Teilen-Werkzeug über einem Clip: genau die Schnittstelle zeigen (gleiche Rasterung).
+      const blade =
+        useUi.getState().tool === "blade" ? useTimelineView.getState().bladeHover : null;
+      skimTo(blade?.at ?? snapToFrame((x / pps) * FLICKS_PER_SECOND, sequence.format.frameRate));
     });
   };
   // Ausschalten, Abspielen und Bearbeiten: Skimming endet bzw. zeigt sofort den neuen Stand.
@@ -621,11 +624,43 @@ function SnapGuide({ toX }: { toX: (flicks: number) => number }) {
   return <div className="snap-guide" style={{ left: LEFT + toX(at) }} />;
 }
 
-/** Skimming: dünne, zurückgenommene Linie an der Mausposition. */
+/**
+ * Skimming: dünne, zurückgenommene Linie an der Mausposition. Im Teilen-Modus gelb-orange und
+ * durchgezogen – nur über dem Clip unter der Maus ausgespart, dort zeigt er die gestrichelte Linie.
+ */
 function SkimLine({ toX }: { toX: (flicks: number) => number }) {
   const at = useTimelineView((s) => s.skimAt);
+  const blade = useUi((s) => s.tool === "blade");
+  const hoverClip = useTimelineView((s) => s.bladeHover?.clipId ?? null);
+  const ref = useRef<HTMLDivElement>(null);
+  const [gap, setGap] = useState<{ top: number; bottom: number } | null>(null);
+
+  // Aussparung = senkrechte Lage des Clips relativ zur Linie (gemessen, da Spurhöhen variieren).
+  useLayoutEffect(() => {
+    const line = ref.current;
+    const clipEl = hoverClip
+      ? document.querySelector<HTMLElement>(`[data-clip-id="${CSS.escape(hoverClip)}"]`)
+      : null;
+    if (!blade || !line || !clipEl) {
+      setGap(null);
+      return;
+    }
+    const l = line.getBoundingClientRect();
+    const c = clipEl.getBoundingClientRect();
+    setGap({ top: c.top - l.top, bottom: c.bottom - l.top });
+  }, [blade, hoverClip, at]);
+
   if (at === null) return null;
-  return <div className="skim-line" style={{ left: LEFT + toX(at) }} />;
+  const mask = gap
+    ? `linear-gradient(to bottom, black ${gap.top}px, transparent ${gap.top}px ${gap.bottom}px, black ${gap.bottom}px)`
+    : undefined;
+  return (
+    <div
+      ref={ref}
+      className={blade ? "skim-line skim-line--blade" : "skim-line"}
+      style={{ left: LEFT + toX(at), maskImage: mask }}
+    />
+  );
 }
 
 /** Beim Trimmen neben dem Mauszeiger: neue Dauer und Versatz der Kante (bildgenau). */

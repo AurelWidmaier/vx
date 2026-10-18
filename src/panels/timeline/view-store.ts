@@ -21,6 +21,11 @@ interface TimelineViewState {
   controls: { zoomBy(factor: number): void; fit(): void } | null;
   /** Skimming: Zeit unter der Maus (Flicks) oder `null`. Nur Anzeige (Linie + Player). */
   skimAt: number | null;
+  /**
+   * Teilen-Werkzeug: Schnittstelle unter der Maus (gerastet) und der Clip darunter. Gestrichelte
+   * Linie im Clip und Skimming-Linie nutzen dieselbe Zeit, damit beide genau übereinander liegen.
+   */
+  bladeHover: { clipId: string; at: number } | null;
 }
 
 export const MIN_ZOOM = 2;
@@ -41,6 +46,7 @@ export const useTimelineView = create<TimelineViewState>()((set) => ({
     ),
   controls: null,
   skimAt: null,
+  bladeHover: null,
 }));
 
 /** Lineal-Abstände in Sekunden; gewählt wird der kleinste mit genug Platz für die Beschriftung. */
