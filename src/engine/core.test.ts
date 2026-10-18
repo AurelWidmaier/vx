@@ -2,7 +2,7 @@
 // Node-Typen nur hier: der Test liest die .wasm-Datei direkt von der Platte.
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { createNewProject } from "../editor/new-project";
+import { SCHEMA_VERSION, createNewProject } from "../editor/new-project";
 import {
   initSync,
   frameAt,
@@ -22,7 +22,7 @@ beforeAll(() => {
 
 describe("vx-core via WASM", () => {
   it("uses the same schema version as Rust", () => {
-    expect(schemaVersion()).toBe(2);
+    expect(schemaVersion()).toBe(SCHEMA_VERSION); // Rust und TS kennen dieselbe Version
   });
 
   it("computes frames and timecodes exactly like the native core", () => {
@@ -42,7 +42,7 @@ describe("vx-core via WASM", () => {
       "utf8",
     );
     const project = JSON.parse(loadProject(v0)) as { schemaVersion: number; format: string };
-    expect(project.schemaVersion).toBe(2);
+    expect(project.schemaVersion).toBe(SCHEMA_VERSION);
     expect(project.format).toBe("vx-project");
     expect(() => loadProject('{"hello":"world"}')).toThrow();
   });

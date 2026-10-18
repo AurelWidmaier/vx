@@ -1,6 +1,6 @@
 import type { ProjectFile, Sequence, Track, TrackKind } from "@vx/shared-types";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** Kurze, zufällige ID mit Präfix (`s_…`, `t_…`, `c_…`). 48 Bit Zufall reichen pro Projekt. */
 export function newId(prefix: string): string {

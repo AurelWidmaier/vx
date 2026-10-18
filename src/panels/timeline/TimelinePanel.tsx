@@ -1,4 +1,4 @@
-import type { Clip, Track } from "@vx/shared-types";
+import type { Clip, Marker, Track } from "@vx/shared-types";
 import {
   Ellipsis,
   Eye,
@@ -359,6 +359,7 @@ export function TimelinePanel() {
               width={contentWidth}
               pxPerSecond={pxPerSecond}
               fps={sequence.format.frameRate.num / sequence.format.frameRate.den}
+              markers={sequence.markers}
               onPointerDown={onRulerPointer}
               onPointerMove={onRulerPointer}
               onPointerUp={endRulerPointer}
@@ -542,6 +543,7 @@ function Ruler({
   width,
   pxPerSecond,
   fps,
+  markers,
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -550,6 +552,7 @@ function Ruler({
   width: number;
   pxPerSecond: number;
   fps: number;
+  markers: readonly Marker[];
   onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerUp: () => void;
@@ -596,6 +599,17 @@ function Ruler({
       onPointerCancel={onPointerCancel}
     >
       {marks}
+      {markers.map((m) => (
+        <span
+          key={m.id}
+          className="ruler__marker"
+          style={{
+            left: (m.t / FLICKS_PER_SECOND) * pxPerSecond,
+            background: `var(--marker-${m.color})`,
+          }}
+          title={m.label || undefined}
+        />
+      ))}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import type { MarkerColor } from "@vx/shared-types";
 import { create } from "zustand";
 import type { ShortcutContext } from "./commands/types";
 
@@ -29,6 +30,9 @@ interface UiState {
   /** Waveform logarithmisch (dB) statt linear – leise Passagen (Dialog) besser sichtbar. */
   waveformLog: boolean;
   toggleWaveformLog(): void;
+  /** Farbe für neue Marker (Alt+M wechselt zur nächsten). */
+  markerColor: MarkerColor;
+  setMarkerColor(color: MarkerColor): void;
   /** Timeline-Werkzeug: Auswählen (A) oder Teilen (B, Klick schneidet). */
   tool: TimelineTool;
   setTool(tool: TimelineTool): void;
@@ -63,6 +67,8 @@ export const useUi = create<UiState>()((set) => ({
   toggleSkimming: () => set((s) => ({ skimming: !s.skimming })),
   waveformLog: false,
   toggleWaveformLog: () => set((s) => ({ waveformLog: !s.waveformLog })),
+  markerColor: "orange",
+  setMarkerColor: (markerColor) => set({ markerColor }),
   tool: "select",
   setTool: (tool) => set({ tool }),
   focusArea: "timeline",

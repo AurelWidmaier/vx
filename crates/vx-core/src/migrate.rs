@@ -34,7 +34,7 @@ pub enum LoadError {
 type Migration = fn(&mut Map<String, Value>) -> Result<(), String>;
 
 /// `MIGRATIONS[n]` hebt eine Datei von Schema n auf n + 1.
-const MIGRATIONS: [Migration; PROJECT_SCHEMA_VERSION as usize] = [v0_to_v1, v1_to_v2];
+const MIGRATIONS: [Migration; PROJECT_SCHEMA_VERSION as usize] = [v0_to_v1, v1_to_v2, v2_to_v3];
 
 /// Lädt, migriert und validiert eine Projektdatei.
 pub fn load_project(json: &str) -> Result<ProjectFile, LoadError> {
@@ -184,24 +184,54 @@ fn v1_to_v2(obj: &mut Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// Schema 2 → 3: Marker bekommen Farbe (bisher alle rot dargestellt) und Notiz; Clips bekommen
+/// eine (leere) Marker-Liste.
+fn v2_to_v3(obj: &mut Map<String, Value>) -> Result<(), String> {
+    let Some(Value::Object(sequences)) = obj.get_mut("sequences") else {
+        return Ok(());
+    };
+    for seq in sequences.values_mut() {
+        if let Some(markers) = seq.get_mut("markers").and_then(Value::as_array_mut) {
+            for m in markers.iter_mut().filter_map(Value::as_object_mut) {
+                m.entry("color").or_insert_with(|| Value::from("red"));
+                m.entry("note").or_insert_with(|| Value::from(""));
+            }
+        }
+        let Some(tracks) = seq.get_mut("tracks").and_then(Value::as_array_mut) else {
+            continue;
+        };
+        for track in tracks.iter_mut() {
+            let Some(clips) = track.get_mut("clips").and_then(Value::as_array_mut) else {
+                continue;
+            };
+            for clip in clips.iter_mut().filter_map(Value::as_object_mut) {
+                clip.entry("markers")
+                    .or_insert_with(|| Value::Array(Vec::new()));
+            }
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::ColorRange;
 
-    const EXAMPLE_V2: &str = include_str!("../fixtures/example-project.json");
+    const EXAMPLE: &str = include_str!("../fixtures/example-project.json");
+    const EXAMPLE_V2: &str = include_str!("../fixtures/example-project-v2.json");
     const EXAMPLE_V1: &str = include_str!("../fixtures/example-project-v1.json");
     const EXAMPLE_V0: &str = include_str!("../fixtures/example-project-v0.json");
 
     #[test]
     fn loads_current_version() {
-        let p = load_project(EXAMPLE_V2).unwrap();
+        let p = load_project(EXAMPLE).unwrap();
         assert_eq!(p.schema_version, PROJECT_SCHEMA_VERSION);
     }
 
     #[test]
     fn save_then_load_is_identity() {
-        let p = load_project(EXAMPLE_V2).unwrap();
+        let p = load_project(EXAMPLE).unwrap();
         let again = load_project(&save_project(&p).unwrap()).unwrap();
         assert_eq!(again, p);
     }
@@ -236,7 +266,7 @@ mod tests {
             })
             .collect();
         assert!(!audio.is_empty());
-        // Verknüpft und deckungsgleich → eingebettet; die Datei ist danach identisch zum v2-Beispiel.
+        // Verknüpft und deckungsgleich → eingebettet; danach identisch zum v2-Beispiel (auf v3 gehoben).
         assert!(
             audio
                 .iter()
@@ -267,8 +297,32 @@ mod tests {
     }
 
     #[test]
+    fn migrates_v2_adds_marker_color_note_and_clip_markers() {
+        let mut raw: Value = serde_json::from_str(EXAMPLE_V2).unwrap();
+        // Ein alter Marker ohne Farbe/Notiz
+        let seq = raw["sequences"]
+            .as_object_mut()
+            .unwrap()
+            .values_mut()
+            .next()
+            .unwrap();
+        seq["markers"] = serde_json::json!([{ "id": "old", "t": 0, "label": "Alt" }]);
+        let p = load_project(&raw.to_string()).unwrap();
+        assert_eq!(p.schema_version, PROJECT_SCHEMA_VERSION);
+        let seq = p.sequences.values().next().unwrap();
+        assert_eq!(seq.markers[0].color, crate::model::MarkerColor::Red);
+        assert_eq!(seq.markers[0].note, "");
+        assert!(
+            seq.tracks
+                .iter()
+                .flat_map(|t| &t.clips)
+                .all(|c| c.base().markers.is_empty())
+        );
+    }
+
+    #[test]
     fn rejects_newer_schema() {
-        let newer = EXAMPLE_V2.replacen(r#""schemaVersion": 2"#, r#""schemaVersion": 99"#, 1);
+        let newer = EXAMPLE.replacen(r#""schemaVersion": 3"#, r#""schemaVersion": 99"#, 1);
         assert!(matches!(
             load_project(&newer),
             Err(LoadError::TooNew { found: 99, .. })
@@ -290,7 +344,7 @@ mod tests {
 
     #[test]
     fn rejects_invalid_project() {
-        let broken = EXAMPLE_V2.replacen(r#""width": 1080"#, r#""width": 1081"#, 1);
+        let broken = EXAMPLE.replacen(r#""width": 1080"#, r#""width": 1081"#, 1);
         assert!(
             matches!(load_project(&broken), Err(LoadError::Invalid(issues)) if issues.len() == 1)
         );

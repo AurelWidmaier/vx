@@ -111,7 +111,8 @@ fn exports_video_image_and_audio() {
             ]
         } }
     });
-    let project: ProjectFile = serde_json::from_value(project).unwrap();
+    // Schema 2 von Hand geschrieben: Laden über die Migration (prüft sie gleich mit).
+    let project: ProjectFile = vx_core::migrate::migrate_to_current(project).unwrap();
     vx_core::validate::validate(&project).unwrap();
 
     let out = d.join("export.mp4");
@@ -168,7 +169,7 @@ fn cancel_removes_partial_files() {
         "-f lavfi -i color=c=green:s=640x360:r=30 -t 3 -c:v libx264 green.mp4",
     );
     let info = probe(&d.join("green.mp4")).unwrap();
-    let project: ProjectFile = serde_json::from_value(serde_json::json!({
+    let project: ProjectFile = vx_core::migrate::migrate_to_current(serde_json::json!({
         "format": "vx-project", "schemaVersion": 2, "id": "p", "name": "T", "createdAt": "", "modifiedAt": "",
         "media": { "m": { "id": "m", "kind": "video", "name": "g", "path": d.join("green.mp4").to_string_lossy(),
             "fingerprint": { "size": 1, "mtime": "", "partialHash": "g" }, "info": serde_json::to_value(&info.info).unwrap() } },

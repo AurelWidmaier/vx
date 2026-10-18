@@ -5,7 +5,6 @@ import {
   Diamond,
   Expand,
   FlipHorizontal,
-  Flag,
   Magnet,
   Mic,
   Plus,
@@ -105,7 +104,7 @@ export function TimelineToolbar({
       {soon(Rewind, "timeline.reverse")}
       {soon(FlipHorizontal, "timeline.mirror")}
       {soon(RotateCw, "timeline.rotate")}
-      {soon(Flag, "timeline.marker", "M")}
+      <CommandButton id="timeline.addMarker" />
       {soon(Diamond, "timeline.keyframe", "Shift+Alt+K")}
 
       <span className="toolbar-spacer" />

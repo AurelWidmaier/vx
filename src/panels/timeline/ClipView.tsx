@@ -6,6 +6,7 @@ import { commandEntry } from "../../app/commands/menu";
 import { useUi } from "../../app/ui-store";
 import { splitClipAt } from "../../editor/clip-actions";
 import { hasEmbeddedAudio, withLinked } from "../../editor/commands/clips";
+import { visibleClipMarkers } from "../../editor/commands/markers";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, formatClipDuration } from "../../editor/time";
 import { cacheKey, useThumbnails } from "../../engine/thumbnails";
@@ -208,6 +209,14 @@ export function ClipView({
       )}
       <span className="clip__handle clip__handle--start" />
       <span className="clip__handle clip__handle--end" />
+      {visibleClipMarkers(clip).map(({ marker, at }) => (
+        <span
+          key={marker.id}
+          className="clip__marker"
+          style={{ left: toX(at) - toX(start), background: `var(--marker-${marker.color})` }}
+          title={marker.label || undefined}
+        />
+      ))}
       {blade && bladeHoverAt !== null && (
         <span className="clip__blade" style={{ left: toX(bladeHoverAt) - toX(clip.start) }} />
       )}

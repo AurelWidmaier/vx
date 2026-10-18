@@ -45,6 +45,7 @@ describe("media commands", () => {
       enabled: true,
       timeMap: { kind: "constant", speed: 1 },
       effects: [],
+      markers: [],
     });
     expect([...usedMediaIds(project)]).toEqual(["m_a"]);
 

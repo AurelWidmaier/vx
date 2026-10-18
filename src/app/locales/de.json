@@ -167,7 +167,8 @@
     "splitAll": "Alle trennen",
     "deleteLeft": "Links löschen",
     "deleteRight": "Rechts löschen",
-    "toggleClips": "Clip aktivieren/deaktivieren"
+    "toggleClips": "Clip aktivieren/deaktivieren",
+    "marker": "Marker"
   },
   "file": {
     "menu": "Datei",
@@ -298,7 +299,11 @@
       "selectLeft": "Alle Clips links auswählen",
       "selectRight": "Alle Clips rechts auswählen",
       "toggleClip": "Clip aktivieren/deaktivieren",
-      "toggleLinked": "Verknüpfen (Bild und Ton gemeinsam)"
+      "toggleLinked": "Verknüpfen (Bild und Ton gemeinsam)",
+      "addMarker": "Marker setzen/entfernen",
+      "addMarkerNewColor": "Marker mit neuer Farbe",
+      "nextMarker": "Nächster Marker",
+      "prevMarker": "Vorheriger Marker"
     },
     "view": {
       "toggleMediaPool": "Medien",

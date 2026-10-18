@@ -167,7 +167,8 @@
     "splitAll": "Split all",
     "deleteLeft": "Delete left",
     "deleteRight": "Delete right",
-    "toggleClips": "Enable/disable clip"
+    "toggleClips": "Enable/disable clip",
+    "marker": "Marker"
   },
   "file": {
     "menu": "File",
@@ -298,7 +299,11 @@
       "selectLeft": "Select all clips left",
       "selectRight": "Select all clips right",
       "toggleClip": "Enable/disable clip",
-      "toggleLinked": "Linked selection (picture and sound together)"
+      "toggleLinked": "Linked selection (picture and sound together)",
+      "addMarker": "Add/remove marker",
+      "addMarkerNewColor": "Marker with new colour",
+      "nextMarker": "Next marker",
+      "prevMarker": "Previous marker"
     },
     "view": {
       "toggleMediaPool": "Media",

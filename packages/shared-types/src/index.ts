@@ -13,6 +13,7 @@ export type { GeneratorClip } from "./generated/GeneratorClip";
 export type { Interpolation } from "./generated/Interpolation";
 export type { Keyframe } from "./generated/Keyframe";
 export type { Marker } from "./generated/Marker";
+export type { MarkerColor } from "./generated/MarkerColor";
 export type { MediaAsset } from "./generated/MediaAsset";
 export type { MediaClip } from "./generated/MediaClip";
 export type { MediaInfo } from "./generated/MediaInfo";

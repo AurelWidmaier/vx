@@ -127,6 +127,7 @@ export function insertMediaClip(p: InsertMediaParams): EditCommand {
         enabled: true,
         ...(linkGroup ? { linkGroup } : {}),
         effects: stream === "video" ? [transformEffect(), opacityEffect()] : [volumeEffect()],
+        markers: [],
         mediaId: asset.id,
         stream,
         sourceIn: 0,

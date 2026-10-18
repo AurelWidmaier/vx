@@ -5,6 +5,7 @@ import {
   Expand,
   ArrowLeftToLine,
   ArrowRightToLine,
+  Flag,
   FolderOpen,
   House,
   Keyboard,
@@ -37,6 +38,8 @@ import {
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { deleteSelectedMedia, selectAllMedia } from "../../editor/media-actions";
 import { importDialog } from "../../editor/media-import";
+import { addMarkerAtPlayhead, jumpToMarker } from "../../editor/marker-actions";
+import { allMarkerTimes } from "../../editor/commands/markers";
 import {
   goHome,
   openProjectDialog,
@@ -57,6 +60,9 @@ const inEditor = () => useUi.getState().view === "editor";
 const hasClipSelection = () => inEditor() && liveSelection().length > 0;
 const hasContent = () =>
   inEditor() && sequenceDuration(selectRootSequence(useEditor.getState())) > 0;
+
+const hasMarkers = () =>
+  inEditor() && allMarkerTimes(selectRootSequence(useEditor.getState())).length > 0;
 
 /** Liegt ein Clip unter dem Abspielkopf (bzw. ist etwas ausgewählt)? Dann ist Teilen möglich. */
 function canSplit(): boolean {
@@ -385,6 +391,43 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     enabled: inEditor,
     checked: () => useUi.getState().linked,
     run: () => useUi.getState().toggleLinked(),
+  },
+  {
+    id: "timeline.addMarker",
+    titleKey: "cmd.timeline.addMarker",
+    category: "timeline",
+    context: "timeline",
+    icon: Flag,
+    defaultBindings: key("M"),
+    enabled: inEditor,
+    run: () => addMarkerAtPlayhead(false),
+  },
+  {
+    id: "timeline.addMarkerNewColor",
+    titleKey: "cmd.timeline.addMarkerNewColor",
+    category: "timeline",
+    context: "timeline",
+    defaultBindings: key("Alt+M"),
+    enabled: inEditor,
+    run: () => addMarkerAtPlayhead(true),
+  },
+  {
+    id: "timeline.nextMarker",
+    titleKey: "cmd.timeline.nextMarker",
+    category: "timeline",
+    context: "global",
+    defaultBindings: key("Shift+M"),
+    enabled: hasMarkers,
+    run: () => void jumpToMarker(1),
+  },
+  {
+    id: "timeline.prevMarker",
+    titleKey: "cmd.timeline.prevMarker",
+    category: "timeline",
+    context: "global",
+    defaultBindings: key("Mod+Shift+M"),
+    enabled: hasMarkers,
+    run: () => void jumpToMarker(-1),
   },
   {
     id: "timeline.toggleMagnet",

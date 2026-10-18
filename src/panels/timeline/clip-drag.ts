@@ -3,6 +3,7 @@ import { produce } from "immer";
 import { create } from "zustand";
 import { useUi } from "../../app/ui-store";
 import { clampTrim, moveClips, trimClip, withLinked, type Edge } from "../../editor/commands/clips";
+import { allMarkerTimes } from "../../editor/commands/markers";
 import { clipEnd } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, frameToFlicks } from "../../editor/time";
@@ -36,7 +37,7 @@ const DRAG_THRESHOLD = 4;
 
 /** Einrastziele: Anfang, Abspielkopf, Marker und die Kanten aller anderen Clips. */
 function snapTargets(seq: Sequence, exclude: Set<string>): number[] {
-  const targets = [0, useTransport.getState().playhead, ...seq.markers.map((m) => m.t)];
+  const targets = [0, useTransport.getState().playhead, ...allMarkerTimes(seq)];
   for (const t of seq.tracks) {
     for (const c of t.clips) if (!exclude.has(c.id)) targets.push(c.start, clipEnd(c));
   }

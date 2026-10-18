@@ -1,6 +1,6 @@
 {
   "format": "vx-project",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "p_7f3a",
   "name": "Mein TikTok",
   "createdAt": "2026-10-16T10:00:00Z",
@@ -23,7 +23,10 @@
           "width": 1920,
           "height": 1080,
           "rotation": 90,
-          "frameRate": { "num": 30, "den": 1 },
+          "frameRate": {
+            "num": 30,
+            "den": 1
+          },
           "vfr": true,
           "codec": "hevc",
           "bitDepth": 8,
@@ -34,7 +37,11 @@
             "range": "limited"
           }
         },
-        "audio": { "sampleRate": 48000, "channels": 2, "codec": "aac" }
+        "audio": {
+          "sampleRate": 48000,
+          "channels": 2,
+          "codec": "aac"
+        }
       }
     }
   },
@@ -46,11 +53,22 @@
       "format": {
         "width": 1080,
         "height": 1920,
-        "frameRate": { "num": 30, "den": 1 },
+        "frameRate": {
+          "num": 30,
+          "den": 1
+        },
         "sampleRate": 48000,
         "background": [0, 0, 0, 1]
       },
-      "markers": [],
+      "markers": [
+        {
+          "id": "mk1",
+          "t": 705600000,
+          "label": "Einstieg",
+          "color": "orange",
+          "note": "Hier beginnt der Hook"
+        }
+      ],
       "tracks": [
         {
           "id": "t_v1",
@@ -72,7 +90,10 @@
               "sourceIn": 1411200000,
               "enabled": true,
               "linkGroup": "l_01",
-              "timeMap": { "kind": "constant", "speed": 1 },
+              "timeMap": {
+                "kind": "constant",
+                "speed": 1
+              },
               "effects": [
                 {
                   "id": "e_01",
@@ -80,9 +101,15 @@
                   "effectVersion": 1,
                   "enabled": true,
                   "params": {
-                    "position": { "value": [0, 0] },
-                    "scale": { "value": 1 },
-                    "rotation": { "value": 0 }
+                    "position": {
+                      "value": [0, 0]
+                    },
+                    "scale": {
+                      "value": 1
+                    },
+                    "rotation": {
+                      "value": 0
+                    }
                   }
                 },
                 {
@@ -90,7 +117,20 @@
                   "effectId": "core.opacity",
                   "effectVersion": 1,
                   "enabled": true,
-                  "params": { "opacity": { "value": 1 } }
+                  "params": {
+                    "opacity": {
+                      "value": 1
+                    }
+                  }
+                }
+              ],
+              "markers": [
+                {
+                  "id": "mk2",
+                  "t": 352800000,
+                  "label": "Lacher",
+                  "color": "green",
+                  "note": ""
                 }
               ]
             }
@@ -117,16 +157,24 @@
               "enabled": true,
               "linkGroup": "l_01",
               "embedded": true,
-              "timeMap": { "kind": "constant", "speed": 1 },
+              "timeMap": {
+                "kind": "constant",
+                "speed": 1
+              },
               "effects": [
                 {
                   "id": "e_03",
                   "effectId": "core.volume",
                   "effectVersion": 1,
                   "enabled": true,
-                  "params": { "gainDb": { "value": 0 } }
+                  "params": {
+                    "gainDb": {
+                      "value": 0
+                    }
+                  }
                 }
-              ]
+              ],
+              "markers": []
             }
           ]
         }

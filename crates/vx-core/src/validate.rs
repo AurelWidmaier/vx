@@ -210,6 +210,9 @@ impl Validator {
             let base = clip.base();
             let cpath = format!("{path}.clips.{}", base.id);
             self.unique_id(&cpath, &base.id);
+            for m in &base.markers {
+                self.unique_id(&format!("{cpath}.markers.{}", m.id), &m.id);
+            }
             if base.duration <= Flicks::ZERO {
                 self.issue(&cpath, IssueKind::NonPositiveDuration);
             }
@@ -376,6 +379,7 @@ mod tests {
         base.start = start;
         base.duration = Flicks::from_seconds(1);
         base.link_group = None; // eine Kopie gehört nicht zur Verknüpfung des Originals
+        base.markers.clear(); // Marker-IDs sind projektweit eindeutig
         for (i, e) in base.effects.iter_mut().enumerate() {
             e.id = format!("e_9{i}");
         }

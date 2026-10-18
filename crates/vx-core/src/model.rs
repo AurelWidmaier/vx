@@ -200,8 +200,28 @@ pub struct Track {
 #[ts(export)]
 pub struct Marker {
     pub id: Id,
+    /// Sequenz-Marker: Zeit auf der Sequenz. Clip-Marker an Mediaclips: Quellzeit (wie `sourceIn`),
+    /// damit sie beim Verschieben, Trimmen und Teilen an derselben Bildstelle bleiben; an Clips
+    /// ohne Quelle (Text, Generator): Zeit ab Clipanfang.
     pub t: Flicks,
     pub label: String,
+    pub color: MarkerColor,
+    pub note: String,
+}
+
+/// Feste Markerfarben (Design-Tokens `--marker-*`); „Neue Farbe“ (Alt+M) geht sie der Reihe nach durch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum MarkerColor {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Cyan,
+    Blue,
+    Purple,
+    Pink,
 }
 
 // ---------------------------------------------------------------------------
@@ -250,6 +270,8 @@ pub struct ClipBase {
     /// Zuerst die festen Basis-Effekte (`core.transform`, `core.opacity` bzw. `core.volume`),
     /// danach frei hinzugefügte Effekte in Render-Reihenfolge.
     pub effects: Vec<EffectInstance>,
+    /// Clip-Marker (Zeitbezug siehe `Marker::t`).
+    pub markers: Vec<Marker>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

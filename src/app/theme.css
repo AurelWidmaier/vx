@@ -1022,6 +1022,17 @@ button {
   pointer-events: none;
 }
 
+/* Sequenz-Marker: Fähnchen (8 × 10, unten spitz) am unteren Linealrand; Klicks gehen ans Lineal */
+.ruler__marker {
+  position: absolute;
+  bottom: 0;
+  width: 8px;
+  height: 10px;
+  margin-left: -4px;
+  clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
+  pointer-events: none;
+}
+
 /* Spuren: Freiraum oben (mehr) und unten (weniger) – die Hauptspur sitzt im unteren Drittel. */
 .timeline__rows {
   display: flex;
@@ -1208,6 +1219,18 @@ button {
   z-index: 3;
   width: 1px;
   background: repeating-linear-gradient(to bottom, var(--blade-line) 0 4px, transparent 4px 7px);
+  pointer-events: none;
+}
+
+/* Clip-Marker: kleines Dreieck (7 × 5) an der Oberkante des Clips */
+.clip__marker {
+  position: absolute;
+  top: 0;
+  z-index: 3;
+  width: 7px;
+  height: 5px;
+  margin-left: -3px;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
   pointer-events: none;
 }
 

@@ -358,6 +358,13 @@ function splitInDraft(seq: Sequence, ids: string[], t: number): { left: Clip; ri
     right.duration = clip.duration - leftDuration;
     right.effects = right.effects.map((e) => ({ ...e, id: newId("e") }));
     if (right.type === "media") right.sourceIn += Math.round(leftDuration * speedOf(clip));
+    // Clip-Marker ab der Schnittstelle wandern in die rechte Hälfte – keine doppelten IDs.
+    // Mediaclips: Zeit = Quellzeit (bleibt). Ohne Quelle: Zeit ab Clipanfang (rechts verschieben).
+    const cut = right.type === "media" ? right.sourceIn : leftDuration;
+    right.markers = right.markers
+      .filter((m) => m.t >= cut)
+      .map((m) => (right.type === "media" ? m : { ...m, t: m.t - leftDuration }));
+    clip.markers = clip.markers.filter((m) => m.t < cut);
     if (clip.linkGroup) {
       const group = newGroups.get(clip.linkGroup) ?? newId("l");
       newGroups.set(clip.linkGroup, group);
