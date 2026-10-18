@@ -1,4 +1,5 @@
-import type { Clip, MediaClip, Sequence, Track, TrackKind } from "@vx/shared-types";
+import type { Clip, MediaAsset, MediaClip, Sequence, Track, TrackKind } from "@vx/shared-types";
+import { current, isDraft } from "immer";
 import type { EditCommand } from "../command";
 import { opacityEffect, transformEffect, volumeEffect } from "../default-effects";
 import { newId } from "../new-project";
@@ -153,4 +154,116 @@ export function insertMediaClip(p: InsertMediaParams): EditCommand {
       }
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Kopieren / Einfügen
+// ---------------------------------------------------------------------------
+
+/** App-Zwischenablage: Kopien von Clips mit ihrer Spur und die Medien, die sie benutzen. */
+export interface ClipboardContent {
+  clips: { clip: Clip; trackId: string; kind: TrackKind; onMain: boolean }[];
+  media: Record<string, MediaAsset>;
+}
+
+/** Kopiert die Clips (unveränderliche Schnappschüsse, auch aus Immer-Entwürfen). */
+export function copyClips(
+  seq: Sequence,
+  media: Record<string, MediaAsset>,
+  clipIds: string[],
+): ClipboardContent | null {
+  const main = mainTrack(seq);
+  const ids = new Set(clipIds);
+  const clips: ClipboardContent["clips"] = [];
+  const used: Record<string, MediaAsset> = {};
+  for (const track of seq.tracks) {
+    for (const clip of track.clips) {
+      if (!ids.has(clip.id)) continue;
+      const snapshot = structuredClone(isDraft(clip) ? current(clip) : clip);
+      clips.push({ clip: snapshot, trackId: track.id, kind: track.kind, onMain: track === main });
+      if (clip.type === "media" && media[clip.mediaId]) {
+        used[clip.mediaId] = structuredClone(media[clip.mediaId]);
+      }
+    }
+  }
+  return clips.length > 0 ? { clips, media: used } : null;
+}
+
+export interface PasteParams {
+  sequenceId: string;
+  content: ClipboardContent;
+  /** Abspielkopf (Flicks). */
+  at: number;
+  magnetic: boolean;
+}
+
+/**
+ * Fügt die Zwischenablage am Abspielkopf ein; liefert den Befehl und die neuen Clip-IDs (für die
+ * Auswahl). Alles bekommt neue IDs (Clips, Verknüpfungen, Effekte, Marker). Magnetisch: Kopien von
+ * der Hauptspur werden an der nächsten Clip-Grenze eingefügt (Rest rückt nach, wie beim Einfügen aus
+ * dem Medienpool); verknüpfter Ton bleibt deckungsgleich. Übrige Clips: alte Spur, wenn dort Platz
+ * ist, sonst eine freie bzw. neue Spur gleicher Art – so entsteht nie eine Überlappung.
+ */
+export function pasteClips(p: PasteParams): { command: EditCommand; clipIds: string[] } {
+  const groups = new Map<string, string>();
+  const items = p.content.clips.map((item) => {
+    const clip = structuredClone(item.clip);
+    clip.id = newId("c");
+    if (clip.linkGroup) {
+      const group = groups.get(clip.linkGroup) ?? newId("l");
+      groups.set(clip.linkGroup, group);
+      clip.linkGroup = group;
+    }
+    clip.effects = clip.effects.map((e) => ({ ...e, id: newId("e") }));
+    clip.markers = clip.markers.map((m) => ({ ...m, id: newId("mk") }));
+    return { ...item, clip };
+  });
+  const command: EditCommand = {
+    labelKey: "commands.paste",
+    apply(draft) {
+      const seq = draft.sequences[p.sequenceId];
+      if (!seq || items.length === 0) return;
+      // Frische Kopien: die vorbereiteten Clips bleiben unberührt (Immer friert Eingefügtes ein).
+      const work = items.map((i) => ({ ...i, clip: structuredClone(i.clip) }));
+      for (const [id, asset] of Object.entries(p.content.media)) {
+        if (!(id in draft.media)) draft.media[id] = structuredClone(asset);
+      }
+      const origin = Math.min(...work.map((i) => i.clip.start));
+      const main = mainTrack(seq);
+      const onMain =
+        p.magnetic && main !== undefined && !main.locked
+          ? work.filter((i) => i.onMain).sort((a, b) => a.clip.start - b.clip.start)
+          : [];
+      const delta = new Map<string, number>(); // linkGroup → Versatz der Hauptspur-Kopie
+      let anchor = snapToFrame(p.at, seq.format.frameRate);
+
+      if (main && onMain.length > 0) {
+        anchor = magneticInsertPoint(main, p.at);
+        rippleAll(
+          seq,
+          anchor,
+          onMain.reduce((sum, i) => sum + i.clip.duration, 0),
+        );
+        let cursor = anchor;
+        for (const { clip } of onMain) {
+          if (clip.linkGroup) delta.set(clip.linkGroup, cursor - clip.start);
+          clip.start = cursor;
+          cursor += clip.duration;
+          main.clips.push(clip);
+        }
+        sortClips(main);
+      }
+      for (const item of work) {
+        if (onMain.includes(item)) continue;
+        const { clip } = item;
+        const linked = clip.linkGroup ? delta.get(clip.linkGroup) : undefined;
+        clip.start += linked ?? anchor - origin;
+        const original = seq.tracks.find((t) => t.id === item.trackId);
+        const track = freeTrack(seq, item.kind, clip.start, clipEnd(clip), original);
+        track.clips.push(clip);
+        sortClips(track);
+      }
+    },
+  };
+  return { command, clipIds: items.map((i) => i.clip.id) };
 }

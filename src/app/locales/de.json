@@ -170,7 +170,8 @@
     "toggleClips": "Clip aktivieren/deaktivieren",
     "marker": "Marker",
     "editMarker": "Marker bearbeiten",
-    "deleteMarker": "Marker löschen"
+    "deleteMarker": "Marker löschen",
+    "paste": "Einfügen"
   },
   "file": {
     "menu": "Datei",
@@ -266,7 +267,10 @@
     },
     "edit": {
       "undo": "Rückgängig",
-      "redo": "Wiederholen"
+      "redo": "Wiederholen",
+      "copy": "Kopieren",
+      "cut": "Ausschneiden",
+      "paste": "Einfügen"
     },
     "playback": {
       "toggle": "Abspielen/Pause",

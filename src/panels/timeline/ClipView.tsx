@@ -120,6 +120,10 @@ export function ClipView({
       label: t(embedded ? "timeline.extractAudio" : "timeline.restoreAudio"),
     });
     openContextMenu(e, [
+      commandEntry("edit.cut", t),
+      commandEntry("edit.copy", t),
+      commandEntry("edit.paste", t),
+      { kind: "separator" },
       commandEntry("timeline.split", t, { label: t("timeline.splitShort") }),
       commandEntry("timeline.delete", t, { label: t("timeline.deleteShort") }),
       commandEntry("timeline.toggleClip", t, {

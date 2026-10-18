@@ -4,7 +4,13 @@ import { emptyHistory, execute } from "../history";
 import { createNewProject } from "../new-project";
 import { FLICKS_PER_SECOND as SEC } from "../time";
 import { importMedia } from "./media";
-import { IMAGE_DEFAULT_DURATION, insertMediaClip, sequenceDuration } from "./timeline";
+import {
+  IMAGE_DEFAULT_DURATION,
+  copyClips,
+  insertMediaClip,
+  pasteClips,
+  sequenceDuration,
+} from "./timeline";
 
 function asset(id: string, seconds: number, kind: MediaAsset["kind"] = "video", audio = true) {
   const m: MediaAsset = {
@@ -133,5 +139,72 @@ describe("insertMediaClip", () => {
     let p = setup(odd);
     p = insert(p, "odd", 0);
     expect(seq(p).tracks[0].clips[0].duration).toBe(2 * SEC);
+  });
+});
+
+describe("copy and paste", () => {
+  const ids = (p: ProjectFile) => seq(p).tracks.flatMap((t) => t.clips.map((c) => c.id));
+  const paste = (p: ProjectFile, ids: string[], at: number, magnetic = true) => {
+    const content = copyClips(seq(p), p.media, ids);
+    if (!content) throw new Error("nichts kopiert");
+    const { command, clipIds } = pasteClips({
+      sequenceId: p.rootSequenceId,
+      content,
+      at,
+      magnetic,
+    });
+    const r = execute(p, emptyHistory(), command);
+    if (!r) throw new Error("paste hat nichts geändert");
+    return { p: r.project, clipIds };
+  };
+
+  it("pastes a main-track clip at the nearest boundary; later clips and embedded audio follow", () => {
+    let p = setup(asset("a", 4), asset("b", 2));
+    p = insert(p, "a", Infinity);
+    p = insert(p, "b", Infinity);
+    const a = seq(p).tracks[0].clips[0];
+    const aAudio = seq(p).tracks[1].clips[0];
+    const r = paste(p, [a.id, aAudio.id], 4.2 * SEC);
+    expect(layout(r.p)).toEqual(["Video 1|a:0-4,a:4-8,b:8-10", "Audio 1|a:0-4,a:4-8,b:8-10"]);
+    // alles neu: IDs eindeutig, Kopie hat eigene Verknüpfung, eingebetteter Ton bleibt eingebettet
+    expect(new Set(ids(r.p)).size).toBe(ids(r.p).length);
+    const copy = seq(r.p)
+      .tracks.flatMap((t) => t.clips)
+      .filter((c) => r.clipIds.includes(c.id));
+    expect(copy.length).toBe(2);
+    expect(copy[0].linkGroup).toBe(copy[1].linkGroup);
+    expect(copy[0].linkGroup).not.toBe(a.linkGroup);
+    expect(copy.some((c) => c.type === "media" && c.embedded)).toBe(true);
+  });
+
+  it("without the magnet pastes at the playhead on a free or new track", () => {
+    let p = setup(asset("a", 4));
+    p = insert(p, "a", Infinity);
+    const a = seq(p).tracks[0].clips[0];
+    const audio = seq(p).tracks[1].clips[0];
+    const r = paste(p, [a.id, audio.id], 2 * SEC, false);
+    expect(layout(r.p)).toEqual([
+      "Video 1|a:0-4",
+      "Video 2|a:2-6",
+      "Audio 1|a:0-4",
+      "Audio 2|a:2-6",
+    ]);
+  });
+
+  it("brings missing media along (paste into another project)", () => {
+    let p = setup(asset("a", 4));
+    p = insert(p, "a", Infinity);
+    const content = copyClips(seq(p), p.media, ids(p));
+    if (!content) throw new Error("nichts kopiert");
+    const other = createNewProject("Anderes");
+    const { command } = pasteClips({
+      sequenceId: other.rootSequenceId,
+      content,
+      at: 0,
+      magnetic: true,
+    });
+    const r = execute(other, emptyHistory(), command);
+    expect(Object.keys(r?.project.media ?? {})).toEqual(["a"]);
+    expect(r && layout(r.project)).toEqual(["Video 1|a:0-4", "Audio 1|a:0-4"]);
   });
 });

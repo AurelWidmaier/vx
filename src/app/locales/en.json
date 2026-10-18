@@ -170,7 +170,8 @@
     "toggleClips": "Enable/disable clip",
     "marker": "Marker",
     "editMarker": "Edit marker",
-    "deleteMarker": "Delete marker"
+    "deleteMarker": "Delete marker",
+    "paste": "Paste"
   },
   "file": {
     "menu": "File",
@@ -266,7 +267,10 @@
     },
     "edit": {
       "undo": "Undo",
-      "redo": "Redo"
+      "redo": "Redo",
+      "copy": "Copy",
+      "cut": "Cut",
+      "paste": "Paste"
     },
     "playback": {
       "toggle": "Play/Pause",

@@ -5,6 +5,8 @@ import {
   Expand,
   ArrowLeftToLine,
   ArrowRightToLine,
+  ClipboardPaste,
+  Copy,
   Flag,
   FolderOpen,
   House,
@@ -13,6 +15,7 @@ import {
   Magnet,
   MousePointer2,
   Scissors,
+  ScissorsLineDashed,
   Shield,
   Plus,
   Redo2,
@@ -38,6 +41,7 @@ import {
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { deleteSelectedMedia, selectAllMedia } from "../../editor/media-actions";
 import { importDialog } from "../../editor/media-import";
+import { copySelection, cutSelection, pasteAtPlayhead, useClipboard } from "../../editor/clipboard";
 import { addMarkerAtPlayhead, jumpToMarker, openMarkerList } from "../../editor/marker-actions";
 import { allMarkerTimes } from "../../editor/commands/markers";
 import {
@@ -271,6 +275,36 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     defaultBindings: key("Mod+B"),
     enabled: canSplit,
     run: splitAtPlayhead,
+  },
+  {
+    id: "edit.copy",
+    titleKey: "cmd.edit.copy",
+    category: "basic",
+    context: "timeline",
+    icon: Copy,
+    defaultBindings: key("Mod+C"),
+    enabled: hasClipSelection,
+    run: () => void copySelection(),
+  },
+  {
+    id: "edit.cut",
+    titleKey: "cmd.edit.cut",
+    category: "basic",
+    context: "timeline",
+    icon: ScissorsLineDashed,
+    defaultBindings: key("Mod+X"),
+    enabled: hasClipSelection,
+    run: () => void cutSelection(),
+  },
+  {
+    id: "edit.paste",
+    titleKey: "cmd.edit.paste",
+    category: "basic",
+    context: "timeline",
+    icon: ClipboardPaste,
+    defaultBindings: key("Mod+V"),
+    enabled: () => inEditor() && useClipboard.getState().content !== null,
+    run: () => void pasteAtPlayhead(),
   },
   {
     id: "timeline.splitAll",
