@@ -1,9 +1,10 @@
 import type { Clip, MediaAsset } from "@vx/shared-types";
 import { ChevronRight } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commandEntry } from "../../app/commands/menu";
 import { useUi } from "../../app/ui-store";
+import { splitClipAt } from "../../editor/clip-actions";
 import { hasEmbeddedAudio, withLinked } from "../../editor/commands/clips";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, formatClipDuration } from "../../editor/time";
@@ -14,6 +15,8 @@ import { ClipFilmstrip } from "./ClipFilmstrip";
 import { ClipWaveform } from "./ClipWaveform";
 import { useSlideOnMove } from "./use-slide-on-move";
 import { useTimelineView } from "./view-store";
+import { bladeTime } from "./blade";
+import { useTransport } from "../../editor/transport";
 
 type MediaClip = Extract<Clip, { type: "media" }>;
 
@@ -48,6 +51,8 @@ export function ClipView({
   const selected = useUi((s) => s.selectedClips.includes(clip.id));
   const preview = useClipPreview((s) => (s.preview?.ids.includes(clip.id) ? s.preview : null));
   const rootRef = useRef<HTMLDivElement>(null);
+  const blade = useUi((s) => s.tool === "blade");
+  const [bladeX, setBladeX] = useState<number | null>(null);
   useSlideOnMove(rootRef, clip.start, pxPerSecond, preview !== null);
 
   // Vorschau während des Ziehens: verschoben bzw. getrimmt anzeigen, Modell bleibt unverändert.
@@ -75,6 +80,29 @@ export function ClipView({
         placement={placement}
       />
     );
+
+  /** Teilen-Werkzeug: Schnittstelle unter der Maus (Flicks) oder `null`. */
+  const bladeAt = (e: React.PointerEvent<HTMLDivElement>) =>
+    bladeTime({
+      clipStart: clip.start,
+      clipDuration: clip.duration,
+      offsetPx: e.clientX - e.currentTarget.getBoundingClientRect().left,
+      pxPerSecond,
+      playhead: useTransport.getState().playhead,
+      snapping: useUi.getState().snapping,
+      rate,
+    });
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!blade) {
+      beginClipPointer(e.nativeEvent, clip, trackKind, e.currentTarget);
+      return;
+    }
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const at = bladeAt(e);
+    if (at !== null) splitClipAt(clip.id, at);
+  };
 
   const onContextMenu = (e: React.MouseEvent) => {
     const { selectedClips, setSelectedClips } = useUi.getState();
@@ -108,11 +136,21 @@ export function ClipView({
         selected ? "is-selected" : "",
         preview ? "is-dragging" : "",
         clip.enabled ? "" : "is-disabled",
+        blade ? "is-blade" : "",
       ]
         .join(" ")
         .replace(/\s+/g, " ")
         .trim()}
-      onPointerDown={(e) => beginClipPointer(e.nativeEvent, clip, trackKind, e.currentTarget)}
+      onPointerDown={onPointerDown}
+      onPointerMove={
+        blade
+          ? (e) => {
+              const at = bladeAt(e);
+              setBladeX(at === null ? null : toX(at) - toX(clip.start));
+            }
+          : undefined
+      }
+      onPointerLeave={() => setBladeX(null)}
       onContextMenu={onContextMenu}
       // 1 px Fuge zum Nachbarclip (Vorlage): Breite um 1 px kürzer.
       style={{ left: toX(start), width: Math.max(2, toX(duration) - 1) }}
@@ -158,6 +196,7 @@ export function ClipView({
       )}
       <span className="clip__handle clip__handle--start" />
       <span className="clip__handle clip__handle--end" />
+      {blade && bladeX !== null && <span className="clip__blade" style={{ left: bladeX }} />}
     </div>
   );
 }

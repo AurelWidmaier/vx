@@ -161,7 +161,10 @@
     "extractAudio": "Extract audio",
     "restoreAudio": "Restore audio",
     "setParam": "Change property",
-    "toggleEffect": "Toggle effect"
+    "toggleEffect": "Toggle effect",
+    "splitAll": "Split all",
+    "deleteLeft": "Delete left",
+    "deleteRight": "Delete right"
   },
   "file": {
     "menu": "File",
@@ -283,7 +286,14 @@
       "toggleWaveformScale": "Waveform: dB scale",
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
-      "fit": "Fit to window"
+      "fit": "Fit to window",
+      "splitAll": "Split all",
+      "deleteLeft": "Delete left",
+      "deleteRight": "Delete right",
+      "toolSelect": "Selection tool",
+      "toolBlade": "Blade tool",
+      "selectLeft": "Select all clips left",
+      "selectRight": "Select all clips right"
     },
     "view": {
       "toggleMediaPool": "Media",

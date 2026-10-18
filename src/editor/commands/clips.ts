@@ -313,6 +313,55 @@ export function trimClip(p: TrimParams): EditCommand {
 // ---------------------------------------------------------------------------
 
 /**
+ * Welche Clips ein Schnitt bei `t` trifft: die Auswahl (soweit sie `t` überdeckt), ohne Auswahl der
+ * Clip der Hauptspur unter `t` – jeweils mit Partnern, ohne gesperrte Spuren.
+ */
+export function cutTargets(seq: Sequence, clipIds: string[], t: number): string[] {
+  const inside = (c: Clip) => c.start < t && clipEnd(c) > t;
+  let ids = clipIds.filter((id) => {
+    const f = locate(seq, id);
+    return f !== undefined && inside(f.clip);
+  });
+  if (ids.length === 0) {
+    const underHead = mainTrack(seq)?.clips.find(inside);
+    ids = underHead ? [underHead.id] : [];
+  }
+  return withLinked(seq, ids).filter((id) => {
+    const f = locate(seq, id);
+    return f !== undefined && inside(f.clip) && !f.track.locked;
+  });
+}
+
+/** Teilt die Clips im Entwurf bei `t` (auf das Bildraster gerastet); liefert die Hälften. */
+function splitInDraft(seq: Sequence, ids: string[], t: number): { left: Clip; right: Clip }[] {
+  const newGroups = new Map<string, string>();
+  const pieces: { left: Clip; right: Clip }[] = [];
+  for (const id of ids) {
+    const found = locate(seq, id);
+    if (!found) continue;
+    const { clip, track } = found;
+    if (!(clip.start < t && clipEnd(clip) > t)) continue;
+    // Immer-Drafts lassen sich nicht direkt klonen; erst den aktuellen Stand holen.
+    const right = structuredClone(isDraft(clip) ? current(clip) : clip);
+    const leftDuration = t - clip.start;
+    right.id = newId("c");
+    right.start = t;
+    right.duration = clip.duration - leftDuration;
+    right.effects = right.effects.map((e) => ({ ...e, id: newId("e") }));
+    if (right.type === "media") right.sourceIn += Math.round(leftDuration * speedOf(clip));
+    if (clip.linkGroup) {
+      const group = newGroups.get(clip.linkGroup) ?? newId("l");
+      newGroups.set(clip.linkGroup, group);
+      right.linkGroup = group;
+    }
+    clip.duration = leftDuration;
+    track.clips.splice(track.clips.indexOf(clip) + 1, 0, right);
+    pieces.push({ left: clip, right });
+  }
+  return pieces;
+}
+
+/**
  * Teilt Clips am Zeitpunkt `at`. Ohne Auswahl: den Clip der Hauptspur unter dem Abspielkopf.
  * Verknüpfte Clips werden mitgeteilt; die rechten Hälften bilden eine neue Verknüpfung.
  */
@@ -323,41 +372,23 @@ export function splitClips(sequenceId: string, clipIds: string[], at: number): E
       const seq = draft.sequences[sequenceId];
       if (!seq) return;
       const t = snapToFrame(at, seq.format.frameRate);
-      const inside = (c: Clip) => c.start < t && clipEnd(c) > t;
-      let ids = clipIds.filter((id) => {
-        const f = locate(seq, id);
-        return f !== undefined && inside(f.clip);
-      });
-      if (ids.length === 0) {
-        const underHead = mainTrack(seq)?.clips.find(inside);
-        ids = underHead ? [underHead.id] : [];
-      }
-      ids = withLinked(seq, ids).filter((id) => {
-        const f = locate(seq, id);
-        return f !== undefined && inside(f.clip) && !f.track.locked;
-      });
+      splitInDraft(seq, cutTargets(seq, clipIds, t), t);
+    },
+  };
+}
 
-      const newGroups = new Map<string, string>();
-      for (const id of ids) {
-        const found = locate(seq, id);
-        if (!found) continue;
-        const { clip, track } = found;
-        // Immer-Drafts lassen sich nicht direkt klonen; erst den aktuellen Stand holen.
-        const right = structuredClone(isDraft(clip) ? current(clip) : clip);
-        const leftDuration = t - clip.start;
-        right.id = newId("c");
-        right.start = t;
-        right.duration = clip.duration - leftDuration;
-        right.effects = right.effects.map((e) => ({ ...e, id: newId("e") }));
-        if (right.type === "media") right.sourceIn += Math.round(leftDuration * speedOf(clip));
-        if (clip.linkGroup) {
-          const group = newGroups.get(clip.linkGroup) ?? newId("l");
-          newGroups.set(clip.linkGroup, group);
-          right.linkGroup = group;
-        }
-        clip.duration = leftDuration;
-        track.clips.splice(track.clips.indexOf(clip) + 1, 0, right);
-      }
+/** „Alle trennen“: jeden Clip unter `at` auf allen nicht gesperrten Spuren teilen. */
+export function splitAll(sequenceId: string, at: number): EditCommand {
+  return {
+    labelKey: "commands.splitAll",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const t = snapToFrame(at, seq.format.frameRate);
+      const ids = seq.tracks
+        .filter((tr) => !tr.locked)
+        .flatMap((tr) => tr.clips.filter((c) => c.start < t && clipEnd(c) > t).map((c) => c.id));
+      splitInDraft(seq, ids, t);
     },
   };
 }
@@ -365,6 +396,41 @@ export function splitClips(sequenceId: string, clipIds: string[], at: number): E
 // ---------------------------------------------------------------------------
 // Löschen
 // ---------------------------------------------------------------------------
+
+/**
+ * Entfernt genau diese Clips (ohne Partner hinzuzunehmen). `ripple`: spätere Clips derselben Spur
+ * rücken nach – auf der Hauptspur nur ohne Magnet nötig, mit Magnet schließt `compactMain` die Lücke.
+ */
+function removeInDraft(seq: Sequence, ids: Set<string>, ripple: boolean, magnetic: boolean) {
+  const main = mainTrack(seq);
+  // Mit Magnet wandern Partner von Hauptspur-Clips über `compactMain` mit – nicht doppelt verschieben.
+  const mainGroups = new Set(
+    magnetic ? (main?.clips.flatMap((c) => (c.linkGroup ? [c.linkGroup] : [])) ?? []) : [],
+  );
+  const followsMain = (c: Clip) => c.linkGroup !== undefined && mainGroups.has(c.linkGroup);
+  for (const track of seq.tracks) {
+    if (track.locked) continue;
+    const removed = track.clips.filter((c) => ids.has(c.id));
+    if (removed.length === 0) continue;
+    track.clips = track.clips.filter((c) => !ids.has(c.id));
+    if (ripple && (track !== main || !magnetic)) {
+      // Von hinten nach vorn, damit frühere Lücken spätere Positionen nicht verfälschen.
+      for (const gone of removed.sort((a, b) => b.start - a.start)) {
+        for (const c of track.clips) {
+          if (c.start >= clipEnd(gone) && (track === main || !followsMain(c)))
+            c.start -= gone.duration;
+        }
+      }
+    }
+  }
+  // Transitions, die auf gelöschte Clips zeigen, mit entfernen.
+  for (const track of seq.tracks) {
+    track.transitions = track.transitions.filter(
+      (tr) => !ids.has(tr.fromClipId) && !ids.has(tr.toClipId),
+    );
+  }
+  normalize(seq, magnetic, new Set());
+}
 
 /**
  * Löscht Clips samt Partnern. Auf der magnetischen Hauptspur schließt sich die Lücke immer;
@@ -381,27 +447,32 @@ export function deleteClips(
     apply(draft) {
       const seq = draft.sequences[sequenceId];
       if (!seq) return;
-      const main = mainTrack(seq);
-      const ids = new Set(withLinked(seq, clipIds));
-      for (const track of seq.tracks) {
-        if (track.locked) continue;
-        const removed = track.clips.filter((c) => ids.has(c.id));
-        if (removed.length === 0) continue;
-        track.clips = track.clips.filter((c) => !ids.has(c.id));
-        if (ripple && track !== main) {
-          // Von hinten nach vorn, damit frühere Lücken spätere Positionen nicht verfälschen.
-          for (const gone of removed.sort((a, b) => b.start - a.start)) {
-            for (const c of track.clips) if (c.start >= clipEnd(gone)) c.start -= gone.duration;
-          }
-        }
-      }
-      // Transitions, die auf gelöschte Clips zeigen, mit entfernen.
-      for (const track of seq.tracks) {
-        track.transitions = track.transitions.filter(
-          (tr) => !ids.has(tr.fromClipId) && !ids.has(tr.toClipId),
-        );
-      }
-      normalize(seq, magnetic, new Set());
+      removeInDraft(seq, new Set(withLinked(seq, clipIds)), ripple, magnetic);
+    },
+  };
+}
+
+/**
+ * „Links/Rechts löschen“ (Q/W): die Ziel-Clips bei `at` teilen und die Hälfte links bzw. rechts
+ * davon rippelnd entfernen – der Rest rückt nach, die Timeline bleibt lückenlos.
+ */
+export function deleteSide(
+  sequenceId: string,
+  clipIds: string[],
+  at: number,
+  side: "left" | "right",
+  magnetic: boolean,
+): EditCommand {
+  return {
+    labelKey: side === "left" ? "commands.deleteLeft" : "commands.deleteRight",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const t = snapToFrame(at, seq.format.frameRate);
+      const pieces = splitInDraft(seq, cutTargets(seq, clipIds, t), t);
+      if (pieces.length === 0) return;
+      const gone = pieces.map((p) => (side === "left" ? p.left : p.right).id);
+      removeInDraft(seq, new Set(gone), true, magnetic);
     },
   };
 }

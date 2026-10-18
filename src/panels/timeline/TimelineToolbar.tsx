@@ -1,6 +1,4 @@
 import {
-  ArrowLeftToLine,
-  ArrowRightToLine,
   AudioWaveform,
   ChevronDown,
   Crop,
@@ -11,13 +9,11 @@ import {
   Link2,
   Magnet,
   Mic,
-  MousePointer2,
   Plus,
   Redo2,
   Rewind,
   RotateCw,
   ScanLine,
-  Scissors,
   ScanEye,
   SeparatorVertical,
   Shield,
@@ -26,10 +22,13 @@ import {
   Undo2,
   ZoomIn,
   ZoomOut,
+  MousePointer2,
+  Scissors,
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CommandButton } from "../../app/commands/CommandButton";
+import { commandEntry } from "../../app/commands/menu";
 import { useUi } from "../../app/ui-store";
 import { useEditor } from "../../editor/store";
 import { IconButton } from "../../ui/IconButton";
@@ -66,7 +65,7 @@ export function TimelineToolbar({
     <div className="timeline__toolbar" role="toolbar" aria-label={t("panels.timeline")}>
       <CommandButton id="media.import" icon={Plus} label={t("timeline.add")} />
       <span className="toolbar-tool">
-        <IconButton icon={MousePointer2} label={t("timeline.select")} shortcut="A" active />
+        <ToolButton />
         <button
           type="button"
           className="toolbar-tool__more"
@@ -74,33 +73,11 @@ export function TimelineToolbar({
           aria-haspopup="menu"
           onClick={(e) =>
             openMenuAt(e.currentTarget, [
-              {
-                label: t("timeline.select"),
-                icon: MousePointer2,
-                shortcut: "A",
-                checked: true,
-                onSelect: () => {},
-              },
-              {
-                label: t("timeline.bladeTool"),
-                icon: Scissors,
-                shortcut: "B",
-                disabled: true,
-                onSelect: () => {},
-              },
+              commandEntry("timeline.toolSelect", t, { label: t("timeline.select") }),
+              commandEntry("timeline.toolBlade", t, { label: t("timeline.bladeTool") }),
               { kind: "separator" },
-              {
-                label: t("timeline.selectLeft"),
-                shortcut: "[",
-                disabled: true,
-                onSelect: () => {},
-              },
-              {
-                label: t("timeline.selectRight"),
-                shortcut: "]",
-                disabled: true,
-                onSelect: () => {},
-              },
+              commandEntry("timeline.selectLeft", t),
+              commandEntry("timeline.selectRight", t),
             ])
           }
         >
@@ -120,8 +97,8 @@ export function TimelineToolbar({
       />
       <span className="toolbar-divider" />
       <CommandButton id="timeline.split" icon={SeparatorVertical} watchPlayhead />
-      {soon(ArrowLeftToLine, "timeline.deleteLeft", "Q")}
-      {soon(ArrowRightToLine, "timeline.deleteRight", "W")}
+      <CommandButton id="timeline.deleteLeft" watchPlayhead />
+      <CommandButton id="timeline.deleteRight" watchPlayhead />
       <CommandButton id="timeline.delete" icon={Trash2} />
       {soon(Shield, "timeline.toggleClip", "V")}
       {soon(Crop, "timeline.crop")}
@@ -154,6 +131,17 @@ export function TimelineToolbar({
       </span>
       <CommandButton id="timeline.zoomIn" icon={ZoomIn} />
     </div>
+  );
+}
+
+/** Aktives Werkzeug: im Teilen-Modus hervorgehoben, ein Klick schaltet zurück auf Auswählen. */
+function ToolButton() {
+  const { t } = useTranslation();
+  const tool = useUi((s) => s.tool);
+  return tool === "blade" ? (
+    <CommandButton id="timeline.toolBlade" icon={Scissors} label={t("timeline.bladeTool")} />
+  ) : (
+    <CommandButton id="timeline.toolSelect" icon={MousePointer2} label={t("timeline.select")} />
   );
 }
 

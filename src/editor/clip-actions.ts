@@ -1,12 +1,18 @@
 import { useUi } from "../app/ui-store";
 import {
+  cutTargets,
   deleteClips,
+  deleteSide,
   extractAudio,
   hasEmbeddedAudio,
   restoreAudio,
+  splitAll,
   splitClips,
+  withLinked,
 } from "./commands/clips";
-import { useEditor } from "./store";
+import { clipEnd } from "./commands/timeline";
+import { selectRootSequence, useEditor } from "./store";
+import { snapToFrame } from "./time";
 import { useTransport } from "./transport";
 
 /** Auswahl ohne IDs, die es (z. B. nach Undo) nicht mehr gibt. */
@@ -23,6 +29,48 @@ export function liveSelection(): string[] {
 export function splitAtPlayhead(): void {
   const { project, dispatch } = useEditor.getState();
   dispatch(splitClips(project.rootSequenceId, liveSelection(), useTransport.getState().playhead));
+}
+
+/** Teilen-Werkzeug: genau diesen Clip (mit Partnern) an der Klickstelle schneiden. */
+export function splitClipAt(clipId: string, at: number): void {
+  const { project, dispatch } = useEditor.getState();
+  dispatch(splitClips(project.rootSequenceId, [clipId], at));
+}
+
+/** „Alle trennen“: alle Clips unter dem Abspielkopf. */
+export function splitAllAtPlayhead(): void {
+  const { project, dispatch } = useEditor.getState();
+  dispatch(splitAll(project.rootSequenceId, useTransport.getState().playhead));
+}
+
+/**
+ * Q/W: Teil links bzw. rechts vom Kopf löschen. Nach „links“ steht der Kopf am Anfang des gekürzten
+ * Clips – also wieder genau an der Schnittstelle, die nach links gerückt ist.
+ */
+export function deleteSideAtPlayhead(side: "left" | "right"): boolean {
+  const { project, dispatch } = useEditor.getState();
+  const seq = selectRootSequence(useEditor.getState());
+  const t = snapToFrame(useTransport.getState().playhead, seq.format.frameRate);
+  const ids = cutTargets(seq, liveSelection(), t);
+  if (ids.length === 0) return false;
+  const targets = seq.tracks.flatMap((tr) => tr.clips.filter((c) => ids.includes(c.id)));
+  dispatch(deleteSide(project.rootSequenceId, liveSelection(), t, side, useUi.getState().magnetic));
+  if (side === "left") {
+    useTransport.getState().setPlayhead(Math.min(...targets.map((c) => c.start)));
+  }
+  return true;
+}
+
+/** `[` / `]`: alle Clips, die links bzw. rechts vom Kopf liegen oder ihn überdecken. */
+export function selectSideOfPlayhead(side: "left" | "right"): void {
+  const seq = selectRootSequence(useEditor.getState());
+  const t = useTransport.getState().playhead;
+  const ids = seq.tracks
+    .filter((tr) => !tr.locked)
+    .flatMap((tr) => tr.clips)
+    .filter((c) => (side === "left" ? c.start < t : clipEnd(c) > t))
+    .map((c) => c.id);
+  useUi.getState().setSelectedClips(withLinked(seq, ids));
 }
 
 export function deleteSelectedClips(ripple: boolean): boolean {

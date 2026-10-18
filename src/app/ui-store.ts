@@ -2,6 +2,8 @@ import { create } from "zustand";
 import type { ShortcutContext } from "./commands/types";
 
 /** Zustand der Oberfläche, der NICHT ins Projekt gehört (kein Undo, nicht gespeichert). */
+export type TimelineTool = "select" | "blade";
+
 interface UiState {
   /** „styleguide“ nur im Dev-Modus (src/app/StyleGuide.tsx). */
   view: "home" | "editor" | "styleguide";
@@ -24,6 +26,9 @@ interface UiState {
   /** Waveform logarithmisch (dB) statt linear – leise Passagen (Dialog) besser sichtbar. */
   waveformLog: boolean;
   toggleWaveformLog(): void;
+  /** Timeline-Werkzeug: Auswählen (A) oder Teilen (B, Klick schneidet). */
+  tool: TimelineTool;
+  setTool(tool: TimelineTool): void;
   /** Bereich mit dem Fokus (zuletzt angeklicktes Panel): bestimmt, welche Tasten gelten. */
   focusArea: ShortcutContext;
   setFocusArea(area: ShortcutContext): void;
@@ -53,6 +58,8 @@ export const useUi = create<UiState>()((set) => ({
   toggleSkimming: () => set((s) => ({ skimming: !s.skimming })),
   waveformLog: false,
   toggleWaveformLog: () => set((s) => ({ waveformLog: !s.waveformLog })),
+  tool: "select",
+  setTool: (tool) => set({ tool }),
   focusArea: "timeline",
   setFocusArea: (focusArea) => set((s) => (s.focusArea === focusArea ? s : { focusArea })),
   exportOpen: false,

@@ -161,7 +161,10 @@
     "extractAudio": "Audio extrahieren",
     "restoreAudio": "Audio wiederherstellen",
     "setParam": "Eigenschaft ändern",
-    "toggleEffect": "Effekt ein-/ausschalten"
+    "toggleEffect": "Effekt ein-/ausschalten",
+    "splitAll": "Alle trennen",
+    "deleteLeft": "Links löschen",
+    "deleteRight": "Rechts löschen"
   },
   "file": {
     "menu": "Datei",
@@ -283,7 +286,14 @@
       "toggleWaveformScale": "Tonlinie: dB-Skala",
       "zoomIn": "Vergrößern",
       "zoomOut": "Verkleinern",
-      "fit": "An Fenster anpassen"
+      "fit": "An Fenster anpassen",
+      "splitAll": "Alle trennen",
+      "deleteLeft": "Links löschen",
+      "deleteRight": "Rechts löschen",
+      "toolSelect": "Auswahlwerkzeug",
+      "toolBlade": "Teilen-Werkzeug (Klinge)",
+      "selectLeft": "Alle Clips links auswählen",
+      "selectRight": "Alle Clips rechts auswählen"
     },
     "view": {
       "toggleMediaPool": "Medien",

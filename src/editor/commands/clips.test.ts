@@ -6,10 +6,12 @@ import { createNewProject } from "../new-project";
 import { FLICKS_PER_SECOND as SEC } from "../time";
 import {
   deleteClips,
+  deleteSide,
   extractAudio,
   hasEmbeddedAudio,
   moveClips,
   restoreAudio,
+  splitAll,
   splitClips,
   trimClip,
   withLinked,
@@ -372,5 +374,37 @@ describe("audio embedded in the video clip", () => {
     expect(seq(r).tracks[0].clips[0].duration).toBe(5 * SEC);
     expect(at("c")).toBe(holder.id);
     expect(at("a")).not.toBe(holder.id);
+  });
+});
+
+describe("delete left/right and split all", () => {
+  it("Q removes the part left of the playhead and closes the gap (main track, magnetic)", () => {
+    const { p, sid, id } = threeClips();
+    const q = run(p, deleteSide(sid, [id("b")], 5 * SEC, "left", true));
+    expect(layout(q)).toEqual(["Video 1|a:0-4,b:4-5,c:5-8", "Audio 1|a:0-4,b:4-5,c:5-8"]);
+    const b = seq(q).tracks[0].clips[1];
+    expect(b.type === "media" && b.sourceIn).toBe(1 * SEC); // Quelle läuft ab der Schnittstelle weiter
+  });
+
+  it("W removes the part right of the playhead; without selection the main clip under it", () => {
+    const { p, sid } = threeClips();
+    const q = run(p, deleteSide(sid, [], 2 * SEC, "right", true));
+    expect(layout(q)).toEqual(["Video 1|a:0-2,b:2-4,c:4-7", "Audio 1|a:0-2,b:2-4,c:4-7"]);
+  });
+
+  it("ripples without the magnet too and does nothing at clip boundaries", () => {
+    const { p, sid, id } = threeClips();
+    const q = run(p, deleteSide(sid, [id("a")], 1 * SEC, "left", false));
+    expect(layout(q)).toEqual(["Video 1|a:0-3,b:3-5,c:5-8", "Audio 1|a:0-3,b:3-5,c:5-8"]);
+    expect(execute(p, emptyHistory(), deleteSide(sid, [], 4 * SEC, "right", true))).toBeNull();
+  });
+
+  it("split all cuts every clip under the playhead", () => {
+    const { p, sid } = threeClips();
+    const q = run(p, splitAll(sid, 5 * SEC));
+    expect(layout(q)).toEqual([
+      "Video 1|a:0-4,b:4-5,b:5-6,c:6-9",
+      "Audio 1|a:0-4,b:4-5,b:5-6,c:6-9",
+    ]);
   });
 });

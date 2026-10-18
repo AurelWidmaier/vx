@@ -1194,6 +1194,21 @@ button {
   background-color: var(--clip-video);
 }
 
+/* Teilen-Werkzeug: Fadenkreuz und weiße Schnittlinie unter der Maus (gerastet wie der Schnitt) */
+.clip.is-blade {
+  cursor: crosshair;
+}
+
+.clip__blade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 1px;
+  background: var(--text-1);
+  pointer-events: none;
+}
+
 .clip.is-disabled {
   opacity: 0.45;
 }
