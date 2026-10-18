@@ -1,6 +1,6 @@
 import type { ProjectFile } from "@vx/shared-types";
 import { describe, expect, it } from "vitest";
-import type { Command } from "./command";
+import type { EditCommand } from "./command";
 import { renameProject, setSequenceSize } from "./commands/project";
 import { emptyHistory, execute, HISTORY_LIMIT, redo, seal, undo, type History } from "./history";
 import { createNewProject } from "./new-project";
@@ -17,7 +17,7 @@ function must<T>(value: T | null): T {
 }
 
 /** Führt Befehle nacheinander aus; schlägt fehl, wenn einer nichts ändert. */
-function run(project: ProjectFile, history: History, ...commands: Command[]) {
+function run(project: ProjectFile, history: History, ...commands: EditCommand[]) {
   let state = { project, history };
   for (const c of commands) {
     const next = execute(state.project, state.history, c);

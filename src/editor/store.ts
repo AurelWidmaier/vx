@@ -1,6 +1,6 @@
 import type { ProjectFile, Sequence } from "@vx/shared-types";
 import { create } from "zustand";
-import type { Command } from "./command";
+import type { EditCommand } from "./command";
 import {
   emptyHistory,
   execute,
@@ -14,7 +14,7 @@ import { createNewProject } from "./new-project";
 
 type Validator = (project: ProjectFile) => string[];
 
-interface EditorState {
+export interface EditorState {
   project: ProjectFile;
   history: History;
   /** Oberster Undo-Schritt beim letzten Speichern; weicht er ab, ist das Projekt geändert. */
@@ -25,7 +25,7 @@ interface EditorState {
   forcedDirty: boolean;
 
   /** Der EINZIGE Weg, das Projekt zu ändern. */
-  dispatch(command: Command): void;
+  dispatch(command: EditCommand): void;
   undo(): void;
   redo(): void;
   /** Am Ende einer Geste aufrufen, damit die nächste Geste ein eigener Undo-Schritt wird. */

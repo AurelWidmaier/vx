@@ -1,6 +1,6 @@
 import type { Clip, MediaAsset, ProjectFile, Sequence, Track, TrackKind } from "@vx/shared-types";
 import { current, isDraft } from "immer";
-import type { Command } from "../command";
+import type { EditCommand } from "../command";
 import { newId } from "../new-project";
 import { floorToFrame, frameToFlicks, snapToFrame } from "../time";
 import { clipEnd, mainTrack } from "./timeline";
@@ -148,7 +148,7 @@ export interface MoveParams {
   magnetic: boolean;
 }
 
-export function moveClips(p: MoveParams): Command {
+export function moveClips(p: MoveParams): EditCommand {
   return {
     labelKey: "commands.moveClips",
     apply(draft) {
@@ -285,7 +285,7 @@ export interface TrimParams {
 }
 
 /** Trimmt eine Kante; verknüpfte Clips werden genauso getrimmt. */
-export function trimClip(p: TrimParams): Command {
+export function trimClip(p: TrimParams): EditCommand {
   return {
     labelKey: "commands.trimClip",
     apply(draft) {
@@ -316,7 +316,7 @@ export function trimClip(p: TrimParams): Command {
  * Teilt Clips am Zeitpunkt `at`. Ohne Auswahl: den Clip der Hauptspur unter dem Abspielkopf.
  * Verknüpfte Clips werden mitgeteilt; die rechten Hälften bilden eine neue Verknüpfung.
  */
-export function splitClips(sequenceId: string, clipIds: string[], at: number): Command {
+export function splitClips(sequenceId: string, clipIds: string[], at: number): EditCommand {
   return {
     labelKey: "commands.splitClip",
     apply(draft) {
@@ -375,7 +375,7 @@ export function deleteClips(
   clipIds: string[],
   ripple: boolean,
   magnetic: boolean,
-): Command {
+): EditCommand {
   return {
     labelKey: ripple ? "commands.rippleDelete" : "commands.deleteClips",
     apply(draft) {
@@ -426,7 +426,7 @@ function linkedAudio(seq: Sequence, clipIds: string[]): MediaClipOf[] {
  * bleibt (beide wandern beim Verschieben gemeinsam, wie verknüpfte Clips in Profi-Programmen);
  * unabhängig wird der Ton mit „Verknüpfen“ lösen (M3).
  */
-export function extractAudio(sequenceId: string, clipIds: string[]): Command {
+export function extractAudio(sequenceId: string, clipIds: string[]): EditCommand {
   return {
     labelKey: "commands.extractAudio",
     apply(draft) {
@@ -438,7 +438,7 @@ export function extractAudio(sequenceId: string, clipIds: string[]): Command {
 }
 
 /** „Audio wiederherstellen“: Ton wieder deckungsgleich an den Videopartner legen und einbetten. */
-export function restoreAudio(sequenceId: string, clipIds: string[]): Command {
+export function restoreAudio(sequenceId: string, clipIds: string[]): EditCommand {
   return {
     labelKey: "commands.restoreAudio",
     apply(draft) {

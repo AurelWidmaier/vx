@@ -1,8 +1,8 @@
 import type { Rational } from "@vx/shared-types";
-import type { Command } from "../command";
+import type { EditCommand } from "../command";
 import { floorToFrame, frameToFlicks, snapToFrame } from "../time";
 
-export function renameProject(name: string): Command {
+export function renameProject(name: string): EditCommand {
   return {
     labelKey: "commands.renameProject",
     // Tippen im Namensfeld ergibt einen Undo-Schritt statt einen pro Buchstabe.
@@ -14,7 +14,7 @@ export function renameProject(name: string): Command {
   };
 }
 
-export function setSequenceSize(sequenceId: string, width: number, height: number): Command {
+export function setSequenceSize(sequenceId: string, width: number, height: number): EditCommand {
   return {
     labelKey: "commands.setFormat",
     apply(draft) {
@@ -43,7 +43,7 @@ export const FRAME_RATES: Rational[] = [
  * Bildraster ein. Gleiche Grenzen ergeben gleiche Werte, aneinanderliegende Clips bleiben also
  * lückenlos. Ein Ende, das durch Aufrunden über das Quellmaterial hinausginge, wird abgerundet.
  */
-export function setSequenceFrameRate(sequenceId: string, rate: Rational): Command {
+export function setSequenceFrameRate(sequenceId: string, rate: Rational): EditCommand {
   return {
     labelKey: "commands.setFrameRate",
     apply(draft) {

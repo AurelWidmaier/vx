@@ -1,6 +1,6 @@
 import type { ProjectFile } from "@vx/shared-types";
 import { applyPatches, enablePatches, produceWithPatches, type Patch } from "immer";
-import type { Command } from "./command";
+import type { EditCommand } from "./command";
 
 enablePatches();
 
@@ -27,7 +27,11 @@ interface State {
 }
 
 /** Führt einen Befehl aus. `null`, wenn er nichts geändert hat (kein leerer Undo-Schritt). */
-export function execute(project: ProjectFile, history: History, command: Command): State | null {
+export function execute(
+  project: ProjectFile,
+  history: History,
+  command: EditCommand,
+): State | null {
   const [next, patches, inversePatches] = produceWithPatches(project, (draft) => {
     command.apply(draft);
   });

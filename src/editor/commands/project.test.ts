@@ -1,6 +1,6 @@
 import type { ProjectFile, Sequence } from "@vx/shared-types";
 import { describe, expect, it } from "vitest";
-import type { Command } from "../command";
+import type { EditCommand } from "../command";
 import { emptyHistory, execute, undo } from "../history";
 import { createNewProject } from "../new-project";
 import { FLICKS_PER_SECOND as SEC, frameToFlicks } from "../time";
@@ -20,7 +20,7 @@ function project(): ProjectFile {
     fingerprint: { size: 1, mtime: "", partialHash: id },
     info: { duration: seconds * SEC, audio: { sampleRate: 48000, channels: 2, codec: "aac" } },
   });
-  const run = (c: Command) => {
+  const run = (c: EditCommand) => {
     const r = execute(p, emptyHistory(), c);
     if (r) p = r.project;
   };

@@ -1,5 +1,5 @@
 import type { EffectInstance, Param, ParamValue, Sequence } from "@vx/shared-types";
-import type { Command } from "../command";
+import type { EditCommand } from "../command";
 
 function findEffect(seq: Sequence, clipId: string, effectId: string): EffectInstance | undefined {
   for (const track of seq.tracks) {
@@ -25,7 +25,7 @@ export function setClipParams(
   effectId: string,
   values: Record<string, ParamValue>,
   gesture?: string,
-): Command {
+): EditCommand {
   return {
     labelKey: "commands.setParam",
     mergeKey: gesture === undefined ? undefined : `param:${clipId}:${effectId}:${gesture}`,
@@ -49,7 +49,7 @@ export function setEffectEnabled(
   clipId: string,
   effectId: string,
   enabled: boolean,
-): Command {
+): EditCommand {
   return {
     labelKey: "commands.toggleEffect",
     apply(draft) {

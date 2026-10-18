@@ -1,8 +1,8 @@
 import type { Clip, MediaAsset, ProjectFile } from "@vx/shared-types";
-import type { Command } from "../command";
+import type { EditCommand } from "../command";
 
 /** Fügt Medien in den Medienpool ein. Mehrere Dateien = ein Undo-Schritt. */
-export function importMedia(assets: MediaAsset[]): Command {
+export function importMedia(assets: MediaAsset[]): EditCommand {
   return {
     labelKey: "commands.importMedia",
     apply(draft) {
@@ -30,7 +30,7 @@ export function usedMediaIds(project: ProjectFile): Set<string> {
  * Entfernt Medien aus dem Pool. Verwendete Medien bleiben erhalten – sonst hätten Clips keine
  * Quelle mehr. Die UI fragt vorher nach bzw. entfernt erst die Clips.
  */
-export function removeMedia(ids: string[]): Command {
+export function removeMedia(ids: string[]): EditCommand {
   return {
     labelKey: "commands.removeMedia",
     apply(draft) {

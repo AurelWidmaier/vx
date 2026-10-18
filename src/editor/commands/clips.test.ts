@@ -1,6 +1,6 @@
 import type { MediaAsset, ProjectFile, Sequence } from "@vx/shared-types";
 import { describe, expect, it } from "vitest";
-import type { Command } from "../command";
+import type { EditCommand } from "../command";
 import { emptyHistory, execute, undo } from "../history";
 import { createNewProject } from "../new-project";
 import { FLICKS_PER_SECOND as SEC } from "../time";
@@ -41,7 +41,7 @@ function asset(id: string, seconds: number, audio = true): MediaAsset {
   };
 }
 
-function run(p: ProjectFile, ...cmds: Command[]): ProjectFile {
+function run(p: ProjectFile, ...cmds: EditCommand[]): ProjectFile {
   let state = { project: p, history: emptyHistory() };
   for (const c of cmds) {
     const next = execute(state.project, state.history, c);

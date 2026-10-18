@@ -1,5 +1,5 @@
 import type { Clip, MediaClip, Sequence, Track, TrackKind } from "@vx/shared-types";
-import type { Command } from "../command";
+import type { EditCommand } from "../command";
 import { opacityEffect, transformEffect, volumeEffect } from "../default-effects";
 import { newId } from "../new-project";
 import { floorToFrame, secondsToFlicks, snapToFrame } from "../time";
@@ -88,7 +88,7 @@ export interface InsertMediaParams {
  * Audiospur. Auf der magnetischen Hauptspur wird an der nächsten Clip-Grenze eingefügt und alles
  * Spätere rückt nach; sonst landet der Clip frei an der Mausposition (bei Belegung auf neuer Spur).
  */
-export function insertMediaClip(p: InsertMediaParams): Command {
+export function insertMediaClip(p: InsertMediaParams): EditCommand {
   return {
     labelKey: "commands.insertClip",
     apply(draft) {
