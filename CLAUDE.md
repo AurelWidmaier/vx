@@ -262,5 +262,8 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Timecode „aktuell | gesamt“, Schilder Voll/Format), Startseite (Navigation, Banner „Neues Projekt“ + Formatwahl,
   Projekt-Kacheln 124 × 124 mit Vorschaubild, Format, „Größe | Dauer“, Suche). `recent.json`-Einträge haben optional
   `RecentInfo` (thumbnail, duration, mediaSize, aspect), geschrieben beim Öffnen/Speichern (`editor/recent-info.ts`).
-  Nächster Schritt: R6d (Toasts mit „Nicht mehr erinnern“), danach R7.
+  R6d erledigt: Toasts nach Vorlage (App-Zeile „VX“ + ×, Titel 15 px mit Statussymbol, Text, Knöpfe rechts, kein
+  Farbstreifen); `remindKey` → „Nicht mehr erinnern“ (abgeschaltete Schlüssel in localStorage `vx.toasts.muted`),
+  erster Einsatz: Hinweis beim Erzeugen eines Proxys (`proxy-created`, nur wenn nicht aus dem Cache).
+  Nächster Schritt: R7 (Feinschliff, Vorher/Nachher, Anti-„KI-Look“-Checkliste), danach M2.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

@@ -1116,19 +1116,19 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
-  width: 340px;
+  width: 336px;
   pointer-events: none;
 }
 
+/* Karte 336 px (Vorlage 174745.png): #262626, 1-px-Rahmen, kein Farbstreifen */
 .toast {
   display: flex;
-  align-items: flex-start;
-  gap: var(--sp-2);
-  padding: var(--sp-3);
-  border: 1px solid var(--line-strong);
-  border-left: 3px solid var(--toast-color, var(--info));
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--toast-line);
   border-radius: var(--r-md);
-  background: var(--surface-2);
+  background: var(--surface-1);
   pointer-events: auto;
   animation: toast-in var(--dur) var(--ease-out);
 }
@@ -1152,43 +1152,62 @@
   --toast-color: var(--warn);
 }
 
+.toast__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.toast__app {
+  color: var(--text-3);
+  font-size: var(--fs-10);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
 .toast__icon {
   flex: none;
-  margin-top: 1px;
+  margin-top: 3px;
   color: var(--toast-color, var(--info));
 }
 
-.toast__text {
+.toast__title {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--text-1);
+  font-size: 15px;
+  line-height: 1.25;
 }
 
-.toast__title {
-  font-weight: 600;
+.toast__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  margin-top: 8px;
+}
+
+.toast__button {
+  height: 22px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--inspector-button);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-11);
+  cursor: pointer;
+}
+
+.toast__button--primary {
+  background: var(--accent);
+  color: var(--accent-text);
 }
 
 .toast__message {
   color: var(--text-2);
   overflow-wrap: anywhere;
-}
-
-.toast__action {
-  align-self: flex-start;
-  margin-top: var(--sp-1);
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.toast__action:hover {
-  text-decoration: underline;
 }
 
 .toast__close {

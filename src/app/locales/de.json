@@ -43,7 +43,9 @@
     "navMedia": "Medien",
     "all": "Alle",
     "noResults": "Keine Medien zu „{{query}}“",
-    "importHint": "Videos, Fotos und Audiodateien hierher ziehen und ablegen"
+    "importHint": "Videos, Fotos und Audiodateien hierher ziehen und ablegen",
+    "proxyToastTitle": "Arbeitskopie wird erstellt",
+    "proxyToastMessage": "„{{name}}“ lässt sich nicht direkt abspielen. Die Vorschau nutzt eine leichte Arbeitskopie (Proxy); der Export nimmt immer das Original."
   },
   "preview": {
     "aspect": "Format",
@@ -224,7 +226,8 @@
     "prevKeyframe": "Vorheriges Schlüsselbild",
     "nextKeyframe": "Nächstes Schlüsselbild",
     "remove": "{{name}} entfernen",
-    "close": "Schließen"
+    "close": "Schließen",
+    "dontRemind": "Nicht mehr erinnern"
   },
   "view": {
     "menu": "Ansicht",

@@ -43,7 +43,9 @@
     "navMedia": "Media",
     "all": "All",
     "noResults": "No media matching “{{query}}”",
-    "importHint": "Drag and drop videos, photos and audio files here"
+    "importHint": "Drag and drop videos, photos and audio files here",
+    "proxyToastTitle": "Creating a working copy",
+    "proxyToastMessage": "“{{name}}” can't be played directly. The preview uses a light working copy (proxy); export always uses the original."
   },
   "preview": {
     "aspect": "Format",
@@ -224,7 +226,8 @@
     "prevKeyframe": "Previous keyframe",
     "nextKeyframe": "Next keyframe",
     "remove": "Remove {{name}}",
-    "close": "Close"
+    "close": "Close",
+    "dontRemind": "Don't remind me again"
   },
   "view": {
     "menu": "View",

@@ -1,6 +1,8 @@
 import type { MediaAsset } from "@vx/shared-types";
 import { create } from "zustand";
+import { i18n } from "../app/i18n";
 import { mediaIpc } from "../ipc/media";
+import { toast } from "../ui/toast-store";
 import { cacheKey } from "./thumbnails";
 
 /**
@@ -50,10 +52,22 @@ function request(asset: MediaAsset): void {
   const key = cacheKey(asset.fingerprint);
   if (useProxies.getState().byKey[key]) return;
   setEntry(key, { state: "pending", progress: 0 });
+  // Hinweis nur, wenn wirklich erzeugt wird (aus dem Cache ist der Proxy sofort da).
+  const hint = window.setTimeout(() => {
+    toast({
+      kind: "info",
+      title: i18n.t("mediaPool.proxyToastTitle"),
+      message: i18n.t("mediaPool.proxyToastMessage", { name: asset.name }),
+      remindKey: "proxy-created",
+    });
+  }, 400);
   mediaIpc
     .requestProxy(asset.path, key, asset.info.duration, asset.info.video?.color.transfer ?? "bt709")
     .then(
-      (path) => setEntry(key, { state: "ready", path }),
+      (path) => {
+        window.clearTimeout(hint);
+        setEntry(key, { state: "ready", path });
+      },
       (err: unknown) =>
         // Abgebrochen (Projektwechsel) → bei Bedarf neu anfordern.
         setEntry(

@@ -53,6 +53,7 @@
   --inspector-divider: #373737;
   --inspector-button: #4f4f4f;
   --inspector-button-hover: #5a5a5a;
+  --toast-line: #373737; /* Rahmen der Meldungskarte */
 
   /* ---- Startseite (174646.png) ---- */
   --home-bg: #090909;
