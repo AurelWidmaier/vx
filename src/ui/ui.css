@@ -383,7 +383,7 @@
   top: 2px;
   width: 8px;
   height: 14px;
-  border-radius: 4px;
+  border-radius: var(--r-sm);
   background: var(--text-1);
   transform: translateX(-4px);
   transition: transform var(--dur-fast) var(--ease-out);
@@ -1177,7 +1177,7 @@
   align-items: flex-start;
   gap: 6px;
   color: var(--text-1);
-  font-size: 15px;
+  font-size: var(--fs-toast-title);
   line-height: 1.25;
 }
 
@@ -1265,13 +1265,13 @@
   position: relative;
   height: 6px;
   overflow: hidden;
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   background: var(--surface-input);
 }
 
 .progress__bar {
   height: 100%;
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   background: var(--accent);
   transition: width var(--dur) var(--ease-out);
 }

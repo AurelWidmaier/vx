@@ -138,6 +138,9 @@
   --fs-12: 12px;
   --fs-13: 13px;
   --fs-14: 13px; /* Obergrenze 13 px (Alias, damit alte Regeln nicht größer werden) */
+  /* Bewusste Ausnahmen aus der Vorlage (gemessen), nur dort verwendet: */
+  --fs-toast-title: 15px; /* Toast-Titel (174745.png) */
+  --fs-banner: 22px; /* Startseiten-Banner (174646.png) */
 
   /* ---- Bewegung ---- */
   --dur-fast: 100ms;
@@ -292,7 +295,7 @@ button {
   align-items: center;
   gap: 5px;
   color: var(--text-2);
-  font-size: 11px;
+  font-size: var(--fs-11);
 }
 
 /* Trenner: 4 px Griff-Fläche, sichtbar nur als feine Linie; beim Hover/Ziehen Akzent. */
@@ -616,7 +619,7 @@ button {
   border-radius: var(--r-md);
   background: color-mix(in srgb, var(--surface-2) 92%, transparent);
   color: var(--warn-text);
-  font-size: 11px;
+  font-size: var(--fs-11);
 }
 
 .preview__notice--info {
@@ -1456,7 +1459,7 @@ button {
 
 .drag-ghost span {
   overflow: hidden;
-  font-size: 11px;
+  font-size: var(--fs-11);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1529,7 +1532,7 @@ button {
   background: linear-gradient(100deg, var(--banner-from), var(--accent) 55%, var(--banner-to));
   color: var(--banner-text);
   font: inherit;
-  font-size: 22px;
+  font-size: var(--fs-banner);
   font-weight: 600;
   cursor: pointer;
   transition: filter var(--dur-fast) var(--ease-out);
@@ -1610,8 +1613,8 @@ button {
   margin-bottom: 14px;
 }
 
-.recovery .home__heading {
-  color: var(--accent);
+.recovery .home__heading svg {
+  color: var(--warn-text);
 }
 
 .recovery .home__empty {
@@ -1667,6 +1670,10 @@ button {
 }
 
 .project-tile__open:hover .project-tile__thumb {
+  outline-color: var(--hover-ring);
+}
+
+.project-tile__open:focus-visible .project-tile__thumb {
   outline-color: var(--accent);
 }
 
@@ -1784,7 +1791,7 @@ button {
 .recent-item__date {
   overflow: hidden;
   color: var(--text-2);
-  font-size: 11px;
+  font-size: var(--fs-11);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1893,7 +1900,7 @@ button {
   color: var(--text-1);
   font-family: var(--font-ui);
   font-variant-numeric: tabular-nums;
-  font-size: 10px;
+  font-size: var(--fs-10);
 }
 
 .media-card__badges {
@@ -1906,10 +1913,10 @@ button {
 
 .media-card__badge {
   padding: 0 4px;
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   background: var(--scrim);
-  color: var(--accent);
-  font-size: 9px;
+  color: var(--text-1);
+  font-size: var(--fs-10);
   font-weight: 700;
 }
 
@@ -1919,7 +1926,7 @@ button {
 
 .media-card__name {
   overflow: hidden;
-  font-size: 11px;
+  font-size: var(--fs-11);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1967,7 +1974,7 @@ button {
   max-width: 100%;
   overflow: hidden;
   color: var(--text-2);
-  font-size: 11px;
+  font-size: var(--fs-11);
   text-overflow: ellipsis;
 }
 
@@ -1997,7 +2004,7 @@ button {
   display: block;
   margin-top: 4px;
   color: var(--text-2);
-  font-size: 11px;
+  font-size: var(--fs-11);
   word-break: break-all;
 }
 
