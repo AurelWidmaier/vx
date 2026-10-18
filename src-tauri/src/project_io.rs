@@ -219,7 +219,25 @@ pub fn discard_autosave(dir: &Path, project_id: &str) -> Result<(), ProjectIoErr
 // Zuletzt geöffnet
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Angaben für die Projektkachel auf der Startseite. Alles optional: ältere Listen haben sie nicht.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentInfo {
+    /// Pfad des Vorschaubilds im App-Cache (Posterbild des ersten Clips).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumbnail: Option<String>,
+    /// Länge der Sequenz in Sekunden.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<f64>,
+    /// Summe der Dateigrößen aller Medien (Bytes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media_size: Option<u64>,
+    /// Format, z. B. "9:16".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aspect: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecentProject {
     pub path: String,
@@ -229,6 +247,8 @@ pub struct RecentProject {
     /// Wird beim Auflisten frisch geprüft, nicht gespeichert.
     #[serde(default, skip_deserializing)]
     pub missing: bool,
+    #[serde(flatten, default)]
+    pub info: RecentInfo,
 }
 
 pub fn read_recent(file: &Path) -> Vec<RecentProject> {
@@ -248,6 +268,7 @@ pub fn touch_recent(
     path: &str,
     name: &str,
     now_iso: &str,
+    info: RecentInfo,
 ) -> Result<(), ProjectIoError> {
     let mut list = read_recent(file);
     list.retain(|e| !same_path(&e.path, path));
@@ -258,6 +279,7 @@ pub fn touch_recent(
             name: name.to_owned(),
             last_opened: now_iso.to_owned(),
             missing: false,
+            info,
         },
     );
     list.truncate(MAX_RECENT);
@@ -383,6 +405,20 @@ mod tests {
     }
 
     #[test]
+    fn reads_recent_lists_without_tile_info() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("recent.json");
+        fs::write(
+            &file,
+            r#"[{"path":"C:/x.vxproj","name":"X","lastOpened":"2026-10-16T10:00:00Z"}]"#,
+        )
+        .unwrap();
+        let list = read_recent(&file);
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].info, RecentInfo::default());
+    }
+
+    #[test]
     fn recent_list_moves_entries_to_front_and_flags_missing() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("recent.json");
@@ -390,12 +426,20 @@ mod tests {
         fs::write(&existing, "{}").unwrap();
         let existing = existing.to_string_lossy().to_string();
 
-        touch_recent(&file, &existing, "A", "2026-10-16T10:00:00Z").unwrap();
+        touch_recent(
+            &file,
+            &existing,
+            "A",
+            "2026-10-16T10:00:00Z",
+            RecentInfo::default(),
+        )
+        .unwrap();
         touch_recent(
             &file,
             "C:/gibt/es/nicht.vxproj",
             "B",
             "2026-10-16T11:00:00Z",
+            RecentInfo::default(),
         )
         .unwrap();
         // Gleicher Pfad in anderer Schreibweise → kein Duplikat, wandert nach vorn.
@@ -404,6 +448,11 @@ mod tests {
             &existing.to_uppercase(),
             "A2",
             "2026-10-16T12:00:00Z",
+            RecentInfo {
+                duration: Some(12.5),
+                aspect: Some("9:16".into()),
+                ..RecentInfo::default()
+            },
         )
         .unwrap();
 
@@ -413,6 +462,10 @@ mod tests {
             ["A2", "B"]
         );
         assert!(!list[0].missing);
+        // Kachel-Angaben bleiben erhalten.
+        assert_eq!(list[0].info.duration, Some(12.5));
+        assert_eq!(list[0].info.aspect.as_deref(), Some("9:16"));
+        assert_eq!(list[1].info, RecentInfo::default());
         assert!(list[1].missing);
 
         remove_recent(&file, "c:\\gibt\\es\\nicht.vxproj").unwrap();

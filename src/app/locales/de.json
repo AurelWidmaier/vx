@@ -177,7 +177,7 @@
   },
   "home": {
     "newProject": "Neues Projekt",
-    "open": "Projekt öffnen",
+    "open": "Öffnen …",
     "recent": "Zuletzt geöffnet",
     "noRecent": "Noch keine Projekte. Leg oben ein neues an.",
     "missing": "Datei nicht gefunden",
@@ -191,7 +191,11 @@
     "recoveryHint": "VX wurde nicht normal beendet. Diese Stände wurden automatisch gesichert.",
     "neverSaved": "Noch nie gespeichert",
     "restore": "Wiederherstellen",
-    "discard": "Verwerfen"
+    "discard": "Verwerfen",
+    "start": "Startseite",
+    "formatFor": "Format",
+    "projects": "Projekte",
+    "searchProjects": "Projekte suchen"
   },
   "export": {
     "title": "Exportieren",

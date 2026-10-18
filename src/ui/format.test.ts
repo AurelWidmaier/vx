@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAspect, formatDuration, formatFrameRate } from "./format";
+import { formatAspect, formatBytes, formatDuration, formatFrameRate } from "./format";
 
 describe("format helpers", () => {
   it("formats frame rates per locale", () => {
@@ -21,5 +21,13 @@ describe("format helpers", () => {
     expect(formatDuration(9.9 * sec)).toBe("0:09");
     expect(formatDuration(754 * sec)).toBe("12:34");
     expect(formatDuration(3723 * sec)).toBe("1:02:03");
+  });
+
+  it("formats file sizes compactly per locale", () => {
+    expect(formatBytes(0, "de")).toBe("0 B");
+    expect(formatBytes(69_000, "de")).toBe("69 KB");
+    expect(formatBytes(33_400_000, "de")).toBe("33,4 MB");
+    expect(formatBytes(2_200_000_000, "en")).toBe("2.2 GB");
+    expect(formatBytes(745_400_000, "de")).toBe("745 MB");
   });
 });

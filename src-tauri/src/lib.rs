@@ -78,8 +78,15 @@ async fn touch_recent_project(
     path: String,
     name: String,
     last_opened: String,
+    info: Option<project_io::RecentInfo>,
 ) -> Result<(), ProjectIoError> {
-    project_io::touch_recent(&recent_file(&app)?, &path, &name, &last_opened)
+    project_io::touch_recent(
+        &recent_file(&app)?,
+        &path,
+        &name,
+        &last_opened,
+        info.unwrap_or_default(),
+    )
 }
 
 #[tauri::command]

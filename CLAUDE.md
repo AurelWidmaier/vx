@@ -257,5 +257,10 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Zeilen 38 px. Feste Werte sind schon bearbeitbar (`commands/params.ts`: `setClipParams` mit Gesten-`mergeKey`,
   `setEffectEnabled`; animierte Parameter bleiben unangetastet) – vorgezogener Teil aus M4. Offen bis M4: Keyframe-
   Raute, Einheitliche Skalierung aus, Ausrichten, Ein-/Ausblenden; Reiter Geschw. (M5), Animation (M8), Anpassen (M6).
-  Nächster Schritt: R6 (Asset-Browser, Player-Leiste, Startseite, Toasts).
+  R6a–c erledigt (2026-10-18): Asset-Browser (Kategorieleiste 41 px, Navigation mit Gruppen-Pille, Import-Knopf +
+  Namenssuche, Kacheln 120 × 80, Leerzustand als große Importfläche), Player-Leiste (eigenes Titelband `.panel-bar`,
+  Timecode „aktuell | gesamt“, Schilder Voll/Format), Startseite (Navigation, Banner „Neues Projekt“ + Formatwahl,
+  Projekt-Kacheln 124 × 124 mit Vorschaubild, Format, „Größe | Dauer“, Suche). `recent.json`-Einträge haben optional
+  `RecentInfo` (thumbnail, duration, mediaSize, aspect), geschrieben beim Öffnen/Speichern (`editor/recent-info.ts`).
+  Nächster Schritt: R6d (Toasts mit „Nicht mehr erinnern“), danach R7.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

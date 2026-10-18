@@ -53,6 +53,14 @@
   --inspector-divider: #373737;
   --inspector-button: #4f4f4f;
   --inspector-button-hover: #5a5a5a;
+
+  /* ---- Startseite (174646.png) ---- */
+  --home-bg: #090909;
+  --home-glow: rgb(61 139 253 / 0.07); /* Akzent, sehr schwach */
+  --home-nav-active: rgb(61 139 253 / 0.14);
+  --banner-from: #7cb6ff;
+  --banner-to: #2f74dd;
+  --banner-text: #ffffff;
   --media-nav-line: #161617; /* Linie rechts der Medien-Navigation */
 
   /* ---- Timeline ---- */
@@ -1461,22 +1469,122 @@ button {
   gap: var(--sp-3);
 }
 
-/* ---------- Startseite ---------- */
+/* ---------- Startseite (Vorlage 174646.png) ---------- */
 
 .home {
   height: 100%;
-  overflow: auto;
-  padding: 24px 48px 48px;
+  display: flex;
+  /* fast schwarz, oben ein leichter Schimmer in Akzentfarbe */
+  background:
+    radial-gradient(120% 40% at 50% 0%, var(--home-glow), transparent 70%), var(--home-bg);
   user-select: none;
 }
 
-.home__header {
-  margin-bottom: 28px;
-  font-size: 20px;
+.home__nav {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 196px;
+  padding: 16px 16px;
+}
+
+.home__brand {
+  margin: 4px 6px 20px;
+}
+
+.home__nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  color: var(--text-1);
+  font-size: var(--fs-12);
+}
+
+.home__nav-item.is-active {
+  background: var(--home-nav-active);
+}
+
+.home__main {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 44px 40px 48px 44px;
+}
+
+/* Banner 144 px mit Verlauf und „+ Neues Projekt“ */
+.home__banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 144px;
+  border: none;
+  border-radius: var(--r-lg);
+  background: linear-gradient(100deg, var(--banner-from), var(--accent) 55%, var(--banner-to));
+  color: var(--banner-text);
+  font: inherit;
+  font-size: 22px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter var(--dur-fast) var(--ease-out);
+}
+
+.home__banner:hover {
+  filter: brightness(1.06);
+}
+
+.home__banner-plus {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-sm);
+  background: var(--banner-text);
+  color: var(--accent);
+}
+
+.home__options {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 36px;
+  color: var(--text-2);
+  font-size: var(--fs-11);
+}
+
+.home__format {
+  width: 200px;
+}
+
+.home__options-hint {
+  flex: 1;
+}
+
+.home__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--surface-active);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-11);
+  cursor: pointer;
+}
+
+.home__open:hover {
+  background: var(--inspector-button-hover);
 }
 
 .home__section {
-  max-width: 1100px;
   margin-bottom: 36px;
 }
 
@@ -1485,8 +1593,20 @@ button {
   align-items: center;
   gap: 8px;
   margin: 0 0 14px;
-  font-size: 14px;
+  font-size: var(--fs-13);
   font-weight: 600;
+}
+
+.home__projects-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.home__search {
+  flex: 0 1 220px;
+  margin-bottom: 14px;
 }
 
 .recovery .home__heading {
@@ -1502,63 +1622,107 @@ button {
   gap: 6px;
 }
 
-.home__formats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
+/* Projektkacheln 124 × 124 im 146-px-Raster, Name 11 px, darunter „Größe | Dauer“ */
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 124px);
+  gap: 18px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.format-card {
-  width: 190px;
+.project-tile {
+  position: relative;
+}
+
+.project-tile__open {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 18px 14px 14px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--r-md);
-  background: var(--surface-1);
+  gap: 4px;
+  width: 124px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
-  transition:
-    border-color 0.12s,
-    background 0.12s;
 }
 
-.format-card:hover {
-  border-color: var(--accent);
-  background: var(--surface-2);
-}
-
-.format-card__shape {
-  height: 96px;
-  max-width: 150px;
+.project-tile__thumb {
+  position: relative;
   display: grid;
   place-items: center;
-  margin-bottom: 6px;
-  border: 1.5px solid var(--text-2);
+  width: 124px;
+  height: 124px;
+  overflow: hidden;
   border-radius: var(--r-sm);
+  background: var(--letterbox);
+  color: var(--text-3);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition: outline-color var(--dur-fast) var(--ease-out);
+}
+
+.project-tile__open:hover .project-tile__thumb {
+  outline-color: var(--accent);
+}
+
+.project-tile__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.project-tile__aspect {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 0 4px;
+  border-radius: var(--r-xs);
+  background: var(--scrim);
+  color: var(--text-1);
+  font-size: var(--fs-10);
+}
+
+.project-tile__name {
+  overflow: hidden;
+  font-size: var(--fs-11);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-tile__meta {
   color: var(--text-2);
+  font-size: var(--fs-10);
+  font-variant-numeric: tabular-nums;
 }
 
-.format-card:hover .format-card__shape {
-  border-color: var(--accent);
-  color: var(--accent);
+.project-tile.is-missing .project-tile__open {
+  cursor: default;
+  opacity: 0.6;
 }
 
-.format-card__shape--open {
-  aspect-ratio: 4 / 3;
-  border-style: dashed;
+.project-tile__remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: none;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--scrim);
+  color: var(--text-1);
+  cursor: pointer;
 }
 
-.format-card__label {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.format-card__hint {
-  color: var(--text-2);
-  font-size: 11px;
-  text-align: center;
+.project-tile:hover .project-tile__remove,
+.project-tile__remove:focus-visible {
+  display: grid;
 }
 
 .home__empty {

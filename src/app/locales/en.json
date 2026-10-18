@@ -177,7 +177,7 @@
   },
   "home": {
     "newProject": "New project",
-    "open": "Open project",
+    "open": "Open …",
     "recent": "Recent",
     "noRecent": "No projects yet. Create one above.",
     "missing": "File not found",
@@ -191,7 +191,11 @@
     "recoveryHint": "VX did not close normally. These versions were saved automatically.",
     "neverSaved": "Never saved",
     "restore": "Restore",
-    "discard": "Discard"
+    "discard": "Discard",
+    "start": "Home",
+    "formatFor": "Format",
+    "projects": "Projects",
+    "searchProjects": "Search projects"
   },
   "export": {
     "title": "Export",

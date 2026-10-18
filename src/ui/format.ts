@@ -23,3 +23,16 @@ export function formatDuration(flicks: number): string {
   const s = String(total % 60).padStart(2, "0");
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
+
+/** Dateigröße kompakt: „69 KB“, „33,4 MB“, „2,2 GB“ (1000er-Schritte wie im Explorer-Detail, je Sprache). */
+export function formatBytes(bytes: number, locale: string): string {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let v = Math.max(0, bytes);
+  let i = 0;
+  while (v >= 1000 && i < units.length - 1) {
+    v /= 1000;
+    i++;
+  }
+  const digits = i === 0 || v >= 100 ? 0 : 1;
+  return `${v.toLocaleString(locale, { maximumFractionDigits: digits })} ${units[i]}`;
+}

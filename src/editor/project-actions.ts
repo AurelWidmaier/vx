@@ -6,6 +6,7 @@ import { useUi } from "../app/ui-store";
 import { mediaIpc } from "../ipc/media";
 import { projectIpc, type AutosaveInfo } from "../ipc/project";
 import { discardAutosave } from "./autosave";
+import { recentInfo } from "./recent-info";
 import { reportSaved, resetSaveStatus } from "./save-status";
 import { renameProject } from "./commands/project";
 import { createNewProject, type AspectPreset } from "./new-project";
@@ -81,11 +82,15 @@ export async function openProjectAt(
     const project = JSON.parse(await projectIpc.open(path)) as ProjectFile;
     cancelProjectJobs();
     resetSaveStatus();
-    resetSaveStatus();
     useEditor.getState().replaceProject(project, path);
     useEditor.getState().markSaved(path);
     useUi.getState().setView("editor");
-    await projectIpc.touchRecent(path, project.name, new Date().toISOString());
+    await projectIpc.touchRecent(
+      path,
+      project.name,
+      new Date().toISOString(),
+      await recentInfo(project),
+    );
     return true;
   } catch (err) {
     await showError("file.openFailed", err);
@@ -123,7 +128,7 @@ async function writeProject(path: string): Promise<boolean> {
     reportSaved("save");
     // Vor dem Rückgabewert löschen: beim Schließen wird das Fenster direkt danach zerstört.
     await discardAutosave(project.id);
-    await projectIpc.touchRecent(path, project.name, toSave.modifiedAt);
+    await projectIpc.touchRecent(path, project.name, toSave.modifiedAt, await recentInfo(project));
     return true;
   } catch (err) {
     await showError("file.saveFailed", err);
