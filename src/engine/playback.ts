@@ -32,7 +32,10 @@ function audioContext(): AudioContext {
 
 // Das Audiogerät braucht beim ersten Start einige hundert ms. Schon beim ersten Klick
 // aufwecken (Browser erlauben das erst nach einer Nutzeraktion), damit Play sofort läuft.
-window.addEventListener("pointerdown", () => void audioContext().resume(), { once: true });
+// (Ohne DOM – Tests – gibt es nichts aufzuwecken.)
+if (typeof window !== "undefined") {
+  window.addEventListener("pointerdown", () => void audioContext().resume(), { once: true });
+}
 
 /** Vorschau-Ton eines Mediums (in Rust einmal nach WAV extrahiert, dann im Speicher). */
 function audioBuffer(asset: MediaAsset): Promise<AudioBuffer | null> {

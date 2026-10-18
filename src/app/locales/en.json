@@ -241,5 +241,58 @@
     "autosaved": "Auto-saved: {{time}}",
     "saved": "Saved: {{time}}",
     "unsaved": "Not saved"
+  },
+  "cmd": {
+    "file": {
+      "home": "New / Home",
+      "open": "Open …",
+      "save": "Save",
+      "saveAs": "Save as …",
+      "export": "Export …"
+    },
+    "media": {
+      "import": "Import media",
+      "delete": "Remove media",
+      "selectAll": "Select all media"
+    },
+    "edit": {
+      "undo": "Undo",
+      "redo": "Redo"
+    },
+    "playback": {
+      "toggle": "Play/Pause",
+      "pause": "Pause",
+      "play": "Play"
+    },
+    "playhead": {
+      "prevFrame": "Previous frame",
+      "nextFrame": "Next frame",
+      "back1s": "One second back",
+      "forward1s": "One second forward",
+      "start": "Go to start",
+      "end": "Go to end"
+    },
+    "timeline": {
+      "split": "Split at playhead",
+      "delete": "Delete",
+      "rippleDelete": "Ripple delete",
+      "extractAudio": "Extract/restore audio",
+      "toggleMagnet": "Magnetic main track",
+      "toggleSnapping": "Snapping",
+      "toggleSkimming": "Skimming",
+      "toggleWaveformScale": "Waveform: dB scale",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Fit to window"
+    },
+    "view": {
+      "toggleMediaPool": "Media",
+      "toggleInspector": "Properties",
+      "toggleTimeline": "Timeline",
+      "resetLayout": "Reset layout"
+    },
+    "dev": {
+      "styleGuide": "Style guide (development)"
+    }
   }
 }

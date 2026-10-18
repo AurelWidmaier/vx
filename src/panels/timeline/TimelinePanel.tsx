@@ -338,11 +338,7 @@ export function TimelinePanel() {
 
   return (
     <div className="timeline">
-      <TimelineToolbar
-        onZoom={(pps, smooth) => zoomTo(pps, anchorAt(), smooth)}
-        zoomTarget={zoomTarget}
-        onFit={() => fit(FIT_SHARE, true)}
-      />
+      <TimelineToolbar onZoom={(pps, smooth) => zoomTo(pps, anchorAt(), smooth)} />
       <div
         className="timeline__scroll"
         ref={scrollRef}

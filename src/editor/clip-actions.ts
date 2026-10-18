@@ -10,7 +10,7 @@ import { useEditor } from "./store";
 import { useTransport } from "./transport";
 
 /** Auswahl ohne IDs, die es (z. B. nach Undo) nicht mehr gibt. */
-function liveSelection(): string[] {
+export function liveSelection(): string[] {
   const { project } = useEditor.getState();
   const existing = new Set(
     Object.values(project.sequences).flatMap((s) =>

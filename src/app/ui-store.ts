@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { ShortcutContext } from "./commands/types";
 
 /** Zustand der Oberfläche, der NICHT ins Projekt gehört (kein Undo, nicht gespeichert). */
 interface UiState {
@@ -23,6 +24,12 @@ interface UiState {
   /** Waveform logarithmisch (dB) statt linear – leise Passagen (Dialog) besser sichtbar. */
   waveformLog: boolean;
   toggleWaveformLog(): void;
+  /** Bereich mit dem Fokus (zuletzt angeklicktes Panel): bestimmt, welche Tasten gelten. */
+  focusArea: ShortcutContext;
+  setFocusArea(area: ShortcutContext): void;
+  /** Export-Dialog offen (Befehl „file.export“ und Knopf in der Kopfzeile). */
+  exportOpen: boolean;
+  setExportOpen(open: boolean): void;
   /** Dateien werden gerade über das Fenster gezogen. */
   fileDragActive: boolean;
   setFileDragActive(active: boolean): void;
@@ -43,6 +50,10 @@ export const useUi = create<UiState>()((set) => ({
   toggleSkimming: () => set((s) => ({ skimming: !s.skimming })),
   waveformLog: false,
   toggleWaveformLog: () => set((s) => ({ waveformLog: !s.waveformLog })),
+  focusArea: "timeline",
+  setFocusArea: (focusArea) => set((s) => (s.focusArea === focusArea ? s : { focusArea })),
+  exportOpen: false,
+  setExportOpen: (exportOpen) => set({ exportOpen }),
   fileDragActive: false,
   setFileDragActive: (fileDragActive) => set({ fileDragActive }),
 }));

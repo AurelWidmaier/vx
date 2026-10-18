@@ -241,5 +241,58 @@
     "autosaved": "Automatisch gespeichert: {{time}}",
     "saved": "Gespeichert: {{time}}",
     "unsaved": "Nicht gespeichert"
+  },
+  "cmd": {
+    "file": {
+      "home": "Neu / Startseite",
+      "open": "Öffnen …",
+      "save": "Speichern",
+      "saveAs": "Speichern unter …",
+      "export": "Exportieren …"
+    },
+    "media": {
+      "import": "Medien importieren",
+      "delete": "Medien entfernen",
+      "selectAll": "Alle Medien auswählen"
+    },
+    "edit": {
+      "undo": "Rückgängig",
+      "redo": "Wiederholen"
+    },
+    "playback": {
+      "toggle": "Abspielen/Pause",
+      "pause": "Pause",
+      "play": "Abspielen"
+    },
+    "playhead": {
+      "prevFrame": "Ein Bild zurück",
+      "nextFrame": "Ein Bild vor",
+      "back1s": "Eine Sekunde zurück",
+      "forward1s": "Eine Sekunde vor",
+      "start": "Zum Anfang",
+      "end": "Zum Ende"
+    },
+    "timeline": {
+      "split": "Teilen am Abspielkopf",
+      "delete": "Löschen",
+      "rippleDelete": "Löschen und Lücke schließen",
+      "extractAudio": "Audio extrahieren/wiederherstellen",
+      "toggleMagnet": "Magnetische Hauptspur",
+      "toggleSnapping": "Automatisches Einrasten",
+      "toggleSkimming": "Vorschauachse (Skimming)",
+      "toggleWaveformScale": "Tonlinie: dB-Skala",
+      "zoomIn": "Vergrößern",
+      "zoomOut": "Verkleinern",
+      "fit": "An Fenster anpassen"
+    },
+    "view": {
+      "toggleMediaPool": "Medien",
+      "toggleInspector": "Eigenschaften",
+      "toggleTimeline": "Timeline",
+      "resetLayout": "Layout zurücksetzen"
+    },
+    "dev": {
+      "styleGuide": "Style-Guide (Entwicklung)"
+    }
   }
 }

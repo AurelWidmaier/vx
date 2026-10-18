@@ -1,18 +1,14 @@
+import type { TFunction } from "i18next";
 import type { MenuEntry } from "../ui/menu-store";
-import { isPanelCollapsed, resetLayout, togglePanel, type CollapsiblePanel } from "./layout";
+import { commandEntry } from "./commands/menu";
 
 /** Einträge „Ansicht“ – auch vom Layout-Knopf rechts in der Kopfzeile genutzt. */
-export function viewMenuEntries(t: (key: string) => string): MenuEntry[] {
-  const entry = (id: CollapsiblePanel, key: string): MenuEntry => ({
-    label: t(key),
-    checked: !isPanelCollapsed(id),
-    onSelect: () => togglePanel(id),
-  });
+export function viewMenuEntries(t: TFunction): MenuEntry[] {
   return [
-    entry("media-pool", "view.mediaPool"),
-    entry("inspector", "view.inspector"),
-    entry("timeline", "view.timeline"),
+    commandEntry("view.toggleMediaPool", t, { checkable: true }),
+    commandEntry("view.toggleInspector", t, { checkable: true }),
+    commandEntry("view.toggleTimeline", t, { checkable: true }),
     { kind: "separator" },
-    { label: t("view.resetLayout"), onSelect: resetLayout },
+    commandEntry("view.resetLayout", t),
   ];
 }

@@ -1,13 +1,9 @@
 import type { Clip, MediaAsset } from "@vx/shared-types";
-import { AudioLines, ChevronRight, SeparatorVertical, Trash2 } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { commandEntry } from "../../app/commands/menu";
 import { useUi } from "../../app/ui-store";
-import {
-  deleteSelectedClips,
-  splitAtPlayhead,
-  toggleAudioExtraction,
-} from "../../editor/clip-actions";
 import { hasEmbeddedAudio, withLinked } from "../../editor/commands/clips";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, formatClipDuration } from "../../editor/time";
@@ -88,27 +84,16 @@ export function ClipView({
     const seq = selectRootSequence(useEditor.getState());
     const embedded = hasEmbeddedAudio(seq, useUi.getState().selectedClips);
     const hasLinkedAudio = clip.type === "media" && clip.linkGroup !== undefined;
+    const audio = commandEntry("timeline.extractAudio", t, {
+      label: t(embedded ? "timeline.extractAudio" : "timeline.restoreAudio"),
+    });
     openContextMenu(e, [
-      {
-        label: t("timeline.splitShort"),
-        icon: SeparatorVertical,
-        shortcut: "Mod+B",
-        onSelect: splitAtPlayhead,
-      },
-      {
-        label: t("timeline.deleteShort"),
-        icon: Trash2,
-        shortcut: "Delete",
-        onSelect: () => deleteSelectedClips(false),
-      },
+      commandEntry("timeline.split", t, { label: t("timeline.splitShort") }),
+      commandEntry("timeline.delete", t, { label: t("timeline.deleteShort") }),
       { kind: "separator" },
-      {
-        label: t(embedded ? "timeline.extractAudio" : "timeline.restoreAudio"),
-        icon: AudioLines,
-        // Strg+Umschalt+S ist „Speichern unter“; die Taste vergibt M2 (editierbare Profile).
-        disabled: !hasLinkedAudio,
-        onSelect: () => void toggleAudioExtraction(),
-      },
+      audio.kind === undefined || audio.kind === "item"
+        ? { ...audio, disabled: audio.disabled || !hasLinkedAudio }
+        : audio,
     ]);
   };
 

@@ -15,10 +15,9 @@ import {
   Type,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
-import { removeMedia, usedMediaIds } from "../../editor/commands/media";
 import { insertMediaClip } from "../../editor/commands/timeline";
 import { beginMediaDrag } from "../../editor/media-drag";
 import { importDialog, useImport } from "../../editor/media-import";
@@ -81,21 +80,6 @@ export function MediaPoolPanel() {
       setSelected(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]);
     } else {
       setSelected([id]);
-    }
-  };
-
-  const onKeyDown = (e: KeyboardEvent) => {
-    // Auswahl frisch aus dem Store lesen, nicht aus dem (evtl. noch alten) Render-Stand.
-    const current = useUi.getState().selectedMedia;
-    if ((e.key === "Delete" || e.key === "Backspace") && current.length > 0) {
-      e.preventDefault();
-      const { project, dispatch } = useEditor.getState();
-      const used = usedMediaIds(project);
-      dispatch(removeMedia(current.filter((id) => !used.has(id))));
-      setSelected(current.filter((id) => used.has(id)));
-    } else if (e.key === "a" && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      setSelected(assets.map((m) => m.id)); // nur die sichtbaren (Suche)
     }
   };
 
@@ -166,7 +150,6 @@ export function MediaPoolPanel() {
               <div
                 className="media-grid"
                 tabIndex={0}
-                onKeyDown={onKeyDown}
                 onClick={(e) => e.target === e.currentTarget && setSelected([])}
               >
                 {assets.map((m) => (

@@ -1,5 +1,6 @@
 import "./i18n";
 import "../panels";
+import "./commands";
 import { useJobEvents } from "../engine/jobs";
 import { MenuHost } from "../ui/Menu";
 import { ToastHost } from "../ui/Toast";

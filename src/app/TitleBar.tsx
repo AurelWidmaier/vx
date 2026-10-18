@@ -1,13 +1,13 @@
 import { Download, LayoutPanelLeft, LoaderCircle, Share2 } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { sequenceDuration } from "../editor/commands/timeline";
-import { selectRootSequence, useEditor } from "../editor/store";
+import { useEditor } from "../editor/store";
 import { useJobs } from "../engine/jobs";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { openMenuAt } from "../ui/menu-store";
 import { AppMenu } from "./AppMenu";
+import { useCommand } from "./commands";
+import { useUi } from "./ui-store";
 import { viewMenuEntries } from "./view-menu";
 import { ExportDialog } from "./ExportDialog";
 import { SaveStatus } from "./SaveStatus";
@@ -17,8 +17,9 @@ export function TitleBar() {
   const { t } = useTranslation();
   const name = useEditor((s) => s.project.name);
   const jobCount = useJobs((s) => Object.keys(s.active).length);
-  const hasContent = useEditor((s) => sequenceDuration(selectRootSequence(s)) > 0);
-  const [exportOpen, setExportOpen] = useState(false);
+  const exportCommand = useCommand("file.export");
+  const exportOpen = useUi((s) => s.exportOpen);
+  const setExportOpen = useUi((s) => s.setExportOpen);
   return (
     <header className="title-bar">
       <span className="title-bar__left">
@@ -46,9 +47,9 @@ export function TitleBar() {
           size="sm"
           variant="primary"
           icon={Download}
-          disabled={!hasContent}
-          title={hasContent ? t("export.title") : t("export.empty")}
-          onClick={() => setExportOpen(true)}
+          disabled={!exportCommand.enabled}
+          title={exportCommand.enabled ? t("export.title") : t("export.empty")}
+          onClick={exportCommand.run}
         >
           {t("app.export")}
         </Button>
