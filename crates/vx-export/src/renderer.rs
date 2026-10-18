@@ -336,6 +336,7 @@ mod tests {
                 scale: [scale, scale],
                 rotation: 0.0,
                 flip: [false, false],
+                crop: [0.0; 4],
             },
             opacity,
         }

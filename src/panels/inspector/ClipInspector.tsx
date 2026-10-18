@@ -139,6 +139,9 @@ function useParamEditor(clip: MediaClip, effectId: string, at: number | null) {
 /** Reset im Abschnitt „Verwandeln“: alle Werte inkl. Schalter. */
 const TRANSFORM_ALL = ["scale", "scaleY", "uniformScale", "position", "rotation", "flipX", "flipY"];
 
+/** Zuschneiden: Anteile links/oben/rechts/unten (im Manifest Teil von `core.transform`). */
+const CROP = ["cropLeft", "cropTop", "cropRight", "cropBottom"];
+
 const ALIGN: { mode: Alignment; icon: LucideIcon; key: string }[] = [
   { mode: "left", icon: AlignStartVertical, key: "inspector.alignLeft" },
   { mode: "hcenter", icon: AlignCenterVertical, key: "inspector.alignHCenter" },
@@ -264,6 +267,31 @@ function VideoTab({ clip }: { clip: MediaClip }) {
             onClick={() => transform.set({ flipY: !flipY })}
           />
         </div>
+      </Section>
+      <Section
+        title={t("inspector.crop")}
+        actions={
+          <>
+            <ResetButton
+              isDefault={isAtDefault("core.transform", tf, CROP)}
+              onReset={() => transform.set(defaultsOf("core.transform", CROP))}
+            />
+            {keyframes("core.transform", CROP)}
+          </>
+        }
+      >
+        {CROP.map((name) => (
+          <ParamRow
+            key={name}
+            effectId="core.transform"
+            name={name}
+            effect={tf}
+            at={at}
+            onChange={(v, g) => transform.set({ [name]: v }, g)}
+            onEnd={transform.end}
+            trailing={keyframes("core.transform", [name])}
+          />
+        ))}
       </Section>
       <Section
         title={title("core.opacity")}

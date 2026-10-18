@@ -235,7 +235,8 @@ mod tests {
             .iter()
             .find(|e| e.effect_id == "core.transform")
             .unwrap();
-        assert_eq!(tf.effect_version, 2);
+        assert_eq!(tf.effect_version, 3);
+        assert_eq!(tf.params["cropLeft"].value, ParamValue::Number(0.0));
         assert_eq!(tf.params["uniformScale"].value, ParamValue::Bool(true));
         assert_eq!(tf.params["flipX"].value, ParamValue::Bool(false));
         assert_eq!(tf.params["scaleY"].value, ParamValue::Number(1.0));

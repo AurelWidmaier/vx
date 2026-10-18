@@ -3,8 +3,11 @@
 //! Koordinaten: Sequenz-Pixel, Ursprung Bildmitte, y nach unten.
 //! 1. Quelle um ihre Metadaten-Rotation drehen (Handy hochkant),
 //! 2. ins Sequenzformat einpassen („contain“) – das ist Skalierung 1,
-//! 3. Clip-Transform: Spiegeln (Texturkoordinaten in Anzeigerichtung), Skalierung X/Y,
-//!    Drehung (im Uhrzeigersinn), Position.
+//! 3. Clip-Transform: Zuschneiden und Spiegeln (Texturkoordinaten in Anzeigerichtung),
+//!    Skalierung X/Y, Drehung (im Uhrzeigersinn), Position.
+//!
+//! Zuschneiden kürzt Ecken und Texturkoordinaten gleich: das übrige Bild bleibt an seiner Stelle
+//! (es wird nicht neu zentriert), Drehung und Position beziehen sich weiter auf die ganze Ebene.
 
 use crate::resolve::VideoLayer;
 
@@ -34,16 +37,17 @@ pub fn layer_quad(
     let hw = w0 * fit * layer.transform.scale[0] / 2.0;
     let hh = h0 * fit * layer.transform.scale[1] / 2.0;
     let [flip_x, flip_y] = layer.transform.flip;
+    // Ausschnitt in Anzeige-UV; mindestens 1 % bleibt stehen, auch bei unsinnigen Werten.
+    let [cl, ct, cr, cb] = layer.transform.crop.map(|c| c.clamp(0.0, 0.99));
+    let (u0, u1) = (cl.min(0.99 - cr), (1.0 - cr).max(cl + 0.01));
+    let (v0, v1) = (ct.min(0.99 - cb), (1.0 - cb).max(ct + 0.01));
     let a = layer.transform.rotation.to_radians();
     let (sin, cos) = a.sin_cos();
     let [px, py] = layer.transform.position;
 
-    let corners = [
-        (-hw, -hh, 0.0, 0.0),
-        (-hw, hh, 0.0, 1.0),
-        (hw, -hh, 1.0, 0.0),
-        (hw, hh, 1.0, 1.0),
-    ];
+    // Ecke (Anzeige-UV) → Lage in der ungedrehten Ebene: u 0..1 entspricht x -hw..hw.
+    let at = |u: f64, v: f64| (-hw + 2.0 * hw * u, -hh + 2.0 * hh * v, u, v);
+    let corners = [at(u0, v0), at(u0, v1), at(u1, v0), at(u1, v1)];
     let mut out = [0f32; 16];
     for (i, (x, y, u, v)) in corners.into_iter().enumerate() {
         // Drehung im Uhrzeigersinn bei y nach unten.
@@ -86,6 +90,7 @@ mod tests {
                 scale: [scale, scale],
                 rotation: rot,
                 flip: [false, false],
+                crop: [0.0; 4],
             },
             opacity: 1.0,
         }
@@ -178,5 +183,24 @@ mod tests {
             false,
         ));
         assert_eq!(&r[2..4], &plain[10..12]); // links oben = vorher rechts oben
+    }
+
+    #[test]
+    fn crop_keeps_the_rest_of_the_picture_in_place() {
+        let mut l = layer(0, [0.0, 0.0], 1.0, 0.0);
+        l.transform.crop = [0.25, 0.0, 0.0, 0.5];
+        let q = round(layer_quad(&l, 1000.0, 1000.0, 1000.0, 1000.0, false));
+        // links ein Viertel weg: Ecke bei x = -0.5 (NDC), u = 0.25; unten die Hälfte weg: y = 0, v = 0.5
+        assert_eq!(&q[0..4], &[-0.5, 1.0, 0.25, 0.0]);
+        assert_eq!(&q[4..8], &[-0.5, 0.0, 0.25, 0.5]);
+        assert_eq!(&q[12..16], &[1.0, 0.0, 1.0, 0.5]);
+        // gespiegelt: der Ausschnitt gilt für das angezeigte Bild
+        l.transform.flip = [true, false];
+        let f = round(layer_quad(&l, 1000.0, 1000.0, 1000.0, 1000.0, false));
+        assert_eq!(&f[0..4], &[-0.5, 1.0, 0.75, 0.0]);
+        // Unsinn (links + rechts > 100 %) bleibt ein schmaler Streifen statt umzuklappen
+        l.transform.crop = [0.9, 0.0, 0.9, 0.0];
+        let z = layer_quad(&l, 1000.0, 1000.0, 1000.0, 1000.0, false);
+        assert!(z[8] > z[0]);
     }
 }

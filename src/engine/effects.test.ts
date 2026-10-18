@@ -21,10 +21,15 @@ describe("effect manifests", () => {
       uniformScale: { value: true },
       flipX: { value: false },
       flipY: { value: false },
+      // Version 3: Zuschneiden
+      cropLeft: { value: 0 },
+      cropTop: { value: 0 },
+      cropRight: { value: 0 },
+      cropBottom: { value: 0 },
     });
     expect(opacityEffect().params).toEqual({ opacity: { value: 1 } });
     expect(volumeEffect().params).toEqual({ gainDb: { value: 0 } });
-    expect(transformEffect().effectVersion).toBe(2);
+    expect(transformEffect().effectVersion).toBe(3);
   });
 
   it("describes the parameters for the inspector", () => {

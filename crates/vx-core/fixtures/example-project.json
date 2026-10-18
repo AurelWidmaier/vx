@@ -98,7 +98,7 @@
                 {
                   "id": "e_01",
                   "effectId": "core.transform",
-                  "effectVersion": 2,
+                  "effectVersion": 3,
                   "enabled": true,
                   "params": {
                     "position": {
@@ -121,6 +121,18 @@
                     },
                     "flipY": {
                       "value": false
+                    },
+                    "cropLeft": {
+                      "value": 0
+                    },
+                    "cropTop": {
+                      "value": 0
+                    },
+                    "cropRight": {
+                      "value": 0
+                    },
+                    "cropBottom": {
+                      "value": 0
                     }
                   }
                 },

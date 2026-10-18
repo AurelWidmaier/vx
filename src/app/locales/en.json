@@ -104,7 +104,8 @@
     "alignTop": "Align top",
     "alignVCenter": "Centre vertically",
     "alignBottom": "Align bottom",
-    "scaleX": "Scale X"
+    "scaleX": "Scale X",
+    "crop": "Crop"
   },
   "timeline": {
     "select": "Select",

@@ -52,6 +52,8 @@ pub struct Transform {
     pub rotation: f64,
     /// Spiegeln horizontal/vertikal (in Anzeigerichtung).
     pub flip: [bool; 2],
+    /// Zuschneiden: Anteil links, oben, rechts, unten (0–1) des angezeigten Bildes.
+    pub crop: [f64; 4],
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -147,6 +149,12 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
                             flip: [
                                 flag(tf, "flipX", source_time, false),
                                 flag(tf, "flipY", source_time, false),
+                            ],
+                            crop: [
+                                number(tf, "cropLeft", source_time, 0.0),
+                                number(tf, "cropTop", source_time, 0.0),
+                                number(tf, "cropRight", source_time, 0.0),
+                                number(tf, "cropBottom", source_time, 0.0),
                             ],
                         }
                     },

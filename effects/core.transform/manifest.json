@@ -1,6 +1,6 @@
 {
   "id": "core.transform",
-  "version": 2,
+  "version": 3,
   "kind": "base",
   "label": {
     "de": "Verwandeln",
@@ -99,6 +99,70 @@
       "type": "bool",
       "default": false,
       "keyframable": false
+    },
+    {
+      "name": "cropLeft",
+      "label": {
+        "de": "Links",
+        "en": "Left"
+      },
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 0.9,
+      "step": 0.001,
+      "displayScale": 100,
+      "unit": "%",
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "cropTop",
+      "label": {
+        "de": "Oben",
+        "en": "Top"
+      },
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 0.9,
+      "step": 0.001,
+      "displayScale": 100,
+      "unit": "%",
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "cropRight",
+      "label": {
+        "de": "Rechts",
+        "en": "Right"
+      },
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 0.9,
+      "step": 0.001,
+      "displayScale": 100,
+      "unit": "%",
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "cropBottom",
+      "label": {
+        "de": "Unten",
+        "en": "Bottom"
+      },
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 0.9,
+      "step": 0.001,
+      "displayScale": 100,
+      "unit": "%",
+      "control": "slider",
+      "keyframable": true
     }
   ]
 }

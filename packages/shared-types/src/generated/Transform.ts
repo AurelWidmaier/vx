@@ -12,4 +12,8 @@ scale: [number, number], rotation: number,
 /**
  * Spiegeln horizontal/vertikal (in Anzeigerichtung).
  */
-flip: [boolean, boolean], };
+flip: [boolean, boolean], 
+/**
+ * Zuschneiden: Anteil links, oben, rechts, unten (0–1) des angezeigten Bildes.
+ */
+crop: [number, number, number, number], };

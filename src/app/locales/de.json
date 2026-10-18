@@ -104,7 +104,8 @@
     "alignTop": "Oben ausrichten",
     "alignVCenter": "Senkrecht zentrieren",
     "alignBottom": "Unten ausrichten",
-    "scaleX": "Größe X"
+    "scaleX": "Größe X",
+    "crop": "Zuschneiden"
   },
   "timeline": {
     "select": "Auswahl",

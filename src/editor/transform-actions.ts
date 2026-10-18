@@ -71,6 +71,8 @@ export function rotateSelection90(): void {
   useEditor.getState().endGesture();
 }
 
+const CROP = ["cropLeft", "cropTop", "cropRight", "cropBottom"];
+
 export type Alignment = "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom";
 
 /**
@@ -102,7 +104,11 @@ export function alignClip(clipId: string, mode: Alignment): void {
       position: [0, 0],
       scale: [scale, uniform ? scale : Number(transformValue(clip, "scaleY", at))],
       rotation: Number(transformValue(clip, "rotation", at)),
-      flip: [false, false],
+      flip: [
+        transformValue(clip, "flipX", at) === true,
+        transformValue(clip, "flipY", at) === true,
+      ],
+      crop: CROP.map((n) => Number(transformValue(clip, n, at))),
     },
     opacity: 1,
   };
@@ -114,21 +120,19 @@ export function alignClip(clipId: string, mode: Alignment): void {
     height,
     false,
   );
-  // NDC-Ecken → halbe Ausdehnung in Sequenz-Pixeln
-  let halfW = 0;
-  let halfH = 0;
-  for (let i = 0; i < 4; i++) {
-    halfW = Math.max(halfW, Math.abs(quad[i * 4]) * (width / 2));
-    halfH = Math.max(halfH, Math.abs(quad[i * 4 + 1]) * (height / 2));
-  }
+  // NDC-Ecken → sichtbarer Bereich in Sequenz-Pixeln (y nach unten), bei Position 0. Zugeschnitten
+  // liegt er nicht mehr symmetrisch um die Position – daher Min/Max statt halber Breite.
+  const xs = [0, 1, 2, 3].map((i) => quad[i * 4] * (width / 2));
+  const ys = [0, 1, 2, 3].map((i) => -quad[i * 4 + 1] * (height / 2));
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const pos = transformValue(clip, "position", at);
   let [x, y] = Array.isArray(pos) ? [pos[0], pos[1]] : [0, 0];
-  if (mode === "left") x = -width / 2 + halfW;
-  if (mode === "hcenter") x = 0;
-  if (mode === "right") x = width / 2 - halfW;
-  if (mode === "top") y = -height / 2 + halfH;
-  if (mode === "vcenter") y = 0;
-  if (mode === "bottom") y = height / 2 - halfH;
+  if (mode === "left") x = -width / 2 - x0;
+  if (mode === "hcenter") x = -(x0 + x1) / 2;
+  if (mode === "right") x = width / 2 - x1;
+  if (mode === "top") y = -height / 2 - y0;
+  if (mode === "vcenter") y = -(y0 + y1) / 2;
+  if (mode === "bottom") y = height / 2 - y1;
   const round = (n: number) => Math.round(n * 100) / 100;
   dispatch(
     setClipParams(
