@@ -2200,3 +2200,203 @@ button {
   border-color: var(--accent);
   outline: none;
 }
+
+/* ---------- Kurzbefehle-Dialog (shortcuts and funtions/095717.png) ---------- */
+
+.shortcuts__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.shortcuts__tabs {
+  flex: none;
+}
+
+.shortcuts__tabs.tabs--segment .tabs__tab {
+  flex: none;
+  min-width: 72px;
+}
+
+.shortcuts__search {
+  flex: 0 1 200px;
+  margin-left: auto;
+}
+
+.shortcuts__profile {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.shortcuts__profile .select-box {
+  width: 150px;
+}
+
+.shortcuts__rename {
+  width: 150px;
+  height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--surface-input);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-12);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.shortcuts__hint {
+  margin: calc(-1 * var(--sp-1)) 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-11);
+}
+
+/* Dunkle Listenfläche, zwei Spalten mit 1-px-Trenner, Zeilen 40 px */
+.shortcuts__list-wrap {
+  height: 460px;
+  overflow: auto;
+  border-radius: var(--r-md);
+  background: var(--surface-0);
+}
+
+.shortcuts__list {
+  margin: 0;
+  padding: var(--sp-2) 0;
+  list-style: none;
+  columns: 2;
+  column-gap: 0;
+  column-rule: 1px solid var(--line-strong);
+}
+
+/* Mehrere Tasten brechen rechtsbündig um; die Zeile wächst dann statt den Titel zu quetschen. */
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 40px;
+  padding: var(--sp-1) var(--sp-4) var(--sp-1) var(--sp-6);
+  break-inside: avoid;
+}
+
+.shortcut-row__title {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 96px;
+  color: var(--text-1);
+  font-size: var(--fs-12);
+  line-height: 1.25;
+}
+
+/* Kleiner Punkt: weicht vom Standard ab */
+.shortcut-row__changed {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.shortcut-row__keys {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px var(--sp-1);
+  max-width: 62%;
+}
+
+.shortcut-row__hover {
+  display: inline-flex;
+  opacity: 0;
+}
+
+.shortcut-row:hover .shortcut-row__hover,
+.shortcut-row:focus-within .shortcut-row__hover {
+  opacity: 1;
+}
+
+.shortcut-row__none {
+  color: var(--text-3);
+}
+
+.shortcut-row__recorder {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.shortcut-key {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-11);
+  cursor: pointer;
+}
+
+.shortcut-key:hover {
+  background: var(--surface-hover);
+}
+
+.shortcut-key:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.shortcut-key--static {
+  cursor: default;
+}
+
+.shortcut-key--static:hover {
+  background: none;
+}
+
+.shortcut-key--recording {
+  padding: 0 var(--sp-2);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-1);
+}
+
+.shortcuts__empty {
+  margin: 0;
+  padding: var(--sp-6);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.shortcuts__notice {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-12);
+}
+
+.shortcuts__notice > span {
+  flex: 1;
+}
+
+.shortcuts__notice--warn {
+  color: var(--warn-text);
+}
+
+.shortcuts__notice--error {
+  color: var(--error);
+}
+
+/* „Zurücksetzen“ links, Speichern/Abbrechen rechts (wie die Vorlage) */
+.shortcuts__reset {
+  margin-right: auto;
+}

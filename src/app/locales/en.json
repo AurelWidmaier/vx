@@ -293,11 +293,48 @@
     },
     "dev": {
       "styleGuide": "Style guide (development)"
+    },
+    "app": {
+      "shortcuts": "Keyboard shortcuts …"
     }
   },
   "shortcuts": {
     "conflictsTitle": "Shortcut conflicts in profile",
     "conflictsMessage": "{{count}} key(s) are assigned twice: {{keys}}. Resolve them under Keyboard shortcuts.",
-    "saveFailed": "Could not save the shortcut profile"
+    "saveFailed": "Could not save the shortcut profile",
+    "title": "Keyboard shortcuts",
+    "tabTimeline": "Timeline",
+    "tabPlayer": "Player",
+    "tabBasic": "Basic",
+    "tabOther": "Other",
+    "search": "Search command or key",
+    "profile": "Shortcut profile",
+    "profileActions": "Profile actions",
+    "duplicate": "Duplicate",
+    "rename": "Rename",
+    "delete": "Delete",
+    "export": "Export …",
+    "import": "Import …",
+    "copyName": "Custom profile",
+    "readOnlyHint": "“{{name}}” is read-only – your first change creates your own copy.",
+    "pressKey": "Press a key …",
+    "addKey": "Add key",
+    "removeKey": "Remove key",
+    "resetCommand": "Reset to default",
+    "changed": "Changed",
+    "noKey": "–",
+    "blocked": "{{key}} belongs to the system and cannot be assigned.",
+    "warn": "{{key}} is a window shortcut (e.g. reload/print) – VX takes it over.",
+    "conflict": "{{key}} is already assigned to “{{command}}”.",
+    "swap": "Swap",
+    "overwrite": "Overwrite",
+    "resetAll": "Reset",
+    "save": "Save",
+    "cancel": "Cancel",
+    "noResults": "No command found.",
+    "importFailed": "The file is not a valid shortcut profile.",
+    "fileFailed": "Could not read/write the file: {{error}}",
+    "fileFilter": "Shortcut profile",
+    "renameLabel": "Profile name"
   }
 }

@@ -8,6 +8,7 @@ import { AppShell } from "./AppShell";
 import { useAutosave } from "./useAutosave";
 import { DragGhost } from "./DragGhost";
 import { HomeScreen } from "./HomeScreen";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 import { StyleGuide } from "./StyleGuide";
 import { useUi } from "./ui-store";
 import { useCloseGuard } from "./useCloseGuard";
@@ -23,9 +24,13 @@ export function App() {
   useJobEvents();
   useMediaAccess();
   const view = useUi((s) => s.view);
+  const shortcutsOpen = useUi((s) => s.shortcutsOpen);
   return (
     <>
       <View view={view} />
+      {shortcutsOpen && (
+        <ShortcutsDialog onClose={() => useUi.getState().setShortcutsOpen(false)} />
+      )}
       {/* Ein Menü- und ein Meldungs-Host für die ganze App (Kontextmenüs, Toasts). */}
       <MenuHost />
       <ToastHost />

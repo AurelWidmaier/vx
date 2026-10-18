@@ -22,6 +22,8 @@ export function AppMenu() {
           commandEntry("file.export", t),
           { kind: "separator" },
           { kind: "submenu", label: t("view.menu"), items: viewMenuEntries(t) },
+          { kind: "separator" },
+          commandEntry("app.shortcuts", t),
         ])
       }
     >

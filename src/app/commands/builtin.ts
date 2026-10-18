@@ -5,6 +5,7 @@ import {
   Expand,
   FolderOpen,
   House,
+  Keyboard,
   Magnet,
   Plus,
   Redo2,
@@ -114,6 +115,15 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     defaultBindings: key("Mod+E"),
     enabled: hasContent,
     run: () => useUi.getState().setExportOpen(true),
+  },
+  {
+    id: "app.shortcuts",
+    titleKey: "cmd.app.shortcuts",
+    category: "other",
+    context: "global",
+    icon: Keyboard,
+    defaultBindings: key("Mod+Alt+K"),
+    run: () => useUi.getState().setShortcutsOpen(true),
   },
   {
     id: "media.import",

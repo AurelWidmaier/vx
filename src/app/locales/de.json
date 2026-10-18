@@ -293,11 +293,48 @@
     },
     "dev": {
       "styleGuide": "Style-Guide (Entwicklung)"
+    },
+    "app": {
+      "shortcuts": "Kurzbefehle …"
     }
   },
   "shortcuts": {
     "conflictsTitle": "Tastenkonflikte im Profil",
     "conflictsMessage": "{{count}} Taste(n) sind doppelt belegt: {{keys}}. Unter Kurzbefehle lösen.",
-    "saveFailed": "Tastenprofil konnte nicht gespeichert werden"
+    "saveFailed": "Tastenprofil konnte nicht gespeichert werden",
+    "title": "Kurzbefehle",
+    "tabTimeline": "Zeitleiste",
+    "tabPlayer": "Player",
+    "tabBasic": "Einfach",
+    "tabOther": "Andere",
+    "search": "Befehl oder Taste suchen",
+    "profile": "Tastenprofil",
+    "profileActions": "Profil-Aktionen",
+    "duplicate": "Duplizieren",
+    "rename": "Umbenennen",
+    "delete": "Löschen",
+    "export": "Exportieren …",
+    "import": "Importieren …",
+    "copyName": "Eigenes Profil",
+    "readOnlyHint": "„{{name}}“ ist schreibgeschützt – die erste Änderung legt eine eigene Kopie an.",
+    "pressKey": "Taste drücken …",
+    "addKey": "Taste hinzufügen",
+    "removeKey": "Taste entfernen",
+    "resetCommand": "Auf Standard zurücksetzen",
+    "changed": "Geändert",
+    "noKey": "–",
+    "blocked": "{{key}} gehört dem System und kann nicht belegt werden.",
+    "warn": "{{key}} ist im Fenster belegt (z. B. Neu laden/Drucken) – VX fängt die Taste ab.",
+    "conflict": "{{key}} ist schon „{{command}}“ zugewiesen.",
+    "swap": "Tauschen",
+    "overwrite": "Überschreiben",
+    "resetAll": "Zurücksetzen",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "noResults": "Kein Befehl gefunden.",
+    "importFailed": "Die Datei ist kein gültiges Tastenprofil.",
+    "fileFailed": "Datei konnte nicht gelesen/geschrieben werden: {{error}}",
+    "fileFilter": "Tastenprofil",
+    "renameLabel": "Profilname"
   }
 }

@@ -30,6 +30,9 @@ interface UiState {
   /** Export-Dialog offen (Befehl „file.export“ und Knopf in der Kopfzeile). */
   exportOpen: boolean;
   setExportOpen(open: boolean): void;
+  /** Kurzbefehle-Dialog offen (Befehl „app.shortcuts“). */
+  shortcutsOpen: boolean;
+  setShortcutsOpen(open: boolean): void;
   /** Dateien werden gerade über das Fenster gezogen. */
   fileDragActive: boolean;
   setFileDragActive(active: boolean): void;
@@ -54,6 +57,8 @@ export const useUi = create<UiState>()((set) => ({
   setFocusArea: (focusArea) => set((s) => (s.focusArea === focusArea ? s : { focusArea })),
   exportOpen: false,
   setExportOpen: (exportOpen) => set({ exportOpen }),
+  shortcutsOpen: false,
+  setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
   fileDragActive: false,
   setFileDragActive: (fileDragActive) => set({ fileDragActive }),
 }));

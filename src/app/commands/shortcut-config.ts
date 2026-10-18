@@ -6,8 +6,6 @@ import { useKeymap } from "./keymap-store";
 import {
   activeProfile,
   defaultConfig,
-  exportProfile,
-  importProfile,
   parseConfig,
   profileConflicts,
   type ShortcutConfig,
@@ -61,18 +59,4 @@ export async function updateShortcuts(change: (c: ShortcutConfig) => ShortcutCon
   } catch (e) {
     toast({ kind: "error", title: i18n.t("shortcuts.saveFailed"), message: String(e) });
   }
-}
-
-export async function exportActiveProfile(path: string): Promise<void> {
-  const profile = activeProfile(useShortcutConfig.getState().config);
-  await shortcutsIpc.writeFile(path, exportProfile(profile));
-}
-
-/** `false` = keine gültige Profildatei. */
-export async function importProfileFrom(path: string): Promise<boolean> {
-  const json = await shortcutsIpc.readFile(path);
-  const next = importProfile(useShortcutConfig.getState().config, json);
-  if (!next) return false;
-  await updateShortcuts(() => next);
-  return true;
 }

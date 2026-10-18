@@ -265,5 +265,17 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   R6d erledigt: Toasts nach Vorlage (App-Zeile „VX“ + ×, Titel 15 px mit Statussymbol, Text, Knöpfe rechts, kein
   Farbstreifen); `remindKey` → „Nicht mehr erinnern“ (abgeschaltete Schlüssel in localStorage `vx.toasts.muted`),
   erster Einsatz: Hinweis beim Erzeugen eines Proxys (`proxy-created`, nur wenn nicht aus dem Cache).
-  Nächster Schritt: R7 (Feinschliff, Vorher/Nachher, Anti-„KI-Look“-Checkliste), danach M2.
+  R7 erledigt (Akzent nur an Zuständen, Größen-Tokens, Checkliste `docs/ui-reference/R7-CHECKLIST.md`).
+  M2 erledigt (2026-10-18): `src/app/commands/` – Registry (`registry.execute(id, focus)`), Keymap (`normalizeChord`,
+  `chordFromEvent`, Kontexte, Konflikte; `global` kollidiert mit allen), `builtin.ts` = alle Aktionen als Befehle
+  (Titel `cmd.*` de/en, Test: keine Konflikte im Standard). Einzige Tastenzentrale `useShortcuts` (Fokusbereich =
+  zuletzt angeklicktes Panel, Player/Inspector fallen auf Timeline zurück); Menüs `commandEntry`, Knöpfe
+  `CommandButton`/`useCommand`. Tastenprofile `profiles.ts` (nur Abweichungen, Standard schreibgeschützt,
+  Export/Import) in `%APPDATA%/dev.vx.editor/shortcuts.json` (Rust atomar + `.bak`), Laden beim Start mit
+  Konflikt-Hinweis. Dialog „Kurzbefehle“ (`ShortcutsDialog.tsx`, Strg+Alt+K, Menü): Reiter, Suche nach Name/Taste,
+  Aufnahme (Esc bricht ab), Konflikt Tauschen/Überschreiben, erste Änderung kopiert „Standard“, Speichern erst bei
+  Änderung. Speichern unter = Strg+Alt+S, Audio extrahieren = Strg+Umschalt+S. UI-Test ohne Nutzerfenster: eigener
+  Headless-Edge (`--remote-debugging-port`, eigenes Profil) gegen `localhost:1420` – Tauri-Aufrufe schlagen dort fehl,
+  Oberfläche und Tasten lassen sich aber prüfen. Offen: Leertaste als Hand (Halte-Belegung), Mausrad-/Klick-Belegungen
+  editierbar machen. Nächster Schritt: M3 (Timeline-Grundfunktionen).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
