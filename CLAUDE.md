@@ -277,5 +277,21 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Änderung. Speichern unter = Strg+Alt+S, Audio extrahieren = Strg+Umschalt+S. UI-Test ohne Nutzerfenster: eigener
   Headless-Edge (`--remote-debugging-port`, eigenes Profil) gegen `localhost:1420` – Tauri-Aufrufe schlagen dort fehl,
   Oberfläche und Tasten lassen sich aber prüfen. Offen: Leertaste als Hand (Halte-Belegung), Mausrad-/Klick-Belegungen
-  editierbar machen. Nächster Schritt: M3 (Timeline-Grundfunktionen).
+  editierbar machen.
+  M3 erledigt (2026-10-18, Timeline-Grundfunktionen): Werkzeuge Auswählen (A) / Teilen (B, Umschalter; schneidet
+  stufenlos an der Maus – Nutzerwunsch –, rastet nur am Abspielkopf ein; Linie 1 px gestrichelt `--blade-line`, mit
+  Skimming durchgezogen und über dem Clip ausgespart), Q/W (links/rechts löschen, rippelnd), Strg+Umschalt+B (alle
+  trennen), `[`/`]` (links/rechts auswählen); V (Clip deaktivieren), `~` (Verknüpfen: aus = extrahierter Ton
+  unabhängig; eingebetteter Ton bleibt immer am Video, `partners(…, linked)`); Marker: **Schema 3** (Farbe 8 Tokens,
+  Notiz, Clip-Marker in Quellzeit bzw. ab Clipanfang ohne Quelle), M setzt/entfernt (auf ausgewählten Clips unter dem
+  Kopf, sonst Sequenz), Alt+M neue Farbe, Umschalt+M / Strg+Umschalt+M springen, Fähnchen im Lineal und Dreiecke im
+  Clip (Klick, Doppelklick = Liste, Rechtsklick-Menü), Marker-Dialog (`MarkerDialog.tsx`); Strg+C/X/V
+  (`editor/clipboard.ts`, App-Zwischenablage mit Medien; magnetisch an der nächsten Grenze mit Ripple, sonst
+  freie/neue Spur, alle IDs neu); Spurkopf: Sperren/Ausblenden/Stumm als Befehle (`track.*`, Ziel
+  `useUi.targetTrack`), Stumm an Videospur = eingebetteter Ton stumm (`vx_core::resolve::audio_muted`, TS
+  `audioMuted`), „…“-Menü (umbenennen, hinzufügen, löschen; Hauptspur nicht löschbar); leere Spuren werden gezeichnet
+  und von der nächsten Clip-Bearbeitung entfernt (`normalize`); Kontextmenüs für freie Fläche, Spurkopf, Lineal, Clip.
+  UI-Tests: eigener Headless-Edge gegen `localhost:1420` mit Platzhalter-Medien (Projekt per `__vx` + dynamischem
+  Import der Befehle). Achtung: Vite erwischt beim Schreiben manchmal einen leeren Dateistand (Modul ohne Export) –
+  Datei erneut speichern (`touch`). Nächster Schritt: M4 (Parameter, Keyframes, Video/Audio-Eigenschaften).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

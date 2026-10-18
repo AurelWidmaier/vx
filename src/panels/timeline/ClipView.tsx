@@ -126,9 +126,11 @@ export function ClipView({
       { kind: "separator" },
       commandEntry("timeline.split", t, { label: t("timeline.splitShort") }),
       commandEntry("timeline.delete", t, { label: t("timeline.deleteShort") }),
+      commandEntry("timeline.rippleDelete", t),
       commandEntry("timeline.toggleClip", t, {
         label: t(clip.enabled ? "timeline.disableClip" : "timeline.enableClip"),
       }),
+      commandEntry("timeline.addMarker", t),
       { kind: "separator" },
       audio.kind === undefined || audio.kind === "item"
         ? { ...audio, disabled: audio.disabled || !hasLinkedAudio }

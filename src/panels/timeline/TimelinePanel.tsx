@@ -17,10 +17,12 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   type WheelEvent,
 } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { commandEntry } from "../../app/commands/menu";
 import { useUi } from "../../app/ui-store";
@@ -372,6 +374,14 @@ export function TimelinePanel() {
               onPointerMove={onRulerPointer}
               onPointerUp={endRulerPointer}
               onPointerCancel={endRulerPointer}
+              onContextMenu={(e) =>
+                openContextMenu(e, [
+                  commandEntry("timeline.addMarker", t),
+                  commandEntry("timeline.addMarkerNewColor", t),
+                  { kind: "separator" },
+                  commandEntry("timeline.markerList", t),
+                ])
+              }
             />
           </div>
 
@@ -383,6 +393,11 @@ export function TimelinePanel() {
             onPointerLeave={stopSkim}
             // Vor dem Clip-Handler (der stoppt die Weitergabe): Klick beendet das Skimmen.
             onPointerDownCapture={stopSkim}
+            onContextMenu={(e) => {
+              const target = e.target as HTMLElement;
+              if (target.closest(".clip, .track-head")) return; // eigene Menüs
+              openContextMenu(e, timelineMenu(t));
+            }}
             onPointerDown={(e) => {
               // Klick ins Leere hebt die Auswahl auf.
               if ((e.target as HTMLElement).closest(".clip") === null) {
@@ -462,6 +477,44 @@ function NewTrackZone({ className, width }: { className: string; width: number }
   );
 }
 
+/** Menü einer Spur („…“ und Rechtsklick auf den Spurkopf): Befehle, ausgeführt für diese Spur. */
+function trackMenu(trackId: string, t: TFunction): MenuEntry[] {
+  useUi.getState().setTargetTrack(trackId);
+  const entry = (id: string, danger = false): MenuEntry => {
+    const item = commandEntry(id, t);
+    return item.kind === "separator" || item.kind === "submenu"
+      ? item
+      : { ...item, danger, onSelect: () => runOnTrack(id, trackId) };
+  };
+  return [
+    entry("track.rename"),
+    entry("track.toggleLock"),
+    entry("track.toggleHidden"),
+    entry("track.toggleMute"),
+    { kind: "separator" },
+    entry("track.addVideo"),
+    entry("track.addAudio"),
+    { kind: "separator" },
+    entry("track.delete", true),
+  ];
+}
+
+/** Rechtsklick auf freie Timeline-Fläche. */
+function timelineMenu(t: TFunction): MenuEntry[] {
+  return [
+    commandEntry("edit.paste", t),
+    commandEntry("timeline.addMarker", t),
+    { kind: "separator" },
+    commandEntry("timeline.selectLeft", t),
+    commandEntry("timeline.selectRight", t),
+    { kind: "separator" },
+    commandEntry("track.addVideo", t),
+    commandEntry("track.addAudio", t),
+    { kind: "separator" },
+    commandEntry("timeline.fit", t),
+  ];
+}
+
 /** Spur umbenennen: Feld über dem Spurkopf; Enter/Verlassen übernimmt, Esc bricht ab. */
 function TrackNameField({ track }: { track: Track }) {
   const { t } = useTranslation();
@@ -521,7 +574,7 @@ function TrackRow({
         isMain ? "track-row--main" : isAudio ? "track-row--audio" : "track-row--overlay",
       ].join(" ")}
     >
-      <div className="track-head">
+      <div className="track-head" onContextMenu={(e) => openContextMenu(e, trackMenu(track.id, t))}>
         <div className="track-head__icons">
           <span className="track-head__type" aria-label={track.name} title={track.name}>
             <TypeIcon size={12} strokeWidth={1.5} />
@@ -554,24 +607,7 @@ function TrackRow({
             size="sm"
             label={t("timeline.more")}
             aria-haspopup="menu"
-            onClick={(e) => {
-              useUi.getState().setTargetTrack(track.id);
-              // Einträge aus der Registry, ausgeführt für genau diese Spur.
-              const entry = (id: string, danger = false): MenuEntry => {
-                const item = commandEntry(id, t);
-                return item.kind === "separator" || item.kind === "submenu"
-                  ? item
-                  : { ...item, danger, onSelect: () => runOnTrack(id, track.id) };
-              };
-              openMenuAt(e.currentTarget, [
-                entry("track.rename"),
-                { kind: "separator" },
-                entry("track.addVideo"),
-                entry("track.addAudio"),
-                { kind: "separator" },
-                entry("track.delete", true),
-              ]);
-            }}
+            onClick={(e) => openMenuAt(e.currentTarget, trackMenu(track.id, t))}
           />
         </div>
         {renaming && <TrackNameField track={track} />}
@@ -620,6 +656,7 @@ function Ruler({
   onPointerMove,
   onPointerUp,
   onPointerCancel,
+  onContextMenu,
 }: {
   width: number;
   pxPerSecond: number;
@@ -629,6 +666,7 @@ function Ruler({
   onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerUp: () => void;
   onPointerCancel: () => void;
+  onContextMenu: (e: ReactMouseEvent<HTMLDivElement>) => void;
 }) {
   const step = rulerStep(pxPerSecond);
   const stepPx = step * pxPerSecond;
@@ -669,6 +707,7 @@ function Ruler({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
+      onContextMenu={onContextMenu}
     >
       {marks}
       {markers.map((m) => (
