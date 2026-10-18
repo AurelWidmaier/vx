@@ -54,9 +54,10 @@ function showTrimEdge(
   edge: Edge,
   delta: number,
   magnetic: boolean,
+  linked: boolean,
 ): void {
   const next = produce(project, (draft) => {
-    trimClip({ sequenceId: seqId, clipId, edge, delta, magnetic }).apply(draft);
+    trimClip({ sequenceId: seqId, clipId, edge, delta, magnetic, linked }).apply(draft);
   });
   const seq = next.sequences[seqId];
   const clip = seq.tracks.flatMap((t) => t.clips).find((c) => c.id === clipId);
@@ -75,7 +76,7 @@ function trackKindAt(x: number, y: number): { id: string; kind: string } | null 
 /** Auswahl beim Anklicken: Clip samt verknüpften Partnern; Strg/Cmd schaltet hinzu/weg. */
 function selectOnPress(seq: Sequence, clip: Clip, additive: boolean): string[] {
   const { selectedClips, setSelectedClips, setSelectedMedia } = useUi.getState();
-  const group = withLinked(seq, [clip.id]);
+  const group = withLinked(seq, [clip.id], useUi.getState().linked);
   setSelectedMedia([]);
   if (additive) {
     const has = selectedClips.includes(clip.id);
@@ -115,10 +116,11 @@ export function beginClipPointer(
   const startScroll = scroller?.scrollLeft ?? 0;
   const pxPerSecond = useTimelineView.getState().pxPerSecond;
   const magnetic = useUi.getState().magnetic;
+  const linked = useUi.getState().linked;
   const snapping = useUi.getState().snapping;
   let active = false;
 
-  const ids = edge ? withLinked(seq, [clip.id]) : selection;
+  const ids = edge ? withLinked(seq, [clip.id], linked) : selection;
   const exclude = new Set(ids);
   const targets = snapTargets(seq, exclude);
   // Player höchstens einmal pro Bild nachführen (der Projektstand wird dafür serialisiert).
@@ -149,7 +151,7 @@ export function beginClipPointer(
     if (edge) {
       const point = edge === "start" ? clip.start : clipEnd(clip);
       const snap = free ? { delta: raw, at: null } : snapDelta(raw, [point], targets, pxPerSecond);
-      const delta = clampTrim(project, seq, clip.id, edge, snap.delta, magnetic);
+      const delta = clampTrim(project, seq, clip.id, edge, snap.delta, magnetic, linked);
       // Hilfslinie nur, wenn die Begrenzung den eingerasteten Wert nicht verändert hat.
       const snapAt = delta === snap.delta ? snap.at : null;
       const duration = clip.duration + (edge === "end" ? delta : -delta);
@@ -160,7 +162,8 @@ export function beginClipPointer(
         edgeDelta = delta;
         edgeFrame ||= requestAnimationFrame(() => {
           edgeFrame = 0;
-          if (edgeDelta !== null) showTrimEdge(project, seq.id, clip.id, edge, edgeDelta, magnetic);
+          if (edgeDelta !== null)
+            showTrimEdge(project, seq.id, clip.id, edge, edgeDelta, magnetic, linked);
         });
       }
     } else {
@@ -209,6 +212,7 @@ export function beginClipPointer(
             edge: preview.edge,
             delta: preview.delta,
             magnetic,
+            linked,
           }),
         );
       }

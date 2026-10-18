@@ -144,7 +144,9 @@
     "deleteShort": "Delete",
     "extractAudio": "Extract audio",
     "restoreAudio": "Restore audio",
-    "trimOffset": "Edge {{offset}}"
+    "trimOffset": "Edge {{offset}}",
+    "disableClip": "Disable clip",
+    "enableClip": "Enable clip"
   },
   "commands": {
     "renameProject": "Rename project",
@@ -164,7 +166,8 @@
     "toggleEffect": "Toggle effect",
     "splitAll": "Split all",
     "deleteLeft": "Delete left",
-    "deleteRight": "Delete right"
+    "deleteRight": "Delete right",
+    "toggleClips": "Enable/disable clip"
   },
   "file": {
     "menu": "File",
@@ -293,7 +296,9 @@
       "toolSelect": "Selection tool",
       "toolBlade": "Blade tool",
       "selectLeft": "Select all clips left",
-      "selectRight": "Select all clips right"
+      "selectRight": "Select all clips right",
+      "toggleClip": "Enable/disable clip",
+      "toggleLinked": "Linked selection (picture and sound together)"
     },
     "view": {
       "toggleMediaPool": "Media",

@@ -22,23 +22,30 @@ function locate(seq: Sequence, clipId: string): Located | undefined {
   return undefined;
 }
 
-function partners(seq: Sequence, clip: Clip): Located[] {
+const isEmbedded = (c: Clip) => c.type === "media" && c.embedded === true;
+
+/**
+ * Verknüpfte Partner eines Clips. `linked = false` („Verknüpfen“ aus): nur eingebetteter Ton bzw.
+ * sein Videoclip – der eingebettete Ton ist Teil des Clips und bleibt immer deckungsgleich.
+ */
+function partners(seq: Sequence, clip: Clip, linked = true): Located[] {
   if (!clip.linkGroup) return [];
   const out: Located[] = [];
   for (const track of seq.tracks) {
     for (const c of track.clips) {
-      if (c.id !== clip.id && c.linkGroup === clip.linkGroup) out.push({ clip: c, track });
+      if (c.id === clip.id || c.linkGroup !== clip.linkGroup) continue;
+      if (linked || isEmbedded(c) || isEmbedded(clip)) out.push({ clip: c, track });
     }
   }
   return out;
 }
 
-/** Clip-IDs inklusive aller verknüpften Partner. */
-export function withLinked(seq: Sequence, ids: string[]): string[] {
+/** Clip-IDs inklusive verknüpfter Partner (bei `linked = false` nur eingebetteter Ton). */
+export function withLinked(seq: Sequence, ids: string[], linked = true): string[] {
   const all = new Set(ids);
   for (const id of ids) {
     const found = locate(seq, id);
-    if (found) for (const p of partners(seq, found.clip)) all.add(p.clip.id);
+    if (found) for (const p of partners(seq, found.clip, linked)) all.add(p.clip.id);
   }
   return [...all];
 }
@@ -62,8 +69,6 @@ function newTrack(seq: Sequence, kind: TrackKind): Track {
   seq.tracks.splice(last === -1 ? seq.tracks.length : last + 1, 0, track);
   return track;
 }
-
-const isEmbedded = (c: Clip) => c.type === "media" && c.embedded === true;
 
 const fits = (t: Track, start: number, end: number, except?: string) =>
   t.clips.every((c) => c.id === except || clipEnd(c) <= start || c.start >= end);
@@ -241,6 +246,7 @@ export function clampTrim(
   edge: Edge,
   delta: number,
   magnetic: boolean,
+  linked = true,
 ): number {
   const rate = seq.format.frameRate;
   const frame = frameToFlicks(1, rate);
@@ -250,7 +256,7 @@ export function clampTrim(
   let d = snapToFrame(delta, rate);
   // Hängt der Clip (oder sein Partner) an der magnetischen Hauptspur, rückt beim Trimmen alles
   // Spätere nach – dann begrenzen Nachbarn auf anderen Spuren nicht.
-  const group = [found, ...partners(seq, found.clip)];
+  const group = [found, ...partners(seq, found.clip, linked)];
   const groupRipples = magnetic && group.some((g) => g.track === main);
   for (const { clip, track } of group) {
     const speed = speedOf(clip);
@@ -282,6 +288,8 @@ export interface TrimParams {
   edge: Edge;
   delta: number;
   magnetic: boolean;
+  /** „Verknüpfen“ an: Partner werden mitgetrimmt (eingebetteter Ton immer). */
+  linked?: boolean;
 }
 
 /** Trimmt eine Kante; verknüpfte Clips werden genauso getrimmt. */
@@ -291,10 +299,11 @@ export function trimClip(p: TrimParams): EditCommand {
     apply(draft) {
       const seq = draft.sequences[p.sequenceId];
       if (!seq) return;
-      const d = clampTrim(draft, seq, p.clipId, p.edge, p.delta, p.magnetic);
+      const linked = p.linked ?? true;
+      const d = clampTrim(draft, seq, p.clipId, p.edge, p.delta, p.magnetic, linked);
       const found = locate(seq, p.clipId);
       if (d === 0 || !found) return;
-      for (const { clip } of [found, ...partners(seq, found.clip)]) {
+      for (const { clip } of [found, ...partners(seq, found.clip, linked)]) {
         if (p.edge === "end") {
           clip.duration += d;
         } else {
@@ -316,7 +325,7 @@ export function trimClip(p: TrimParams): EditCommand {
  * Welche Clips ein Schnitt bei `t` trifft: die Auswahl (soweit sie `t` überdeckt), ohne Auswahl der
  * Clip der Hauptspur unter `t` – jeweils mit Partnern, ohne gesperrte Spuren.
  */
-export function cutTargets(seq: Sequence, clipIds: string[], t: number): string[] {
+export function cutTargets(seq: Sequence, clipIds: string[], t: number, linked = true): string[] {
   const inside = (c: Clip) => c.start < t && clipEnd(c) > t;
   let ids = clipIds.filter((id) => {
     const f = locate(seq, id);
@@ -326,7 +335,7 @@ export function cutTargets(seq: Sequence, clipIds: string[], t: number): string[
     const underHead = mainTrack(seq)?.clips.find(inside);
     ids = underHead ? [underHead.id] : [];
   }
-  return withLinked(seq, ids).filter((id) => {
+  return withLinked(seq, ids, linked).filter((id) => {
     const f = locate(seq, id);
     return f !== undefined && inside(f.clip) && !f.track.locked;
   });
@@ -365,14 +374,19 @@ function splitInDraft(seq: Sequence, ids: string[], t: number): { left: Clip; ri
  * Teilt Clips am Zeitpunkt `at`. Ohne Auswahl: den Clip der Hauptspur unter dem Abspielkopf.
  * Verknüpfte Clips werden mitgeteilt; die rechten Hälften bilden eine neue Verknüpfung.
  */
-export function splitClips(sequenceId: string, clipIds: string[], at: number): EditCommand {
+export function splitClips(
+  sequenceId: string,
+  clipIds: string[],
+  at: number,
+  linked = true,
+): EditCommand {
   return {
     labelKey: "commands.splitClip",
     apply(draft) {
       const seq = draft.sequences[sequenceId];
       if (!seq) return;
       const t = snapToFrame(at, seq.format.frameRate);
-      splitInDraft(seq, cutTargets(seq, clipIds, t), t);
+      splitInDraft(seq, cutTargets(seq, clipIds, t, linked), t);
     },
   };
 }
@@ -441,13 +455,14 @@ export function deleteClips(
   clipIds: string[],
   ripple: boolean,
   magnetic: boolean,
+  linked = true,
 ): EditCommand {
   return {
     labelKey: ripple ? "commands.rippleDelete" : "commands.deleteClips",
     apply(draft) {
       const seq = draft.sequences[sequenceId];
       if (!seq) return;
-      removeInDraft(seq, new Set(withLinked(seq, clipIds)), ripple, magnetic);
+      removeInDraft(seq, new Set(withLinked(seq, clipIds, linked)), ripple, magnetic);
     },
   };
 }
@@ -462,6 +477,7 @@ export function deleteSide(
   at: number,
   side: "left" | "right",
   magnetic: boolean,
+  linked = true,
 ): EditCommand {
   return {
     labelKey: side === "left" ? "commands.deleteLeft" : "commands.deleteRight",
@@ -469,10 +485,35 @@ export function deleteSide(
       const seq = draft.sequences[sequenceId];
       if (!seq) return;
       const t = snapToFrame(at, seq.format.frameRate);
-      const pieces = splitInDraft(seq, cutTargets(seq, clipIds, t), t);
+      const pieces = splitInDraft(seq, cutTargets(seq, clipIds, t, linked), t);
       if (pieces.length === 0) return;
       const gone = pieces.map((p) => (side === "left" ? p.left : p.right).id);
       removeInDraft(seq, new Set(gone), true, magnetic);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Aktivieren / Deaktivieren
+// ---------------------------------------------------------------------------
+
+/**
+ * Clips aktivieren/deaktivieren (V). Deaktivierte Clips bleiben liegen, werden aber in Vorschau und
+ * Export weder gezeigt noch gehört (`resolve()` überspringt sie). Ist einer aktiv, werden alle
+ * deaktiviert, sonst alle aktiviert. Eingebetteter Ton folgt seinem Videoclip.
+ */
+export function toggleClipsEnabled(sequenceId: string, clipIds: string[]): EditCommand {
+  return {
+    labelKey: "commands.toggleClips",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const clips = withLinked(seq, clipIds, false)
+        .map((id) => locate(seq, id))
+        .filter((f): f is Located => f !== undefined && !f.track.locked)
+        .map((f) => f.clip);
+      const enable = !clips.some((c) => c.enabled);
+      for (const c of clips) c.enabled = enable;
     },
   };
 }

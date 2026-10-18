@@ -8,6 +8,7 @@ import {
   restoreAudio,
   splitAll,
   splitClips,
+  toggleClipsEnabled,
   withLinked,
 } from "./commands/clips";
 import { clipEnd } from "./commands/timeline";
@@ -28,13 +29,14 @@ export function liveSelection(): string[] {
 
 export function splitAtPlayhead(): void {
   const { project, dispatch } = useEditor.getState();
-  dispatch(splitClips(project.rootSequenceId, liveSelection(), useTransport.getState().playhead));
+  const { playhead } = useTransport.getState();
+  dispatch(splitClips(project.rootSequenceId, liveSelection(), playhead, useUi.getState().linked));
 }
 
 /** Teilen-Werkzeug: genau diesen Clip (mit Partnern) an der Klickstelle schneiden. */
 export function splitClipAt(clipId: string, at: number): void {
   const { project, dispatch } = useEditor.getState();
-  dispatch(splitClips(project.rootSequenceId, [clipId], at));
+  dispatch(splitClips(project.rootSequenceId, [clipId], at, useUi.getState().linked));
 }
 
 /** „Alle trennen“: alle Clips unter dem Abspielkopf. */
@@ -51,10 +53,11 @@ export function deleteSideAtPlayhead(side: "left" | "right"): boolean {
   const { project, dispatch } = useEditor.getState();
   const seq = selectRootSequence(useEditor.getState());
   const t = snapToFrame(useTransport.getState().playhead, seq.format.frameRate);
-  const ids = cutTargets(seq, liveSelection(), t);
+  const { magnetic, linked } = useUi.getState();
+  const ids = cutTargets(seq, liveSelection(), t, linked);
   if (ids.length === 0) return false;
   const targets = seq.tracks.flatMap((tr) => tr.clips.filter((c) => ids.includes(c.id)));
-  dispatch(deleteSide(project.rootSequenceId, liveSelection(), t, side, useUi.getState().magnetic));
+  dispatch(deleteSide(project.rootSequenceId, liveSelection(), t, side, magnetic, linked));
   if (side === "left") {
     useTransport.getState().setPlayhead(Math.min(...targets.map((c) => c.start)));
   }
@@ -70,14 +73,24 @@ export function selectSideOfPlayhead(side: "left" | "right"): void {
     .flatMap((tr) => tr.clips)
     .filter((c) => (side === "left" ? c.start < t : clipEnd(c) > t))
     .map((c) => c.id);
-  useUi.getState().setSelectedClips(withLinked(seq, ids));
+  useUi.getState().setSelectedClips(withLinked(seq, ids, useUi.getState().linked));
+}
+
+/** V: Auswahl aktivieren/deaktivieren. */
+export function toggleSelectedClipsEnabled(): boolean {
+  const ids = liveSelection();
+  if (ids.length === 0) return false;
+  const { project, dispatch } = useEditor.getState();
+  dispatch(toggleClipsEnabled(project.rootSequenceId, ids));
+  return true;
 }
 
 export function deleteSelectedClips(ripple: boolean): boolean {
   const ids = liveSelection();
   if (ids.length === 0) return false;
   const { project, dispatch } = useEditor.getState();
-  dispatch(deleteClips(project.rootSequenceId, ids, ripple, useUi.getState().magnetic));
+  const { magnetic, linked } = useUi.getState();
+  dispatch(deleteClips(project.rootSequenceId, ids, ripple, magnetic, linked));
   useUi.getState().setSelectedClips([]);
   return true;
 }

@@ -144,7 +144,9 @@
     "deleteShort": "Löschen",
     "extractAudio": "Audio extrahieren",
     "restoreAudio": "Audio wiederherstellen",
-    "trimOffset": "Kante {{offset}}"
+    "trimOffset": "Kante {{offset}}",
+    "disableClip": "Clip deaktivieren",
+    "enableClip": "Clip aktivieren"
   },
   "commands": {
     "renameProject": "Projekt umbenennen",
@@ -164,7 +166,8 @@
     "toggleEffect": "Effekt ein-/ausschalten",
     "splitAll": "Alle trennen",
     "deleteLeft": "Links löschen",
-    "deleteRight": "Rechts löschen"
+    "deleteRight": "Rechts löschen",
+    "toggleClips": "Clip aktivieren/deaktivieren"
   },
   "file": {
     "menu": "Datei",
@@ -293,7 +296,9 @@
       "toolSelect": "Auswahlwerkzeug",
       "toolBlade": "Teilen-Werkzeug (Klinge)",
       "selectLeft": "Alle Clips links auswählen",
-      "selectRight": "Alle Clips rechts auswählen"
+      "selectRight": "Alle Clips rechts auswählen",
+      "toggleClip": "Clip aktivieren/deaktivieren",
+      "toggleLinked": "Verknüpfen (Bild und Ton gemeinsam)"
     },
     "view": {
       "toggleMediaPool": "Medien",

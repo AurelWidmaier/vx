@@ -13,6 +13,7 @@ import {
   restoreAudio,
   splitAll,
   splitClips,
+  toggleClipsEnabled,
   trimClip,
   withLinked,
 } from "./clips";
@@ -406,5 +407,49 @@ describe("delete left/right and split all", () => {
       "Video 1|a:0-4,b:4-5,b:5-6,c:6-9",
       "Audio 1|a:0-4,b:4-5,b:5-6,c:6-9",
     ]);
+  });
+});
+
+describe("enable/disable and linked selection", () => {
+  const all = (p: ProjectFile) => seq(p).tracks.flatMap((t) => t.clips);
+
+  it("V disables a clip with its embedded audio, a second V enables it again", () => {
+    const { p, sid, id } = threeClips();
+    const off = run(p, toggleClipsEnabled(sid, [id("b")]));
+    const b = all(off).filter((c) => c.type === "media" && c.mediaId === "b");
+    expect(b.map((c) => c.enabled)).toEqual([false, false]); // Video + eingebetteter Ton
+    const on = run(off, toggleClipsEnabled(sid, [id("b")]));
+    expect(all(on).every((c) => c.enabled)).toBe(true);
+  });
+
+  it("with linking off, embedded audio still follows but extracted audio does not", () => {
+    const { p, sid, id } = threeClips();
+    expect(withLinked(seq(p), [id("b")], false).length).toBe(2); // eingebettet: gehört dazu
+    const q = run(p, extractAudio(sid, [id("b")]));
+    expect(withLinked(seq(q), [id("b")], false)).toEqual([id("b")]);
+    expect(withLinked(seq(q), [id("b")], true).length).toBe(2);
+  });
+
+  it("trims and deletes only the video when linking is off", () => {
+    const { p, sid, id } = threeClips();
+    let q = run(p, extractAudio(sid, [id("c")]));
+    const audioOfC = () =>
+      all(q).find((c) => c.type === "media" && c.mediaId === "c" && c.id !== id("c"));
+    q = run(
+      q,
+      trimClip({
+        sequenceId: sid,
+        clipId: id("c"),
+        edge: "end",
+        delta: -1 * SEC,
+        magnetic: true,
+        linked: false,
+      }),
+    );
+    const video = all(q).find((c) => c.id === id("c"));
+    expect([video?.duration, audioOfC()?.duration]).toEqual([2 * SEC, 3 * SEC]);
+    q = run(q, deleteClips(sid, [id("c")], false, true, false));
+    expect(all(q).some((c) => c.id === id("c"))).toBe(false);
+    expect(audioOfC()?.duration).toBe(3 * SEC);
   });
 });

@@ -6,7 +6,6 @@ import {
   Expand,
   FlipHorizontal,
   Flag,
-  Link2,
   Magnet,
   Mic,
   Plus,
@@ -16,7 +15,6 @@ import {
   ScanLine,
   ScanEye,
   SeparatorVertical,
-  Shield,
   Snowflake,
   Trash2,
   Undo2,
@@ -100,7 +98,7 @@ export function TimelineToolbar({
       <CommandButton id="timeline.deleteLeft" watchPlayhead />
       <CommandButton id="timeline.deleteRight" watchPlayhead />
       <CommandButton id="timeline.delete" icon={Trash2} />
-      {soon(Shield, "timeline.toggleClip", "V")}
+      <CommandButton id="timeline.toggleClip" />
       {soon(Crop, "timeline.crop")}
       <span className="toolbar-divider" />
       {soon(Snowflake, "timeline.freeze")}
@@ -115,7 +113,7 @@ export function TimelineToolbar({
       {soon(Mic, "timeline.record")}
       <CommandButton id="timeline.toggleMagnet" icon={Magnet} />
       <CommandButton id="timeline.toggleSnapping" icon={ScanLine} />
-      {soon(Link2, "timeline.linking", "~")}
+      <CommandButton id="timeline.toggleLinked" />
       <CommandButton id="timeline.toggleSkimming" icon={ScanEye} />
       <WaveformScaleButton />
       <span className="toolbar-divider" />

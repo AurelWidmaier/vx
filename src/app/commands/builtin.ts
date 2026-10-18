@@ -8,9 +8,11 @@ import {
   FolderOpen,
   House,
   Keyboard,
+  Link2,
   Magnet,
   MousePointer2,
   Scissors,
+  Shield,
   Plus,
   Redo2,
   ScanEye,
@@ -30,6 +32,7 @@ import {
   splitAllAtPlayhead,
   splitAtPlayhead,
   toggleAudioExtraction,
+  toggleSelectedClipsEnabled,
 } from "../../editor/clip-actions";
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { deleteSelectedMedia, selectAllMedia } from "../../editor/media-actions";
@@ -361,6 +364,27 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     defaultBindings: key("Mod+Shift+S"),
     enabled: hasClipSelection,
     run: () => void toggleAudioExtraction(),
+  },
+  {
+    id: "timeline.toggleClip",
+    titleKey: "cmd.timeline.toggleClip",
+    category: "timeline",
+    context: "timeline",
+    icon: Shield,
+    defaultBindings: key("V"),
+    enabled: hasClipSelection,
+    run: () => void toggleSelectedClipsEnabled(),
+  },
+  {
+    id: "timeline.toggleLinked",
+    titleKey: "cmd.timeline.toggleLinked",
+    category: "timeline",
+    context: "global",
+    icon: Link2,
+    defaultBindings: key("~"),
+    enabled: inEditor,
+    checked: () => useUi.getState().linked,
+    run: () => useUi.getState().toggleLinked(),
   },
   {
     id: "timeline.toggleMagnet",

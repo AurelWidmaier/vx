@@ -107,7 +107,8 @@ export function ClipView({
   const onContextMenu = (e: React.MouseEvent) => {
     const { selectedClips, setSelectedClips } = useUi.getState();
     if (!selectedClips.includes(clip.id)) {
-      setSelectedClips(withLinked(selectRootSequence(useEditor.getState()), [clip.id]));
+      const seq = selectRootSequence(useEditor.getState());
+      setSelectedClips(withLinked(seq, [clip.id], useUi.getState().linked));
     }
     const seq = selectRootSequence(useEditor.getState());
     const embedded = hasEmbeddedAudio(seq, useUi.getState().selectedClips);
@@ -118,6 +119,9 @@ export function ClipView({
     openContextMenu(e, [
       commandEntry("timeline.split", t, { label: t("timeline.splitShort") }),
       commandEntry("timeline.delete", t, { label: t("timeline.deleteShort") }),
+      commandEntry("timeline.toggleClip", t, {
+        label: t(clip.enabled ? "timeline.disableClip" : "timeline.enableClip"),
+      }),
       { kind: "separator" },
       audio.kind === undefined || audio.kind === "item"
         ? { ...audio, disabled: audio.disabled || !hasLinkedAudio }

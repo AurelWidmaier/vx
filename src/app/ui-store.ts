@@ -18,6 +18,9 @@ interface UiState {
   magnetic: boolean;
   toggleMagnetic(): void;
   /** Einrasten an Kanten/Abspielkopf beim Ziehen und Trimmen (Alt gedrückt = vorübergehend aus). */
+  /** „Verknüpfen“ (~): Partner (extrahierter Ton) werden mit ausgewählt, verschoben, getrimmt. */
+  linked: boolean;
+  toggleLinked(): void;
   snapping: boolean;
   toggleSnapping(): void;
   /** Skimming (Vorschauachse): der Player zeigt das Bild unter der Maus, der Kopf bleibt stehen. */
@@ -52,6 +55,8 @@ export const useUi = create<UiState>()((set) => ({
   setSelectedClips: (selectedClips) => set({ selectedClips }),
   magnetic: true,
   toggleMagnetic: () => set((s) => ({ magnetic: !s.magnetic })),
+  linked: true,
+  toggleLinked: () => set((s) => ({ linked: !s.linked })),
   snapping: true,
   toggleSnapping: () => set((s) => ({ snapping: !s.snapping })),
   skimming: false,
