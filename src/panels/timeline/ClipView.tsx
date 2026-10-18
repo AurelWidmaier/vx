@@ -92,7 +92,6 @@ export function ClipView({
       pxPerSecond,
       playhead: useTransport.getState().playhead,
       snapping: useUi.getState().snapping,
-      rate,
     });
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {

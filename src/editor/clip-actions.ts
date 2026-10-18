@@ -33,10 +33,10 @@ export function splitAtPlayhead(): void {
   dispatch(splitClips(project.rootSequenceId, liveSelection(), playhead, useUi.getState().linked));
 }
 
-/** Teilen-Werkzeug: genau diesen Clip (mit Partnern) an der Klickstelle schneiden. */
+/** Teilen-Werkzeug: genau diesen Clip (mit Partnern) an der Klickstelle schneiden – stufenlos. */
 export function splitClipAt(clipId: string, at: number): void {
   const { project, dispatch } = useEditor.getState();
-  dispatch(splitClips(project.rootSequenceId, [clipId], at, useUi.getState().linked));
+  dispatch(splitClips(project.rootSequenceId, [clipId], at, useUi.getState().linked, true));
 }
 
 /** „Alle trennen“: alle Clips unter dem Abspielkopf. */

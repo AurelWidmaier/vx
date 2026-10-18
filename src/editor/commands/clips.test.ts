@@ -275,6 +275,15 @@ describe("clip commands", () => {
     expect(right.effects[0].id).not.toBe(left.effects[0].id);
   });
 
+  it("splits exactly between frames when asked (blade tool, stepless)", () => {
+    const { p, sid, id } = threeClips();
+    const at = 5 * SEC + 1234;
+    const q = run(p, splitClips(sid, [id("b")], at, true, true));
+    const parts = seq(q).tracks[0].clips.filter((c) => c.type === "media" && c.mediaId === "b");
+    expect(parts.map((c) => c.start)).toEqual([4 * SEC, at]);
+    expect(parts[0].duration + parts[1].duration).toBe(2 * SEC);
+  });
+
   it("does not split at clip boundaries", () => {
     const { p, sid } = threeClips();
     expect(execute(p, emptyHistory(), splitClips(sid, [], 4 * SEC))).toBeNull();

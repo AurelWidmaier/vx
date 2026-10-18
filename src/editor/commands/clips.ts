@@ -373,19 +373,21 @@ function splitInDraft(seq: Sequence, ids: string[], t: number): { left: Clip; ri
 /**
  * Teilt Clips am Zeitpunkt `at`. Ohne Auswahl: den Clip der Hauptspur unter dem Abspielkopf.
  * Verknüpfte Clips werden mitgeteilt; die rechten Hälften bilden eine neue Verknüpfung.
+ * `exact`: genau bei `at` schneiden statt auf die nächste Bildgrenze (Teilen-Werkzeug, stufenlos).
  */
 export function splitClips(
   sequenceId: string,
   clipIds: string[],
   at: number,
   linked = true,
+  exact = false,
 ): EditCommand {
   return {
     labelKey: "commands.splitClip",
     apply(draft) {
       const seq = draft.sequences[sequenceId];
       if (!seq) return;
-      const t = snapToFrame(at, seq.format.frameRate);
+      const t = exact ? Math.round(at) : snapToFrame(at, seq.format.frameRate);
       splitInDraft(seq, cutTargets(seq, clipIds, t, linked), t);
     },
   };

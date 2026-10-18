@@ -8,19 +8,20 @@ const base = {
   pxPerSecond: 100,
   playhead: 0,
   snapping: true,
-  rate: { num: 25, den: 1 },
 };
 
 describe("blade tool", () => {
-  it("cuts at the mouse position on the frame grid", () => {
-    expect(bladeTime({ ...base, offsetPx: 152 })).toBe(3.52 * SEC); // 88 Bilder bei 25 fps
-    expect(bladeTime({ ...base, offsetPx: 101 })).toBe(3 * SEC); // 3,01 s → Bild 75
+  it("cuts exactly at the mouse position, without frame snapping", () => {
+    expect(bladeTime({ ...base, offsetPx: 150 })).toBe(3.5 * SEC);
+    expect(bladeTime({ ...base, offsetPx: 101 })).toBe(Math.round(3.01 * SEC)); // zwischen zwei Bildern
   });
 
   it("snaps to the playhead within 8 px, unless snapping is off", () => {
     const playhead = 4 * SEC;
     expect(bladeTime({ ...base, playhead, offsetPx: 196 })).toBe(playhead);
-    expect(bladeTime({ ...base, playhead, offsetPx: 196, snapping: false })).toBe(3.96 * SEC);
+    expect(bladeTime({ ...base, playhead, offsetPx: 196, snapping: false })).toBe(
+      Math.round(3.96 * SEC),
+    );
   });
 
   it("returns null at the clip edges", () => {
