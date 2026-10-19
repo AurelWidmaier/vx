@@ -8,6 +8,7 @@
   },
   "shader": "adjust.wgsl",
   "passes": ["fs_blur_h", "fs_blur_v", "fs_adjust"],
+  "order": 10,
   "params": [
     {
       "name": "temperature",

@@ -38,6 +38,7 @@ import {
   Minus,
   Snowflake,
   Rewind,
+  Pipette,
 } from "lucide-react";
 import {
   canFreezeAtPlayhead,
@@ -718,15 +719,29 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     run: saveSpeedPreset,
   },
   {
+    id: "color.pipette",
+    titleKey: "cmd.color.pipette",
+    category: "player",
+    context: "global",
+    icon: Pipette,
+    enabled: () => inEditor() && hasVideoSelection(),
+    checked: () => useUi.getState().pipette,
+    run: () => useUi.getState().setPipette(!useUi.getState().pipette),
+  },
+  {
     id: "player.escape",
     titleKey: "cmd.player.escape",
     category: "player",
     context: "global",
     defaultBindings: key("Escape"),
     // Nur aktiv, solange es etwas zu beenden gibt (sonst bleibt Esc frei, z. B. für Ziehen-Abbrechen).
-    enabled: () => useUi.getState().cropClip !== null || useUi.getState().playerFullscreen,
+    enabled: () =>
+      useUi.getState().cropClip !== null ||
+      useUi.getState().pipette ||
+      useUi.getState().playerFullscreen,
     run: () => {
-      if (useUi.getState().cropClip !== null) exitCropMode();
+      if (useUi.getState().pipette) useUi.getState().setPipette(false);
+      else if (useUi.getState().cropClip !== null) exitCropMode();
       else setPlayerFullscreen(false);
     },
   },

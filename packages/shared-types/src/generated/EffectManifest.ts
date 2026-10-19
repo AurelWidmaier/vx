@@ -11,4 +11,9 @@ shader?: string,
 /**
  * Fragment-Einstiegspunkte der Pässe in Reihenfolge (Standard: `["fs_effect"]`).
  */
-passes?: Array<string>, };
+passes?: Array<string>, 
+/**
+ * Feste Stelle in der Effekt-Kette (kleiner = früher), unabhängig davon, wann der Effekt am
+ * Clip angelegt wurde: Grundkorrektur 10, Farbräder 20, Kurven 30, HSL 40, LUT 50.
+ */
+order?: number, };

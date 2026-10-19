@@ -1,3 +1,6 @@
+import { HSL_ALL, HSL_RANGES, hslParams } from "../../editor/hsl";
+import { CommandButton } from "../../app/commands/CommandButton";
+import { useUi } from "../../app/ui-store";
 import { useCommand } from "../../app/commands/useCommand";
 import { Tooltip } from "../../ui/Tooltip";
 import type { Clip, ParamValue } from "@vx/shared-types";
@@ -384,7 +387,7 @@ function AdjustTab({ clip }: { clip: MediaClip }) {
         onChange={setSegment}
         items={[
           { value: "basic", label: t("inspector.segBasic") },
-          { value: "hsl", label: t("inspector.segHsl"), disabled: true, title: later },
+          { value: "hsl", label: t("inspector.segHsl") },
           { value: "curves", label: t("inspector.segCurves"), disabled: true, title: later },
           { value: "wheels", label: t("inspector.segWheels"), disabled: true, title: later },
           { value: "mask", label: t("inspector.segMask"), disabled: true },
@@ -421,7 +424,86 @@ function AdjustTab({ clip }: { clip: MediaClip }) {
             ))}
           </Section>
         ))}
+      {segment === "hsl" && <HslSegment clip={clip} />}
     </>
+  );
+}
+
+/**
+ * Anpassen → HSL (Effekt `core.hsl`): Farbpunkte wählen den Bereich (auch per Pipette im Player),
+ * darunter Farbton/Sättigung/Helligkeit dieses Bereichs mit passenden Verläufen. Die Checkbox im
+ * Kopf schaltet den ganzen Effekt; Zurücksetzen und Keyframes gelten für alle Bereiche.
+ */
+function HslSegment({ clip }: { clip: MediaClip }) {
+  const { t } = useTranslation();
+  const fx = effectOf(clip, "core.hsl");
+  const at = useClipTime(clip);
+  const hsl = useParamEditor(clip, "core.hsl", at);
+  const index = useUi((s) => s.hslRange);
+  const range = HSL_RANGES[index];
+  const color = (key: string) => `var(--hsl-${key})`;
+  const prev = HSL_RANGES[(index + HSL_RANGES.length - 1) % HSL_RANGES.length].key;
+  const next = HSL_RANGES[(index + 1) % HSL_RANGES.length].key;
+  const rows = [
+    {
+      label: t("inspector.hslHue"),
+      gradient: `linear-gradient(90deg, ${color(prev)}, ${color(range.key)} 50%, ${color(next)})`,
+    },
+    {
+      label: t("inspector.hslSat"),
+      gradient: `linear-gradient(90deg, var(--hsl-gray), ${color(range.key)})`,
+    },
+    {
+      label: t("inspector.hslLight"),
+      gradient: `linear-gradient(90deg, var(--hsl-black), ${color(range.key)} 50%, var(--hsl-white))`,
+    },
+  ];
+  return (
+    <Section
+      title={t("inspector.hslTitle")}
+      enabled={fx?.enabled ?? true}
+      onEnabledChange={hsl.setEnabled}
+      actions={
+        <>
+          <ResetButton
+            isDefault={isAtDefault("core.hsl", fx, HSL_ALL)}
+            onReset={() => hsl.set(defaultsOf("core.hsl", HSL_ALL))}
+          />
+          <KeyframeControl clip={clip} effectId="core.hsl" names={HSL_ALL} at={at} />
+        </>
+      }
+    >
+      <div className="hsl-ranges" role="radiogroup" aria-label={t("inspector.hslTitle")}>
+        <CommandButton id="color.pipette" size="sm" />
+        {HSL_RANGES.map((r, i) => (
+          <button
+            key={r.key}
+            type="button"
+            role="radio"
+            aria-checked={i === index}
+            aria-label={t(`inspector.hslRanges.${r.key}`)}
+            title={t(`inspector.hslRanges.${r.key}`)}
+            className={["hsl-dot", i === index ? "is-selected" : ""].join(" ").trim()}
+            style={{ "--dot": color(r.key) } as React.CSSProperties}
+            onClick={() => useUi.getState().setHslRange(i)}
+          />
+        ))}
+      </div>
+      {hslParams(range.key).map((name, k) => (
+        <ParamRow
+          key={name}
+          effectId="core.hsl"
+          name={name}
+          label={rows[k].label}
+          gradient={rows[k].gradient}
+          effect={fx}
+          at={at}
+          onChange={(v, g) => hsl.set({ [name]: v }, g)}
+          onEnd={hsl.end}
+          trailing={<KeyframeControl clip={clip} effectId="core.hsl" names={[name]} at={at} />}
+        />
+      ))}
+    </Section>
   );
 }
 

@@ -877,6 +877,46 @@ mod tests {
     }
 
     #[test]
+    fn hsl_desaturates_only_the_chosen_range() {
+        let Some(r) = renderer(64, 36) else { return };
+        let m = vx_core::effects::manifest("core.hsl").unwrap();
+        let hsl = vx_core::resolve::LayerEffect {
+            effect_id: "core.hsl".into(),
+            uniforms: vx_core::effects::pack_uniforms(m, |n| {
+                (n == "redSat").then_some(vx_core::model::ParamValue::Number(-1.0))
+            }),
+        };
+        let render = |rgba: [u8; 4]| {
+            let img_in = solid(64, 36, rgba);
+            let mut l = layer(1.0, 1.0);
+            l.effects = vec![hsl.clone()];
+            let img = r
+                .render(
+                    [0.0, 0.0, 0.0, 1.0],
+                    &[LayerImage {
+                        layer: &l,
+                        rgba: &img_in,
+                        width: 64,
+                        height: 36,
+                        deep: true,
+                    }],
+                )
+                .unwrap();
+            px(&img, 64, 32, 18)
+        };
+        let [r_, g, b, _] = render([200, 30, 30, 255]);
+        assert!(
+            r_.abs_diff(g) <= 2 && g.abs_diff(b) <= 2,
+            "Rot → grau: {r_} {g} {b}"
+        );
+        let blue = render([30, 60, 200, 255]);
+        assert!(
+            blue[0].abs_diff(30) <= 2 && blue[2].abs_diff(200) <= 2,
+            "Blau bleibt: {blue:?}"
+        );
+    }
+
+    #[test]
     fn linear_working_space_is_lossless_without_effects() {
         let Some(r) = renderer(160, 90) else { return };
         // Graukeil 1:1 (gleiche Größe wie das Bild) durch Eingang → linear → Ausgabe.

@@ -5,6 +5,7 @@ import { CommandButton } from "../../app/commands/CommandButton";
 import { commandEntry } from "../../app/commands/menu";
 import { useUi } from "../../app/ui-store";
 import { openMenuAt } from "../../ui/menu-store";
+import { PipetteOverlay } from "./PipetteOverlay";
 import { TransformOverlay } from "./TransformOverlay";
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
@@ -151,6 +152,7 @@ export function PreviewPanel() {
             style={{ aspectRatio: `${width} / ${height}` }}
           />
           <TransformOverlay seqWidth={width} seqHeight={height} />
+          <PipetteOverlay canvas={canvasRef} />
         </div>
         {proxyWaits.length > 0 && (
           <div className="preview__notice preview__notice--info">

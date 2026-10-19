@@ -63,7 +63,8 @@
     "scaleHandle": "Größe ziehen",
     "rotateHandle": "Drehen (Umschalt: 15°-Schritte, Strg: frei)",
     "cropHint": "Zuschneiden: Kanten und Ecken ziehen · Esc oder Zuschneiden beendet",
-    "zoomMenu": "Zoom"
+    "zoomMenu": "Zoom",
+    "pipetteHint": "In das Bild klicken, um den Farbbereich zu wählen (Esc bricht ab)"
   },
   "inspector": {
     "project": "Projekt",
@@ -120,7 +121,21 @@
     "segHsl": "HSL",
     "segCurves": "Kurven",
     "segWheels": "Farbrad",
-    "adjustLater": "Folgt in einem der nächsten Schritte (M6)."
+    "adjustLater": "Folgt in einem der nächsten Schritte (M6).",
+    "hslRanges": {
+      "red": "Rot",
+      "orange": "Orange",
+      "yellow": "Gelb",
+      "green": "Grün",
+      "cyan": "Cyan",
+      "blue": "Blau",
+      "purple": "Violett",
+      "magenta": "Magenta"
+    },
+    "hslHue": "Farbton",
+    "hslSat": "Sättigung",
+    "hslLight": "Helligkeit",
+    "hslTitle": "HSL"
   },
   "timeline": {
     "select": "Auswahl",
@@ -406,6 +421,9 @@
       "nudgeDown": "Kurvenpunkt langsamer (−0,1×)",
       "nudgeUpLarge": "Kurvenpunkt schneller (+1×)",
       "nudgeDownLarge": "Kurvenpunkt langsamer (−1×)"
+    },
+    "color": {
+      "pipette": "Pipette (Farbbereich wählen)"
     }
   },
   "shortcuts": {

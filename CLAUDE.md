@@ -353,4 +353,10 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Weichzeichnen h/v + Anpassen). Reiter „Anpassen“ mit Segmenten (HSL/Kurven/Farbrad folgen, Maske M7); der Effekt
   wird bei der ersten Änderung angelegt (`findEffect(create)`). Zufall nur per Ganzzahl-Hash (PCG) – Gleitkomma-Hash
   wich zwischen GPUs ab. Golden inkl. Anpassen: max. 1 Stufe.
+  M6.4 erledigt: HSL `core.hsl` (8 Bereiche × Farbton/Sättigung/Helligkeit, Gewichte stückweise linear zwischen
+  Bereichsmitten, Graues unberührt). Effekt-Reihenfolge fest über Manifest `order` (Anpassen 10, Farbräder 20,
+  Kurven 30, HSL 40, LUT 50). Segment HSL mit Farbpunkten (`editor/hsl.ts`), Verläufe aus `--hsl-*`-Tokens,
+  Checkbox = Effekt an/aus. Pipette = Befehl `color.pipette` (Esc bricht ab), Klick im Player liest den Bildpunkt
+  (`PipetteOverlay`) und wählt den Bereich. Achtung Vitest: `node_modules/.vitest-cache` merkt nicht, wenn ein
+  `import.meta.glob` neue Treffer bekommt (neuer Effekt-Ordner) – dann Ordner löschen.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

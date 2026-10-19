@@ -6,6 +6,7 @@ describe("effect manifests", () => {
   it("are found automatically, the same set as in Rust", () => {
     expect(Object.keys(EFFECT_MANIFESTS).sort()).toEqual([
       "core.adjust",
+      "core.hsl",
       "core.opacity",
       "core.transform",
       "core.volume",

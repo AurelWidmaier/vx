@@ -52,10 +52,17 @@ pub struct LayerEffect {
     pub uniforms: Vec<f32>,
 }
 
-/// Aktive Video-Effekte eines Clips (Reihenfolge wie im Clip), zur Quellzeit `t`.
+/// Aktive Video-Effekte eines Clips in fester Reihenfolge (Manifest `order`, sonst wie im Clip),
+/// zur Quellzeit `t`.
 pub fn layer_effects(effects: &[EffectInstance], t: Flicks) -> Vec<LayerEffect> {
-    effects
-        .iter()
+    let mut sorted: Vec<&EffectInstance> = effects.iter().collect();
+    sorted.sort_by_key(|e| {
+        crate::effects::manifest(&e.effect_id)
+            .and_then(|m| m.order)
+            .unwrap_or(u32::MAX)
+    });
+    sorted
+        .into_iter()
         .filter(|e| e.enabled)
         .filter_map(|e| {
             let m = crate::effects::manifest(&e.effect_id)?;

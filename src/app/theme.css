@@ -100,6 +100,19 @@
   --track-tint: linear-gradient(90deg, #22b14c, #9aa0a6 50%, #d63fd6);
   --track-saturation: linear-gradient(90deg, #6b6b6b, #e02424);
 
+  /* HSL-Farbbereiche (Punkte, Schieber-Verläufe) */
+  --hsl-red: #e53935;
+  --hsl-orange: #f08a34;
+  --hsl-yellow: #f2e035;
+  --hsl-green: #3fcf4f;
+  --hsl-cyan: #3fd8d8;
+  --hsl-blue: #3d7fe0;
+  --hsl-purple: #8a4fe0;
+  --hsl-magenta: #e046d6;
+  --hsl-gray: #7a7a7a;
+  --hsl-black: #101010;
+  --hsl-white: #f2f2f2;
+
   /* Tempo-Kurven (gemessen in features/geschwindigkeitskurven.png) */
   --speed-tile-bg: #3b3b3b;
   --speed-tile-hover: color-mix(in srgb, #3b3b3b 94%, #fff);
@@ -3118,6 +3131,46 @@ button {
   flex-shrink: 0; /* Kennzeichen bleibt sichtbar, Name/Dauer weichen zuerst */
   align-items: center;
   gap: 3px;
+}
+
+/* HSL: Farbpunkte (Bereichswahl) und Pipette */
+.hsl-ranges {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: var(--sp-2) 0 var(--sp-3);
+}
+
+.hsl-dot {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 3px solid var(--dot);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color 120ms var(--ease-out),
+    box-shadow 120ms var(--ease-out);
+}
+
+.hsl-dot.is-selected {
+  background: var(--dot);
+  box-shadow:
+    0 0 0 2px var(--surface-1),
+    0 0 0 3px var(--text-1);
+}
+
+.hsl-dot:focus-visible {
+  outline: 2px solid var(--line-focus);
+  outline-offset: 3px;
+}
+
+.pipette-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  cursor: crosshair;
 }
 
 .speed__duration {

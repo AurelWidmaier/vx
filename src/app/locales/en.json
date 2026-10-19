@@ -63,7 +63,8 @@
     "scaleHandle": "Drag to scale",
     "rotateHandle": "Rotate (Shift: 15° steps, Ctrl: free)",
     "cropHint": "Crop: drag edges and corners · Esc or Crop ends",
-    "zoomMenu": "Zoom"
+    "zoomMenu": "Zoom",
+    "pipetteHint": "Click into the picture to pick the color range (Esc cancels)"
   },
   "inspector": {
     "project": "Project",
@@ -120,7 +121,21 @@
     "segHsl": "HSL",
     "segCurves": "Curves",
     "segWheels": "Color wheels",
-    "adjustLater": "Coming in one of the next steps (M6)."
+    "adjustLater": "Coming in one of the next steps (M6).",
+    "hslRanges": {
+      "red": "Red",
+      "orange": "Orange",
+      "yellow": "Yellow",
+      "green": "Green",
+      "cyan": "Cyan",
+      "blue": "Blue",
+      "purple": "Purple",
+      "magenta": "Magenta"
+    },
+    "hslHue": "Hue",
+    "hslSat": "Saturation",
+    "hslLight": "Lightness",
+    "hslTitle": "HSL"
   },
   "timeline": {
     "select": "Select",
@@ -406,6 +421,9 @@
       "nudgeDown": "Curve point slower (−0.1×)",
       "nudgeUpLarge": "Curve point faster (+1×)",
       "nudgeDownLarge": "Curve point slower (−1×)"
+    },
+    "color": {
+      "pipette": "Eyedropper (pick color range)"
     }
   },
   "shortcuts": {

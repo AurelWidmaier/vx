@@ -34,6 +34,12 @@ interface UiState {
   /** Clip, dessen Zuschnitt gerade im Player bearbeitet wird (Zuschneiden-Modus). */
   cropClip: string | null;
   setCropClip(id: string | null): void;
+  /** Gewählter HSL-Farbbereich (Index in `HSL_RANGES`). */
+  hslRange: number;
+  setHslRange(index: number): void;
+  /** Pipette aktiv: der nächste Klick ins Player-Bild wählt den Farbbereich. */
+  pipette: boolean;
+  setPipette(on: boolean): void;
   /** Player-Zoom relativ zu „Einpassen“ (1 = ganzes Bild sichtbar). */
   playerZoom: number;
   setPlayerZoom(zoom: number): void;
@@ -91,6 +97,10 @@ export const useUi = create<UiState>()((set) => ({
   toggleWaveformLog: () => set((s) => ({ waveformLog: !s.waveformLog })),
   cropClip: null,
   setCropClip: (cropClip) => set({ cropClip }),
+  hslRange: 0,
+  setHslRange: (hslRange) => set({ hslRange }),
+  pipette: false,
+  setPipette: (pipette) => set({ pipette }),
   playerZoom: 1,
   setPlayerZoom: (playerZoom) => set({ playerZoom }),
   playerFullscreen: false,

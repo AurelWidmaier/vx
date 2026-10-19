@@ -44,6 +44,7 @@ export function ParamRow({
   trailing,
   at,
   label: labelOverride,
+  gradient,
 }: {
   effectId: string;
   name: string;
@@ -55,6 +56,8 @@ export function ParamRow({
   onChange(value: ParamValue, gesture: string): void;
   onEnd(): void;
   trailing?: ReactNode;
+  /** Schieber-Verlauf (CSS), überschreibt `track` aus dem Manifest. */
+  gradient?: string;
 }) {
   const { i18n } = useTranslation();
   const spec = paramSpec(effectId, name);
@@ -131,7 +134,7 @@ export function ParamRow({
           defaultValue={asNumber(spec.default, 0) * k}
           detents={spec.detents?.map((d) => d * k)}
           origin={spec.origin === undefined ? undefined : spec.origin * k}
-          gradient={spec.track ? `var(--track-${spec.track})` : undefined}
+          gradient={gradient ?? (spec.track ? `var(--track-${spec.track})` : undefined)}
           ariaLabel={label}
           disabled={disabled}
           onChange={(v) => set(v / k)}

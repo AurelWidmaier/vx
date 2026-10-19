@@ -25,6 +25,11 @@ pub struct EffectManifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub passes: Option<Vec<String>>,
+    /// Feste Stelle in der Effekt-Kette (kleiner = früher), unabhängig davon, wann der Effekt am
+    /// Clip angelegt wurde: Grundkorrektur 10, Farbräder 20, Kurven 30, HSL 40, LUT 50.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub order: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -293,6 +298,7 @@ mod tests {
             ids,
             [
                 "core.adjust",
+                "core.hsl",
                 "core.opacity",
                 "core.transform",
                 "core.volume"

@@ -151,6 +151,33 @@
           ]
         }
       ]
+    },
+    {
+      "name": "hsl",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1,
+          "effects": [
+            {
+              "effectId": "core.hsl",
+              "params": {
+                "redHue": 0.6,
+                "redSat": -0.5,
+                "greenLight": 0.7,
+                "yellowSat": 0.8,
+                "magentaHue": -1
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }
