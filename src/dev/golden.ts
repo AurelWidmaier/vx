@@ -27,12 +27,18 @@ interface SceneLayer {
   effects?: { effectId: string; params: Record<string, unknown> }[];
 }
 
+interface SceneEffect {
+  effectId: string;
+  params: Record<string, unknown>;
+}
+
 interface Scene {
   name: string;
   width: number;
   height: number;
   background: number[];
   layers: SceneLayer[];
+  adjustments?: { below: number; opacity: number; effects: SceneEffect[] }[];
 }
 
 export interface GoldenResult {
@@ -104,7 +110,18 @@ export async function runGolden(): Promise<GoldenResult[]> {
       };
       return { layer, frame: frames[i], preRotated: true };
     });
-    compositor.render(scene.width, scene.height, scene.background, layers);
+    const pack = (e: SceneEffect) => ({
+      effectId: e.effectId,
+      ...(typeof e.params.lut === "string" ? { resource: e.params.lut } : {}),
+      uniforms: [...core.packEffectUniforms(e.effectId, JSON.stringify(e.params))],
+    });
+    const adjustments = (scene.adjustments ?? []).map((a) => ({
+      below: a.below,
+      opacity: a.opacity,
+      effects: a.effects.map(pack),
+      time: 0,
+    }));
+    compositor.render(scene.width, scene.height, scene.background, layers, adjustments);
     const preview = await readCanvas(canvas);
     for (const f of frames) f.close();
     compositor.destroy();

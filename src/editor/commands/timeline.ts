@@ -285,3 +285,50 @@ export function pasteClips(p: PasteParams): { command: EditCommand; clipIds: str
   };
   return { command, clipIds: items.map((i) => i.clip.id) };
 }
+
+/** Generator-Kennung des Anpassungsclips (wie `vx_core::resolve::ADJUSTMENT_GENERATOR`). */
+export const ADJUSTMENT_GENERATOR = "core.adjustment";
+
+/** Ist der Clip ein Anpassungsclip? */
+export const isAdjustmentClip = (c: Clip) =>
+  c.type === "generator" && c.generatorId === ADJUSTMENT_GENERATOR;
+
+/**
+ * Anpassungsclip einfügen (wirkt mit seinen Farbeffekten auf alle Spuren darunter): auf der
+ * obersten Videospur, wenn sie dort frei ist und nicht die Hauptspur ist, sonst auf einer neuen Spur
+ * darüber. Länge `duration` ab `at` (aufs Bildraster gerastet).
+ */
+export function insertAdjustmentClip(
+  sequenceId: string,
+  at: number,
+  duration: number,
+  clipId: string,
+): EditCommand {
+  return {
+    labelKey: "commands.insertAdjustment",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const start = Math.max(0, snapToFrame(at, seq.format.frameRate));
+      const end = start + duration;
+      const main = mainTrack(seq);
+      const top = seq.tracks.filter((t) => t.kind === "video").at(-1);
+      const track =
+        top && top !== main && !top.locked && isFree(top, start, end)
+          ? top
+          : addTrack(seq, "video");
+      track.clips.push({
+        type: "generator",
+        id: clipId,
+        start,
+        duration,
+        enabled: true,
+        effects: [opacityEffect()],
+        markers: [],
+        generatorId: ADJUSTMENT_GENERATOR,
+        params: {},
+      });
+      sortClips(track);
+    },
+  };
+}

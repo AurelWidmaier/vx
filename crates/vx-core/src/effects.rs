@@ -308,6 +308,7 @@ mod tests {
             ids,
             [
                 "core.adjust",
+                "core.adjustment",
                 "core.curves",
                 "core.hsl",
                 "core.lut",

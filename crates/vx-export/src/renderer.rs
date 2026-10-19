@@ -15,6 +15,7 @@ const COMMON: &str = include_str!("../../../shaders/common.wgsl");
 const INPUT: &str = include_str!("../../../shaders/input.wgsl");
 const COMPOSE: &str = include_str!("../../../shaders/compose.wgsl");
 const EFFECT: &str = include_str!("../../../shaders/effect.wgsl");
+const FRAME: &str = include_str!("../../../shaders/frame.wgsl");
 
 /// Vorspann: Quelle = 16-bit-RGBA aus ffmpeg (`rgba64le`, Rec.709-codiert), 1:1 gelesen.
 const INPUT_PRELUDE_16: &str = r#"
@@ -100,6 +101,8 @@ pub struct Renderer {
     input16: wgpu::RenderPipeline,
     compose: wgpu::RenderPipeline,
     output: wgpu::RenderPipeline,
+    /// Anpassungsclips: zusammengesetztes Bild zurück in den linearen Raum.
+    frame_to_linear: wgpu::RenderPipeline,
     /// Effekt-Pässe: feste Bindungen (siehe `shaders/effect.wgsl`), Pipelines je „id/Einstieg“.
     effect_layout: wgpu::BindGroupLayout,
     effect_pipeline_layout: wgpu::PipelineLayout,
@@ -369,6 +372,13 @@ impl Renderer {
             OutputDepth::Eight => (OUTPUT_PRELUDE_8, wgpu::TextureFormat::Rgba8Unorm),
             OutputDepth::Sixteen => (OUTPUT_PRELUDE_16, wgpu::TextureFormat::Rgba16Uint),
         };
+        let frame_to_linear = fullscreen_pipeline(
+            &device,
+            "frame_to_linear",
+            format!("{COMMON}{FRAME}"),
+            "fs_frame_to_linear",
+            WORK_FORMAT,
+        );
         let output = fullscreen_pipeline(
             &device,
             "output",
@@ -478,6 +488,7 @@ impl Renderer {
             input16,
             compose,
             output,
+            frame_to_linear,
             effect_layout,
             effect_pipeline_layout,
             effect_pipelines: RefCell::new(HashMap::new()),
@@ -572,7 +583,8 @@ impl Renderer {
     fn run_effect(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        l: &LayerImage,
+        (width, height): (u32, u32),
+        seconds: f64,
         effect: &vx_core::resolve::LayerEffect,
         input: wgpu::TextureView,
         keep: &mut Vec<wgpu::Texture>,
@@ -587,10 +599,9 @@ impl Renderer {
             contents: bytemuck::cast_slice(&values),
             usage: wgpu::BufferUsages::UNIFORM,
         });
-        let seconds = l.layer.source_time.0 as f64 / vx_core::time::FLICKS_PER_SECOND as f64;
         let info = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("info"),
-            contents: bytemuck::cast_slice(&[l.width as f32, l.height as f32, seconds as f32, 0.0]),
+            contents: bytemuck::cast_slice(&[width as f32, height as f32, seconds as f32, 0.0]),
             usage: wgpu::BufferUsages::UNIFORM,
         });
         let (lut_view, lut_info) = match effect.resource.as_deref() {
@@ -608,7 +619,7 @@ impl Renderer {
             let out = texture(
                 device,
                 "effect",
-                (l.width, l.height),
+                (width, height),
                 WORK_FORMAT,
                 wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             );
@@ -671,11 +682,99 @@ impl Renderer {
         src
     }
 
+    fn compose_pass(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        frame_view: &wgpu::TextureView,
+        layers: &[(wgpu::Buffer, wgpu::BindGroup)],
+        load: wgpu::LoadOp<wgpu::Color>,
+    ) {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("compose"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: frame_view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.compose);
+        for (vertices, bind) in layers {
+            pass.set_bind_group(0, bind, &[]);
+            pass.set_vertex_buffer(0, vertices.slice(..));
+            pass.draw(0..4, 0..1);
+        }
+    }
+
+    /// Anpassungsclip: Bild → linear, Effekte darauf, Ergebnis mit Deckkraft wieder darüber.
+    fn apply_adjustment(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        adj: &vx_core::resolve::AdjustmentLayer,
+        frame_view: &wgpu::TextureView,
+        keep: &mut Vec<wgpu::Texture>,
+    ) {
+        let device = &self.device;
+        let size = (self.width, self.height);
+        let linear = texture(
+            device,
+            "adjustment",
+            size,
+            WORK_FORMAT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        );
+        let mut current = linear.create_view(&Default::default());
+        run_fullscreen(device, encoder, &self.frame_to_linear, frame_view, &current);
+        keep.push(linear);
+        let seconds = adj.time.0 as f64 / vx_core::time::FLICKS_PER_SECOND as f64;
+        for effect in &adj.effects {
+            current = self.run_effect(encoder, size, seconds, effect, current, keep);
+        }
+        // Volles Bild als Viereck (Ecken wie `layer_quad`: oben links, unten links, oben rechts …).
+        let quad: [f32; 16] = [
+            -1.0, 1.0, 0.0, 0.0, -1.0, -1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, -1.0, 1.0, 1.0,
+        ];
+        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("adjustment-quad"),
+            contents: bytemuck::cast_slice(&quad),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+        let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("adjustment"),
+            contents: bytemuck::cast_slice(&[adj.opacity as f32, 0.0, 0.0, 0.0]),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("adjustment"),
+            layout: &self.compose.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&current),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: uniform.as_entire_binding(),
+                },
+            ],
+        });
+        self.compose_pass(encoder, frame_view, &[(vertices, bind)], wgpu::LoadOp::Load);
+    }
+
     /// Setzt ein Bild zusammen und liefert es in der Ausgabe-Bittiefe (dicht gepackt, Zeile für Zeile).
     pub fn render(
         &self,
         background: [f64; 4],
         layers: &[LayerImage],
+        adjustments: &[vx_core::resolve::AdjustmentLayer],
     ) -> Result<Vec<u8>, RenderError> {
         let device = &self.device;
         let mut encoder = device.create_command_encoder(&Default::default());
@@ -724,8 +823,16 @@ impl Renderer {
             // Effekt-Kette auf der Ebene (linear, volle Quellgröße).
             let mut keep = vec![linear];
             let mut current = linear_view;
+            let seconds = l.layer.source_time.0 as f64 / vx_core::time::FLICKS_PER_SECOND as f64;
             for effect in &l.layer.effects {
-                current = self.run_effect(&mut encoder, l, effect, current, &mut keep);
+                current = self.run_effect(
+                    &mut encoder,
+                    (l.width, l.height),
+                    seconds,
+                    effect,
+                    current,
+                    &mut keep,
+                );
             }
             let linear_view = current;
             // Quelle ist bereits gedreht (ffmpeg dreht beim Decodieren).
@@ -768,34 +875,26 @@ impl Renderer {
             prepared.push((vertices, bind));
         }
 
-        // 2. Zusammensetzen (Hintergrund, dann Ebenen).
+        // 2. Zusammensetzen (Hintergrund, dann Ebenen) – abschnittsweise: an jeder Grenze eines
+        //    Anpassungsclips wirkt dieser auf das bis dahin zusammengesetzte Bild.
         let frame_view = self.frame.create_view(&Default::default());
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("compose"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &frame_view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: background[0],
-                            g: background[1],
-                            b: background[2],
-                            a: 1.0,
-                        }),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            });
-            pass.set_pipeline(&self.compose);
-            for (vertices, bind) in &prepared {
-                pass.set_bind_group(0, bind, &[]);
-                pass.set_vertex_buffer(0, vertices.slice(..));
-                pass.draw(0..4, 0..1);
-            }
+        let clear = wgpu::LoadOp::Clear(wgpu::Color {
+            r: background[0],
+            g: background[1],
+            b: background[2],
+            a: 1.0,
+        });
+        let mut drawn = 0;
+        let mut load = clear;
+        let mut keep_frame: Vec<wgpu::Texture> = Vec::new();
+        for adj in adjustments {
+            let upto = adj.below.min(prepared.len());
+            self.compose_pass(&mut encoder, &frame_view, &prepared[drawn..upto], load);
+            load = wgpu::LoadOp::Load;
+            drawn = upto;
+            self.apply_adjustment(&mut encoder, adj, &frame_view, &mut keep_frame);
         }
+        self.compose_pass(&mut encoder, &frame_view, &prepared[drawn..], load);
 
         // 3. Ausgabe in der gewählten Bittiefe.
         let target_view = self.target.create_view(&Default::default());
@@ -936,6 +1035,7 @@ mod tests {
                     height: 90,
                     deep: true,
                 }],
+                &[],
             )
             .unwrap();
         assert_eq!(img.len(), 90 * 160 * 8);
@@ -964,6 +1064,7 @@ mod tests {
                         deep: true,
                     },
                 ],
+                &[],
             )
             .unwrap();
         let [r_, g, b, _] = px(&img, 90, 45, 80);
@@ -1004,6 +1105,7 @@ mod tests {
                         height: 36,
                         deep: true,
                     }],
+                    &[],
                 )
                 .unwrap();
             px16(&img, 64, 32, 18)[0]
@@ -1049,6 +1151,7 @@ mod tests {
                         height: 36,
                         deep: true,
                     }],
+                    &[],
                 )
                 .unwrap();
             px(&img, 64, 32, 18)
@@ -1092,6 +1195,7 @@ mod tests {
                         height: 36,
                         deep: true,
                     }],
+                    &[],
                 )
                 .unwrap();
             px(&img, 64, 32, 18)
@@ -1153,6 +1257,7 @@ mod tests {
                         height: 36,
                         deep: true,
                     }],
+                    &[],
                 )
                 .unwrap();
             px(&img, 64, 32, 18)
@@ -1171,6 +1276,50 @@ mod tests {
         let missing = render(vec![lut("gibt-es-nicht")]);
         assert!(missing[0].abs_diff(200) <= 2, "{missing:?}");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn adjustment_layers_change_only_what_is_below() {
+        let Some(r) = renderer(90, 160) else { return };
+        let grey = solid(160, 90, [100, 100, 100, 255]);
+        let red = solid(160, 90, [200, 30, 30, 255]);
+        let bottom = layer(1.0, 1.0);
+        let top = layer(0.4, 1.0);
+        let m = vx_core::effects::manifest("core.adjust").unwrap();
+        let adj = vx_core::resolve::AdjustmentLayer {
+            below: 1,
+            effects: vec![vx_core::resolve::LayerEffect {
+                effect_id: "core.adjust".into(),
+                resource: None,
+                uniforms: vx_core::effects::pack_uniforms(m, |n| {
+                    (n == "exposure").then_some(vx_core::model::ParamValue::Number(0.5))
+                }),
+            }],
+            opacity: 1.0,
+            time: vx_core::time::Flicks::ZERO,
+        };
+        let images = [
+            LayerImage {
+                layer: &bottom,
+                rgba: &grey,
+                width: 160,
+                height: 90,
+                deep: true,
+            },
+            LayerImage {
+                layer: &top,
+                rgba: &red,
+                width: 160,
+                height: 90,
+                deep: true,
+            },
+        ];
+        let plain = r.render([0.0, 0.0, 0.0, 1.0], &images, &[]).unwrap();
+        let adjusted = r.render([0.0, 0.0, 0.0, 1.0], &images, &[adj]).unwrap();
+        // unten (graue Ebene, außerhalb der kleinen roten): heller
+        assert!(px(&adjusted, 90, 45, 58)[0] > px(&plain, 90, 45, 58)[0] + 20);
+        // oben liegende rote Ebene (Mitte): unverändert
+        assert_eq!(px(&adjusted, 90, 45, 80), px(&plain, 90, 45, 80));
     }
 
     #[test]
@@ -1194,6 +1343,7 @@ mod tests {
                     height: 90,
                     deep: true,
                 }],
+                &[],
             )
             .unwrap();
         for x in 0..160 {

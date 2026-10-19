@@ -1,4 +1,5 @@
 // GENERIERT von scripts/gen-types-index.mjs – nicht von Hand bearbeiten.
+export type { AdjustmentLayer } from "./generated/AdjustmentLayer";
 export type { AudioInfo } from "./generated/AudioInfo";
 export type { AudioSource } from "./generated/AudioSource";
 export type { Clip } from "./generated/Clip";

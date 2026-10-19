@@ -447,7 +447,7 @@ pub fn export_project_with(
                         })
                     })
                     .collect();
-                let rgba = renderer.render(graph.background, &images)?;
+                let rgba = renderer.render(graph.background, &images, &graph.adjustments)?;
                 stdin.write_all(&rgba).map_err(|e| {
                     ExportError::Encoder(format!("Encoder nimmt keine Daten an: {e}"))
                 })?;

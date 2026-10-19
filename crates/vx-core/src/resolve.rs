@@ -22,7 +22,26 @@ pub struct RenderGraph {
     pub background: [f64; 4],
     /// Von unten nach oben.
     pub layers: Vec<VideoLayer>,
+    /// Anpassungsclips: wirken auf das bis dahin zusammengesetzte Bild (nach `below` Ebenen).
+    #[serde(default)]
+    pub adjustments: Vec<AdjustmentLayer>,
     pub audio: Vec<AudioSource>,
+}
+
+/// Generator-Kennung des Anpassungsclips.
+pub const ADJUSTMENT_GENERATOR: &str = "core.adjustment";
+
+/// Ein aktiver Anpassungsclip: seine Farbeffekte auf alles darunter, mit Deckkraft gemischt.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AdjustmentLayer {
+    /// Anzahl der Ebenen (von unten), die vorher zusammengesetzt sind.
+    pub below: usize,
+    pub effects: Vec<LayerEffect>,
+    pub opacity: f64,
+    /// Zeit ab Clipanfang (für zeitabhängige Effekte wie Körnung).
+    pub time: Flicks,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -150,6 +169,7 @@ pub fn resolve(project: &ProjectFile, sequence_id: &str, t: Flicks) -> Option<Re
 
 fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderGraph {
     let mut layers = Vec::new();
+    let mut adjustments = Vec::new();
     let mut audio = Vec::new();
     // Spuren in Modellreihenfolge: Index 0 = unterste Ebene.
     for track in &seq.tracks {
@@ -161,7 +181,30 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
         let Some(clip) = active_clip(&track.clips, t) else {
             continue;
         };
-        let Clip::Media(mc) = clip else { continue }; // Generatoren: Phase 2
+        let mc = match clip {
+            Clip::Media(mc) => mc,
+            Clip::Generator(g) => {
+                // Anpassungsclip: Zeit der Effekte = ab Clipanfang (keine Quelle).
+                if g.generator_id == ADJUSTMENT_GENERATOR
+                    && g.base.enabled
+                    && track.kind == TrackKind::Video
+                {
+                    let local = t - g.base.start;
+                    let effects = layer_effects(&g.base.effects, local);
+                    let opacity =
+                        number(find(&g.base.effects, "core.opacity"), "opacity", local, 1.0);
+                    if !effects.is_empty() && opacity > 0.0 {
+                        adjustments.push(AdjustmentLayer {
+                            below: layers.len(),
+                            effects,
+                            opacity: opacity.clamp(0.0, 1.0),
+                            time: local,
+                        });
+                    }
+                }
+                continue;
+            }
+        };
         if !mc.base.enabled || (track.kind == TrackKind::Audio && audio_muted(seq, track, mc)) {
             continue;
         }
@@ -230,6 +273,7 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
         height: seq.format.height,
         background: seq.format.background,
         layers,
+        adjustments,
         audio,
     }
 }
@@ -369,6 +413,31 @@ mod tests {
 
     fn project() -> ProjectFile {
         serde_json::from_str(EXAMPLE).unwrap()
+    }
+
+    #[test]
+    fn adjustment_clips_apply_to_the_layers_below() {
+        let mut p = project();
+        let seq = p.sequences.values_mut().next().unwrap();
+        let start = seq.tracks[0].clips[0].base().start;
+        let duration = seq.tracks[0].clips[0].base().duration;
+        let clip: crate::model::Clip = serde_json::from_value(serde_json::json!({
+            "type": "generator", "id": "adj", "start": start.0, "duration": duration.0,
+            "enabled": true, "markers": [], "generatorId": ADJUSTMENT_GENERATOR, "params": {},
+            "effects": [{ "id": "e_adj", "effectId": "core.adjust", "effectVersion": 1, "enabled": true,
+                "params": { "exposure": { "value": 0.5 } } }]
+        }))
+        .unwrap();
+        let mut track = seq.tracks[0].clone();
+        track.id = "v_adj".into();
+        track.clips = vec![clip];
+        seq.tracks.push(track);
+        let sid = seq.id.clone();
+        let g = resolve(&p, &sid, start + Flicks(1)).unwrap();
+        assert_eq!(g.adjustments.len(), 1);
+        assert_eq!(g.adjustments[0].below, g.layers.len());
+        assert_eq!(g.adjustments[0].effects[0].effect_id, "core.adjust");
+        assert_eq!(g.adjustments[0].opacity, 1.0);
     }
 
     #[test]

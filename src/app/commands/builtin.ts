@@ -40,6 +40,7 @@ import {
   Rewind,
   Pipette,
   FileInput,
+  Layers,
 } from "lucide-react";
 import {
   canFreezeAtPlayhead,
@@ -102,7 +103,7 @@ import {
   resetSpeedCurve,
   saveSpeedPreset,
 } from "../../editor/speed-actions";
-import { canEditColor, importLutDialog } from "../../editor/color-actions";
+import { addAdjustmentClip, canEditColor, importLutDialog } from "../../editor/color-actions";
 import { canSaveColorPreset, useColorPresets } from "../../editor/user-color-presets";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { goToEnd, goToStart, stepFrames, stepSeconds } from "../../editor/transport-actions";
@@ -720,6 +721,15 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     icon: BookmarkPlus,
     enabled: () => inEditor() && canSaveSpeedPreset(),
     run: saveSpeedPreset,
+  },
+  {
+    id: "timeline.addAdjustment",
+    titleKey: "cmd.timeline.addAdjustment",
+    category: "timeline",
+    context: "global",
+    icon: Layers,
+    enabled: inEditor,
+    run: addAdjustmentClip,
   },
   {
     id: "color.savePreset",

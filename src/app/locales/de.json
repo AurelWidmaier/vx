@@ -199,7 +199,8 @@
     "unmute": "Ton einschalten",
     "trackName": "Spurname",
     "freezeBadge": "Standbild",
-    "reversedBadge": "Umgekehrt"
+    "reversedBadge": "Umgekehrt",
+    "adjustmentClip": "Anpassung"
   },
   "commands": {
     "renameProject": "Projekt umbenennen",
@@ -241,7 +242,8 @@
     "speedCurve": "Tempo-Kurve",
     "freezeFrame": "Einfrieren",
     "reverse": "Umkehren",
-    "applyColorPreset": "Farb-Voreinstellung anwenden"
+    "applyColorPreset": "Farb-Voreinstellung anwenden",
+    "insertAdjustment": "Anpassungsclip einfügen"
   },
   "file": {
     "menu": "Datei",
@@ -382,7 +384,8 @@
       "prevMarker": "Vorheriger Marker",
       "markerList": "Marker-Liste …",
       "addKeyframe": "Keyframe hinzufügen",
-      "toggleKeyframes": "Keyframes auf Clips zeigen"
+      "toggleKeyframes": "Keyframes auf Clips zeigen",
+      "addAdjustment": "Anpassungsclip hinzufügen"
     },
     "view": {
       "toggleMediaPool": "Medien",

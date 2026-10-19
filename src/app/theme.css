@@ -126,6 +126,8 @@
   );
   --wheel-shade: radial-gradient(circle, #1b1b1b 0%, rgb(27 27 27 / 0.6) 45%, transparent 75%);
   --wheel-r: #e02424;
+  --clip-adjustment: #4b3a72; /* Anpassungsclip: eigene Farbe, klar von Medien unterschieden */
+  --clip-adjustment-stripe: rgb(255 255 255 / 0.05);
   --wheel-g: #22c55e;
   --wheel-b: #2f6bff;
   --curve-bg: #07070a;
@@ -3385,6 +3387,25 @@ button {
 
 .wheel__field--b::before {
   background: var(--wheel-b);
+}
+
+/* Anpassungsclip in der Timeline */
+.clip.clip--adjustment,
+.clip--adjustment .clip__head {
+  background: var(--clip-adjustment);
+}
+
+.clip--adjustment .clip__thumbs {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--clip-adjustment-stripe) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+.clip__icon {
+  flex-shrink: 0;
+  color: var(--text-1);
 }
 
 /* Asset-Browser → Anpassen: eigene Farb-Voreinstellungen */

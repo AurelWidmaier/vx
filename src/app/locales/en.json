@@ -199,7 +199,8 @@
     "unmute": "Unmute track",
     "trackName": "Track name",
     "freezeBadge": "Freeze",
-    "reversedBadge": "Reversed"
+    "reversedBadge": "Reversed",
+    "adjustmentClip": "Adjustment"
   },
   "commands": {
     "renameProject": "Rename project",
@@ -241,7 +242,8 @@
     "speedCurve": "Speed curve",
     "freezeFrame": "Freeze frame",
     "reverse": "Reverse",
-    "applyColorPreset": "Apply color preset"
+    "applyColorPreset": "Apply color preset",
+    "insertAdjustment": "Insert adjustment clip"
   },
   "file": {
     "menu": "File",
@@ -382,7 +384,8 @@
       "prevMarker": "Previous marker",
       "markerList": "Marker list …",
       "addKeyframe": "Add keyframe",
-      "toggleKeyframes": "Show keyframes on clips"
+      "toggleKeyframes": "Show keyframes on clips",
+      "addAdjustment": "Add adjustment clip"
     },
     "view": {
       "toggleMediaPool": "Media",

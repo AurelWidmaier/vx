@@ -1,4 +1,5 @@
-import { SlidersHorizontal } from "lucide-react";
+import { Layers, SlidersHorizontal } from "lucide-react";
+import { useCommand } from "../../app/commands/useCommand";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -20,6 +21,9 @@ export function AdjustBrowser() {
   useEffect(() => void loadColorPresets(), []);
   return (
     <div className="media-pool__content">
+      <div className="media-pool__toolbar">
+        <AddAdjustmentButton />
+      </div>
       <span className="media-pool__heading">
         {t("colorPresets.yours")} · {t("mediaPool.count", { count: presets.length })}
       </span>
@@ -61,5 +65,16 @@ export function AdjustBrowser() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Anpassungsclip am Abspielkopf einfügen (Befehl `timeline.addAdjustment`). */
+function AddAdjustmentButton() {
+  const cmd = useCommand("timeline.addAdjustment");
+  return (
+    <button type="button" className="media-pool__import" disabled={!cmd.enabled} onClick={cmd.run}>
+      <Layers size={14} strokeWidth={2} className="media-pool__import-icon" />
+      {cmd.label}
+    </button>
   );
 }

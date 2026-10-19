@@ -382,4 +382,11 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Reiter Anpassen = Befehl `color.savePreset` (Werte am Kopf). Asset-Browser-Kategorie „Anpassen“ → „Deine“
   (`AdjustBrowser`): Klick ersetzt die Farbkorrektur der gewählten Clips (ein Undo-Schritt), Rechtsklick
   umbenennen/löschen. Gemeinsamer `NameDialog` (auch für Tempo-Vorlagen).
+  M6.8b erledigt: Anpassungsclip = Generator-Clip `generatorId: "core.adjustment"` (kein neues Schema), Farbeffekte in
+  `effects`, Deckkraft über `core.opacity`. `resolve()` → `RenderGraph.adjustments` (`below` = Ebenen darunter,
+  Effekte zur Clip-Zeit, Deckkraft). Beide Renderer setzen abschnittsweise zusammen: Bild → linear
+  (`shaders/frame.wgsl`) → Effekt-Kette → mit Deckkraft darüber. Befehl `timeline.addAdjustment` (Asset-Browser →
+  Anpassen, 5 s am Kopf, oberste freie Videospur außer der Hauptspur, sonst neue), Timeline violett mit
+  Ebenen-Symbol, eigener Inspector (Mischung + Anpassen). Golden „adjustment“: max. 1 Stufe.
+  Test-Hinweis: eigener Vite für UI-Tests auf Port 1431 (nicht 1420), damit `tauri dev` des Nutzers frei bleibt.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

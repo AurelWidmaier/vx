@@ -10,6 +10,8 @@ import {
   insertMediaClip,
   pasteClips,
   sequenceDuration,
+  insertAdjustmentClip,
+  isAdjustmentClip,
 } from "./timeline";
 
 function asset(id: string, seconds: number, kind: MediaAsset["kind"] = "video", audio = true) {
@@ -206,5 +208,29 @@ describe("copy and paste", () => {
     const r = execute(other, emptyHistory(), command);
     expect(Object.keys(r?.project.media ?? {})).toEqual(["a"]);
     expect(r && layout(r.project)).toEqual(["Video 1|a:0-4", "Audio 1|a:0-4"]);
+  });
+});
+
+describe("adjustment clip", () => {
+  it("goes above the main track on a new track, then reuses the top track when free", () => {
+    const run = (p: ProjectFile, c: Parameters<typeof execute>[2]) => {
+      const next = execute(p, emptyHistory(), c);
+      if (!next) throw new Error("nichts geändert");
+      return next.project;
+    };
+    let p = createNewProject("T");
+    const sid = p.rootSequenceId;
+    p = run(p, insertAdjustmentClip(sid, 0, 5 * SEC, "adj1"));
+    const tracks = p.sequences[sid].tracks.filter((t) => t.kind === "video");
+    expect(tracks).toHaveLength(2); // Hauptspur + neue Spur darüber
+    const top = tracks[1].clips[0];
+    expect(top).toMatchObject({ id: "adj1", type: "generator", generatorId: "core.adjustment" });
+    expect(isAdjustmentClip(top)).toBe(true);
+    // später frei auf derselben Spur → keine weitere Spur
+    p = run(p, insertAdjustmentClip(sid, 10 * SEC, 5 * SEC, "adj2"));
+    expect(p.sequences[sid].tracks.filter((t) => t.kind === "video")).toHaveLength(2);
+    // überlappend → neue Spur darüber
+    p = run(p, insertAdjustmentClip(sid, 2 * SEC, 5 * SEC, "adj3"));
+    expect(p.sequences[sid].tracks.filter((t) => t.kind === "video")).toHaveLength(3);
   });
 });

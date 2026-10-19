@@ -1,7 +1,8 @@
-import type { VideoLayer } from "@vx/shared-types";
+import type { AdjustmentLayer, VideoLayer } from "@vx/shared-types";
 import commonWgsl from "../../shaders/common.wgsl?raw";
 import composeWgsl from "../../shaders/compose.wgsl?raw";
 import effectWgsl from "../../shaders/effect.wgsl?raw";
+import frameWgsl from "../../shaders/frame.wgsl?raw";
 import inputWgsl from "../../shaders/input.wgsl?raw";
 import type { Core } from "./core";
 import { effectPasses, effectShader } from "./effects";
@@ -46,6 +47,8 @@ interface Pipelines {
   input: GPURenderPipeline;
   compose: GPURenderPipeline;
   output: GPURenderPipeline;
+  /** Anpassungsclips: zusammengesetztes Bild zurück in den linearen Raum. */
+  frameToLinear: GPURenderPipeline;
 }
 
 export class Compositor {
@@ -131,6 +134,9 @@ export class Compositor {
         primitive: { topology: "triangle-strip" },
       }),
       output: fullscreen(commonWgsl + OUTPUT_PRELUDE, "fs_output", { format }),
+      frameToLinear: fullscreen(commonWgsl + frameWgsl, "fs_frame_to_linear", {
+        format: WORK_FORMAT,
+      }),
     };
     const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
     return new Compositor(core, device, context, format, pipelines, sampler);
@@ -242,10 +248,7 @@ export class Compositor {
     return p;
   }
 
-  /**
-   * Effekt-Kette einer Ebene (linear, volle Quellgröße). Drei Bilder reichen: der Eingang eines
-   * Effekts bleibt stehen, die Pässe schreiben abwechselnd in die beiden anderen.
-   */
+  /** Effekt-Kette einer Ebene (linear, volle Quellgröße): drei Zwischenbilder je Ebenen-Platz. */
   private runEffects(
     encoder: GPUCommandEncoder,
     index: number,
@@ -254,13 +257,40 @@ export class Compositor {
     height: number,
     buffers: GPUBuffer[],
   ): GPUTexture {
-    const pool = [this.layerTextures[index], ...(this.effectTextures[index] ?? []).map((t) => t)];
-    while (pool.length < 3) pool.push(null as unknown as GPUTexture);
-    for (let k = 1; k < 3; k++) pool[k] = this.texture(pool[k], width, height);
+    const pair = this.effectTextures[index] ?? [];
+    const pool: GPUTexture[] = [
+      this.layerTextures[index],
+      this.texture(pair[0], width, height),
+      this.texture(pair[1], width, height),
+    ];
     this.effectTextures[index] = [pool[1], pool[2]];
+    return this.runEffectChain(
+      encoder,
+      layer.effects,
+      pool,
+      width,
+      height,
+      layer.sourceTime / FLICKS_PER_SECOND,
+      buffers,
+    );
+  }
+
+  /**
+   * Effekte nacheinander auf `pool[0]`. Drei Bilder reichen: der Eingang eines Effekts bleibt
+   * stehen, die Pässe schreiben abwechselnd in die beiden anderen.
+   */
+  private runEffectChain(
+    encoder: GPUCommandEncoder,
+    effects: VideoLayer["effects"],
+    pool: GPUTexture[],
+    width: number,
+    height: number,
+    seconds: number,
+    buffers: GPUBuffer[],
+  ): GPUTexture {
     let input = pool[0];
     const { device } = this;
-    for (const effect of layer.effects) {
+    for (const effect of effects) {
       const values = new Float32Array(MAX_UNIFORMS);
       values.set(effect.uniforms.slice(0, MAX_UNIFORMS));
       const fx = device.createBuffer({
@@ -272,13 +302,9 @@ export class Compositor {
         size: 16,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
-      device.queue.writeBuffer(
-        info,
-        0,
-        new Float32Array([width, height, layer.sourceTime / FLICKS_PER_SECOND, 0]),
-      );
+      device.queue.writeBuffer(info, 0, new Float32Array([width, height, seconds, 0]));
       buffers.push(fx, info);
-      // Effekt mit Datei (LUT): solange sie lädt oder fehlt, bleibt die Ebene unverändert.
+      // Effekt mit Datei (LUT): solange sie lädt oder fehlt, bleibt das Bild unverändert.
       const resource = this.resourceFor(effect.resource);
       if (!resource) continue;
       let src = input;
@@ -314,8 +340,91 @@ export class Compositor {
     return input;
   }
 
+  /** Zwischenbilder der Anpassungsclips (Bildgröße), wiederverwendet. */
+  private adjustTextures: GPUTexture[] = [];
+  private fullQuad: GPUBuffer | null = null;
+
+  /** Anpassungsclip: Bild → linear, Effekte darauf, Ergebnis mit Deckkraft wieder darüber. */
+  private applyAdjustment(
+    encoder: GPUCommandEncoder,
+    adj: AdjustmentLayer,
+    frame: GPUTexture,
+    buffers: GPUBuffer[],
+  ): void {
+    const { device, pipelines } = this;
+    const { width, height } = frame;
+    for (let k = 0; k < 3; k++)
+      this.adjustTextures[k] = this.texture(this.adjustTextures[k], width, height);
+    const base = this.adjustTextures[0];
+    const toLinear = encoder.beginRenderPass({
+      colorAttachments: [{ view: base.createView(), loadOp: "clear", storeOp: "store" }],
+    });
+    toLinear.setPipeline(pipelines.frameToLinear);
+    toLinear.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: pipelines.frameToLinear.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: frame.createView() }],
+      }),
+    );
+    toLinear.draw(3);
+    toLinear.end();
+    const result = this.runEffectChain(
+      encoder,
+      adj.effects,
+      [base, this.adjustTextures[1], this.adjustTextures[2]],
+      width,
+      height,
+      adj.time / FLICKS_PER_SECOND,
+      buffers,
+    );
+    // Volles Bild als Viereck (Ecken wie `layer_quad`), mit der Deckkraft des Clips darüber.
+    this.fullQuad ??= (() => {
+      const b = device.createBuffer({
+        size: 64,
+        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+      });
+      device.queue.writeBuffer(
+        b,
+        0,
+        new Float32Array([-1, 1, 0, 0, -1, -1, 0, 1, 1, 1, 1, 0, 1, -1, 1, 1]),
+      );
+      return b;
+    })();
+    const opacity = device.createBuffer({
+      size: 16,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(opacity, 0, new Float32Array([adj.opacity, 0, 0, 0]));
+    buffers.push(opacity);
+    const pass = encoder.beginRenderPass({
+      colorAttachments: [{ view: frame.createView(), loadOp: "load", storeOp: "store" }],
+    });
+    pass.setPipeline(pipelines.compose);
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: pipelines.compose.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: this.sampler },
+          { binding: 1, resource: result.createView() },
+          { binding: 2, resource: { buffer: opacity } },
+        ],
+      }),
+    );
+    pass.setVertexBuffer(0, this.fullQuad);
+    pass.draw(4);
+    pass.end();
+  }
+
   /** Zeichnet ein Bild. `background` RGBA 0..1 (codiert); Ebenen von unten nach oben. */
-  render(seqWidth: number, seqHeight: number, background: number[], layers: LayerFrame[]): void {
+  render(
+    seqWidth: number,
+    seqHeight: number,
+    background: number[],
+    layers: LayerFrame[],
+    adjustments: AdjustmentLayer[] = [],
+  ): void {
     const { device, pipelines } = this;
     // Das Canvas kann zwischenzeitlich von einer anderen Engine konfiguriert worden sein
     // (z. B. doppeltes Mounten im React-Dev-Modus) → vor dem Zeichnen wieder übernehmen.
@@ -359,18 +468,29 @@ export class Compositor {
           : tex;
     });
 
-    // 2. Zusammensetzen auf das Bild (Hintergrund, dann Ebenen).
-    const compose = encoder.beginRenderPass({
-      colorAttachments: [
-        {
-          view: this.frameTexture.createView(),
-          clearValue: { r: background[0], g: background[1], b: background[2], a: 1 },
-          loadOp: "clear",
-          storeOp: "store",
-        },
-      ],
-    });
-    compose.setPipeline(pipelines.compose);
+    // 2. Zusammensetzen auf das Bild (Hintergrund, dann Ebenen) – abschnittsweise: an der Grenze
+    //    eines Anpassungsclips wirkt dieser auf das bis dahin Zusammengesetzte (wie im Export).
+    const frameTexture = this.frameTexture;
+    const composeRange = (from: number, to: number, clear: boolean) => {
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [
+          {
+            view: frameTexture.createView(),
+            clearValue: { r: background[0], g: background[1], b: background[2], a: 1 },
+            loadOp: clear ? "clear" : "load",
+            storeOp: "store",
+          },
+        ],
+      });
+      pass.setPipeline(pipelines.compose);
+      for (let i = from; i < to; i++) {
+        pass.setBindGroup(0, layerBinds[i]);
+        pass.setVertexBuffer(0, this.vertexBuffers[i]);
+        pass.draw(4);
+      }
+      pass.end();
+    };
+    const layerBinds: GPUBindGroup[] = [];
     layers.forEach(({ layer, frame, preRotated }, i) => {
       const quad = this.core.layerQuad(
         JSON.stringify(layer),
@@ -386,21 +506,25 @@ export class Compositor {
         0,
         new Float32Array([layer.opacity, 0, 0, 0]),
       );
-      compose.setBindGroup(
-        0,
-        device.createBindGroup({
-          layout: pipelines.compose.getBindGroupLayout(0),
-          entries: [
-            { binding: 0, resource: this.sampler },
-            { binding: 1, resource: results[i].createView() },
-            { binding: 2, resource: { buffer: this.uniformBuffers[i] } },
-          ],
-        }),
-      );
-      compose.setVertexBuffer(0, this.vertexBuffers[i]);
-      compose.draw(4);
+      layerBinds[i] = device.createBindGroup({
+        layout: pipelines.compose.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: this.sampler },
+          { binding: 1, resource: results[i].createView() },
+          { binding: 2, resource: { buffer: this.uniformBuffers[i] } },
+        ],
+      });
     });
-    compose.end();
+    let drawn = 0;
+    let clear = true;
+    for (const adj of adjustments) {
+      const upto = Math.min(adj.below, layers.length);
+      composeRange(drawn, upto, clear);
+      clear = false;
+      drawn = upto;
+      this.applyAdjustment(encoder, adj, frameTexture, buffers);
+    }
+    composeRange(drawn, layers.length, clear);
 
     // 3. Ausgabe in den Canvas.
     const out = encoder.beginRenderPass({
@@ -422,7 +546,9 @@ export class Compositor {
 
   destroy(): void {
     for (const b of [...this.vertexBuffers, ...this.uniformBuffers]) b.destroy();
-    for (const t of [...this.layerTextures, ...this.effectTextures.flat()]) t.destroy();
+    for (const t of [...this.layerTextures, ...this.effectTextures.flat(), ...this.adjustTextures])
+      t.destroy();
+    this.fullQuad?.destroy();
     this.frameTexture?.destroy();
     if (this.context.getConfiguration()?.device === this.device) this.context.unconfigure();
     this.device.destroy();

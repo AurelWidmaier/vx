@@ -18,8 +18,6 @@ import { KeyframeButton } from "../../ui/KeyframeButton";
 import { openContextMenu } from "../../ui/menu-store";
 import { clipToSequence } from "./clip-time";
 
-type MediaClip = Extract<Clip, { type: "media" }>;
-
 /**
  * Raute ‹◇› für einen oder mehrere Parameter eines Effekts (Zeile bzw. ganzer Abschnitt):
  * Keyframe am Kopf setzen/entfernen, zum vorherigen/nächsten springen; Rechtsklick auf eine
@@ -31,7 +29,7 @@ export function KeyframeControl({
   names,
   at,
 }: {
-  clip: MediaClip;
+  clip: Clip;
   effectId: string;
   names: string[];
   /** Clip-Inhaltszeit des Abspielkopfs, `null` = Kopf außerhalb des Clips. */

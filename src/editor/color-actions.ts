@@ -8,10 +8,12 @@ import { useUi, type PipetteTarget } from "../app/ui-store";
 import { liveSelection } from "./clip-actions";
 import { setClipParams } from "./commands/params";
 import { rangeOfColor } from "./hsl";
+import { insertAdjustmentClip, isAdjustmentClip } from "./commands/timeline";
+import { newId } from "./new-project";
 import { selectRootSequence, useEditor } from "./store";
+import { FLICKS_PER_SECOND } from "./time";
+import { useTransport } from "./transport";
 import { IDENTITY_CURVE, toneCurve, type CurvePoint } from "./tone-curve";
-
-type MediaClip = Extract<Clip, { type: "media" }>;
 
 /** Kurven des Effekts `core.curves` (Parametername = Kanal). */
 export const CURVE_CHANNELS = ["luma", "red", "green", "blue"] as const;
@@ -20,15 +22,36 @@ export type CurveChannel = (typeof CURVE_CHANNELS)[number];
 /** Kleinster Abstand zweier Kurvenpunkte in x. */
 export const CURVE_MIN_GAP = 0.02;
 
-/** Ausgewählter Videoclip (Inspector „Anpassen“). */
-function colorTarget(): MediaClip | null {
+/** Ausgewählter Videoclip oder Anpassungsclip (Inspector „Anpassen“). */
+function colorTarget(): Clip | null {
   const ids = new Set(liveSelection());
   return (
     selectRootSequence(useEditor.getState())
       .tracks.flatMap((t) => t.clips)
-      .find((c): c is MediaClip => c.type === "media" && c.stream === "video" && ids.has(c.id)) ??
-    null
+      .find(
+        (c) =>
+          ids.has(c.id) && ((c.type === "media" && c.stream === "video") || isAdjustmentClip(c)),
+      ) ?? null
   );
+}
+
+/** Länge eines neuen Anpassungsclips. */
+const ADJUSTMENT_SECONDS = 5;
+
+/** Anpassungsclip am Abspielkopf einfügen und auswählen. */
+export function addAdjustmentClip(): void {
+  const { dispatch } = useEditor.getState();
+  const seq = selectRootSequence(useEditor.getState());
+  const id = newId("c");
+  dispatch(
+    insertAdjustmentClip(
+      seq.id,
+      useTransport.getState().playhead,
+      ADJUSTMENT_SECONDS * FLICKS_PER_SECOND,
+      id,
+    ),
+  );
+  useUi.getState().setSelectedClips([id]);
 }
 
 /** Punkte einer Kurve des Clips (Standard: neutral). */

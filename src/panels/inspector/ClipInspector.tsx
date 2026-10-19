@@ -1,3 +1,4 @@
+import { isAdjustmentClip } from "../../editor/commands/timeline";
 import { refreshLutLibrary, useLuts } from "../../engine/luts";
 import { Select } from "../../ui/Select";
 import { ColorWheel, type WheelValue } from "./ColorWheel";
@@ -58,7 +59,7 @@ function useTarget(selected: string[]): { video?: MediaClip; audio?: MediaClip }
   return { video, audio };
 }
 
-const effectOf = (clip: MediaClip | undefined, id: string) =>
+const effectOf = (clip: Clip | undefined, id: string) =>
   clip?.effects.find((e) => e.effectId === id);
 
 /**
@@ -67,6 +68,59 @@ const effectOf = (clip: MediaClip | undefined, id: string) =>
  * Keyframes, Masken und die übrigen Reiter folgen mit M4–M8.
  */
 export function ClipInspector({ selected }: { selected: string[] }) {
+  const seq = useEditor(selectRootSequence);
+  const adjustment = seq.tracks
+    .flatMap((t) => t.clips)
+    .find((c) => selected.includes(c.id) && isAdjustmentClip(c));
+  return adjustment ? (
+    <AdjustmentInspector clip={adjustment} />
+  ) : (
+    <MediaInspector selected={selected} />
+  );
+}
+
+/**
+ * Inspector eines Anpassungsclips: Mischung (Deckkraft, mit der seine Farbkorrektur über das Bild
+ * darunter gelegt wird) und Anpassen – dieselben Werkzeuge wie für Videoclips.
+ */
+function AdjustmentInspector({ clip }: { clip: Clip }) {
+  const { t, i18n } = useTranslation();
+  const at = useClipTime(clip);
+  const blend = useParamEditor(clip, "core.opacity", at);
+  const op = effectOf(clip, "core.opacity");
+  return (
+    <div className="inspector">
+      <header className="inspector__bar">
+        <Tabs
+          variant="text"
+          ariaLabel={t("panels.inspector")}
+          value="adjust"
+          onChange={() => {}}
+          items={[{ value: "adjust", label: t("inspector.tabAdjust") }]}
+        />
+      </header>
+      <div className="inspector__body">
+        <Section title={paramLabelOf("core.opacity", i18n.language)}>
+          <ParamRow
+            effectId="core.opacity"
+            name="opacity"
+            effect={op}
+            at={at}
+            onChange={(v, g) => blend.set({ opacity: v }, g)}
+            onEnd={blend.end}
+            trailing={
+              <KeyframeControl clip={clip} effectId="core.opacity" names={["opacity"]} at={at} />
+            }
+          />
+        </Section>
+        <AdjustTab clip={clip} />
+      </div>
+    </div>
+  );
+}
+
+/** Inspector der ausgewählten Medienclips (Video und/oder Ton). */
+function MediaInspector({ selected }: { selected: string[] }) {
   const { t } = useTranslation();
   const { video, audio } = useTarget(selected);
   const tabs: { value: Tab; label: string; disabled?: boolean }[] = [
@@ -161,7 +215,7 @@ function paramLabelOf(effectId: string, language: string): string {
 }
 
 /** Ändern/Geste-beenden für einen Effekt eines Clips. */
-function useParamEditor(clip: MediaClip, effectId: string, at: number | null) {
+function useParamEditor(clip: Clip, effectId: string, at: number | null) {
   const sequenceId = useEditor((s) => s.project.rootSequenceId);
   const dispatch = useEditor((s) => s.dispatch);
   const endGesture = useEditor((s) => s.endGesture);
@@ -380,7 +434,7 @@ function paramGroups(effectId: string, language: string): { title: string; names
  * (Farbe, Helligkeit, Effekte). Der Effekt hängt erst nach der ersten Änderung am Clip; bis dahin
  * zeigen die Regler die Standardwerte. HSL, Kurven, Farbrad folgen; Maske mit M7.
  */
-function AdjustTab({ clip }: { clip: MediaClip }) {
+function AdjustTab({ clip }: { clip: Clip }) {
   const { t, i18n } = useTranslation();
   const [segment, setSegment] = useState<"basic" | "hsl" | "curves" | "wheels" | "mask">("basic");
   const fx = effectOf(clip, "core.adjust");
@@ -445,7 +499,7 @@ function AdjustTab({ clip }: { clip: MediaClip }) {
  * darunter Farbton/Sättigung/Helligkeit dieses Bereichs mit passenden Verläufen. Die Checkbox im
  * Kopf schaltet den ganzen Effekt; Zurücksetzen und Keyframes gelten für alle Bereiche.
  */
-function HslSegment({ clip }: { clip: MediaClip }) {
+function HslSegment({ clip }: { clip: Clip }) {
   const { t } = useTranslation();
   const fx = effectOf(clip, "core.hsl");
   const at = useClipTime(clip);
@@ -529,7 +583,7 @@ const CURVE_COLORS: Record<CurveChannel, string> = {
  * Anpassen → Kurven (Effekt `core.curves`): „Alle“ schaltet den Effekt; je Kurve (Leuchtkraft, R, G,
  * B) eine Zeile mit Pipette und Zurücksetzen, die gewählte ist als Editor aufgeklappt.
  */
-function CurvesSegment({ clip }: { clip: MediaClip }) {
+function CurvesSegment({ clip }: { clip: Clip }) {
   const { t, i18n } = useTranslation();
   const fx = effectOf(clip, "core.curves");
   const at = useClipTime(clip);
@@ -592,7 +646,7 @@ const WHEELS_ALL = ["intensity", ...WHEELS];
  * Gamma, Lichter = Gain, Offset). Werte am Kopf ausgewertet – animierte Räder bekommen beim Ändern
  * einen Keyframe wie alle Parameter.
  */
-function WheelsSegment({ clip }: { clip: MediaClip }) {
+function WheelsSegment({ clip }: { clip: Clip }) {
   const { i18n } = useTranslation();
   const fx = effectOf(clip, "core.wheels");
   const at = useClipTime(clip);
@@ -649,7 +703,7 @@ function WheelsSegment({ clip }: { clip: MediaClip }) {
  * LUT (Effekt `core.lut`): Auswahl aus der App-Bibliothek (eigene `.cube`-Dateien, nichts
  * mitgeliefert), Import und Intensität. Eine fehlende Datei bleibt sichtbar („fehlt“).
  */
-function LutSection({ clip }: { clip: MediaClip }) {
+function LutSection({ clip }: { clip: Clip }) {
   const { t } = useTranslation();
   const fx = effectOf(clip, "core.lut");
   const at = useClipTime(clip);

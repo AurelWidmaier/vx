@@ -1,0 +1,10 @@
+{
+  "id": "core.adjustment",
+  "version": 1,
+  "kind": "generator",
+  "label": {
+    "de": "Anpassung",
+    "en": "Adjustment"
+  },
+  "params": []
+}

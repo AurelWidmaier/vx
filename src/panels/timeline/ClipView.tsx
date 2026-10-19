@@ -1,5 +1,6 @@
+import { isAdjustmentClip } from "../../editor/commands/timeline";
 import type { Clip, MediaAsset } from "@vx/shared-types";
-import { ChevronRight, Rewind, Snowflake } from "lucide-react";
+import { ChevronRight, Layers, Rewind, Snowflake } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { commandEntry } from "../../app/commands/menu";
@@ -180,13 +181,15 @@ export function ClipView({
     ]);
   };
 
-  const name = asset?.name ?? "?";
+  const adjustment = isAdjustmentClip(clip);
+  const name = adjustment ? t("timeline.adjustmentClip") : (asset?.name ?? "?");
   return (
     <div
       ref={rootRef}
       className={[
         "clip",
         isAudio ? "clip--audio" : "clip--video",
+        adjustment ? "clip--adjustment" : "",
         !isAudio && embeddedAudio ? "has-audio" : "",
         selected ? "is-selected" : "",
         preview ? "is-dragging" : "",
@@ -243,7 +246,8 @@ export function ClipView({
             )}
             <span className="clip__chip">{name}</span>
             <span className="clip__chip">{formatClipDuration(duration, rate)}</span>
-            {selected && !isFreeze && (
+            {adjustment && <Layers size={11} strokeWidth={2} aria-hidden className="clip__icon" />}
+            {selected && !isFreeze && !adjustment && (
               <span className="clip__chip clip__speed">
                 {isCurve ? t("inspector.speedCurve") : `${speed.toFixed(2)}x`}
                 <ChevronRight size={10} strokeWidth={2} />

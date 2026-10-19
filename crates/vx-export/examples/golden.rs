@@ -5,7 +5,7 @@
 use serde::Deserialize;
 use std::path::PathBuf;
 use vx_core::model::{MediaKind, ParamValue};
-use vx_core::resolve::{LayerEffect, Transform, VideoLayer};
+use vx_core::resolve::{AdjustmentLayer, LayerEffect, Transform, VideoLayer};
 use vx_core::time::Flicks;
 use vx_export::renderer::{LayerImage, OutputDepth, Renderer};
 
@@ -21,6 +21,16 @@ struct Scene {
     height: u32,
     background: [f64; 4],
     layers: Vec<SceneLayer>,
+    #[serde(default)]
+    adjustments: Vec<SceneAdjustment>,
+}
+
+/// Anpassungsclip in der Szene: wirkt nach `below` Ebenen auf das ganze Bild.
+#[derive(Deserialize)]
+struct SceneAdjustment {
+    below: usize,
+    opacity: f64,
+    effects: Vec<SceneEffect>,
 }
 
 #[derive(Deserialize, Default)]
@@ -87,6 +97,19 @@ fn pattern(name: &str, w: u32, h: u32) -> Vec<u8> {
     out
 }
 
+/// Szenen-Effekt → Shader-Werte, wie `resolve()` (inkl. LUT-Kennung aus `lut`).
+fn layer_effect(e: &SceneEffect) -> LayerEffect {
+    let m = vx_core::effects::manifest(&e.effect_id).expect("Effekt");
+    LayerEffect {
+        effect_id: e.effect_id.clone(),
+        resource: match e.params.get("lut") {
+            Some(ParamValue::Text(id)) => Some(id.clone()),
+            _ => None,
+        },
+        uniforms: vx_core::effects::pack_uniforms(m, |n| e.params.get(n).cloned()),
+    }
+}
+
 fn main() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/golden");
     let text = std::fs::read_to_string(root.join("scenes.json")).expect("scenes.json");
@@ -113,24 +136,7 @@ fn main() {
                         crop: t.crop.unwrap_or([0.0; 4]),
                     },
                     opacity: l.opacity,
-                    effects: l
-                        .effects
-                        .iter()
-                        .map(|e| {
-                            let m = vx_core::effects::manifest(&e.effect_id).expect("Effekt");
-                            LayerEffect {
-                                effect_id: e.effect_id.clone(),
-                                // LUT-Kennung aus dem Text-Parameter `lut` (wie `resolve()`)
-                                resource: match e.params.get("lut") {
-                                    Some(ParamValue::Text(id)) => Some(id.clone()),
-                                    _ => None,
-                                },
-                                uniforms: vx_core::effects::pack_uniforms(m, |n| {
-                                    e.params.get(n).cloned()
-                                }),
-                            }
-                        })
-                        .collect(),
+                    effects: l.effects.iter().map(layer_effect).collect(),
                 };
                 (layer, pattern(&l.pattern, l.width, l.height), l)
             })
@@ -145,10 +151,22 @@ fn main() {
                 deep: false,
             })
             .collect();
+        let adjustments: Vec<AdjustmentLayer> = scene
+            .adjustments
+            .iter()
+            .map(|a| AdjustmentLayer {
+                below: a.below,
+                opacity: a.opacity,
+                effects: a.effects.iter().map(layer_effect).collect(),
+                time: Flicks::ZERO,
+            })
+            .collect();
         let mut renderer =
             Renderer::new(scene.width, scene.height, OutputDepth::Eight).expect("GPU für Golden");
         renderer.set_lut_dir(Some(root.join("luts")));
-        let rgba = renderer.render(scene.background, &images).expect("rendern");
+        let rgba = renderer
+            .render(scene.background, &images, &adjustments)
+            .expect("rendern");
         std::fs::write(out.join(format!("{}.rgba", scene.name)), rgba).expect("schreiben");
         println!("{}: {}×{}", scene.name, scene.width, scene.height);
     }

@@ -213,7 +213,13 @@ export class PreviewEngine {
       // verwerfen (das nächste folgt sofort). Beim Scrubben/Skimmen trotzdem zeigen – sonst bliebe
       // der Player leer, solange die Maus sich bewegt (jeder Sprung dauert länger als ein Bild).
       if (this.playing && this.wanted !== null) return;
-      this.compositor.render(graph.width, graph.height, graph.background, layers);
+      this.compositor.render(
+        graph.width,
+        graph.height,
+        graph.background,
+        layers,
+        graph.adjustments,
+      );
       this.stats.renders++;
       this.stats.lastTime = t;
       this.stats.lastClips = layers.map((l) => l.layer.clipId);

@@ -1,9 +1,11 @@
+import { isAdjustmentClip } from "../../editor/commands/timeline";
 import type { Clip, Marker, Track } from "@vx/shared-types";
 import {
   Ellipsis,
   Eye,
   EyeOff,
   Film,
+  Layers,
   Lock,
   LockOpen,
   Music2,
@@ -565,7 +567,13 @@ function TrackRow({
   const LockIcon = track.locked ? Lock : LockOpen;
   const renaming = useUi((s) => s.renamingTrack === track.id);
   const isAudio = track.kind === "audio";
-  const TypeIcon = isAudio ? Music2 : track.clips.some((c) => c.type === "generator") ? Type : Film;
+  const TypeIcon = isAudio
+    ? Music2
+    : track.clips.some(isAdjustmentClip)
+      ? Layers
+      : track.clips.some((c) => c.type === "generator")
+        ? Type
+        : Film;
   const later = t("app.comingSoon");
   return (
     <div
