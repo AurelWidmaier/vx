@@ -1,6 +1,7 @@
 import { LoaderCircle, Maximize, Pause, Play, Scan } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { TransformOverlay } from "./TransformOverlay";
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { usePlayerPreview, useTransport } from "../../editor/transport";
@@ -133,11 +134,15 @@ export function PreviewPanel() {
         <span className="panel-bar__title">{t("preview.title", { name: sequence.name })}</span>
       </header>
       <div className="preview__stage">
-        <canvas
-          ref={canvasRef}
-          className="preview__canvas"
-          style={{ aspectRatio: `${width} / ${height}` }}
-        />
+        {/* Rahmen und Hilfslinien liegen genau über dem Bild (gleiche Größe wie der Canvas). */}
+        <div className="preview__frame">
+          <canvas
+            ref={canvasRef}
+            className="preview__canvas"
+            style={{ aspectRatio: `${width} / ${height}` }}
+          />
+          <TransformOverlay seqWidth={width} seqHeight={height} />
+        </div>
         {proxyWaits.length > 0 && (
           <div className="preview__notice preview__notice--info">
             {proxyWaits.map((w) => (

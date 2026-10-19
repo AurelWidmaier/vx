@@ -75,25 +75,44 @@ const CROP = ["cropLeft", "cropTop", "cropRight", "cropBottom"];
 
 export type Alignment = "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom";
 
+/** Ebene eines Clips am Kopf: sichtbare Ecken und die aktuellen Transform-Werte. */
+export interface LayerGeometry {
+  clip: MediaClip;
+  /** Clip-Inhaltszeit des Kopfs (`undefined` = außerhalb; dann gelten die Werte am Clipanfang). */
+  at: number | undefined;
+  /**
+   * Sichtbare Ecken in Sequenz-Pixeln relativ zur Position (Ursprung = Ebenenmitte, y nach unten),
+   * Reihenfolge oben links, unten links, oben rechts, unten rechts (wie `layer_quad`).
+   */
+  corners: [number, number][];
+  position: [number, number];
+  scale: number;
+  scaleY: number;
+  uniform: boolean;
+  rotation: number;
+}
+
 /**
- * Ebene an den Bildrand bzw. in die Mitte setzen. Die Ausdehnung (inkl. Größe, Drehung, Quell-
- * Rotation) kommt aus derselben Geometrie wie Vorschau und Export (`geometry::layer_quad`).
+ * Geometrie einer Ebene aus derselben Rechnung wie Vorschau und Export (`geometry::layer_quad`):
+ * Ausrichten und der Rahmen im Player benutzen sie. `null`, solange der Kern lädt oder ohne Bild.
  */
-export function alignClip(clipId: string, mode: Alignment): void {
+export function layerGeometry(clipId: string): LayerGeometry | null {
   const core = coreIfLoaded();
-  const { project, dispatch } = useEditor.getState();
-  // Frisch aus dem Store: mehrere Klicks hintereinander bauen aufeinander auf.
+  const { project } = useEditor.getState();
+  // Frisch aus dem Store: mehrere Aktionen hintereinander bauen aufeinander auf.
   const clip = selectRootSequence(useEditor.getState())
     .tracks.flatMap((t) => t.clips)
     .find((c): c is MediaClip => c.id === clipId && c.type === "media");
-  if (!clip) return;
+  if (!clip || !core) return null;
   const asset = project.media[clip.mediaId] as MediaAsset | undefined;
   const video = asset?.kind === "image" || asset?.info.video ? asset.info.video : undefined;
-  if (!core || !asset || !video) return;
+  if (!asset || !video) return null;
   const { width, height } = selectRootSequence(useEditor.getState()).format;
   const at = clipTimeAtPlayhead(clip);
   const scale = Number(transformValue(clip, "scale", at));
+  const scaleY = Number(transformValue(clip, "scaleY", at));
   const uniform = transformValue(clip, "uniformScale", at) !== false;
+  const rotation = Number(transformValue(clip, "rotation", at));
   const layer = {
     clipId: clip.id,
     mediaId: clip.mediaId,
@@ -102,8 +121,8 @@ export function alignClip(clipId: string, mode: Alignment): void {
     sourceRotation: video.rotation,
     transform: {
       position: [0, 0],
-      scale: [scale, uniform ? scale : Number(transformValue(clip, "scaleY", at))],
-      rotation: Number(transformValue(clip, "rotation", at)),
+      scale: [scale, uniform ? scale : scaleY],
+      rotation,
       flip: [
         transformValue(clip, "flipX", at) === true,
         transformValue(clip, "flipY", at) === true,
@@ -120,13 +139,37 @@ export function alignClip(clipId: string, mode: Alignment): void {
     height,
     false,
   );
-  // NDC-Ecken → sichtbarer Bereich in Sequenz-Pixeln (y nach unten), bei Position 0. Zugeschnitten
-  // liegt er nicht mehr symmetrisch um die Position – daher Min/Max statt halber Breite.
-  const xs = [0, 1, 2, 3].map((i) => quad[i * 4] * (width / 2));
-  const ys = [0, 1, 2, 3].map((i) => -quad[i * 4 + 1] * (height / 2));
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  // NDC → Sequenz-Pixel (y nach unten)
+  const corners = [0, 1, 2, 3].map(
+    (i) => [quad[i * 4] * (width / 2), -quad[i * 4 + 1] * (height / 2)] as [number, number],
+  );
   const pos = transformValue(clip, "position", at);
-  let [x, y] = Array.isArray(pos) ? [pos[0], pos[1]] : [0, 0];
+  return {
+    clip,
+    at,
+    corners,
+    position: Array.isArray(pos) ? [pos[0], pos[1]] : [0, 0],
+    scale,
+    scaleY,
+    uniform,
+    rotation,
+  };
+}
+
+/**
+ * Ebene an den Bildrand bzw. in die Mitte setzen. Die Ausdehnung (inkl. Größe, Drehung, Quell-
+ * Rotation, Zuschnitt) kommt aus derselben Geometrie wie Vorschau und Export.
+ */
+export function alignClip(clipId: string, mode: Alignment): void {
+  const g = layerGeometry(clipId);
+  if (!g) return;
+  const { project, dispatch } = useEditor.getState();
+  const { width, height } = selectRootSequence(useEditor.getState()).format;
+  // Zugeschnitten liegt der sichtbare Bereich nicht symmetrisch um die Position → Min/Max.
+  const xs = g.corners.map((c) => c[0]);
+  const ys = g.corners.map((c) => c[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  let [x, y] = g.position;
   if (mode === "left") x = -width / 2 - x0;
   if (mode === "hcenter") x = -(x0 + x1) / 2;
   if (mode === "right") x = width / 2 - x1;
@@ -137,11 +180,11 @@ export function alignClip(clipId: string, mode: Alignment): void {
   dispatch(
     setClipParams(
       project.rootSequenceId,
-      clip.id,
+      g.clip.id,
       "core.transform",
       { position: [round(x), round(y)] },
       undefined,
-      at,
+      g.at,
     ),
   );
 }

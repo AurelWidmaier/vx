@@ -59,7 +59,9 @@
     "quality": "Voll",
     "qualityHint": "Vorschauqualität (Voll/Proxy)",
     "fit": "Einpassen",
-    "aspectChip": "Verhältnis"
+    "aspectChip": "Verhältnis",
+    "scaleHandle": "Größe ziehen",
+    "rotateHandle": "Drehen (Umschalt: 15°-Schritte, Strg: frei)"
   },
   "inspector": {
     "project": "Projekt",

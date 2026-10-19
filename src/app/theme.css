@@ -612,6 +612,83 @@ button {
   background: var(--letterbox);
 }
 
+/* Bild + Transform-Rahmen: der Wrapper nimmt die Größe des Canvas an. */
+.preview__frame {
+  position: relative;
+  display: grid;
+  max-width: 100cqw;
+  max-height: 100cqh;
+}
+
+.player-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.player-overlay__svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Rahmen: 1 px Weiß mit dunklem Saum (auf hellen und dunklen Bildern lesbar); Fläche greifbar. */
+.player-overlay__frame {
+  fill: transparent;
+  stroke: var(--text-1);
+  stroke-width: 1;
+  paint-order: stroke;
+  filter: drop-shadow(0 0 1px var(--surface-0));
+  pointer-events: all;
+  cursor: move;
+}
+
+.player-overlay__corner {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--surface-0);
+  border-radius: 2px;
+  background: var(--text-1);
+  transform: translate(-50%, -50%);
+  cursor: nwse-resize;
+}
+
+.player-overlay__rotate {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--surface-0);
+  border-radius: 50%;
+  background: var(--text-1);
+  color: var(--surface-0);
+  transform: translate(-50%, -50%);
+  cursor: grab;
+}
+
+/* Hilfslinien beim Einrasten (wie in der Timeline) */
+.player-overlay__guide {
+  position: absolute;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.player-overlay__guide--v {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.player-overlay__guide--h {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
 .preview__notice {
   position: absolute;
   left: 16px;
@@ -623,6 +700,8 @@ button {
   background: color-mix(in srgb, var(--surface-2) 92%, transparent);
   color: var(--warn-text);
   font-size: var(--fs-11);
+  /* Nur Text: Klicks gehen durch zum Transform-Rahmen darunter. */
+  pointer-events: none;
 }
 
 .preview__notice--info {

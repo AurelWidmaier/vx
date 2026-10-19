@@ -59,7 +59,9 @@
     "quality": "Full",
     "qualityHint": "Preview quality (full/proxy)",
     "fit": "Fit",
-    "aspectChip": "Ratio"
+    "aspectChip": "Ratio",
+    "scaleHandle": "Drag to scale",
+    "rotateHandle": "Rotate (Shift: 15° steps, Ctrl: free)"
   },
   "inspector": {
     "project": "Project",
