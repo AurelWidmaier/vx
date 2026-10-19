@@ -580,7 +580,13 @@ function TrackRow({
       className={[
         "track-row",
         isMain ? "track-row--main" : isAudio ? "track-row--audio" : "track-row--overlay",
-      ].join(" ")}
+        // Spur nur mit Anpassungsclips: schmal (24 px), wie Text-/Effektspuren.
+        !isMain && !isAudio && track.clips.length > 0 && track.clips.every(isAdjustmentClip)
+          ? "track-row--compact"
+          : "",
+      ]
+        .join(" ")
+        .trim()}
     >
       <div className="track-head" onContextMenu={(e) => openContextMenu(e, trackMenu(track.id, t))}>
         <div className="track-head__icons">

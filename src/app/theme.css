@@ -127,7 +127,6 @@
   --wheel-shade: radial-gradient(circle, #1b1b1b 0%, rgb(27 27 27 / 0.6) 45%, transparent 75%);
   --wheel-r: #e02424;
   --clip-adjustment: #4b3a72; /* Anpassungsclip: eigene Farbe, klar von Medien unterschieden */
-  --clip-adjustment-stripe: rgb(255 255 255 / 0.05);
   --wheel-g: #22c55e;
   --wheel-b: #2f6bff;
   --curve-bg: #07070a;
@@ -216,6 +215,7 @@
   --clip-thumbs: 40px;
   --clip-audio-strip: 16px;
   --lane-overlay: 26px;
+  --lane-compact: 24px; /* Spur nur mit Anpassungsclips (Clip 23 px + 1 px) */
   --lane-audio: 32px;
   --cover-width: 38px;
   /* bisherige Namen (Timeline vor R3) */
@@ -1295,6 +1295,10 @@ button {
 
 .track-row--audio {
   height: var(--lane-audio);
+}
+
+.track-row.track-row--compact {
+  height: var(--lane-compact);
 }
 
 .track-row + .track-row {
@@ -3390,17 +3394,20 @@ button {
 }
 
 /* Anpassungsclip in der Timeline */
-.clip.clip--adjustment,
+/* Schmal wie in „anpassungsclips und abstände.png“: nur die Namenszeile, 23 px, bündig oben. */
+.clip.clip--adjustment {
+  top: 0;
+  bottom: 1px;
+  background: var(--clip-adjustment);
+}
+
 .clip--adjustment .clip__head {
+  height: 100%;
   background: var(--clip-adjustment);
 }
 
 .clip--adjustment .clip__thumbs {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--clip-adjustment-stripe) 0 6px,
-    transparent 6px 12px
-  );
+  display: none;
 }
 
 .clip__icon {
