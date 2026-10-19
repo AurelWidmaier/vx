@@ -135,6 +135,14 @@ pub fn pack_effect_uniforms(effect_id: &str, params_json: &str) -> Result<Vec<f3
     }))
 }
 
+/// `.cube`-LUT lesen (gleicher Parser wie der Export); Aufbau siehe `Lut::to_floats`.
+#[wasm_bindgen(js_name = parseCubeLut)]
+pub fn parse_cube_lut(text: &str) -> Result<Vec<f32>, JsError> {
+    vx_core::lut::parse_cube(text)
+        .map(|l| l.to_floats())
+        .map_err(|e| JsError::new(&e.to_string()))
+}
+
 #[wasm_bindgen]
 pub struct Timeline {
     project: Option<vx_core::model::ProjectFile>,

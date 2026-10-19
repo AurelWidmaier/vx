@@ -370,4 +370,11 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   `color` [R, G, B, Helligkeit] = Lift/Gamma/Gain/Offset in Rec.709-Werten. Baustein `ColorWheel` (Puck =
   ausgewogene Farbverschiebung, `editor/wheels.ts`; Helligkeitsbalken; R/G/B-Felder; Doppelklick = zurück),
   Farbkreis-Token `--wheel-hues`. Modus „Log“ der Vorlage bewusst weggelassen (nur Primär).
+  M6.7 erledigt: LUT `core.lut` (Reihenfolge 50, Manifest `resource: "lut"` → `LayerEffect.resource`). EIN
+  `.cube`-Parser `vx_core::lut` (1D/3D, DOMAIN) für Export, Vorschau (Tauri `read_lut` als Binärantwort) und
+  Golden (WASM `parseCubeLut`). Effekt-Vertrag hat jetzt Bindung 5 (`lut`, 3D-Textur `rgba16float`) und 6
+  (`lut_info`). Bibliothek `%APPDATA%/dev.vx.editor/luts/<BLAKE3>.cube` + `library.json` (`src-tauri/src/luts.rs`:
+  import/list/remove/read); Projekt speichert nur die Kennung, fehlende Datei = Effekt entfällt (Anzeige „LUT fehlt“).
+  Export bekommt den Ordner über `export_project_with(…, Resources)`. Keine LUTs mitgeliefert (Nutzerwunsch).
+  Befehl `color.importLut`, Abschnitt LUT oben in Anpassen → Einfach.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

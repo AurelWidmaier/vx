@@ -1,0 +1,40 @@
+{
+  "id": "core.lut",
+  "version": 1,
+  "kind": "video-effect",
+  "label": {
+    "de": "LUT",
+    "en": "LUT"
+  },
+  "shader": "lut.wgsl",
+  "passes": ["fs_effect"],
+  "order": 50,
+  "resource": "lut",
+  "params": [
+    {
+      "name": "intensity",
+      "label": {
+        "de": "Intensität",
+        "en": "Intensity"
+      },
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "displayScale": 100,
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "lut",
+      "label": {
+        "de": "LUT",
+        "en": "LUT"
+      },
+      "type": "text",
+      "default": "",
+      "keyframable": false
+    }
+  ]
+}

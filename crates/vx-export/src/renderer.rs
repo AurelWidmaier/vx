@@ -104,6 +104,11 @@ pub struct Renderer {
     effect_layout: wgpu::BindGroupLayout,
     effect_pipeline_layout: wgpu::PipelineLayout,
     effect_pipelines: RefCell<HashMap<String, wgpu::RenderPipeline>>,
+    /// LUT-Ordner der App-Bibliothek (`<kennung>.cube`); geladene LUTs als 3D-Textur + Angaben.
+    lut_dir: Option<std::path::PathBuf>,
+    luts: RefCell<HashMap<String, Option<(wgpu::TextureView, wgpu::Buffer)>>>,
+    /// Platzhalter für Effekte ohne Datei (Bindung 5/6 sind immer belegt).
+    no_lut: (wgpu::TextureView, wgpu::Buffer),
     sampler: wgpu::Sampler,
     frame: wgpu::Texture,
     target: wgpu::Texture,
@@ -137,8 +142,83 @@ fn texture(
     })
 }
 
+/// f32 → f16 (Bitmuster, gerundet) für die LUT-Textur `rgba16float` (filterbar ohne Zusatzfunktion).
+fn f16_bits(v: f32) -> u16 {
+    let x = v.to_bits();
+    let sign = ((x >> 16) & 0x8000) as u16;
+    let exp = ((x >> 23) & 0xff) as i32 - 127 + 15;
+    let mant = x & 0x7f_ffff;
+    if exp <= 0 {
+        if exp < -10 {
+            return sign;
+        }
+        let m = (mant | 0x80_0000) >> (1 - exp);
+        return sign | ((m + 0x1000) >> 13) as u16;
+    }
+    if exp >= 31 {
+        return sign | 0x7c00;
+    }
+    let rounded = ((exp as u32) << 10) + ((mant + 0x1000) >> 13);
+    sign | rounded.min(0x7bff) as u16
+}
+
+/// LUT als 3D-Textur (1D: Größe × 1 × 1) + Angaben-Puffer (Domain, Art) hochladen.
+fn upload_lut(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    lut: &vx_core::lut::Lut,
+) -> (wgpu::TextureView, wgpu::Buffer) {
+    let (w, h, d) = match lut.kind {
+        vx_core::lut::LutKind::OneD => (lut.size as u32, 1, 1),
+        vx_core::lut::LutKind::ThreeD => (lut.size as u32, lut.size as u32, lut.size as u32),
+    };
+    let texels: Vec<u16> = lut
+        .data
+        .iter()
+        .flat_map(|c| {
+            [
+                f16_bits(c[0]),
+                f16_bits(c[1]),
+                f16_bits(c[2]),
+                f16_bits(1.0),
+            ]
+        })
+        .collect();
+    let texture = device.create_texture_with_data(
+        queue,
+        &wgpu::TextureDescriptor {
+            label: Some("lut"),
+            size: wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: d,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D3,
+            format: wgpu::TextureFormat::Rgba16Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        },
+        wgpu::util::TextureDataOrder::LayerMajor,
+        bytemuck::cast_slice(&texels),
+    );
+    let kind = match lut.kind {
+        vx_core::lut::LutKind::OneD => 1.0,
+        vx_core::lut::LutKind::ThreeD => 3.0,
+    };
+    let [a, b, c] = lut.domain_min;
+    let [x, y, z] = lut.domain_max;
+    let info = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("lut_info"),
+        contents: bytemuck::cast_slice(&[a, b, c, kind, x, y, z, 0.0]),
+        usage: wgpu::BufferUsages::UNIFORM,
+    });
+    (texture.create_view(&Default::default()), info)
+}
+
 /// Bindungen der Effekt-Pässe (wie `shaders/effect.wgsl` und die Vorschau).
-fn effect_layout_entries() -> [wgpu::BindGroupLayoutEntry; 5] {
+fn effect_layout_entries() -> [wgpu::BindGroupLayoutEntry; 7] {
     let fs = wgpu::ShaderStages::FRAGMENT;
     let tex = |binding| wgpu::BindGroupLayoutEntry {
         binding,
@@ -171,6 +251,17 @@ fn effect_layout_entries() -> [wgpu::BindGroupLayoutEntry; 5] {
         tex(2),
         uniform(3),
         uniform(4),
+        wgpu::BindGroupLayoutEntry {
+            binding: 5,
+            visibility: fs,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                view_dimension: wgpu::TextureViewDimension::D3,
+                multisampled: false,
+            },
+            count: None,
+        },
+        uniform(6),
     ]
 }
 
@@ -347,6 +438,17 @@ impl Renderer {
                 bind_group_layouts: &[Some(&effect_layout)],
                 immediate_size: 0,
             });
+        let no_lut = upload_lut(
+            &device,
+            &queue,
+            &vx_core::lut::Lut {
+                kind: vx_core::lut::LutKind::ThreeD,
+                size: 2,
+                domain_min: [0.0; 3],
+                domain_max: [1.0; 3],
+                data: vec![[0.0; 3]; 8],
+            },
+        );
         let frame = texture(
             &device,
             "frame",
@@ -379,6 +481,9 @@ impl Renderer {
             effect_layout,
             effect_pipeline_layout,
             effect_pipelines: RefCell::new(HashMap::new()),
+            lut_dir: None,
+            luts: RefCell::new(HashMap::new()),
+            no_lut,
             sampler,
             frame,
             target,
@@ -388,6 +493,33 @@ impl Renderer {
             padded_row,
             depth,
         })
+    }
+
+    /// Ordner der LUT-Bibliothek setzen (Export aus der App; ohne: Effekte mit LUT wirken nicht).
+    pub fn set_lut_dir(&mut self, dir: Option<std::path::PathBuf>) {
+        self.lut_dir = dir;
+        self.luts.borrow_mut().clear();
+    }
+
+    /// LUT nach Kennung laden (einmal je Export). Fehlt oder ist sie kaputt → `None` (Effekt entfällt).
+    fn lut(&self, id: &str) -> Option<(wgpu::TextureView, wgpu::Buffer)> {
+        if let Some(cached) = self.luts.borrow().get(id) {
+            return cached.clone();
+        }
+        // Kennungen sind Inhalts-Hashes: keine Pfadteile zulassen.
+        let safe = !id.is_empty()
+            && id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        let loaded = self
+            .lut_dir
+            .as_ref()
+            .filter(|_| safe)
+            .and_then(|dir| std::fs::read_to_string(dir.join(format!("{id}.cube"))).ok())
+            .and_then(|text| vx_core::lut::parse_cube(&text).ok())
+            .map(|lut| upload_lut(&self.device, &self.queue, &lut));
+        self.luts.borrow_mut().insert(id.to_owned(), loaded.clone());
+        loaded
     }
 
     fn effect_pipeline(&self, id: &str, entry: &str) -> Option<wgpu::RenderPipeline> {
@@ -461,6 +593,13 @@ impl Renderer {
             contents: bytemuck::cast_slice(&[l.width as f32, l.height as f32, seconds as f32, 0.0]),
             usage: wgpu::BufferUsages::UNIFORM,
         });
+        let (lut_view, lut_info) = match effect.resource.as_deref() {
+            Some(id) => match self.lut(id) {
+                Some(l) => l,
+                None => return input, // Datei fehlt: Effekt entfällt
+            },
+            None => self.no_lut.clone(),
+        };
         let mut src = input.clone();
         for entry in vx_core::effects::shader_passes(&effect.effect_id) {
             let Some(pipeline) = self.effect_pipeline(&effect.effect_id, &entry) else {
@@ -497,6 +636,14 @@ impl Renderer {
                     wgpu::BindGroupEntry {
                         binding: 4,
                         resource: info.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 5,
+                        resource: wgpu::BindingResource::TextureView(&lut_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 6,
+                        resource: lut_info.as_entire_binding(),
                     },
                 ],
             });
@@ -832,6 +979,7 @@ mod tests {
         let m = vx_core::effects::manifest("core.adjust").unwrap();
         vx_core::resolve::LayerEffect {
             effect_id: "core.adjust".into(),
+            resource: None,
             uniforms: vx_core::effects::pack_uniforms(m, |n| {
                 (n == name).then_some(vx_core::model::ParamValue::Number(value))
             }),
@@ -882,6 +1030,7 @@ mod tests {
         let m = vx_core::effects::manifest("core.hsl").unwrap();
         let hsl = vx_core::resolve::LayerEffect {
             effect_id: "core.hsl".into(),
+            resource: None,
             uniforms: vx_core::effects::pack_uniforms(m, |n| {
                 (n == "redSat").then_some(vx_core::model::ParamValue::Number(-1.0))
             }),
@@ -922,6 +1071,7 @@ mod tests {
         let m = vx_core::effects::manifest("core.wheels").unwrap();
         let wheels = |intensity: f64| vx_core::resolve::LayerEffect {
             effect_id: "core.wheels".into(),
+            resource: None,
             uniforms: vx_core::effects::pack_uniforms(m, |n| match n {
                 "highlights" => Some(vx_core::model::ParamValue::Color([0.5, 0.0, 0.0, 0.0])),
                 "intensity" => Some(vx_core::model::ParamValue::Number(intensity)),
@@ -956,6 +1106,71 @@ mod tests {
             off[0].abs_diff(180) <= 2,
             "Intensität 0 = unverändert: {off:?}"
         );
+    }
+
+    /// 3D-LUT der Größe n als `.cube` (Rot läuft am schnellsten), Abbildung `f`.
+    fn cube(n: usize, f: impl Fn([f64; 3]) -> [f64; 3]) -> String {
+        let mut text = format!("LUT_3D_SIZE {n}\n");
+        let k = (n - 1) as f64;
+        for b in 0..n {
+            for g in 0..n {
+                for r in 0..n {
+                    let o = f([r as f64 / k, g as f64 / k, b as f64 / k]);
+                    text.push_str(&format!("{} {} {}\n", o[0], o[1], o[2]));
+                }
+            }
+        }
+        text
+    }
+
+    #[test]
+    fn lut_identity_keeps_and_swap_exchanges_channels() {
+        let Some(mut r) = renderer(64, 36) else {
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("vx-lut-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("ident.cube"), cube(17, |c| c)).unwrap();
+        std::fs::write(dir.join("swap.cube"), cube(17, |c| [c[2], c[1], c[0]])).unwrap();
+        r.set_lut_dir(Some(dir.clone()));
+        let m = vx_core::effects::manifest("core.lut").unwrap();
+        let lut = |id: &str| vx_core::resolve::LayerEffect {
+            effect_id: "core.lut".into(),
+            resource: Some(id.into()),
+            uniforms: vx_core::effects::pack_uniforms(m, |_| None),
+        };
+        let img_in = solid(64, 36, [200, 120, 40, 255]);
+        let render = |effects: Vec<vx_core::resolve::LayerEffect>| {
+            let mut l = layer(1.0, 1.0);
+            l.effects = effects;
+            let img = r
+                .render(
+                    [0.0, 0.0, 0.0, 1.0],
+                    &[LayerImage {
+                        layer: &l,
+                        rgba: &img_in,
+                        width: 64,
+                        height: 36,
+                        deep: true,
+                    }],
+                )
+                .unwrap();
+            px(&img, 64, 32, 18)
+        };
+        let same = render(vec![lut("ident")]);
+        assert!(
+            same[0].abs_diff(200) <= 2 && same[2].abs_diff(40) <= 2,
+            "{same:?}"
+        );
+        let swapped = render(vec![lut("swap")]);
+        assert!(
+            swapped[0].abs_diff(40) <= 2 && swapped[2].abs_diff(200) <= 2,
+            "{swapped:?}"
+        );
+        // fehlende Datei: Effekt entfällt, Bild bleibt
+        let missing = render(vec![lut("gibt-es-nicht")]);
+        assert!(missing[0].abs_diff(200) <= 2, "{missing:?}");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

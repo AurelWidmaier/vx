@@ -8,6 +8,7 @@ describe("effect manifests", () => {
       "core.adjust",
       "core.curves",
       "core.hsl",
+      "core.lut",
       "core.opacity",
       "core.transform",
       "core.volume",

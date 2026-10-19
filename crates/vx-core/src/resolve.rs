@@ -50,6 +50,10 @@ pub struct VideoLayer {
 pub struct LayerEffect {
     pub effect_id: String,
     pub uniforms: Vec<f32>,
+    /// Datei aus der App-Bibliothek (z. B. LUT-Kennung), siehe Manifest `resource`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub resource: Option<String>,
 }
 
 /// Aktive Video-Effekte eines Clips in fester Reihenfolge (Manifest `order`, sonst wie im Clip),
@@ -73,9 +77,18 @@ pub fn layer_effects(effects: &[EffectInstance], t: Flicks) -> Vec<LayerEffect> 
             if crate::effects::is_neutral(m, value) {
                 return None;
             }
+            // Effekt mit Datei (LUT): ohne gewählte Datei wirkt er nicht.
+            let resource = match m.resource.as_deref() {
+                Some(name) => match value(name) {
+                    Some(crate::model::ParamValue::Text(id)) if !id.is_empty() => Some(id),
+                    _ => return None,
+                },
+                None => None,
+            };
             Some(LayerEffect {
                 effect_id: e.effect_id.clone(),
                 uniforms: crate::effects::pack_uniforms(m, value),
+                resource,
             })
         })
         .collect()

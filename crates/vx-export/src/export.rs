@@ -201,12 +201,38 @@ fn encoder_args(encoder: &str, quality: Quality, fps: &str) -> Vec<String> {
 }
 
 /// Exportiert die Hauptsequenz nach `out` (MP4, H.264 + AAC).
+/// Dateien der App-Bibliothek, die Effekte brauchen (LUTs).
+#[derive(Debug, Clone, Default)]
+pub struct Resources {
+    /// Ordner mit `<kennung>.cube`.
+    pub lut_dir: Option<std::path::PathBuf>,
+}
+
 pub fn export_project(
     project: &ProjectFile,
     out: &Path,
     quality: Quality,
     cancel: &AtomicBool,
+    progress: impl FnMut(f32),
+) -> Result<(), ExportError> {
+    export_project_with(
+        project,
+        out,
+        quality,
+        cancel,
+        progress,
+        &Resources::default(),
+    )
+}
+
+/// Export mit Bibliotheksdateien (LUTs) – so ruft die App ihn auf.
+pub fn export_project_with(
+    project: &ProjectFile,
+    out: &Path,
+    quality: Quality,
+    cancel: &AtomicBool,
     mut progress: impl FnMut(f32),
+    resources: &Resources,
 ) -> Result<(), ExportError> {
     let seq = &project.sequences[&project.root_sequence_id];
     let rate = seq.format.frame_rate;
@@ -327,7 +353,8 @@ pub fn export_project(
 
         // 3. Bilder.
         // Ausgabe-Codec 8 bit (H.264): gedithert aus dem Float16-Arbeitsraum.
-        let renderer = Renderer::new(w, h, OutputDepth::Eight)?;
+        let mut renderer = Renderer::new(w, h, OutputDepth::Eight)?;
+        renderer.set_lut_dir(resources.lut_dir.clone());
         let mut decoders: HashMap<String, Decoder> = HashMap::new();
         let clips: HashMap<&str, &MediaClip> = seq
             .tracks

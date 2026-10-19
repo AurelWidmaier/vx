@@ -6,6 +6,7 @@
 //   orig  Eingang des Effekts (unverändert, für Pässe, die beides brauchen)
 //   fx    Parameter in Manifest-Reihenfolge, `param(i)`
 //   info  Breite, Höhe (Bildpunkte), Quellzeit (s), –
+//   lut   Datei-Textur (Manifest `resource`), `lut_info` Domain + Art
 //
 // Radien und Rauschgrößen in Anteilen der Bildhöhe rechnen (`height_px`), nie in festen Pixeln:
 // sonst sähe die kleine Vorschau anders aus als der Export.
@@ -15,6 +16,10 @@
 @group(0) @binding(2) var orig: texture_2d<f32>;
 @group(0) @binding(3) var<uniform> fx: array<vec4f, 64>;
 @group(0) @binding(4) var<uniform> info: vec4f;
+// Datei-Textur des Effekts (LUT; sonst 1×1×1) und ihre Angaben: [0] = Domain-Min + Art (1 = 1D,
+// 3 = 3D), [1] = Domain-Max.
+@group(0) @binding(5) var lut: texture_3d<f32>;
+@group(0) @binding(6) var<uniform> lut_info: array<vec4f, 2>;
 
 fn param(i: u32) -> f32 {
   return fx[i / 4u][i % 4u];

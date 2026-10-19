@@ -39,6 +39,7 @@ import {
   Snowflake,
   Rewind,
   Pipette,
+  FileInput,
 } from "lucide-react";
 import {
   canFreezeAtPlayhead,
@@ -101,6 +102,7 @@ import {
   resetSpeedCurve,
   saveSpeedPreset,
 } from "../../editor/speed-actions";
+import { canEditColor, importLutDialog } from "../../editor/color-actions";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { goToEnd, goToStart, stepFrames, stepSeconds } from "../../editor/transport-actions";
 import { useTransport } from "../../editor/transport";
@@ -717,6 +719,15 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     icon: BookmarkPlus,
     enabled: () => inEditor() && canSaveSpeedPreset(),
     run: saveSpeedPreset,
+  },
+  {
+    id: "color.importLut",
+    titleKey: "cmd.color.importLut",
+    category: "other",
+    context: "global",
+    icon: FileInput,
+    enabled: () => inEditor() && canEditColor(),
+    run: importLutDialog,
   },
   {
     id: "color.pipette",

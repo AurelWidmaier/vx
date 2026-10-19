@@ -401,6 +401,7 @@ pub async fn request_waveform(
 /// Gibt den tatsächlichen Zielpfad zurück (mit `.mp4`).
 #[tauri::command]
 pub async fn export_project(
+    app: AppHandle,
     jobs: State<'_, Jobs>,
     json: String,
     path: String,
@@ -425,6 +426,9 @@ pub async fn export_project(
         .unwrap_or_default();
     let (tx, rx) = mpsc::channel();
     let target = out.clone();
+    let resources = vx_export::Resources {
+        lut_dir: crate::luts::lut_dir(&app).ok(),
+    };
     jobs.0.submit_tagged(
         "export",
         &label,
@@ -432,9 +436,15 @@ pub async fn export_project(
         Priority::High,
         Box::new(move |ctx| {
             let cancel = ctx.cancel_flag();
-            let result =
-                vx_export::export_project(&project, &target, quality, &cancel, |p| ctx.progress(p))
-                    .map_err(|e| e.to_string());
+            let result = vx_export::export_project_with(
+                &project,
+                &target,
+                quality,
+                &cancel,
+                |p| ctx.progress(p),
+                &resources,
+            )
+            .map_err(|e| e.to_string());
             let _ = tx.send(result.clone());
             result
         }),

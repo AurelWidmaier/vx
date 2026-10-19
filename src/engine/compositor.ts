@@ -5,6 +5,7 @@ import effectWgsl from "../../shaders/effect.wgsl?raw";
 import inputWgsl from "../../shaders/input.wgsl?raw";
 import type { Core } from "./core";
 import { effectPasses, effectShader } from "./effects";
+import { lutData, type LutData } from "./luts";
 import { FLICKS_PER_SECOND } from "../editor/time";
 
 /**
@@ -70,6 +71,9 @@ export class Compositor {
   private effectTextures: GPUTexture[][] = [];
   private frameTexture: GPUTexture | null = null;
   private effectLayout: GPUBindGroupLayout | null = null;
+  /** LUT-Texturen je Kennung (und ein Platzhalter für Effekte ohne Datei). */
+  private readonly lutTextures = new Map<string, { view: GPUTextureView; info: GPUBuffer }>();
+  private noLut: { view: GPUTextureView; info: GPUBuffer } | null = null;
   private readonly effectPipelines = new Map<string, GPURenderPipeline | null>();
 
   static async create(canvas: HTMLCanvasElement, core: Core): Promise<Compositor> {
@@ -152,9 +156,70 @@ export class Compositor {
         { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
         { binding: 3, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
         { binding: 4, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
+        {
+          binding: 5,
+          visibility: GPUShaderStage.FRAGMENT,
+          texture: { sampleType: "float", viewDimension: "3d" },
+        },
+        { binding: 6, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
       ],
     });
     return this.effectLayout;
+  }
+
+  /** LUT als 3D-Textur `rgba16float` + Angaben (wie `upload_lut` im Export). */
+  private uploadLut(lut: LutData): { view: GPUTextureView; info: GPUBuffer } {
+    const { device } = this;
+    const [w, h, d] = lut.dims === 1 ? [lut.size, 1, 1] : [lut.size, lut.size, lut.size];
+    const texels = new Uint16Array(w * h * d * 4);
+    for (let i = 0; i < w * h * d; i++) {
+      texels[i * 4] = f16Bits(lut.values[i * 3]);
+      texels[i * 4 + 1] = f16Bits(lut.values[i * 3 + 1]);
+      texels[i * 4 + 2] = f16Bits(lut.values[i * 3 + 2]);
+      texels[i * 4 + 3] = f16Bits(1);
+    }
+    const texture = device.createTexture({
+      size: [w, h, d],
+      dimension: "3d",
+      format: "rgba16float",
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    });
+    device.queue.writeTexture({ texture }, texels, { bytesPerRow: w * 8, rowsPerImage: h }, [
+      w,
+      h,
+      d,
+    ]);
+    const info = device.createBuffer({
+      size: 32,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(
+      info,
+      0,
+      new Float32Array([...lut.domainMin, lut.dims, ...lut.domainMax, 0]),
+    );
+    return { view: texture.createView({ dimension: "3d" }), info };
+  }
+
+  /** Datei-Textur eines Effekts: Platzhalter, geladene LUT oder `null` (noch nicht da/fehlt). */
+  private resourceFor(id: string | undefined): { view: GPUTextureView; info: GPUBuffer } | null {
+    if (id === undefined) {
+      this.noLut ??= this.uploadLut({
+        dims: 3,
+        size: 2,
+        domainMin: [0, 0, 0],
+        domainMax: [1, 1, 1],
+        values: new Float32Array(24),
+      });
+      return this.noLut;
+    }
+    const cached = this.lutTextures.get(id);
+    if (cached) return cached;
+    const lut = lutData(id);
+    if (!lut) return null;
+    const uploaded = this.uploadLut(lut);
+    this.lutTextures.set(id, uploaded);
+    return uploaded;
   }
 
   private effectPipeline(effectId: string, entry: string): GPURenderPipeline | null {
@@ -213,6 +278,9 @@ export class Compositor {
         new Float32Array([width, height, layer.sourceTime / FLICKS_PER_SECOND, 0]),
       );
       buffers.push(fx, info);
+      // Effekt mit Datei (LUT): solange sie lädt oder fehlt, bleibt die Ebene unverändert.
+      const resource = this.resourceFor(effect.resource);
+      if (!resource) continue;
       let src = input;
       for (const entry of effectPasses(effect.effectId)) {
         const pipeline = this.effectPipeline(effect.effectId, entry);
@@ -232,6 +300,8 @@ export class Compositor {
               { binding: 2, resource: input.createView() },
               { binding: 3, resource: { buffer: fx } },
               { binding: 4, resource: { buffer: info } },
+              { binding: 5, resource: resource.view },
+              { binding: 6, resource: { buffer: resource.info } },
             ],
           }),
         );
@@ -357,4 +427,20 @@ export class Compositor {
     if (this.context.getConfiguration()?.device === this.device) this.context.unconfigure();
     this.device.destroy();
   }
+}
+
+/** f32 → f16-Bitmuster (gerundet), wie `f16_bits` im Export. */
+function f16Bits(v: number): number {
+  const f = new Float32Array([v]);
+  const x = new Uint32Array(f.buffer)[0];
+  const sign = (x >>> 16) & 0x8000;
+  const exp = ((x >>> 23) & 0xff) - 127 + 15;
+  const mant = x & 0x7fffff;
+  if (exp <= 0) {
+    if (exp < -10) return sign;
+    const m = (mant | 0x800000) >>> (1 - exp);
+    return sign | ((m + 0x1000) >>> 13);
+  }
+  if (exp >= 31) return sign | 0x7c00;
+  return sign | Math.min(((exp << 10) + ((mant + 0x1000) >>> 13)) >>> 0, 0x7bff);
 }

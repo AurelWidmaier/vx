@@ -1,3 +1,4 @@
+mod luts;
 mod media_jobs;
 mod media_protocol;
 mod project_io;
@@ -184,6 +185,10 @@ pub fn run() {
             read_shortcuts,
             write_shortcuts,
             read_speed_presets,
+            luts::import_lut,
+            luts::list_luts,
+            luts::remove_lut,
+            luts::read_lut,
             write_speed_presets,
             read_json_file,
             write_json_file,

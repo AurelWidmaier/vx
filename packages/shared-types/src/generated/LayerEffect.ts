@@ -3,4 +3,8 @@
 /**
  * Ein Video-Effekt einer Ebene: Shader-Werte in Manifest-Reihenfolge (`effects::pack_uniforms`).
  */
-export type LayerEffect = { effectId: string, uniforms: Array<number>, };
+export type LayerEffect = { effectId: string, uniforms: Array<number>, 
+/**
+ * Datei aus der App-Bibliothek (z. B. LUT-Kennung), siehe Manifest `resource`.
+ */
+resource?: string, };

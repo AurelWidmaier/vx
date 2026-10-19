@@ -16,4 +16,9 @@ passes?: Array<string>,
  * Feste Stelle in der Effekt-Kette (kleiner = früher), unabhängig davon, wann der Effekt am
  * Clip angelegt wurde: Grundkorrektur 10, Farbräder 20, Kurven 30, HSL 40, LUT 50.
  */
-order?: number, };
+order?: number, 
+/**
+ * Text-Parameter, der eine Datei aus der App-Bibliothek benennt (LUT); der Renderer bindet sie
+ * als Textur (`lut`). Ohne Wert wirkt der Effekt nicht.
+ */
+resource?: string, };

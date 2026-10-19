@@ -11,6 +11,7 @@ import { sequenceDuration } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { usePlayerPreview, useTransport } from "../../editor/transport";
 import { togglePlayback, usePlayback } from "../../engine/playback";
+import { useLuts } from "../../engine/luts";
 import { useProxies } from "../../engine/proxies";
 import { cacheKey } from "../../engine/thumbnails";
 import { PreviewEngine, type SourceStatus } from "../../engine/preview-engine";
@@ -35,6 +36,11 @@ export function PreviewPanel() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<PreviewEngine | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
+  // Eine LUT ist fertig geladen → aktuelles Bild neu zeichnen (vorher blieb der Effekt aus).
+  useEffect(
+    () => useLuts.subscribe(() => engineRef.current?.show(useTransport.getState().playhead)),
+    [],
+  );
   const [statuses, setStatuses] = useState<Record<string, SourceStatus>>({});
 
   // Engine-Lebenszyklus: Projekt- und Abspielkopf-Änderungen direkt abonnieren (ohne React-Render).

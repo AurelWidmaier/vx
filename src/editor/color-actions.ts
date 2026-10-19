@@ -1,4 +1,9 @@
+import { open } from "@tauri-apps/plugin-dialog";
 import type { Clip } from "@vx/shared-types";
+import { i18n } from "../app/i18n";
+import { refreshLutLibrary } from "../engine/luts";
+import { lutsIpc } from "../ipc/luts";
+import { toast } from "../ui/toast-store";
 import { useUi, type PipetteTarget } from "../app/ui-store";
 import { liveSelection } from "./clip-actions";
 import { setClipParams } from "./commands/params";
@@ -61,4 +66,34 @@ export function applyPipette(target: PipetteTarget, r: number, g: number, b: num
   const { dispatch } = useEditor.getState();
   const seq = selectRootSequence(useEditor.getState());
   dispatch(setClipParams(seq.id, clip.id, "core.curves", { [channel]: next }));
+}
+
+export const canEditColor = (): boolean => colorTarget() !== null;
+
+/** LUT des gewählten Clips setzen (`""` = keine). Ein Undo-Schritt. */
+export function setClipLut(id: string): void {
+  const clip = colorTarget();
+  if (!clip) return;
+  const { dispatch } = useEditor.getState();
+  const seq = selectRootSequence(useEditor.getState());
+  dispatch(setClipParams(seq.id, clip.id, "core.lut", { lut: id }));
+}
+
+/**
+ * „LUT importieren …“: `.cube` wählen, in Rust prüfen und in die Bibliothek kopieren, dann auf den
+ * gewählten Clip legen. Fehler (kaputte Datei) als Hinweis mit der Ursache.
+ */
+export async function importLutDialog(): Promise<void> {
+  const path = await open({
+    multiple: false,
+    filters: [{ name: i18n.t("inspector.lutFilter"), extensions: ["cube"] }],
+  });
+  if (typeof path !== "string") return;
+  try {
+    const entry = await lutsIpc.import(path);
+    await refreshLutLibrary();
+    setClipLut(entry.id);
+  } catch (err) {
+    toast({ kind: "error", title: i18n.t("inspector.lutImportFailed"), message: String(err) });
+  }
 }

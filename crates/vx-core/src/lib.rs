@@ -5,6 +5,7 @@ pub mod audio;
 pub mod curves;
 pub mod effects;
 pub mod geometry;
+pub mod lut;
 pub mod migrate;
 pub mod model;
 pub mod resolve;

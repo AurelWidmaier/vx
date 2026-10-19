@@ -242,6 +242,30 @@
           ]
         }
       ]
+    },
+    {
+      "name": "lut",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1,
+          "effects": [
+            {
+              "effectId": "core.lut",
+              "params": {
+                "lut": "warm",
+                "intensity": 0.8
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

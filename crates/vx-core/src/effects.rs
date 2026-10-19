@@ -30,6 +30,11 @@ pub struct EffectManifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub order: Option<u32>,
+    /// Text-Parameter, der eine Datei aus der App-Bibliothek benennt (LUT); der Renderer bindet sie
+    /// als Textur (`lut`). Ohne Wert wirkt der Effekt nicht.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub resource: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -305,6 +310,7 @@ mod tests {
                 "core.adjust",
                 "core.curves",
                 "core.hsl",
+                "core.lut",
                 "core.opacity",
                 "core.transform",
                 "core.volume",

@@ -2,6 +2,7 @@ import type { VideoLayer } from "@vx/shared-types";
 import scenesFile from "../../tests/golden/scenes.json";
 import { Compositor } from "../engine/compositor";
 import { loadCore } from "../engine/core";
+import { registerLut } from "../engine/luts";
 import { goldenPattern } from "./golden-patterns";
 
 /**
@@ -58,6 +59,11 @@ async function readCanvas(canvas: HTMLCanvasElement): Promise<Uint8ClampedArray>
 export async function runGolden(): Promise<GoldenResult[]> {
   const core = await loadCore();
   const results: GoldenResult[] = [];
+  // LUTs der Szenen (tests/golden/luts) mit demselben Parser wie der Export einlesen.
+  for (const id of ["warm"]) {
+    const text = await (await fetch(`/tests/golden/luts/${id}.cube`)).text();
+    registerLut(id, new Float32Array(core.parseCubeLut(text)));
+  }
   for (const scene of (scenesFile as { scenes: Scene[] }).scenes) {
     const canvas = document.createElement("canvas");
     canvas.width = scene.width;
@@ -92,6 +98,7 @@ export async function runGolden(): Promise<GoldenResult[]> {
         // Werte gepackt wie in `resolve()` (vx-core per WASM)
         effects: (l.effects ?? []).map((e) => ({
           effectId: e.effectId,
+          ...(typeof e.params.lut === "string" ? { resource: e.params.lut } : {}),
           uniforms: [...core.packEffectUniforms(e.effectId, JSON.stringify(e.params))],
         })),
       };

@@ -1,9 +1,11 @@
+import { refreshLutLibrary, useLuts } from "../../engine/luts";
+import { Select } from "../../ui/Select";
 import { ColorWheel, type WheelValue } from "./ColorWheel";
 import { CURVE_CHANNELS, curvePoints, type CurveChannel } from "../../editor/color-actions";
 import { IDENTITY_CURVE, isIdentityCurve } from "../../editor/tone-curve";
 import { ToneCurveEditor } from "./ToneCurveEditor";
 import { HSL_ALL, HSL_RANGES, hslParams } from "../../editor/hsl";
-import { PipetteButton } from "../../app/commands/CommandButton";
+import { CommandButton, PipetteButton } from "../../app/commands/CommandButton";
 import { useUi } from "../../app/ui-store";
 import { useCommand } from "../../app/commands/useCommand";
 import { Tooltip } from "../../ui/Tooltip";
@@ -19,7 +21,7 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { setClipParams, setEffectEnabled } from "../../editor/commands/params";
 import { alignClip, type Alignment } from "../../editor/transform-actions";
@@ -396,6 +398,7 @@ function AdjustTab({ clip }: { clip: MediaClip }) {
           { value: "mask", label: t("inspector.segMask"), disabled: true },
         ]}
       />
+      {segment === "basic" && <LutSection clip={clip} />}
       {segment === "basic" &&
         paramGroups("core.adjust", i18n.language).map((group) => (
           <Section
@@ -635,6 +638,56 @@ function WheelsSegment({ clip }: { clip: MediaClip }) {
           />
         ))}
       </div>
+    </Section>
+  );
+}
+
+/**
+ * LUT (Effekt `core.lut`): Auswahl aus der App-Bibliothek (eigene `.cube`-Dateien, nichts
+ * mitgeliefert), Import und Intensität. Eine fehlende Datei bleibt sichtbar („fehlt“).
+ */
+function LutSection({ clip }: { clip: MediaClip }) {
+  const { t } = useTranslation();
+  const fx = effectOf(clip, "core.lut");
+  const at = useClipTime(clip);
+  const lut = useParamEditor(clip, "core.lut", at);
+  const library = useLuts((s) => s.library);
+  useEffect(() => void refreshLutLibrary(), []);
+  const current = typeof fx?.params.lut?.value === "string" ? fx.params.lut.value : "";
+  const known = current === "" || library.some((l) => l.id === current);
+  const options = [
+    { value: "", label: t("inspector.lutNone") },
+    ...library.map((l) => ({ value: l.id, label: l.name })),
+    ...(known ? [] : [{ value: current, label: t("inspector.lutMissing") }]),
+  ];
+  return (
+    <Section
+      title={t("inspector.lutTitle")}
+      enabled={fx?.enabled ?? true}
+      onEnabledChange={lut.setEnabled}
+      actions={<CommandButton id="color.importLut" size="sm" />}
+    >
+      <PropertyRow label={t("inspector.lutTitle")} layout="stacked">
+        <Select
+          value={current}
+          options={options}
+          ariaLabel={t("inspector.lutTitle")}
+          onChange={(id) => lut.set({ lut: id })}
+        />
+      </PropertyRow>
+      {current !== "" && (
+        <ParamRow
+          effectId="core.lut"
+          name="intensity"
+          effect={fx}
+          at={at}
+          onChange={(v, g) => lut.set({ intensity: v }, g)}
+          onEnd={lut.end}
+          trailing={
+            <KeyframeControl clip={clip} effectId="core.lut" names={["intensity"]} at={at} />
+          }
+        />
+      )}
     </Section>
   );
 }

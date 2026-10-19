@@ -120,6 +120,11 @@ fn main() {
                             let m = vx_core::effects::manifest(&e.effect_id).expect("Effekt");
                             LayerEffect {
                                 effect_id: e.effect_id.clone(),
+                                // LUT-Kennung aus dem Text-Parameter `lut` (wie `resolve()`)
+                                resource: match e.params.get("lut") {
+                                    Some(ParamValue::Text(id)) => Some(id.clone()),
+                                    _ => None,
+                                },
                                 uniforms: vx_core::effects::pack_uniforms(m, |n| {
                                     e.params.get(n).cloned()
                                 }),
@@ -140,8 +145,9 @@ fn main() {
                 deep: false,
             })
             .collect();
-        let renderer =
+        let mut renderer =
             Renderer::new(scene.width, scene.height, OutputDepth::Eight).expect("GPU für Golden");
+        renderer.set_lut_dir(Some(root.join("luts")));
         let rgba = renderer.render(scene.background, &images).expect("rendern");
         std::fs::write(out.join(format!("{}.rgba", scene.name)), rgba).expect("schreiben");
         println!("{}: {}×{}", scene.name, scene.width, scene.height);

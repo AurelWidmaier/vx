@@ -139,7 +139,12 @@
     "curvesAll": "Alle",
     "curveEditor": "Kurve {{name}}",
     "wheelColor": "{{name}}: Farbe",
-    "wheelLuma": "{{name}}: Helligkeit"
+    "wheelLuma": "{{name}}: Helligkeit",
+    "lutTitle": "LUT",
+    "lutNone": "Keine",
+    "lutMissing": "LUT fehlt",
+    "lutFilter": "LUT (.cube)",
+    "lutImportFailed": "LUT konnte nicht importiert werden"
   },
   "timeline": {
     "select": "Auswahl",
@@ -427,7 +432,8 @@
       "nudgeDownLarge": "Kurvenpunkt langsamer (−1×)"
     },
     "color": {
-      "pipette": "Pipette (Farbbereich wählen)"
+      "pipette": "Pipette (Farbbereich wählen)",
+      "importLut": "LUT importieren …"
     }
   },
   "shortcuts": {
