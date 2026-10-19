@@ -89,7 +89,9 @@ export function ClipInspector({ selected }: { selected: string[] }) {
       <div className="inspector__body">
         {tab === "video" && video && <VideoTab clip={video} />}
         {tab === "audio" && audio && <AudioTab clip={audio} />}
-        {tab === "speed" && (video ?? audio) && <SpeedTab clip={(video ?? audio) as MediaClip} />}
+        {tab === "speed" && (video ?? audio) && (
+          <SpeedTab clip={(video ?? audio) as MediaClip} audio={audio} />
+        )}
         {later[tab] && (
           <p className="inspector__later">{t("inspector.comingWith", { milestone: later[tab] })}</p>
         )}

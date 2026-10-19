@@ -81,6 +81,7 @@ pub fn mix_audio(
                 duration: m.base.duration,
                 speed,
                 frames: 0,
+                keep_pitch: vx_core::audio::keep_pitch(m),
             };
             let samples = decode_clip_audio(&src)?;
             // Pegel (Lautstärke-Keyframes, Blenden) nach derselben Regel wie die Wiedergabe.
@@ -320,6 +321,7 @@ pub fn export_project(
                             frames: rate
                                 .flicks_to_frame(clip.base.duration, Rounding::Ceil)
                                 .max(1) as u64,
+                            keep_pitch: false, // Bild: kein Ton
                         };
                         let dec = ClipFrames::open(&src, rate, decode_size(asset, w, h))?;
                         decoders.insert(layer.clip_id.clone(), dec);

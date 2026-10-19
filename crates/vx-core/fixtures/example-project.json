@@ -58,7 +58,12 @@
           "den": 1
         },
         "sampleRate": 48000,
-        "background": [0, 0, 0, 1]
+        "background": [
+          0,
+          0,
+          0,
+          1
+        ]
       },
       "markers": [
         {
@@ -102,7 +107,10 @@
                   "enabled": true,
                   "params": {
                     "position": {
-                      "value": [0, 0]
+                      "value": [
+                        0,
+                        0
+                      ]
                     },
                     "scale": {
                       "value": 1
@@ -189,7 +197,7 @@
                 {
                   "id": "e_03",
                   "effectId": "core.volume",
-                  "effectVersion": 2,
+                  "effectVersion": 3,
                   "enabled": true,
                   "params": {
                     "gainDb": {
@@ -200,6 +208,9 @@
                     },
                     "fadeOut": {
                       "value": 0
+                    },
+                    "keepPitch": {
+                      "value": true
                     }
                   }
                 }

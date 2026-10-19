@@ -32,6 +32,16 @@ fn static_number(clip: &MediaClip, name: &str) -> f64 {
         .unwrap_or(0.0)
 }
 
+/// „Tonhöhe beibehalten“ bei geändertem Tempo (Standard an, wie in Profi-Programmen).
+pub fn keep_pitch(clip: &MediaClip) -> bool {
+    clip.base
+        .effects
+        .iter()
+        .find(|e| e.effect_id == "core.volume")
+        .and_then(|e| e.params.get("keepPitch"))
+        .is_none_or(|p| p.value != ParamValue::Bool(false))
+}
+
 /// Linearer Pegel (Faktor) zur Clip-lokalen Zeit `local` (Flicks ab Clipanfang, Sequenzzeit).
 pub fn clip_gain(clip: &MediaClip, local: Flicks) -> f64 {
     let speed = match clip.time_map {

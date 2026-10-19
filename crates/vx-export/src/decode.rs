@@ -11,7 +11,7 @@ use std::path::Path;
 use std::process::{Child, ChildStdout, Command, Stdio};
 use vx_core::model::{MediaAsset, MediaKind};
 use vx_core::time::{FLICKS_PER_SECOND, Flicks, FrameRate};
-use vx_media::audio::stereo_filter;
+use vx_media::audio::{stereo_filter, tempo_filter};
 use vx_media::thumbnail::is_hdr_transfer;
 use vx_media::tools::{Tool, ToolError, locate};
 
@@ -67,6 +67,8 @@ pub struct ClipSource<'a> {
     pub duration: Flicks,
     pub speed: f64,
     pub frames: u64,
+    /// Ton: Tonhöhe beim Tempowechsel beibehalten (`rubberband`), sonst wie `playbackRate`.
+    pub keep_pitch: bool,
 }
 
 impl ClipFrames {
@@ -168,8 +170,8 @@ impl Drop for ClipFrames {
     }
 }
 
-/// Ton eines Clips als 48-kHz-Stereo-f32 (verschachtelt), Tempo wie in der Vorschau
-/// (Tonhöhe ändert sich mit, wie `playbackRate`). Länge genau `duration`.
+/// Ton eines Clips als 48-kHz-Stereo-f32 (verschachtelt), Tempo wie in der Vorschau (gleicher Filter,
+/// `vx_media::audio::tempo_filter`). Länge genau `duration`.
 pub fn decode_clip_audio(src: &ClipSource) -> Result<Vec<f32>, ToolError> {
     let want = ((src.duration.0 as f64 / FLICKS_PER_SECOND as f64) * 48_000.0).round() as usize * 2;
     let mut args: Vec<OsString> = ["-hide_banner", "-loglevel", "error", "-nostdin", "-ss"]
@@ -179,11 +181,13 @@ pub fn decode_clip_audio(src: &ClipSource) -> Result<Vec<f32>, ToolError> {
     args.push("-i".into());
     args.push(Path::new(&src.asset.path).as_os_str().to_owned());
     let channels = src.asset.info.audio.as_ref().map_or(2, |a| a.channels);
-    let filter = format!(
-        "{}aresample=48000,asetrate={},aresample=48000",
-        stereo_filter(channels).map_or(String::new(), |f| format!("{f},")),
-        (48_000.0 * src.speed).round()
-    );
+    let mut chain: Vec<String> = stereo_filter(channels)
+        .map(str::to_owned)
+        .into_iter()
+        .collect();
+    chain.push("aresample=48000".into());
+    chain.extend(tempo_filter(src.speed, src.keep_pitch));
+    let filter = chain.join(",");
     args.extend(
         [
             "-map", "0:a:0", "-vn", "-af", &filter, "-ac", "2", "-f", "f32le", "pipe:1",

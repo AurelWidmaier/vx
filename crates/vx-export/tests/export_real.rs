@@ -230,6 +230,7 @@ fn mono_audio_is_dual_mono_at_full_level() {
         duration: vx_core::time::Flicks(705_600_000 / 2),
         speed: 1.0,
         frames: 15,
+        keep_pitch: true,
     })
     .unwrap();
     let peak = |ch: usize| {

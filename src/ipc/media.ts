@@ -51,8 +51,8 @@ export const mediaIpc = {
   ) => invoke<FilmstripFile>("request_filmstrip", { path, key, duration, transfer, detail }),
   cancelJobs: (kind: string) => invoke<null>("cancel_jobs", { kind }),
   /** Pfad zur Vorschau-WAV (48 kHz Stereo) im App-Cache; wird bei Bedarf erzeugt. */
-  requestPreviewAudio: (path: string, key: string) =>
-    invoke<string>("request_preview_audio", { path, key }),
+  requestPreviewAudio: (path: string, key: string, tempo = 1) =>
+    invoke<string>("request_preview_audio", { path, key, tempo }),
   /** Pfad zum Proxy (H.264, ≤1080p) im App-Cache; wird bei Bedarf im Hintergrund erzeugt. */
   requestProxy: (path: string, key: string, duration: number, transfer: string) =>
     invoke<string>("request_proxy", { path, key, duration, transfer }),

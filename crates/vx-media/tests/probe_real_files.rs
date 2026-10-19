@@ -201,7 +201,7 @@ fn extracts_preview_audio_as_48k_stereo_wav() {
         "-f lavfi -i sine=sample_rate=44100 -t 1.5 -ac 1 mono.mp3",
     );
     let out = d.join("mono.wav");
-    extract_preview_wav(&d.join("mono.mp3"), &out).unwrap();
+    extract_preview_wav(&d.join("mono.mp3"), &out, 1.0).unwrap();
     let r = probe(&out).unwrap();
     let a = r.info.audio.unwrap();
     assert_eq!(
@@ -218,7 +218,7 @@ fn extracts_preview_audio_as_48k_stereo_wav() {
         "-f lavfi -i aevalsrc=0.5*sin(2*PI*1000*t):s=48000:d=1 -c:a pcm_s16le level.wav",
     );
     let out = d.join("level-preview.wav");
-    extract_preview_wav(&d.join("level.wav"), &out).unwrap();
+    extract_preview_wav(&d.join("level.wav"), &out, 1.0).unwrap();
     let bytes = std::fs::read(&out).unwrap();
     let data = bytes.windows(4).position(|w| w == b"data").unwrap() + 8;
     let mut peak = [0i32; 2];
@@ -233,12 +233,34 @@ fn extracts_preview_audio_as_48k_stereo_wav() {
         );
     }
 
+    // Tempo 2 mit beibehaltener Tonhöhe: halb so lang, Frequenz bleibt 1 kHz (Nulldurchgänge zählen).
+    let fast = d.join("level-2x.wav");
+    extract_preview_wav(&d.join("level.wav"), &fast, 2.0).unwrap();
+    let bytes = std::fs::read(&fast).unwrap();
+    let data = bytes.windows(4).position(|w| w == b"data").unwrap() + 8;
+    let left: Vec<i32> = bytes[data..]
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .step_by(2)
+        .map(|s| i16::from_le_bytes(*s) as i32)
+        .collect();
+    let secs = left.len() as f64 / 48_000.0;
+    assert!((0.45..0.56).contains(&secs), "Länge {secs} s statt ≈ 0,5 s");
+    let mid = &left[left.len() / 5..left.len() * 4 / 5];
+    let crossings = mid.windows(2).filter(|w| (w[0] < 0) != (w[1] < 0)).count();
+    let hz = crossings as f64 / 2.0 / (mid.len() as f64 / 48_000.0);
+    assert!(
+        (950.0..1050.0).contains(&hz),
+        "Frequenz {hz} Hz statt ≈ 1000 Hz"
+    );
+
     // Video ohne Ton → Fehler statt leerer Datei.
     ffmpeg(
         d,
         "-f lavfi -i testsrc2=size=320x240 -t 1 -c:v libx264 silent.mp4",
     );
-    assert!(extract_preview_wav(&d.join("silent.mp4"), &d.join("silent.wav")).is_err());
+    assert!(extract_preview_wav(&d.join("silent.mp4"), &d.join("silent.wav"), 1.0).is_err());
     assert!(!d.join("silent.tmp.wav").exists());
 }
 

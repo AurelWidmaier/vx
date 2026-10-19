@@ -38,27 +38,38 @@ if (typeof window !== "undefined") {
   window.addEventListener("pointerdown", () => void audioContext().resume(), { once: true });
 }
 
-/** Vorschau-Ton eines Mediums (in Rust einmal nach WAV extrahiert, dann im Speicher). */
-function audioBuffer(asset: MediaAsset): Promise<AudioBuffer | null> {
+/**
+ * Vorschau-Ton eines Mediums (in Rust einmal nach WAV extrahiert, dann im Speicher). `tempo` ≠ 1:
+ * mit beibehaltener Tonhöhe gedehnt (gleicher Filter wie der Export, `vx_media::audio::tempo_filter`).
+ */
+function audioBuffer(asset: MediaAsset, tempo = 1): Promise<AudioBuffer | null> {
   const key = cacheKey(asset.fingerprint);
-  let buffer = buffers.get(key);
+  const cacheId = tempo === 1 ? key : `${key}@${tempo}`;
+  let buffer = buffers.get(cacheId);
   if (!buffer) {
     buffer = mediaIpc
-      .requestPreviewAudio(asset.path, key)
+      .requestPreviewAudio(asset.path, key, tempo)
       .then((path) => fetch(convertFileSrc(path)))
       .then((res) => res.arrayBuffer())
       .then((data) => audioContext().decodeAudioData(data))
       .catch((err: unknown) => {
         console.warn(`Ton von ${asset.name} nicht verfügbar`, err);
-        buffers.delete(key); // später erneut versuchen
+        buffers.delete(cacheId); // später erneut versuchen
         return null;
       });
-    buffers.set(key, buffer);
+    buffers.set(cacheId, buffer);
   }
   return buffer;
 }
 
 const gainFromDb = (db: number) => Math.pow(10, db / 20);
+
+/** Tempo der Ton-Datei: gedehnt bei „Tonhöhe beibehalten“ und Tempo ≠ 1, sonst Original (1). */
+function tempoFile(clip: Clip): number {
+  if (clip.type !== "media" || clip.timeMap.kind !== "constant") return 1;
+  const keep = clip.effects.find((e) => e.effectId === "core.volume")?.params.keepPitch?.value;
+  return keep === false ? 1 : clip.timeMap.speed;
+}
 
 /** Schrittweite der Pegelkurve (wie die 10-ms-Blöcke im Export). */
 const GAIN_STEP_SECONDS = 0.01;
@@ -123,7 +134,7 @@ export async function play(): Promise<void> {
     clips.map(async (clip) => {
       if (clip.type !== "media") return null;
       const asset = project.media[clip.mediaId] as MediaAsset | undefined;
-      const buffer = asset?.info.audio ? await audioBuffer(asset) : null;
+      const buffer = asset?.info.audio ? await audioBuffer(asset, tempoFile(clip)) : null;
       return buffer ? { clip, buffer } : null;
     }),
   );
@@ -139,12 +150,16 @@ export async function play(): Promise<void> {
     const speed = clip.timeMap.kind === "constant" ? clip.timeMap.speed : 1;
     const skip = Math.max(0, from - clip.start); // Teil des Clips vor dem Startpunkt
     const when = startAt + Math.max(0, clip.start - from) / FLICKS_PER_SECOND;
-    const offset = (clip.sourceIn + skip * speed) / FLICKS_PER_SECOND;
-    const duration = ((clip.duration - skip) * speed) / FLICKS_PER_SECOND;
+    // Gedehnte Datei (Tonhöhe beibehalten): ihre Zeit ist Quellzeit / Tempo, abgespielt mit Rate 1.
+    const stretched = tempoFile(clip) !== 1;
+    const rate = stretched ? 1 : speed;
+    const sourceAt = clip.sourceIn + skip * speed; // Quellzeit am Startpunkt
+    const offset = (stretched ? sourceAt / speed : sourceAt) / FLICKS_PER_SECOND;
+    const duration = ((clip.duration - skip) * rate) / FLICKS_PER_SECOND;
     if (duration <= 0 || offset >= buffer.duration) continue;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.playbackRate.value = speed;
+    source.playbackRate.value = rate;
     const gain = ctx.createGain();
     applyGain(gain.gain, clip, skip, when, (clip.duration - skip) / FLICKS_PER_SECOND);
     source.connect(gain).connect(ctx.destination);

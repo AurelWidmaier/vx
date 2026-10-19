@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
 import { MAX_SPEED, MIN_SPEED, setClipSpeed } from "../../editor/commands/clips";
+import { setClipParams } from "../../editor/commands/params";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND } from "../../editor/time";
 import { NumberField } from "../../ui/NumberField";
@@ -20,16 +21,24 @@ const SPEED: NumberSpec = { min: MIN_SPEED, max: MAX_SPEED, step: 0.01, scale: "
 
 /**
  * Reiter „Geschw.“ (M5): konstante Geschwindigkeit 0,1×–100× (logarithmischer Regler) oder über die
- * gewünschte Dauer. Der Quellbereich bleibt gleich, die Länge folgt; Ton macht mit. Kurven (Speed Ramp)
- * und „Tonhöhe beibehalten“ folgen mit M5.2.
+ * gewünschte Dauer. Der Quellbereich bleibt gleich, die Länge folgt; Ton macht mit – mit beibehaltener
+ * Tonhöhe (Standard) oder höher/tiefer. Kurven (Speed Ramp) folgen mit M5.2b.
  */
-export function SpeedTab({ clip }: { clip: MediaClip }) {
+export function SpeedTab({ clip, audio }: { clip: MediaClip; audio?: MediaClip }) {
   const { t } = useTranslation();
   const [segment, setSegment] = useState<"normal" | "curve">("normal");
   const speed = clip.timeMap.kind === "constant" ? clip.timeMap.speed : 1;
   const span = clip.duration * speed; // Quellbereich (Flicks)
   const seconds = clip.duration / FLICKS_PER_SECOND;
-  const later = t("inspector.comingWith", { milestone: "M5.2" });
+  // Tonhöhe beibehalten: Einstellung des Tons (bei Videos der eingebettete/verknüpfte Ton).
+  const keepPitch =
+    audio?.effects.find((e) => e.effectId === "core.volume")?.params.keepPitch?.value !== false;
+  const setKeepPitch = (on: boolean) => {
+    if (!audio) return;
+    const { dispatch } = useEditor.getState();
+    const seq = selectRootSequence(useEditor.getState());
+    dispatch(setClipParams(seq.id, audio.id, "core.volume", { keepPitch: on }));
+  };
 
   const set = (value: number, gesture?: string) => {
     const { dispatch } = useEditor.getState();
@@ -91,15 +100,13 @@ export function SpeedTab({ clip }: { clip: MediaClip }) {
             onChangeEnd={end}
           />
         </PropertyRow>
-        <PropertyRow label={t("inspector.keepPitch")} layout="split" disabled>
-          <span title={later}>
-            <Switch
-              checked={false}
-              onChange={() => undefined}
-              ariaLabel={t("inspector.keepPitch")}
-              disabled
-            />
-          </span>
+        <PropertyRow label={t("inspector.keepPitch")} layout="split" disabled={!audio}>
+          <Switch
+            checked={keepPitch}
+            onChange={setKeepPitch}
+            ariaLabel={t("inspector.keepPitch")}
+            disabled={!audio}
+          />
         </PropertyRow>
       </Section>
     </>

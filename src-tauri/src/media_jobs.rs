@@ -191,12 +191,20 @@ pub async fn request_preview_audio(
     jobs: State<'_, Jobs>,
     path: String,
     key: String,
+    tempo: Option<f64>,
 ) -> Result<String, String> {
     let key = sanitize_key(&key);
     if key.is_empty() {
         return Err("ungültiger Cache-Schlüssel".into());
     }
-    let out = cache_dir(&app, "audio")?.join(format!("{key}.{AUDIO_CACHE_REV}.wav"));
+    // Tempo ≠ 1: gedehnter Ton mit beibehaltener Tonhöhe (eigene Datei je Tempo).
+    let tempo = tempo.filter(|t| t.is_finite() && *t > 0.0).unwrap_or(1.0);
+    let name = if (tempo - 1.0).abs() < 1e-9 {
+        format!("{key}.{AUDIO_CACHE_REV}.wav")
+    } else {
+        format!("{key}.t{tempo:.4}.{AUDIO_CACHE_REV}.wav")
+    };
+    let out = cache_dir(&app, "audio")?.join(name);
     if out.is_file() {
         return Ok(out.to_string_lossy().into_owned());
     }
@@ -214,7 +222,8 @@ pub async fn request_preview_audio(
             if ctx.is_cancelled() {
                 return Ok(());
             }
-            let result = extract_preview_wav(Path::new(&path), &target).map_err(|e| e.to_string());
+            let result =
+                extract_preview_wav(Path::new(&path), &target, tempo).map_err(|e| e.to_string());
             let _ = tx.send(result.clone());
             result
         }),
@@ -312,7 +321,7 @@ pub async fn request_waveform(
             }
             let result = (|| {
                 if !wav.is_file() {
-                    extract_preview_wav(Path::new(&path), &wav).map_err(|e| e.to_string())?;
+                    extract_preview_wav(Path::new(&path), &wav, 1.0).map_err(|e| e.to_string())?;
                 }
                 write_waveform(&wav, &target).map_err(|e| e.to_string())
             })();

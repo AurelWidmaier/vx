@@ -32,6 +32,7 @@ describe("effect manifests", () => {
       gainDb: { value: 0 },
       fadeIn: { value: 0 },
       fadeOut: { value: 0 },
+      keepPitch: { value: true },
     });
     expect(transformEffect().effectVersion).toBe(3);
   });
