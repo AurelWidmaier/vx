@@ -8,6 +8,7 @@ pub mod migrate;
 pub mod model;
 pub mod resolve;
 pub mod time;
+pub mod timemap;
 pub mod validate;
 
 /// Schema-Version des Projektformats. Erhöhen nur zusammen mit Migration + Test.

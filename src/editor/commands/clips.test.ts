@@ -11,6 +11,7 @@ import {
   hasEmbeddedAudio,
   moveClips,
   restoreAudio,
+  setClipCurve,
   setClipSpeed,
   splitAll,
   splitClips,
@@ -495,5 +496,59 @@ describe("constant speed", () => {
     const a = seq(fast).tracks[0].clips[0];
     expect(a.type === "media" && a.timeMap.kind === "constant" && a.timeMap.speed).toBe(100);
     expect(a.duration).toBeGreaterThan(0); // mindestens ein Bild
+  });
+});
+
+describe("speed ramp", () => {
+  it("a curve keeps the source range, the length follows, audio gets the same curve", () => {
+    const { p, sid, id } = threeClips();
+    // b: 2 s Quelle. Kurve 1× → 3× über die ganze Strecke: Dauer ln(3) · 2/2 ≈ 1,099 s → 32 Bilder
+    const q = run(
+      p,
+      setClipCurve(
+        sid,
+        [id("b")],
+        [
+          { at: 0, speed: 1 },
+          { at: 1, speed: 3 },
+        ],
+        true,
+      ),
+    );
+    const b = seq(q)
+      .tracks.flatMap((t) => t.clips)
+      .filter((c) => c.type === "media" && c.mediaId === "b");
+    expect(b.map((c) => c.duration / SEC)).toEqual([32 / 30, 32 / 30]);
+    expect(b.every((c) => c.type === "media" && c.timeMap.kind === "curve")).toBe(true);
+    expect(layout(q)[0]).toBe(`Video 1|a:0-4,b:4-${4 + 32 / 30},c:${4 + 32 / 30}-${7 + 32 / 30}`);
+    // zurück auf festes Tempo: gleicher Inhalt → wieder ≈ 2 s bei 1×. Die Kurvenlänge wurde auf ganze
+    // Bilder abgerundet (nie über das Quellende); am Ende (3×) kostet ein Bild bis zu 3 Quellbilder.
+    const back = run(q, setClipSpeed(sid, [id("b")], 1, true));
+    const nb = seq(back).tracks[0].clips[1];
+    expect(Math.abs(nb.duration / SEC - 2)).toBeLessThanOrEqual(3 / 30 + 1e-9);
+  });
+
+  it("splitting a ramp keeps every picture where it was", () => {
+    const { p, sid, id } = threeClips();
+    let q = run(
+      p,
+      setClipCurve(
+        sid,
+        [id("b")],
+        [
+          { at: 0, speed: 1 },
+          { at: 1, speed: 3 },
+        ],
+        true,
+      ),
+    );
+    const before = seq(q).tracks[0].clips[1];
+    q = run(q, splitClips(sid, [id("b")], before.start + 15 * (SEC / 30)));
+    const [left, right] = seq(q).tracks[0].clips.slice(1, 3);
+    expect(left.duration + right.duration).toBe(before.duration);
+    if (right.type !== "media" || before.type !== "media") throw new Error("Medienclip erwartet");
+    // rechte Hälfte beginnt genau an der Quellstelle, die vorher bei Bild 15 lag
+    expect(right.timeMap).toEqual(before.timeMap);
+    expect(right.sourceIn).toBeGreaterThan(before.sourceIn);
   });
 });

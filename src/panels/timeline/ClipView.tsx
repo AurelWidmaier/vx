@@ -10,6 +10,7 @@ import { visibleClipMarkers } from "../../editor/commands/markers";
 import { markerMenuEntries, openMarkerList } from "../../editor/marker-actions";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, formatClipDuration, snapToFrame } from "../../editor/time";
+import { averageSpeed } from "../../editor/timemap";
 import { cacheKey, useThumbnails } from "../../engine/thumbnails";
 import { openContextMenu } from "../../ui/menu-store";
 import { beginClipPointer, useClipPreview } from "./clip-drag";
@@ -70,7 +71,9 @@ export function ClipView({
   start += trimStart;
   duration -= trimStart;
 
-  const speed = clip.type === "media" && clip.timeMap.kind === "constant" ? clip.timeMap.speed : 1;
+  // Bildstreifen/Tonlinie: bei Speed Ramp vorerst mittleres Tempo (exakt entlang der Kurve: M5.2b-2)
+  const speed = averageSpeed(clip);
+  const isCurve = clip.type === "media" && clip.timeMap.kind === "curve";
   const gainOf = (c: MediaClip) =>
     Number(c.effects.find((e) => e.effectId === "core.volume")?.params.gainDb?.value ?? 0);
   const waveform = (audioClip: MediaClip, placement: "strip" | "fill") =>
@@ -214,7 +217,7 @@ export function ClipView({
             <span className="clip__chip">{formatClipDuration(duration, rate)}</span>
             {selected && (
               <span className="clip__chip clip__speed">
-                {speed.toFixed(2)}x
+                {isCurve ? t("inspector.speedCurve") : `${speed.toFixed(2)}x`}
                 <ChevronRight size={10} strokeWidth={2} />
               </span>
             )}

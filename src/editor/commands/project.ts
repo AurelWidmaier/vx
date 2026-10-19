@@ -1,6 +1,7 @@
 import type { Rational } from "@vx/shared-types";
 import type { EditCommand } from "../command";
 import { floorToFrame, frameToFlicks, snapToFrame } from "../time";
+import { localAt } from "../timemap";
 
 export function renameProject(name: string): EditCommand {
   return {
@@ -60,9 +61,9 @@ export function setSequenceFrameRate(sequenceId: string, rate: Rational): EditCo
           let newEnd = snapToFrame(end, rate);
           if (clip.type === "media") {
             const asset = draft.media[clip.mediaId];
-            const speed = clip.timeMap.kind === "constant" ? clip.timeMap.speed : 1;
             if (asset && asset.kind !== "image") {
-              const maxEnd = clip.start + (asset.info.duration - clip.sourceIn) / speed;
+              // Ende der Quelle in Sequenzzeit (über die Zeitabbildung, auch bei Speed Ramp)
+              const maxEnd = clip.start + localAt(clip.timeMap, clip.sourceIn, asset.info.duration);
               if (newEnd > maxEnd) newEnd = clip.start + floorToFrame(maxEnd - clip.start, rate);
             }
           }

@@ -2787,3 +2787,32 @@ button {
   font-size: var(--fs-12);
   align-self: center;
 }
+
+/* Speed-Ramp-Vorlagen: Kurve als Linie über einer Mittellinie (1×) */
+.speed-curve-art__base {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.speed-curve-art__line {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.tile.is-selected .speed-curve-art__line {
+  stroke: var(--accent);
+}
+
+.speed__duration {
+  color: var(--text-1);
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.inspector__hint {
+  margin: var(--sp-2) 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-11);
+}

@@ -1,6 +1,7 @@
 import type { Clip, Marker, MarkerColor, Sequence } from "@vx/shared-types";
 import type { EditCommand } from "../command";
 import { newId } from "../new-project";
+import { localAt, sourceAt } from "../timemap";
 import { clipEnd } from "./timeline";
 
 /** Reihenfolge der Markerfarben; „Neue Farbe“ (Alt+M) nimmt die nächste. */
@@ -19,20 +20,17 @@ export function nextMarkerColor(color: MarkerColor): MarkerColor {
   return MARKER_COLORS[(MARKER_COLORS.indexOf(color) + 1) % MARKER_COLORS.length];
 }
 
-const speedOf = (c: Clip) =>
-  c.type === "media" && c.timeMap.kind === "constant" ? c.timeMap.speed : 1;
-
 /** Clip-Marker-Zeit (Quellzeit bzw. ab Clipanfang) → Sequenzzeit. */
 export function clipMarkerToSequence(clip: Clip, t: number): number {
   return clip.type === "media"
-    ? clip.start + Math.round((t - clip.sourceIn) / speedOf(clip))
+    ? clip.start + localAt(clip.timeMap, clip.sourceIn, t)
     : clip.start + t;
 }
 
 /** Sequenzzeit → Clip-Marker-Zeit (Umkehrung von `clipMarkerToSequence`). */
 export function sequenceToClipMarker(clip: Clip, at: number): number {
   return clip.type === "media"
-    ? clip.sourceIn + Math.round((at - clip.start) * speedOf(clip))
+    ? sourceAt(clip.timeMap, clip.sourceIn, at - clip.start)
     : at - clip.start;
 }
 

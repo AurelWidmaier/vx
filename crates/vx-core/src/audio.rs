@@ -1,7 +1,7 @@
 //! Pegel eines Tonclips – EINE Regel für Wiedergabe (WASM) und Export: Lautstärke (dB, keyframefähig,
 //! in Quellzeit ausgewertet) mal Ein-/Ausblenden (Sekunden ab Clipanfang bzw. bis Clipende).
 
-use crate::model::{MediaClip, ParamValue, TimeMap};
+use crate::model::{MediaClip, ParamValue};
 use crate::resolve::evaluate;
 use crate::time::{FLICKS_PER_SECOND, Flicks};
 use std::f64::consts::FRAC_PI_2;
@@ -44,11 +44,7 @@ pub fn keep_pitch(clip: &MediaClip) -> bool {
 
 /// Linearer Pegel (Faktor) zur Clip-lokalen Zeit `local` (Flicks ab Clipanfang, Sequenzzeit).
 pub fn clip_gain(clip: &MediaClip, local: Flicks) -> f64 {
-    let speed = match clip.time_map {
-        TimeMap::Constant { speed } => speed,
-        _ => 1.0,
-    };
-    let source_time = clip.source_in + Flicks((local.0 as f64 * speed).round() as i64);
+    let source_time = crate::timemap::source_at(&clip.time_map, clip.source_in, local);
     let db = clip
         .base
         .effects

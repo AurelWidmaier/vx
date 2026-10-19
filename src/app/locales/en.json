@@ -114,7 +114,8 @@
     "speedNormal": "Normal",
     "speedCurve": "Curve",
     "duration": "Duration",
-    "keepPitch": "Keep pitch"
+    "keepPitch": "Keep pitch",
+    "curveHint": "Speed ramp: pitch is kept. Free point editing follows (M5.2b-2)."
   },
   "timeline": {
     "select": "Select",
@@ -205,7 +206,8 @@
     "keyframeEasing": "Keyframe curve",
     "moveKeyframe": "Move keyframe",
     "deleteKeyframe": "Delete keyframe",
-    "speed": "Speed"
+    "speed": "Speed",
+    "speedCurve": "Speed curve"
   },
   "file": {
     "menu": "File",
@@ -456,5 +458,13 @@
     "easingHint": "Right-click: curve from this keyframe",
     "delete": "Delete keyframe",
     "jump": "Jump (click), move (drag), curve (right-click)"
+  },
+  "speedPresets": {
+    "none": "None",
+    "montage": "Montage",
+    "hero": "Hero",
+    "bullet": "Bullet",
+    "jumpIn": "Jump in",
+    "jumpOut": "Jump out"
   }
 }

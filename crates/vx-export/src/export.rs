@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use thiserror::Error;
-use vx_core::model::{Clip, MediaClip, ProjectFile, TimeMap, TrackKind};
+use vx_core::model::{Clip, MediaClip, ProjectFile, TrackKind};
 use vx_core::resolve::resolve;
 use vx_core::time::{FLICKS_PER_SECOND, Flicks, Rounding, flicks_to_sample};
 use vx_media::proxy::h264_encoder;
@@ -46,13 +46,6 @@ pub enum ExportError {
 
 const SAMPLE_RATE: u32 = 48_000;
 
-fn clip_speed(c: &MediaClip) -> f64 {
-    match c.time_map {
-        TimeMap::Constant { speed } => speed,
-        TimeMap::Curve { .. } => 1.0,
-    }
-}
-
 /// Ton aller hörbaren Clips gemischt (48 kHz Stereo, verschachtelt, Länge = Sequenzdauer).
 pub fn mix_audio(
     project: &ProjectFile,
@@ -74,12 +67,11 @@ pub fn mix_audio(
             if asset.info.audio.is_none() {
                 continue;
             }
-            let speed = clip_speed(m);
             let src = ClipSource {
                 asset,
                 source_in: m.source_in,
                 duration: m.base.duration,
-                speed,
+                time_map: &m.time_map,
                 frames: 0,
                 keep_pitch: vx_core::audio::keep_pitch(m),
             };
@@ -108,8 +100,8 @@ pub fn mix_audio(
     Ok(mix)
 }
 
-/// Schreibt Stereo-f32 als WAV (IEEE Float).
-fn write_wav(path: &Path, samples: &[f32]) -> std::io::Result<()> {
+/// Schreibt Stereo-f32 als WAV (IEEE Float). Auch für den Vorschau-Ton von Speed Ramps.
+pub fn write_wav(path: &Path, samples: &[f32]) -> std::io::Result<()> {
     let data_len = (samples.len() * 4) as u32;
     let mut out = Vec::with_capacity(44 + data_len as usize);
     out.extend(b"RIFF");
@@ -317,7 +309,7 @@ pub fn export_project(
                             asset,
                             source_in: clip.source_in,
                             duration: clip.base.duration,
-                            speed: clip_speed(clip),
+                            time_map: &clip.time_map,
                             frames: rate
                                 .flicks_to_frame(clip.base.duration, Rounding::Ceil)
                                 .max(1) as u64,

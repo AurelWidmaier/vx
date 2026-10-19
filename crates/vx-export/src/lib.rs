@@ -6,4 +6,4 @@ pub mod decode;
 pub mod export;
 pub mod renderer;
 
-pub use export::{ExportError, Quality, export_project, with_mp4_extension};
+pub use export::{ExportError, Quality, export_project, with_mp4_extension, write_wav};

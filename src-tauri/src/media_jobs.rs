@@ -184,6 +184,63 @@ pub fn cancel_jobs(jobs: State<'_, Jobs>, kind: String) {
     jobs.0.cancel_kind(&kind);
 }
 
+/// Vorschau-Ton eines Clips mit Speed Ramp: genau wie im Export decodiert (Kurve über `asendcmd` +
+/// `rubberband`, Tonhöhe bleibt), als WAV ab Clipanfang. Schlüssel = Medium + Quellbereich + Kurve.
+#[tauri::command]
+pub async fn request_curve_audio(
+    app: AppHandle,
+    jobs: State<'_, Jobs>,
+    asset: vx_core::model::MediaAsset,
+    clip: vx_core::model::MediaClip,
+) -> Result<String, String> {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    asset.fingerprint.partial_hash.hash(&mut h);
+    clip.source_in.0.hash(&mut h);
+    clip.base.duration.0.hash(&mut h);
+    serde_json::to_string(&clip.time_map)
+        .map_err(|e| e.to_string())?
+        .hash(&mut h);
+    let out =
+        cache_dir(&app, "audio")?.join(format!("curve-{:016x}.{AUDIO_CACHE_REV}.wav", h.finish()));
+    if out.is_file() {
+        return Ok(out.to_string_lossy().into_owned());
+    }
+    let (tx, rx) = mpsc::channel();
+    let label = asset.name.clone();
+    let target = out.clone();
+    jobs.0.submit(
+        "audio",
+        &label,
+        Priority::High,
+        Box::new(move |ctx| {
+            if ctx.is_cancelled() {
+                return Ok(());
+            }
+            let src = vx_export::decode::ClipSource {
+                asset: &asset,
+                source_in: clip.source_in,
+                duration: clip.base.duration,
+                time_map: &clip.time_map,
+                frames: 0,
+                keep_pitch: true,
+            };
+            let tmp = target.with_extension("tmp.wav");
+            let result = vx_export::decode::decode_clip_audio(&src)
+                .map_err(|e| e.to_string())
+                .and_then(|samples| vx_export::write_wav(&tmp, &samples).map_err(|e| e.to_string()))
+                .and_then(|()| std::fs::rename(&tmp, &target).map_err(|e| e.to_string()));
+            let _ = tx.send(result.clone());
+            result
+        }),
+    );
+    let result = tauri::async_runtime::spawn_blocking(move || rx.recv())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "abgebrochen".to_owned())?;
+    result.map(|()| out.to_string_lossy().into_owned())
+}
+
 /// Liefert den Pfad zur Vorschau-WAV (48 kHz Stereo); erzeugt sie bei Bedarf im Hintergrund.
 #[tauri::command]
 pub async fn request_preview_audio(

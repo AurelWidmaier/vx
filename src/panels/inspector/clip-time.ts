@@ -1,18 +1,19 @@
 import type { Clip } from "@vx/shared-types";
+import { localAt, sourceAt } from "../../editor/timemap";
 import { useTransport } from "../../editor/transport";
 
-const speedOf = (c: Clip) =>
-  c.type === "media" && c.timeMap.kind === "constant" ? c.timeMap.speed : 1;
-const sourceInOf = (c: Clip) => (c.type === "media" ? c.sourceIn : 0);
-
-/** Sequenzzeit → Clip-Inhaltszeit (Keyframes, Clip-Marker). */
+/** Sequenzzeit → Clip-Inhaltszeit (Keyframes, Clip-Marker) – über die Zeitabbildung (auch Speed Ramp). */
 export function sequenceToClip(clip: Clip, t: number): number {
-  return sourceInOf(clip) + Math.round((t - clip.start) * speedOf(clip));
+  return clip.type === "media"
+    ? sourceAt(clip.timeMap, clip.sourceIn, t - clip.start)
+    : t - clip.start;
 }
 
 /** Clip-Inhaltszeit → Sequenzzeit. */
 export function clipToSequence(clip: Clip, t: number): number {
-  return clip.start + Math.round((t - sourceInOf(clip)) / speedOf(clip));
+  return clip.type === "media"
+    ? clip.start + localAt(clip.timeMap, clip.sourceIn, t)
+    : clip.start + t;
 }
 
 /**

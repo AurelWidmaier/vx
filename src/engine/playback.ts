@@ -64,6 +64,29 @@ function audioBuffer(asset: MediaAsset, tempo = 1): Promise<AudioBuffer | null> 
 
 const gainFromDb = (db: number) => Math.pow(10, db / 20);
 
+/** Ton eines Clips mit Speed Ramp (in Rust wie im Export gerendert); zwischengespeichert. */
+function curveAudioBuffer(
+  asset: MediaAsset,
+  clip: Extract<Clip, { type: "media" }>,
+): Promise<AudioBuffer | null> {
+  const cacheId = `curve:${cacheKey(asset.fingerprint)}:${clip.sourceIn}:${clip.duration}:${JSON.stringify(clip.timeMap)}`;
+  let buffer = buffers.get(cacheId);
+  if (!buffer) {
+    buffer = mediaIpc
+      .requestCurveAudio(asset, clip)
+      .then((path) => fetch(convertFileSrc(path)))
+      .then((res) => res.arrayBuffer())
+      .then((data) => audioContext().decodeAudioData(data))
+      .catch((err: unknown) => {
+        console.warn(`Ton (Speed Ramp) von ${asset.name} nicht verfügbar`, err);
+        buffers.delete(cacheId);
+        return null;
+      });
+    buffers.set(cacheId, buffer);
+  }
+  return buffer;
+}
+
 /** Tempo der Ton-Datei: gedehnt bei „Tonhöhe beibehalten“ und Tempo ≠ 1, sonst Original (1). */
 function tempoFile(clip: Clip): number {
   if (clip.type !== "media" || clip.timeMap.kind !== "constant") return 1;
@@ -134,7 +157,12 @@ export async function play(): Promise<void> {
     clips.map(async (clip) => {
       if (clip.type !== "media") return null;
       const asset = project.media[clip.mediaId] as MediaAsset | undefined;
-      const buffer = asset?.info.audio ? await audioBuffer(asset, tempoFile(clip)) : null;
+      if (!asset?.info.audio) return null;
+      // Speed Ramp: eigener, wie im Export gerenderter Ton des Clips (ab Clipanfang).
+      const buffer =
+        clip.timeMap.kind === "curve"
+          ? await curveAudioBuffer(asset, clip)
+          : await audioBuffer(asset, tempoFile(clip));
       return buffer ? { clip, buffer } : null;
     }),
   );
@@ -151,10 +179,12 @@ export async function play(): Promise<void> {
     const skip = Math.max(0, from - clip.start); // Teil des Clips vor dem Startpunkt
     const when = startAt + Math.max(0, clip.start - from) / FLICKS_PER_SECOND;
     // Gedehnte Datei (Tonhöhe beibehalten): ihre Zeit ist Quellzeit / Tempo, abgespielt mit Rate 1.
-    const stretched = tempoFile(clip) !== 1;
+    // Speed Ramp: die Datei beginnt am Clipanfang, ihre Zeit ist die Ausgabezeit.
+    const curve = clip.timeMap.kind === "curve";
+    const stretched = curve || tempoFile(clip) !== 1;
     const rate = stretched ? 1 : speed;
-    const sourceAt = clip.sourceIn + skip * speed; // Quellzeit am Startpunkt
-    const offset = (stretched ? sourceAt / speed : sourceAt) / FLICKS_PER_SECOND;
+    const sourceAt = clip.sourceIn + skip * speed; // Quellzeit am Startpunkt (festes Tempo)
+    const offset = (curve ? skip : stretched ? sourceAt / speed : sourceAt) / FLICKS_PER_SECOND;
     const duration = ((clip.duration - skip) * rate) / FLICKS_PER_SECOND;
     if (duration <= 0 || offset >= buffer.duration) continue;
     const source = ctx.createBufferSource();

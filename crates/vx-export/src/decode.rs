@@ -9,8 +9,10 @@ use std::ffi::OsString;
 use std::io::Read;
 use std::path::Path;
 use std::process::{Child, ChildStdout, Command, Stdio};
+use vx_core::model::TimeMap;
 use vx_core::model::{MediaAsset, MediaKind};
 use vx_core::time::{FLICKS_PER_SECOND, Flicks, FrameRate};
+use vx_core::timemap;
 use vx_media::audio::{stereo_filter, tempo_filter};
 use vx_media::thumbnail::is_hdr_transfer;
 use vx_media::tools::{Tool, ToolError, locate};
@@ -65,7 +67,8 @@ pub struct ClipSource<'a> {
     pub asset: &'a MediaAsset,
     pub source_in: Flicks,
     pub duration: Flicks,
-    pub speed: f64,
+    /// Zeitabbildung des Clips (konstantes Tempo oder Speed Ramp).
+    pub time_map: &'a TimeMap,
     pub frames: u64,
     /// Ton: Tonhöhe beim Tempowechsel beibehalten (`rubberband`), sonst wie `playbackRate`.
     pub keep_pitch: bool,
@@ -102,10 +105,15 @@ impl ClipFrames {
                 OsString::from("-i"),
                 path,
             ]);
+            // Ausgabezeit aus Quellzeit: konstant geteilt durch das Tempo, bei einer Kurve der
+            // stückweise Ausdruck aus vx-core (dieselbe Rechnung wie `resolve()`).
+            let pts = match timemap::setpts_seconds_expr(src.time_map, src.source_in, "X") {
+                Some(expr) => format!("setpts='({})/TB'", expr.replace('X', "((PTS-STARTPTS)*TB)")),
+                None => format!("setpts=(PTS-STARTPTS)/{}", constant_speed(src.time_map)),
+            };
             format!(
-                "{}setpts=(PTS-STARTPTS)/{speed},fps={fps},scale={w}:{h}:flags=bicubic,format=rgba",
+                "{}{pts},fps={fps},scale={w}:{h}:flags=bicubic,format=rgba",
                 if tonemap { TONEMAP } else { "" },
-                speed = src.speed,
             )
         };
         args.extend(["-map", "0:v:0", "-an", "-sn", "-vf", &filter].map(OsString::from));
@@ -170,6 +178,13 @@ impl Drop for ClipFrames {
     }
 }
 
+fn constant_speed(map: &TimeMap) -> f64 {
+    match map {
+        TimeMap::Constant { speed } => *speed,
+        TimeMap::Curve { .. } => 1.0,
+    }
+}
+
 /// Ton eines Clips als 48-kHz-Stereo-f32 (verschachtelt), Tempo wie in der Vorschau (gleicher Filter,
 /// `vx_media::audio::tempo_filter`). Länge genau `duration`.
 pub fn decode_clip_audio(src: &ClipSource) -> Result<Vec<f32>, ToolError> {
@@ -186,7 +201,20 @@ pub fn decode_clip_audio(src: &ClipSource) -> Result<Vec<f32>, ToolError> {
         .into_iter()
         .collect();
     chain.push("aresample=48000".into());
-    chain.extend(tempo_filter(src.speed, src.keep_pitch));
+    match src.time_map {
+        // Speed Ramp: Tempo läuft mit der Kurve, Tonhöhe bleibt (rubberband mit Befehlen in Quellzeit).
+        TimeMap::Curve { .. } => {
+            let span = timemap::source_span(src.time_map, src.source_in, src.duration);
+            let cmds = timemap::tempo_commands(src.time_map, src.source_in, span, 400);
+            let list: Vec<String> = cmds
+                .iter()
+                .map(|(t, v)| format!("{t:.3} rubberband tempo {v:.4}"))
+                .collect();
+            chain.push(format!("asendcmd=c='{}'", list.join(";")));
+            chain.push("rubberband=tempo=1:pitchq=quality".into());
+        }
+        TimeMap::Constant { speed } => chain.extend(tempo_filter(*speed, src.keep_pitch)),
+    }
     let filter = chain.join(",");
     args.extend(
         [

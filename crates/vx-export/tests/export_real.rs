@@ -205,6 +205,64 @@ fn cancel_removes_partial_files() {
 }
 
 #[test]
+fn speed_ramp_exports_picture_and_sound_along_the_curve() {
+    if locate(Tool::Ffmpeg).is_err() || vx_export::renderer::Renderer::new(16, 16).is_err() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    ffmpeg(
+        d,
+        "-f lavfi -i testsrc2=size=320x180:rate=30 -f lavfi -i sine=frequency=1000:sample_rate=48000 -t 4 -c:v libx264 -c:a aac -shortest av.mp4",
+    );
+    let info = probe(&d.join("av.mp4")).unwrap();
+    // Tempo 1× → 3× über die ersten 2 s Quelle, danach 3×: 4 s Quelle dauern ln(3) + 2/3 ≈ 1,765 s,
+    // auf ganze Bilder abgerundet 52 Bilder bei 30 fps.
+    let frame = 705_600_000i64 / 30;
+    let duration = 52 * frame;
+    let ramp = serde_json::json!({ "kind": "curve", "keyframes": [
+        { "t": 0, "v": 1.0, "interp": "linear" },
+        { "t": 2 * 705_600_000i64, "v": 3.0, "interp": "linear" }
+    ] });
+    let clip = |id: &str, stream: &str| {
+        serde_json::json!({
+            "type": "media", "id": id, "mediaId": "m", "stream": stream, "start": 0, "duration": duration,
+            "sourceIn": 0, "enabled": true, "linkGroup": "l", "timeMap": ramp, "effects": []
+        })
+    };
+    let project: ProjectFile = vx_core::migrate::migrate_to_current(serde_json::json!({
+        "format": "vx-project", "schemaVersion": 2, "id": "p", "name": "T", "createdAt": "", "modifiedAt": "",
+        "media": { "m": { "id": "m", "kind": "video", "name": "av", "path": d.join("av.mp4").to_string_lossy(),
+            "fingerprint": { "size": 1, "mtime": "", "partialHash": "av" }, "info": serde_json::to_value(&info.info).unwrap() } },
+        "rootSequenceId": "s",
+        "sequences": { "s": { "id": "s", "name": "S",
+            "format": { "width": 320, "height": 180, "frameRate": { "num": 30, "den": 1 }, "sampleRate": 48000, "background": [0, 0, 0, 1] },
+            "markers": [],
+            "tracks": [
+                { "id": "v", "kind": "video", "name": "V", "muted": false, "locked": false, "hidden": false, "transitions": [], "effects": [], "clips": [clip("cv", "video")] },
+                { "id": "a", "kind": "audio", "name": "A", "muted": false, "locked": false, "hidden": false, "transitions": [], "effects": [], "clips": [clip("ca", "audio")] }
+            ] } }
+    }))
+    .unwrap();
+    let out = d.join("ramp.mp4");
+    export_project(
+        &project,
+        &out,
+        Quality::Small,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    let r = probe(&out).unwrap();
+    let secs = r.info.duration.as_seconds_f64();
+    assert!(
+        (1.70..1.80).contains(&secs),
+        "Länge {secs} s statt ≈ 1,73 s"
+    );
+    assert!(r.info.audio.is_some(), "Ton fehlt");
+}
+
+#[test]
 fn mono_audio_is_dual_mono_at_full_level() {
     if locate(Tool::Ffmpeg).is_err() {
         return;
@@ -228,7 +286,7 @@ fn mono_audio_is_dual_mono_at_full_level() {
         asset: &asset,
         source_in: vx_core::time::Flicks(0),
         duration: vx_core::time::Flicks(705_600_000 / 2),
-        speed: 1.0,
+        time_map: &vx_core::model::TimeMap::Constant { speed: 1.0 },
         frames: 15,
         keep_pitch: true,
     })

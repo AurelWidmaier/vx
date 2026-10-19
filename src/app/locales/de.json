@@ -114,7 +114,8 @@
     "speedNormal": "Normal",
     "speedCurve": "Kurve",
     "duration": "Dauer",
-    "keepPitch": "Tonhöhe beibehalten"
+    "keepPitch": "Tonhöhe beibehalten",
+    "curveHint": "Speed Ramp: Tonhöhe bleibt erhalten. Punkte frei bearbeiten folgt (M5.2b-2)."
   },
   "timeline": {
     "select": "Auswahl",
@@ -205,7 +206,8 @@
     "keyframeEasing": "Keyframe-Kurve",
     "moveKeyframe": "Keyframe verschieben",
     "deleteKeyframe": "Keyframe löschen",
-    "speed": "Geschwindigkeit"
+    "speed": "Geschwindigkeit",
+    "speedCurve": "Tempo-Kurve"
   },
   "file": {
     "menu": "Datei",
@@ -456,5 +458,13 @@
     "easingHint": "Rechtsklick: Kurve ab diesem Keyframe",
     "delete": "Keyframe löschen",
     "jump": "Hinspringen (Klick), verschieben (Ziehen), Kurve (Rechtsklick)"
+  },
+  "speedPresets": {
+    "none": "Keine",
+    "montage": "Montage",
+    "hero": "Held",
+    "bullet": "Bullet",
+    "jumpIn": "Sprung rein",
+    "jumpOut": "Sprung raus"
   }
 }

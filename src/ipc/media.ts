@@ -1,4 +1,4 @@
-import type { Fingerprint, MediaInfo, MediaKind } from "@vx/shared-types";
+import type { Fingerprint, MediaAsset, MediaClip, MediaInfo, MediaKind } from "@vx/shared-types";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 
 /** Ergebnis von `inspect_media` (siehe crates/vx-media/src/lib.rs). */
@@ -51,6 +51,9 @@ export const mediaIpc = {
   ) => invoke<FilmstripFile>("request_filmstrip", { path, key, duration, transfer, detail }),
   cancelJobs: (kind: string) => invoke<null>("cancel_jobs", { kind }),
   /** Pfad zur Vorschau-WAV (48 kHz Stereo) im App-Cache; wird bei Bedarf erzeugt. */
+  /** Vorschau-Ton eines Clips mit Speed Ramp (wie im Export gerendert, ab Clipanfang). */
+  requestCurveAudio: (asset: MediaAsset, clip: MediaClip) =>
+    invoke<string>("request_curve_audio", { asset, clip }),
   requestPreviewAudio: (path: string, key: string, tempo = 1) =>
     invoke<string>("request_preview_audio", { path, key, tempo }),
   /** Pfad zum Proxy (H.264, ≤1080p) im App-Cache; wird bei Bedarf im Hintergrund erzeugt. */

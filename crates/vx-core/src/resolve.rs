@@ -6,7 +6,7 @@
 
 use crate::model::{
     Clip, EffectInstance, Interpolation, Keyframe, MediaClip, MediaKind, Param, ParamValue,
-    ProjectFile, Sequence, StreamKind, TimeMap, Track, TrackKind,
+    ProjectFile, Sequence, StreamKind, Track, TrackKind,
 };
 use crate::time::Flicks;
 use serde::{Deserialize, Serialize};
@@ -115,12 +115,12 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
             continue;
         };
         let local = t - mc.base.start;
-        let speed = constant_speed(&mc.time_map);
         let source_time = if asset.kind == MediaKind::Image {
             Flicks::ZERO
         } else {
-            mc.source_in + Flicks((local.0 as f64 * speed).round() as i64)
+            crate::timemap::source_at(&mc.time_map, mc.source_in, local)
         };
+        let speed = crate::timemap::speed_at(&mc.time_map, source_time);
         let effects = &mc.base.effects;
         match mc.stream {
             StreamKind::Video => {
@@ -184,14 +184,6 @@ fn active_clip(clips: &[Clip], t: Flicks) -> Option<&Clip> {
     let idx = clips.partition_point(|c| c.base().start <= t);
     let clip = clips.get(idx.checked_sub(1)?)?;
     (t < clip.base().start + clip.base().duration).then_some(clip)
-}
-
-fn constant_speed(map: &TimeMap) -> f64 {
-    match map {
-        TimeMap::Constant { speed } => *speed,
-        // Speed-Ramps (Phase 2) brauchen die Integration der Kurve; bis dahin normal.
-        TimeMap::Curve { .. } => 1.0,
-    }
 }
 
 fn find<'a>(effects: &'a [EffectInstance], id: &str) -> Option<&'a EffectInstance> {
@@ -315,6 +307,7 @@ pub fn cubic_bezier(x1: f64, y1: f64, x2: f64, y2: f64, x: f64) -> f64 {
 mod tests {
     use super::*;
     use crate::model::ProjectFile;
+    use crate::model::TimeMap;
     use crate::time::FrameRate;
 
     const EXAMPLE: &str = include_str!("../fixtures/example-project.json");
