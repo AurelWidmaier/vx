@@ -310,6 +310,8 @@ pub enum TimeMap {
     Constant {
         speed: f64,
     },
+    /// Standbild („Einfrieren“): zeigt über die ganze Länge das Bild bei `source_in`, ohne Ton.
+    Freeze,
     /// Speed Ramp: Tempo-Punkte über die Quellstrecke des Clips (siehe `timemap`).
     Curve {
         /// Mindestens 2, nach `x` sortiert; erster bei x = 0, letzter bei x = 1.

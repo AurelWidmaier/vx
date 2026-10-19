@@ -305,9 +305,10 @@ pub fn export_project(
                         continue;
                     };
                     // Speed Ramp: Quelle im eigenen Takt decodieren, Bild über die Quellzeit wählen.
-                    let curve = matches!(clip.time_map, TimeMap::Curve { .. });
+                    // Standbild: dasselbe – ein Bild an `source_in`, gehalten.
+                    let curve = matches!(clip.time_map, TimeMap::Curve { .. } | TimeMap::Freeze);
                     let decode_rate = match (&clip.time_map, &asset.info.video) {
-                        (TimeMap::Curve { .. }, Some(v)) => v.frame_rate,
+                        (TimeMap::Curve { .. } | TimeMap::Freeze, Some(v)) => v.frame_rate,
                         _ => rate,
                     };
                     if !decoders.contains_key(&layer.clip_id) {

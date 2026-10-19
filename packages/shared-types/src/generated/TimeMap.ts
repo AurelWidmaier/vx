@@ -6,7 +6,7 @@ import type { SpeedPoint } from "./SpeedPoint";
 /**
  * Abbildung Clip-Zeit → Quellzeit (Geschwindigkeit).
  */
-export type TimeMap = { "kind": "constant", speed: number, } | { "kind": "curve", 
+export type TimeMap = { "kind": "constant", speed: number, } | { "kind": "freeze" } | { "kind": "curve", 
 /**
  * Mindestens 2, nach `x` sortiert; erster bei x = 0, letzter bei x = 1.
  */

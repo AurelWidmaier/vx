@@ -63,6 +63,10 @@ export function SpeedTab({ clip, audio }: { clip: MediaClip; audio?: MediaClip }
     if (s > 0) set(span / (s * FLICKS_PER_SECOND), "duration");
   };
 
+  if (clip.timeMap.kind === "freeze") {
+    return <p className="inspector__hint">{t("inspector.freezeHint")}</p>;
+  }
+
   return (
     <>
       <Tabs

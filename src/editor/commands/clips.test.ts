@@ -9,6 +9,8 @@ import {
   deleteClips,
   deleteSide,
   extractAudio,
+  freezeFrame,
+  freezeTarget,
   hasEmbeddedAudio,
   moveClips,
   restoreAudio,
@@ -600,5 +602,45 @@ describe("speed ramp", () => {
     // Bildstelle bleibt: Quelle am Ende der linken Hälfte ≈ Anfang der rechten (±1 Quellbild)
     const leftEnd = left.sourceIn + sourceSpan(left.timeMap, left.duration);
     expect(Math.abs(leftEnd - right.sourceIn)).toBeLessThan(SEC / 30);
+  });
+});
+
+describe("freeze frame", () => {
+  it("splits, inserts a 3 s still without audio and ripples (one undo step)", () => {
+    const { p, sid, id } = threeClips();
+    const target = freezeTarget(seq(p), [], 5 * SEC);
+    expect(target).toBe(id("b"));
+    const { command, freezeId } = freezeFrame(sid, id("b"), 5 * SEC, true);
+    const state = execute(p, emptyHistory(), command);
+    if (!state) throw new Error("nichts geändert");
+    const q = state.project;
+    expect(layout(q)[0]).toBe("Video 1|a:0-4,b:4-5,b:5-8,b:8-9,c:9-12");
+    const still = seq(q).tracks[0].clips.find((c) => c.id === freezeId);
+    if (!still || still.type !== "media") throw new Error("Standbild erwartet");
+    expect(still.timeMap).toEqual({ kind: "freeze" });
+    expect(still.sourceIn).toBe(1 * SEC); // b beginnt bei Quelle 0, Kopf 1 s im Clip
+    expect(still.linkGroup).toBeUndefined();
+    // Ton: kein Ton unter dem Standbild, der Rest von b rückt mit
+    const audio = seq(q)
+      .tracks.filter((t) => t.kind === "audio")
+      .flatMap((t) => t.clips);
+    expect(audio.some((c) => c.start < 8 * SEC && c.start + c.duration > 5 * SEC)).toBe(false);
+    // ein Undo-Schritt stellt alles wieder her
+    expect(undo(q, state.history)?.project).toEqual(p);
+  });
+
+  it("at the clip start inserts in front; a still can be trimmed freely but not frozen again", () => {
+    const { p, sid, id } = threeClips();
+    const { command, freezeId } = freezeFrame(sid, id("b"), 4 * SEC, true);
+    let q = run(p, command);
+    expect(layout(q)[0]).toBe("Video 1|a:0-4,b:4-7,b:7-9,c:9-12");
+    expect(freezeTarget(seq(q), [freezeId], 5 * SEC)).toBeNull();
+    q = run(
+      q,
+      trimClip({ sequenceId: sid, clipId: freezeId, edge: "end", delta: 20 * SEC, magnetic: true }),
+    );
+    expect(layout(q)[0]).toBe("Video 1|a:0-4,b:4-27,b:27-29,c:29-32");
+    // Tempo lässt sich am Standbild nicht setzen (nichts geändert)
+    expect(execute(q, emptyHistory(), setClipSpeed(sid, [freezeId], 2, true))).toBeNull();
   });
 });

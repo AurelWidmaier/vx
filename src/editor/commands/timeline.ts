@@ -85,7 +85,7 @@ export function magneticInsertPoint(track: Track, at: number): number {
 }
 
 /** Verschiebt alle Clips mit Start ≥ `from` auf allen Spuren um `by` (Ripple, synchron). */
-function rippleAll(seq: Sequence, from: number, by: number): void {
+export function rippleAll(seq: Sequence, from: number, by: number): void {
   for (const t of seq.tracks) {
     for (const c of t.clips) if (c.start >= from) c.start += by;
   }

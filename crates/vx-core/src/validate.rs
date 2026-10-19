@@ -302,6 +302,17 @@ impl Validator {
                     self.issue(path, IssueKind::StreamNotInMedia(m.stream));
                 }
                 match &m.time_map {
+                    // Standbild: nur Bild, Quellstelle innerhalb der Datei.
+                    TimeMap::Freeze => {
+                        if m.stream != crate::model::StreamKind::Video {
+                            self.issue(path, IssueKind::InvalidSpeed);
+                        }
+                        if asset.kind != MediaKind::Image
+                            && (m.source_in < Flicks::ZERO || m.source_in > asset.info.duration)
+                        {
+                            self.issue(path, IssueKind::SourceOutOfRange);
+                        }
+                    }
                     TimeMap::Constant { speed } => {
                         if !(speed.is_finite() && *speed > 0.0) {
                             self.issue(path, IssueKind::InvalidSpeed);
@@ -455,6 +466,27 @@ mod tests {
         let k = kinds(&p);
         assert!(k.contains(&IssueKind::MissingRootSequence("nope".into())));
         assert!(k.contains(&IssueKind::UnknownMedia("m_01".into())));
+    }
+
+    #[test]
+    fn freeze_frame_needs_a_video_stream_inside_the_source() {
+        let mut p = example();
+        // Ein Standbild hat keinen Ton: den (eingebetteten) Ton des Beispiels entfernen.
+        for s in p.sequences.values_mut() {
+            for t in &mut s.tracks {
+                t.clips.retain(
+                    |c| !matches!(c, Clip::Media(m) if m.stream == crate::model::StreamKind::Audio),
+                );
+            }
+        }
+        if let Clip::Media(m) = &mut video_track(&mut p).clips[0] {
+            m.time_map = TimeMap::Freeze;
+        }
+        assert!(validate(&p).is_ok(), "{:?}", validate(&p));
+        if let Clip::Media(m) = &mut video_track(&mut p).clips[0] {
+            m.source_in = Flicks::from_seconds(50);
+        }
+        assert_eq!(kinds(&p), vec![IssueKind::SourceOutOfRange]);
     }
 
     #[test]

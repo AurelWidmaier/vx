@@ -149,11 +149,13 @@ function curveClip(map: CurveMap, duration: number) {
 /** Quellstrecke eines Clips der Länge `duration`. */
 export function sourceSpan(map: TimeMap, duration: number): number {
   if (map.kind === "constant") return Math.round(duration * map.speed);
+  if (map.kind === "freeze") return 0;
   return map.sourceSpan ?? flicks(secs(duration) / curveTable(map.points).total);
 }
 
 /** Natürliche Cliplänge, die eine Quellstrecke `span` mit dieser Abbildung abspielt. */
 export function durationFor(map: TimeMap, span: number): number {
+  if (map.kind === "freeze") return 0; // Standbild: keine natürliche Länge
   return map.kind === "constant"
     ? Math.round(span / map.speed)
     : flicks(secs(span) * curveTable(map.points).total);
@@ -176,6 +178,7 @@ export function withSourceSpan(map: TimeMap, span: number): TimeMap {
 /** Quellzeit zur Ausgabezeit `local` eines Clips der Länge `duration`. */
 export function sourceAt(map: TimeMap, sourceIn: number, duration: number, local: number): number {
   if (map.kind === "constant") return sourceIn + Math.round(local * map.speed);
+  if (map.kind === "freeze") return sourceIn;
   const c = curveClip(map, duration);
   return sourceIn + flicks(c.xAt(secs(local)) * c.span);
 }
@@ -183,6 +186,7 @@ export function sourceAt(map: TimeMap, sourceIn: number, duration: number, local
 /** Ausgabezeit zur Quellzeit `source` (Umkehrung von `sourceAt`). */
 export function localAt(map: TimeMap, sourceIn: number, duration: number, source: number): number {
   if (map.kind === "constant") return Math.round((source - sourceIn) / map.speed);
+  if (map.kind === "freeze") return 0;
   const c = curveClip(map, duration);
   if (c.span <= 0) return 0;
   return flicks(c.localAt(secs(source - sourceIn) / c.span));
@@ -191,6 +195,7 @@ export function localAt(map: TimeMap, sourceIn: number, duration: number, source
 /** Tatsächliches Tempo an der Quellzeit `source` (wie `vx_core::timemap::speed_at`). */
 export function speedAt(map: TimeMap, sourceIn: number, duration: number, source: number): number {
   if (map.kind === "constant") return map.speed;
+  if (map.kind === "freeze") return 0;
   const c = curveClip(map, duration);
   return c.speed(c.span > 0 ? secs(source - sourceIn) / c.span : 0);
 }

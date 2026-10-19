@@ -115,7 +115,8 @@
     "speedCurve": "Kurve",
     "duration": "Dauer",
     "keepPitch": "Tonhöhe beibehalten",
-    "curveHint": "Tonhöhe bleibt bei Kurven erhalten."
+    "curveHint": "Tonhöhe bleibt bei Kurven erhalten.",
+    "freezeHint": "Standbild: zeigt ein Bild ohne Ton. Die Länge änderst du durch Trimmen in der Timeline."
   },
   "timeline": {
     "select": "Auswahl",
@@ -168,7 +169,8 @@
     "unlock": "Spur entsperren",
     "show": "Spur einblenden",
     "unmute": "Ton einschalten",
-    "trackName": "Spurname"
+    "trackName": "Spurname",
+    "freezeBadge": "Standbild"
   },
   "commands": {
     "renameProject": "Projekt umbenennen",
@@ -207,7 +209,8 @@
     "moveKeyframe": "Keyframe verschieben",
     "deleteKeyframe": "Keyframe löschen",
     "speed": "Geschwindigkeit",
-    "speedCurve": "Tempo-Kurve"
+    "speedCurve": "Tempo-Kurve",
+    "freezeFrame": "Einfrieren"
   },
   "file": {
     "menu": "Datei",
@@ -375,7 +378,8 @@
       "flipHorizontal": "Horizontal spiegeln",
       "flipVertical": "Vertikal spiegeln",
       "rotate90": "Um 90° drehen",
-      "crop": "Zuschneiden"
+      "crop": "Zuschneiden",
+      "freezeFrame": "Einfrieren (Standbild)"
     },
     "player": {
       "escape": "Zuschneiden/Vollbild beenden",

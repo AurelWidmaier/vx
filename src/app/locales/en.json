@@ -115,7 +115,8 @@
     "speedCurve": "Curve",
     "duration": "Duration",
     "keepPitch": "Keep pitch",
-    "curveHint": "Pitch is kept on curves."
+    "curveHint": "Pitch is kept on curves.",
+    "freezeHint": "Freeze frame: shows one picture without sound. Change its length by trimming in the timeline."
   },
   "timeline": {
     "select": "Select",
@@ -168,7 +169,8 @@
     "unlock": "Unlock track",
     "show": "Show track",
     "unmute": "Unmute track",
-    "trackName": "Track name"
+    "trackName": "Track name",
+    "freezeBadge": "Freeze"
   },
   "commands": {
     "renameProject": "Rename project",
@@ -207,7 +209,8 @@
     "moveKeyframe": "Move keyframe",
     "deleteKeyframe": "Delete keyframe",
     "speed": "Speed",
-    "speedCurve": "Speed curve"
+    "speedCurve": "Speed curve",
+    "freezeFrame": "Freeze frame"
   },
   "file": {
     "menu": "File",
@@ -375,7 +378,8 @@
       "flipHorizontal": "Flip horizontally",
       "flipVertical": "Flip vertically",
       "rotate90": "Rotate 90°",
-      "crop": "Crop"
+      "crop": "Crop",
+      "freezeFrame": "Freeze frame"
     },
     "player": {
       "escape": "End crop/full screen",

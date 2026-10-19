@@ -10,7 +10,6 @@ import {
   ScanLine,
   ScanEye,
   SeparatorVertical,
-  Snowflake,
   Trash2,
   Undo2,
   ZoomIn,
@@ -96,7 +95,7 @@ export function TimelineToolbar({
       <CommandButton id="timeline.toggleClip" />
       <CommandButton id="clip.crop" />
       <span className="toolbar-divider" />
-      {soon(Snowflake, "timeline.freeze")}
+      <CommandButton id="clip.freezeFrame" watchPlayhead />
       {soon(Rewind, "timeline.reverse")}
       <CommandButton id="clip.flipHorizontal" />
       <CommandButton id="clip.rotate90" />

@@ -2,6 +2,7 @@
 //! Vorschau, Export und (als TS-Port mit denselben Testwerten) das Bearbeiten.
 //!
 //! - `Constant { speed }`: Quelle = `source_in + local × speed`.
+//! - `Freeze`: Standbild – Quelle bleibt `source_in` (Tempo 0, Quellstrecke 0).
 //! - `Curve` (Speed Ramp): Punkte über x ∈ [0, 1] = Anteil der **Quellstrecke** des Clips, Tempo im
 //!   Log-Raum interpoliert – `smooth` = monotone kubische Interpolation (PCHIP, Fritsch–Carlson; kein
 //!   Überschwingen über die Punkte hinaus), `linear` = linear in log10, `hold` = Stufe (Modus gilt ab
@@ -239,6 +240,7 @@ impl Mapper {
     pub fn new(map: &TimeMap, source_in: Flicks, duration: Flicks) -> Mapper {
         let kind = match map {
             TimeMap::Constant { speed } => MapperKind::Constant(*speed),
+            TimeMap::Freeze => MapperKind::Constant(0.0),
             TimeMap::Curve {
                 points,
                 source_span,
@@ -262,6 +264,7 @@ impl Mapper {
 pub fn source_span(map: &TimeMap, duration: Flicks) -> Flicks {
     match map {
         TimeMap::Constant { speed } => Flicks((duration.0 as f64 * speed).round() as i64),
+        TimeMap::Freeze => Flicks::ZERO,
         TimeMap::Curve {
             points,
             source_span,
@@ -276,6 +279,8 @@ pub fn source_span(map: &TimeMap, duration: Flicks) -> Flicks {
 pub fn duration_for(map: &TimeMap, span: Flicks) -> Flicks {
     match map {
         TimeMap::Constant { speed } => Flicks((span.0 as f64 / speed).round() as i64),
+        // Standbild: keine natürliche Länge (beliebig lang)
+        TimeMap::Freeze => Flicks::ZERO,
         TimeMap::Curve { points, .. } => flicks(secs(span) * CurveTable::new(points).total()),
     }
 }
@@ -291,6 +296,7 @@ pub fn local_at(map: &TimeMap, source_in: Flicks, duration: Flicks, source: Flic
         TimeMap::Constant { speed } => {
             Flicks(((source - source_in).0 as f64 / speed).round() as i64)
         }
+        TimeMap::Freeze => Flicks::ZERO,
         TimeMap::Curve {
             points,
             source_span,
@@ -309,6 +315,7 @@ pub fn local_at(map: &TimeMap, source_in: Flicks, duration: Flicks, source: Flic
 pub fn speed_at(map: &TimeMap, source_in: Flicks, duration: Flicks, source: Flicks) -> f64 {
     match map {
         TimeMap::Constant { speed } => *speed,
+        TimeMap::Freeze => 0.0,
         TimeMap::Curve {
             points,
             source_span,
@@ -476,6 +483,17 @@ mod tests {
             (v - 1.0).abs() < (frame as f64 / duration.0 as f64) * 1.01,
             "{v}"
         );
+    }
+
+    #[test]
+    fn freeze_holds_the_source_frame() {
+        let map = TimeMap::Freeze;
+        let at = Flicks::from_seconds(2);
+        let d = Flicks::from_seconds(3);
+        assert_eq!(source_at(&map, at, d, Flicks::from_seconds(1)), at);
+        assert_eq!(source_span(&map, d), Flicks::ZERO);
+        assert_eq!(speed_at(&map, at, d, at), 0.0);
+        assert!(tempo_commands(&map, d, 10).is_empty());
     }
 
     #[test]

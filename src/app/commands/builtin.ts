@@ -36,9 +36,12 @@ import {
   BookmarkPlus,
   RotateCcw,
   Minus,
+  Snowflake,
 } from "lucide-react";
 import {
+  canFreezeAtPlayhead,
   deleteSelectedClips,
+  freezeAtPlayhead,
   deleteSideAtPlayhead,
   liveSelection,
   selectSideOfPlayhead,
@@ -598,6 +601,15 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     enabled: inEditor,
     checked: () => useUi.getState().showKeyframes,
     run: toggleKeyframeDisplay,
+  },
+  {
+    id: "clip.freezeFrame",
+    titleKey: "cmd.clip.freezeFrame",
+    category: "timeline",
+    context: "timeline",
+    icon: Snowflake,
+    enabled: () => inEditor() && canFreezeAtPlayhead(),
+    run: freezeAtPlayhead,
   },
   {
     id: "clip.flipHorizontal",

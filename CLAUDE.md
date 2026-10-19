@@ -323,5 +323,11 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   10×…0,1×, Punkte ziehen (3 px Schwelle, Umschalt Achse, Strg Raster, Alt frei, rastet auf 1× und Kopf), Geisterpunkt,
   Doppelklick, Kontextmenü (Übergang), Scrubben, +/−. Befehle `speed.*` (Kontext Inspector: Entf, ↑/↓, Umschalt+↑/↓,
   Alt+←/→); Tastenzentrale fällt auf die Timeline zurück, wenn der Inspector-Befehl gerade nicht möglich ist.
-  Bildstreifen/Tonlinie folgen der Kurve (`mapTime`). Offen in M5: Einfrieren, Umkehren; Zwischenbilder „Mischen“ (M6).
+  Bildstreifen/Tonlinie folgen der Kurve (`mapTime`).
+  M5.3 erledigt (2026-10-19, Einfrieren): **Schema 5** – `TimeMap::Freeze` (Quelle bleibt `sourceIn`, Tempo 0, nur
+  Videostream; Migration v4→v5 ohne Datenänderung). Befehl `clip.freezeFrame` (Werkzeugleiste, Clip-Kontextmenü,
+  Taste frei belegbar): teilt den Videoclip samt Ton am Kopf, fügt 3 s Standbild ohne Ton ein, Ripple über alle Spuren,
+  ein Undo-Schritt (`freezeFrame`/`freezeTarget` in commands/clips.ts). Standbild beliebig trimmbar, kein Tempo
+  (Inspector-Hinweis), Schild „Standbild“ im Clip. Export decodiert ein Bild und hält es, Ton still.
+  Offen in M5: Umkehren; Zwischenbilder „Mischen“ (M6).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

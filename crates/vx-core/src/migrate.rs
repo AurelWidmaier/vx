@@ -35,7 +35,7 @@ type Migration = fn(&mut Map<String, Value>) -> Result<(), String>;
 
 /// `MIGRATIONS[n]` hebt eine Datei von Schema n auf n + 1.
 const MIGRATIONS: [Migration; PROJECT_SCHEMA_VERSION as usize] =
-    [v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4];
+    [v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5];
 
 /// Lädt, migriert und validiert eine Projektdatei.
 pub fn load_project(json: &str) -> Result<ProjectFile, LoadError> {
@@ -294,6 +294,12 @@ fn v3_to_v4(obj: &mut Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// Schema 4 → 5: neue Zeitabbildung `freeze` (Standbild). Ältere Projekte enthalten keine – an den
+/// Daten ändert sich nichts; die Version verhindert nur, dass ältere VX-Versionen sie öffnen.
+fn v4_to_v5(_obj: &mut Map<String, Value>) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -402,6 +408,17 @@ mod tests {
     }
 
     #[test]
+    fn loads_v4_projects_unchanged() {
+        let v4: Value =
+            serde_json::from_str(include_str!("../fixtures/example-project-v4.json")).unwrap();
+        let p = load_project(&v4.to_string()).unwrap();
+        assert_eq!(p.schema_version, PROJECT_SCHEMA_VERSION);
+        let current: Value =
+            serde_json::from_str(include_str!("../fixtures/example-project.json")).unwrap();
+        assert_eq!(v4["sequences"], current["sequences"]);
+    }
+
+    #[test]
     fn migrates_v3_speed_ramps_to_normalized_points() {
         let mut raw: Value =
             serde_json::from_str(include_str!("../fixtures/example-project-v3.json")).unwrap();
@@ -438,7 +455,7 @@ mod tests {
 
     #[test]
     fn rejects_newer_schema() {
-        let newer = EXAMPLE.replacen(r#""schemaVersion": 4"#, r#""schemaVersion": 99"#, 1);
+        let newer = EXAMPLE.replacen(r#""schemaVersion": 5"#, r#""schemaVersion": 99"#, 1);
         assert!(matches!(
             load_project(&newer),
             Err(LoadError::TooNew { found: 99, .. })

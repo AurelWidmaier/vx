@@ -1,5 +1,5 @@
 import type { Clip, MediaAsset } from "@vx/shared-types";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Snowflake } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { commandEntry } from "../../app/commands/menu";
@@ -73,11 +73,12 @@ export function ClipView({
 
   const speed = averageSpeed(clip);
   const isCurve = clip.type === "media" && clip.timeMap.kind === "curve";
+  const isFreeze = clip.type === "media" && clip.timeMap.kind === "freeze";
   // Bildstreifen/Tonlinie bei Speed Ramp exakt entlang der Kurve: sie zählen in Ausgabezeit des
   // Clips, `mapTime` rechnet je Kachel/Säule in Quellzeit um (dieselbe Abbildung wie `resolve()`).
   const mapTime = useMemo(
     () =>
-      clip.type === "media" && clip.timeMap.kind === "curve"
+      clip.type === "media" && clip.timeMap.kind !== "constant"
         ? (local: number) =>
             sourceAt(clip.timeMap, clip.sourceIn, clip.duration, local * FLICKS_PER_SECOND) /
             FLICKS_PER_SECOND
@@ -165,6 +166,7 @@ export function ClipView({
       commandEntry("edit.paste", t),
       { kind: "separator" },
       commandEntry("timeline.split", t, { label: t("timeline.splitShort") }),
+      commandEntry("clip.freezeFrame", t),
       commandEntry("timeline.delete", t, { label: t("timeline.deleteShort") }),
       commandEntry("timeline.rippleDelete", t),
       commandEntry("timeline.toggleClip", t, {
@@ -227,9 +229,15 @@ export function ClipView({
       ) : (
         <>
           <span className="clip__head">
+            {isFreeze && (
+              <span className="clip__chip clip__freeze">
+                <Snowflake size={10} strokeWidth={2} aria-hidden />
+                {t("timeline.freezeBadge")}
+              </span>
+            )}
             <span className="clip__chip">{name}</span>
             <span className="clip__chip">{formatClipDuration(duration, rate)}</span>
-            {selected && (
+            {selected && !isFreeze && (
               <span className="clip__chip clip__speed">
                 {isCurve ? t("inspector.speedCurve") : `${speed.toFixed(2)}x`}
                 <ChevronRight size={10} strokeWidth={2} />

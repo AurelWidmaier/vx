@@ -47,6 +47,7 @@ function dispatchCurve(clip: MediaClip, preset: SpeedPreset): void {
 
 /** Kachel angeklickt: Vorlage laden (ein Undo-Schritt) bzw. „Keine“ = festes mittleres Tempo. */
 export function applySpeedPreset(clip: MediaClip, id: string): void {
+  if (clip.timeMap.kind === "freeze") return;
   if (id === NONE_PRESET) {
     if (clip.timeMap.kind === "constant") return;
     const { dispatch } = useEditor.getState();

@@ -109,7 +109,7 @@ impl ClipFrames {
             // Speed Ramp: Quelle im eigenen Takt (`rate` = Quellrate) – der Export wählt je Ausgabebild
             // das Bild zur Quellzeit aus `resolve()` (exakt dieselbe Abbildung wie die Vorschau).
             let pts = match src.time_map {
-                TimeMap::Curve { .. } => "setpts=PTS-STARTPTS".to_owned(),
+                TimeMap::Curve { .. } | TimeMap::Freeze => "setpts=PTS-STARTPTS".to_owned(),
                 TimeMap::Constant { speed } => format!("setpts=(PTS-STARTPTS)/{speed}"),
             };
             format!(
@@ -183,6 +183,10 @@ impl Drop for ClipFrames {
 /// `vx_media::audio::tempo_filter`). Länge genau `duration`.
 pub fn decode_clip_audio(src: &ClipSource) -> Result<Vec<f32>, ToolError> {
     let want = ((src.duration.0 as f64 / FLICKS_PER_SECOND as f64) * 48_000.0).round() as usize * 2;
+    // Standbild: still (ein eingefrorenes Bild hat keinen Ton).
+    if matches!(src.time_map, TimeMap::Freeze) {
+        return Ok(vec![0.0; want]);
+    }
     let mut args: Vec<OsString> = ["-hide_banner", "-loglevel", "error", "-nostdin", "-ss"]
         .map(OsString::from)
         .to_vec();
@@ -207,6 +211,7 @@ pub fn decode_clip_audio(src: &ClipSource) -> Result<Vec<f32>, ToolError> {
             chain.push("rubberband=tempo=1:pitchq=quality".into());
         }
         TimeMap::Constant { speed } => chain.extend(tempo_filter(*speed, src.keep_pitch)),
+        TimeMap::Freeze => {}
     }
     let filter = chain.join(",");
     args.extend(

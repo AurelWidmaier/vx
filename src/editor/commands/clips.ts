@@ -11,7 +11,7 @@ import type {
 import { current, isDraft } from "immer";
 import type { EditCommand } from "../command";
 import { newId } from "../new-project";
-import { floorToFrame, frameToFlicks, snapToFrame } from "../time";
+import { FLICKS_PER_SECOND, floorToFrame, frameToFlicks, snapToFrame } from "../time";
 import {
   MAX_CURVE_SPEED,
   MIN_CURVE_SPEED,
@@ -22,7 +22,7 @@ import {
   splitCurve,
   withSourceSpan,
 } from "../timemap";
-import { clipEnd, mainTrack } from "./timeline";
+import { clipEnd, mainTrack, rippleAll } from "./timeline";
 
 // Bearbeitungsbefehle für vorhandene Clips: verschieben, trimmen, teilen, löschen.
 //
@@ -250,6 +250,7 @@ function sourceDurationLimit(project: ProjectFile, clip: Clip): number {
   if (clip.type !== "media") return Infinity;
   const asset = project.media[clip.mediaId] as MediaAsset | undefined;
   if (!asset || asset.kind === "image") return Infinity; // Standbilder beliebig lang
+  if (clip.timeMap.kind === "freeze") return Infinity; // eingefrorenes Bild ebenso
   return asset.info.duration;
 }
 
@@ -300,8 +301,10 @@ export function clampTrim(
       d = Math.min(d, clip.duration - frame);
       // Quellanfang: höchstens bis Quelle 0 verlängern. Das Quellende bleibt fest (bei Speed Ramp
       // skaliert die Kurve mit, weil sie am Anteil der Quellstrecke hängt).
-      const sourceEnd = sourceIn + sourceSpan(map, clip.duration);
-      d = Math.max(d, clip.duration - durationForSpan(map, clip.duration, sourceEnd));
+      if (map.kind !== "freeze") {
+        const sourceEnd = sourceIn + sourceSpan(map, clip.duration);
+        d = Math.max(d, clip.duration - durationForSpan(map, clip.duration, sourceEnd));
+      }
       const prev = track.clips[index - 1] as Clip | undefined;
       // Auf der magnetischen Hauptspur rückt beim Verlängern nach links alles Spätere nach.
       if (!rippling) d = Math.max(d, -(clip.start - (prev ? clipEnd(prev) : 0)));
@@ -594,6 +597,7 @@ export function setClipSpeed(
         for (const clip of track.clips) {
           if (!ids.has(clip.id) || clip.type !== "media") continue;
           if (clip.timeMap.kind === "constant" && clip.timeMap.speed === target) continue;
+          if (clip.timeMap.kind === "freeze") continue; // Standbild hat kein Tempo
           // Quellbereich bleibt – auch beim Wechsel von einer Kurve zurück auf festes Tempo.
           const span = sourceSpan(clip.timeMap, clip.duration);
           clip.duration = Math.max(frame, floorToFrame(span / target, rate));
@@ -642,6 +646,7 @@ export function setClipCurve(
         if (track.locked) continue;
         for (const clip of track.clips) {
           if (!ids.has(clip.id) || clip.type !== "media") continue;
+          if (clip.timeMap.kind === "freeze") continue;
           const span = sourceSpan(clip.timeMap, clip.duration);
           const frameBlend = clip.timeMap.kind === "curve" ? clip.timeMap.frameBlend : "none";
           // Die Quellstrecke bleibt exakt (gespeichert); die Länge wird auf ganze Bilder gerundet
@@ -661,6 +666,81 @@ export function setClipCurve(
       if (moved.size > 0) normalize(seq, magnetic, moved);
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Einfrieren (Standbild)
+// ---------------------------------------------------------------------------
+
+/** Länge eines neuen Standbilds (wie in gängigen Editoren). */
+export const FREEZE_DURATION_SECONDS = 3;
+
+/** Videoclip, der bei `t` eingefroren werden kann (gewählt bzw. Hauptspur unter dem Kopf). */
+export function freezeTarget(seq: Sequence, clipIds: string[], t: number): string | null {
+  const inside = (c: Clip) => c.start <= t && clipEnd(c) > t;
+  const ok = (f: Located | undefined) =>
+    f !== undefined &&
+    !f.track.locked &&
+    f.clip.type === "media" &&
+    f.clip.stream === "video" &&
+    f.clip.timeMap.kind !== "freeze" &&
+    inside(f.clip);
+  const chosen = clipIds.map((id) => locate(seq, id)).find(ok);
+  if (chosen) return chosen.clip.id;
+  const main = mainTrack(seq);
+  const under = main?.clips.find(inside);
+  return under && ok({ clip: under, track: main as Track }) ? under.id : null;
+}
+
+/**
+ * Einfrieren: der Videoclip wird am Zeitpunkt geteilt, dazwischen kommt ein Standbild des Bilds
+ * dort (3 s, ohne Ton, gleiche Effekte), alles Spätere rückt auf allen Spuren nach. Steht der Kopf
+ * am Clipanfang, wird nur davor eingefügt. Ein Undo-Schritt; liefert die ID des Standbilds.
+ */
+export function freezeFrame(
+  sequenceId: string,
+  clipId: string,
+  at: number,
+  magnetic: boolean,
+): { command: EditCommand; freezeId: string } {
+  const freezeId = newId("c");
+  const command: EditCommand = {
+    labelKey: "commands.freezeFrame",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const rate = seq.format.frameRate;
+      const t = snapToFrame(at, rate);
+      const found = locate(seq, clipId);
+      if (!found || found.clip.type !== "media") return;
+      const clip = found.clip;
+      if (!(clip.start <= t && clipEnd(clip) > t)) return;
+      const source = sourceAt(clip.timeMap, clip.sourceIn, clip.duration, t - clip.start);
+      // Kopie des Videoclips vor dem Teilen (Effekte bleiben, neue IDs; keine Marker/Verknüpfung).
+      const base = structuredClone(isDraft(clip) ? current(clip) : clip);
+      if (clip.start < t) splitInDraft(seq, withLinked(seq, [clip.id]), t);
+      const duration = snapToFrame(FREEZE_DURATION_SECONDS * FLICKS_PER_SECOND, rate);
+      rippleAll(seq, t, duration);
+      // Kein Ton, keine Verknüpfung: ein Standbild steht für sich.
+      const rest = { ...base };
+      delete rest.linkGroup;
+      if (rest.type === "media") delete rest.embedded;
+      const still: Clip = {
+        ...rest,
+        id: freezeId,
+        start: t,
+        duration,
+        enabled: true,
+        effects: base.effects.map((e) => ({ ...e, id: newId("e") })),
+        markers: [],
+        sourceIn: source,
+        timeMap: { kind: "freeze" },
+      };
+      found.track.clips.push(still);
+      normalize(seq, magnetic, new Set([freezeId]));
+    },
+  };
+  return { command, freezeId };
 }
 
 // ---------------------------------------------------------------------------

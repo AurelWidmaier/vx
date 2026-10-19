@@ -263,6 +263,77 @@ fn speed_ramp_exports_picture_and_sound_along_the_curve() {
 }
 
 #[test]
+fn freeze_frame_holds_one_picture() {
+    if locate(Tool::Ffmpeg).is_err() || vx_export::renderer::Renderer::new(16, 16).is_err() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    // 1 s rot, dann 1 s blau
+    ffmpeg(
+        d,
+        "-f lavfi -i color=c=red:s=320x180:r=30:d=1 -f lavfi -i color=c=blue:s=320x180:r=30:d=1 -filter_complex [0:v][1:v]concat=n=2:v=1[o] -map [o] -c:v libx264 -pix_fmt yuv420p rb.mp4",
+    );
+    let info = probe(&d.join("rb.mp4")).unwrap();
+    let sec = 705_600_000i64;
+    let clip = |id: &str,
+                start: i64,
+                duration: i64,
+                source_in: i64,
+                time_map: serde_json::Value| {
+        serde_json::json!({
+            "type": "media", "id": id, "mediaId": "m", "stream": "video", "start": start,
+            "duration": duration, "sourceIn": source_in, "enabled": true, "timeMap": time_map, "effects": [], "markers": []
+        })
+    };
+    let one = serde_json::json!({ "kind": "constant", "speed": 1 });
+    // rot (0–1 s) · Standbild des blauen Bilds bei Quelle 1,5 s (1–3 s) · wieder rot (3–4 s)
+    let clips = serde_json::json!([
+        clip("c1", 0, sec, 0, one.clone()),
+        clip(
+            "c2",
+            sec,
+            2 * sec,
+            3 * sec / 2,
+            serde_json::json!({ "kind": "freeze" })
+        ),
+        clip("c3", 3 * sec, sec, 0, one)
+    ]);
+    let project: ProjectFile = vx_core::migrate::migrate_to_current(serde_json::json!({
+        "format": "vx-project", "schemaVersion": 5, "id": "p", "name": "T", "createdAt": "", "modifiedAt": "",
+        "media": { "m": { "id": "m", "kind": "video", "name": "rb", "path": d.join("rb.mp4").to_string_lossy(),
+            "fingerprint": { "size": 1, "mtime": "", "partialHash": "rb" }, "info": serde_json::to_value(&info.info).unwrap() } },
+        "rootSequenceId": "s",
+        "sequences": { "s": { "id": "s", "name": "S",
+            "format": { "width": 320, "height": 180, "frameRate": { "num": 30, "den": 1 }, "sampleRate": 48000, "background": [0, 0, 0, 1] },
+            "markers": [],
+            "tracks": [{ "id": "v", "kind": "video", "name": "V", "muted": false, "locked": false, "hidden": false, "transitions": [], "effects": [], "clips": clips }] } }
+    }))
+    .unwrap();
+    vx_core::validate::validate(&project).unwrap();
+    let out = d.join("freeze.mp4");
+    export_project(
+        &project,
+        &out,
+        Quality::Small,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    let secs = probe(&out).unwrap().info.duration.as_seconds_f64();
+    assert!((3.95..4.1).contains(&secs), "Länge {secs}");
+    for (t, want) in [
+        (0.5, [255, 0, 0]),
+        (1.2, [0, 0, 255]),
+        (2.8, [0, 0, 255]),
+        (3.5, [255, 0, 0]),
+    ] {
+        let got = pixel(&out, t, 156, 86);
+        assert!(near(got, want), "bei {t} s: {got:?}");
+    }
+}
+
+#[test]
 fn mono_audio_is_dual_mono_at_full_level() {
     if locate(Tool::Ffmpeg).is_err() {
         return;

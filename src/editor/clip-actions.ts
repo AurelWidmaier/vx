@@ -4,6 +4,8 @@ import {
   deleteClips,
   deleteSide,
   extractAudio,
+  freezeFrame,
+  freezeTarget,
   hasEmbeddedAudio,
   restoreAudio,
   splitAll,
@@ -107,4 +109,22 @@ export function toggleAudioExtraction(): boolean {
       : restoreAudio(project.rootSequenceId, ids),
   );
   return true;
+}
+
+/** Einfrieren am Abspielkopf möglich (gewählter Videoclip bzw. Hauptspur unter dem Kopf)? */
+export function canFreezeAtPlayhead(): boolean {
+  const seq = selectRootSequence(useEditor.getState());
+  return freezeTarget(seq, liveSelection(), useTransport.getState().playhead) !== null;
+}
+
+/** Standbild am Abspielkopf einfügen und auswählen. */
+export function freezeAtPlayhead(): void {
+  const { dispatch } = useEditor.getState();
+  const seq = selectRootSequence(useEditor.getState());
+  const at = useTransport.getState().playhead;
+  const id = freezeTarget(seq, liveSelection(), at);
+  if (!id) return;
+  const { command, freezeId } = freezeFrame(seq.id, id, at, useUi.getState().magnetic);
+  dispatch(command);
+  useUi.getState().setSelectedClips([freezeId]);
 }

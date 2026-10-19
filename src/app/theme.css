@@ -3108,6 +3108,13 @@ button {
   box-shadow: 0 0 0 1px var(--accent);
 }
 
+.clip__chip.clip__freeze {
+  display: inline-flex;
+  flex-shrink: 0; /* Kennzeichen bleibt sichtbar, Name/Dauer weichen zuerst */
+  align-items: center;
+  gap: 3px;
+}
+
 .speed__duration {
   color: var(--text-1);
   font-size: var(--fs-12);
