@@ -109,7 +109,12 @@
     "alignVCenter": "Senkrecht zentrieren",
     "alignBottom": "Unten ausrichten",
     "scaleX": "Größe X",
-    "crop": "Zuschneiden"
+    "crop": "Zuschneiden",
+    "speed": "Geschwindigkeit",
+    "speedNormal": "Normal",
+    "speedCurve": "Kurve",
+    "duration": "Dauer",
+    "keepPitch": "Tonhöhe beibehalten"
   },
   "timeline": {
     "select": "Auswahl",
@@ -199,7 +204,8 @@
     "keyframe": "Keyframe",
     "keyframeEasing": "Keyframe-Kurve",
     "moveKeyframe": "Keyframe verschieben",
-    "deleteKeyframe": "Keyframe löschen"
+    "deleteKeyframe": "Keyframe löschen",
+    "speed": "Geschwindigkeit"
   },
   "file": {
     "menu": "Datei",

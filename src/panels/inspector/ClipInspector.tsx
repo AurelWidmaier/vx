@@ -27,6 +27,7 @@ import { Tabs } from "../../ui/Tabs";
 import { useClipTime } from "./clip-time";
 import { KeyframeControl } from "./KeyframeControl";
 import { ParamRow } from "./ParamRow";
+import { SpeedTab } from "./SpeedTab";
 import { defaultsOf, isAtDefault } from "./param-utils";
 
 type MediaClip = Extract<Clip, { type: "media" }>;
@@ -69,7 +70,7 @@ export function ClipInspector({ selected }: { selected: string[] }) {
   const later: Record<Tab, string> = {
     video: "",
     audio: "",
-    speed: "M5",
+    speed: "",
     animation: "M8",
     adjust: "M6",
   };
@@ -88,6 +89,7 @@ export function ClipInspector({ selected }: { selected: string[] }) {
       <div className="inspector__body">
         {tab === "video" && video && <VideoTab clip={video} />}
         {tab === "audio" && audio && <AudioTab clip={audio} />}
+        {tab === "speed" && (video ?? audio) && <SpeedTab clip={(video ?? audio) as MediaClip} />}
         {later[tab] && (
           <p className="inspector__later">{t("inspector.comingWith", { milestone: later[tab] })}</p>
         )}

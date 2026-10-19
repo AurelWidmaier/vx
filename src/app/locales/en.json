@@ -109,7 +109,12 @@
     "alignVCenter": "Centre vertically",
     "alignBottom": "Align bottom",
     "scaleX": "Scale X",
-    "crop": "Crop"
+    "crop": "Crop",
+    "speed": "Speed",
+    "speedNormal": "Normal",
+    "speedCurve": "Curve",
+    "duration": "Duration",
+    "keepPitch": "Keep pitch"
   },
   "timeline": {
     "select": "Select",
@@ -199,7 +204,8 @@
     "keyframe": "Keyframe",
     "keyframeEasing": "Keyframe curve",
     "moveKeyframe": "Move keyframe",
-    "deleteKeyframe": "Delete keyframe"
+    "deleteKeyframe": "Delete keyframe",
+    "speed": "Speed"
   },
   "file": {
     "menu": "File",

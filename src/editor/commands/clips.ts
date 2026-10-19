@@ -506,6 +506,56 @@ export function deleteSide(
 }
 
 // ---------------------------------------------------------------------------
+// Geschwindigkeit
+// ---------------------------------------------------------------------------
+
+export const MIN_SPEED = 0.1;
+export const MAX_SPEED = 100;
+
+/**
+ * Konstante Geschwindigkeit setzen (Reiter „Geschw.“). Der Quellbereich bleibt gleich, die Länge
+ * folgt (auf ganze Bilder abgerundet, mindestens ein Bild); Keyframes und Clip-Marker liegen in
+ * Quellzeit und bleiben am Bild. Partner (verknüpfter/eingebetteter Ton) bekommen dasselbe Tempo.
+ * Magnetische Hauptspur: der Rest rückt nach; sonst weicht ein überlappender Clip aus.
+ * `gesture`: Ziehen am Regler = ein Undo-Schritt.
+ */
+export function setClipSpeed(
+  sequenceId: string,
+  clipIds: string[],
+  speed: number,
+  magnetic: boolean,
+  gesture?: string,
+): EditCommand {
+  return {
+    labelKey: "commands.speed",
+    mergeKey: gesture === undefined ? undefined : `speed:${clipIds.join(",")}:${gesture}`,
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const rate = seq.format.frameRate;
+      const frame = frameToFlicks(1, rate);
+      const target = Math.min(MAX_SPEED, Math.max(MIN_SPEED, speed));
+      const ids = new Set(withLinked(seq, clipIds));
+      const moved = new Set<string>();
+      for (const track of seq.tracks) {
+        if (track.locked) continue;
+        for (const clip of track.clips) {
+          if (!ids.has(clip.id) || clip.type !== "media" || clip.timeMap.kind !== "constant") {
+            continue;
+          }
+          if (clip.timeMap.speed === target) continue;
+          const span = clip.duration * clip.timeMap.speed; // Quellbereich bleibt
+          clip.duration = Math.max(frame, floorToFrame(span / target, rate));
+          clip.timeMap.speed = target;
+          moved.add(clip.id);
+        }
+      }
+      if (moved.size > 0) normalize(seq, magnetic, moved);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Aktivieren / Deaktivieren
 // ---------------------------------------------------------------------------
 

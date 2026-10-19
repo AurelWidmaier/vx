@@ -11,6 +11,7 @@ import {
   hasEmbeddedAudio,
   moveClips,
   restoreAudio,
+  setClipSpeed,
   splitAll,
   splitClips,
   toggleClipsEnabled,
@@ -460,5 +461,39 @@ describe("enable/disable and linked selection", () => {
     q = run(q, deleteClips(sid, [id("c")], false, true, false));
     expect(all(q).some((c) => c.id === id("c"))).toBe(false);
     expect(audioOfC()?.duration).toBe(3 * SEC);
+  });
+});
+
+describe("constant speed", () => {
+  it("2x halves the length, keeps the source range, audio follows, later clips close up", () => {
+    const { p, sid, id } = threeClips();
+    const q = run(p, setClipSpeed(sid, [id("b")], 2, true));
+    expect(layout(q)).toEqual(["Video 1|a:0-4,b:4-5,c:5-8", "Audio 1|a:0-4,b:4-5,c:5-8"]);
+    const b = seq(q)
+      .tracks.flatMap((t) => t.clips)
+      .filter((c) => c.type === "media" && c.mediaId === "b");
+    expect(b.map((c) => c.type === "media" && c.timeMap)).toEqual([
+      { kind: "constant", speed: 2 },
+      { kind: "constant", speed: 2 },
+    ]);
+  });
+
+  it("0.5x doubles the length; limits are 0.1x and 100x; dragging is one undo step", () => {
+    const { p, sid, id } = threeClips();
+    let state = { project: p, history: emptyHistory() };
+    for (const v of [0.8, 0.6, 0.5]) {
+      const next = execute(
+        state.project,
+        state.history,
+        setClipSpeed(sid, [id("a")], v, true, "drag"),
+      );
+      if (next) state = next;
+    }
+    expect(state.history.past.length).toBe(1);
+    expect(layout(state.project)[0]).toBe("Video 1|a:0-8,b:8-10,c:10-13");
+    const fast = run(p, setClipSpeed(sid, [id("a")], 1000, true));
+    const a = seq(fast).tracks[0].clips[0];
+    expect(a.type === "media" && a.timeMap.kind === "constant" && a.timeMap.speed).toBe(100);
+    expect(a.duration).toBeGreaterThan(0); // mindestens ein Bild
   });
 });
