@@ -4,7 +4,7 @@
 use crate::decode::{
     ClipFrames, ClipSource, ReversedFrames, decode_clip_audio, decode_size, hide_console,
 };
-use crate::renderer::{LayerImage, RenderError, Renderer};
+use crate::renderer::{LayerImage, OutputDepth, RenderError, Renderer};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -135,6 +135,13 @@ impl Decoder {
         }
     }
 
+    fn deep(&self) -> bool {
+        match self {
+            Decoder::Forward(d) => d.deep,
+            Decoder::Reversed(d) => d.deep(),
+        }
+    }
+
     fn size(&self) -> (u32, u32) {
         match self {
             Decoder::Forward(d) => (d.width, d.height),
@@ -250,7 +257,7 @@ pub fn export_project(
             "-f",
             "rawvideo",
             "-pix_fmt",
-            "rgba",
+            OutputDepth::Eight.pix_fmt(),
             "-s",
         ] {
             args.push(a.into());
@@ -319,7 +326,8 @@ pub fn export_project(
         });
 
         // 3. Bilder.
-        let renderer = Renderer::new(w, h)?;
+        // Ausgabe-Codec 8 bit (H.264): gedithert aus dem Float16-Arbeitsraum.
+        let renderer = Renderer::new(w, h, OutputDepth::Eight)?;
         let mut decoders: HashMap<String, Decoder> = HashMap::new();
         let clips: HashMap<&str, &MediaClip> = seq
             .tracks
@@ -408,6 +416,7 @@ pub fn export_project(
                             rgba: d.current(),
                             width: d.size().0,
                             height: d.size().1,
+                            deep: d.deep(),
                         })
                     })
                     .collect();

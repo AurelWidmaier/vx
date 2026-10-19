@@ -17,6 +17,16 @@ use vx_media::audio::{stereo_filter, tempo_filter};
 use vx_media::thumbnail::is_hdr_transfer;
 use vx_media::tools::{Tool, ToolError, locate};
 
+/// 16 bit je Kanal decodieren: Quellen über 8 bit und HDR (Tonemapping in Float) – 8-bit-Material
+/// verliert in 8 bit nichts und braucht nur die halbe Datenmenge.
+pub fn deep_source(asset: &MediaAsset) -> bool {
+    asset
+        .info
+        .video
+        .as_ref()
+        .is_some_and(|v| v.bit_depth > 8 || is_hdr_transfer(&v.color.transfer))
+}
+
 const TONEMAP: &str = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,\
                        tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,";
 
@@ -51,7 +61,7 @@ pub fn decode_size(asset: &MediaAsset, seq_w: u32, seq_h: u32) -> (u32, u32) {
     (even(w as f64), even(h as f64))
 }
 
-/// Liefert die Bilder eines Clips nacheinander als RGBA.
+/// Liefert die Bilder eines Clips nacheinander als `rgba` bzw. `rgba64le` (`deep`).
 pub struct ClipFrames {
     child: Child,
     stdout: ChildStdout,
@@ -61,6 +71,8 @@ pub struct ClipFrames {
     next: u64,
     frame: Vec<u8>,
     has_frame: bool,
+    /// `rgba64le` (16 bit) statt `rgba`.
+    pub deep: bool,
 }
 
 pub struct ClipSource<'a> {
@@ -76,7 +88,7 @@ pub struct ClipSource<'a> {
     pub reversed: bool,
 }
 
-/// Speicher für einen Block rückwärts auszuliefernder Bilder (RGBA in Decodier-Größe).
+/// Speicher für einen Block rückwärts auszuliefernder Bilder (`rgba64le` in Decodier-Größe).
 const REVERSE_CHUNK_BYTES: usize = 256 * 1024 * 1024;
 
 /// Bilder eines umgekehrten Clips. ffmpeg kann nur vorwärts decodieren: der Quellbereich wird in
@@ -98,7 +110,8 @@ pub struct ReversedFrames {
 
 impl ReversedFrames {
     pub fn new(asset: &MediaAsset, source_in: Flicks, rate: FrameRate, size: (u32, u32)) -> Self {
-        let frame_bytes = (size.0 as usize * size.1 as usize * 4).max(1);
+        let pixel = if deep_source(asset) { 8 } else { 4 };
+        let frame_bytes = (size.0 as usize * size.1 as usize * pixel).max(1);
         ReversedFrames {
             asset: asset.clone(),
             source_in,
@@ -154,6 +167,10 @@ impl ReversedFrames {
 
     pub fn had_frames(&self) -> bool {
         self.chunk.as_ref().is_some_and(|(_, f)| !f.is_empty())
+    }
+
+    pub fn deep(&self) -> bool {
+        deep_source(&self.asset)
     }
 }
 
@@ -240,6 +257,8 @@ impl ClipFrames {
         size: (u32, u32),
     ) -> Result<ClipFrames, ToolError> {
         let (w, h) = size;
+        let deep = deep_source(src.asset);
+        let pix_fmt = if deep { "rgba64le" } else { "rgba" };
         let r = rate.as_rational();
         let fps = format!("{}/{}", r.num(), r.den());
         let mut args: Vec<OsString> = ["-hide_banner", "-loglevel", "error", "-nostdin"]
@@ -255,7 +274,7 @@ impl ClipFrames {
         let filter = if src.asset.kind == MediaKind::Image {
             args.extend(["-loop", "1", "-framerate", &fps].map(OsString::from));
             args.extend([OsString::from("-i"), path]);
-            format!("scale={w}:{h}:flags=bicubic,format=rgba")
+            format!("scale={w}:{h}:flags=bicubic,format={pix_fmt}")
         } else {
             // -ss vor -i: schnell zum Keyframe, danach exakt bis zur gewünschten Stelle decodiert.
             args.extend([
@@ -272,13 +291,14 @@ impl ClipFrames {
                 TimeMap::Constant { speed } => format!("setpts=(PTS-STARTPTS)/{speed}"),
             };
             format!(
-                "{}{pts},fps={fps},scale={w}:{h}:flags=bicubic,format=rgba",
+                "{}{pts},fps={fps},scale={w}:{h}:flags=bicubic,format={pix_fmt}",
                 if tonemap { TONEMAP } else { "" },
             )
         };
         args.extend(["-map", "0:v:0", "-an", "-sn", "-vf", &filter].map(OsString::from));
         args.extend([OsString::from("-frames:v"), src.frames.to_string().into()]);
-        args.extend(["-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1"].map(OsString::from));
+        // 16 bit je Kanal bei 10-bit-/HDR-Quellen: verlieren so nichts vor der GPU.
+        args.extend(["-f", "rawvideo", "-pix_fmt", pix_fmt, "pipe:1"].map(OsString::from));
 
         let mut cmd = Command::new(locate(Tool::Ffmpeg)?);
         cmd.args(&args)
@@ -301,7 +321,8 @@ impl ClipFrames {
             width: w,
             height: h,
             next: 0,
-            frame: vec![0; (w * h * 4) as usize],
+            frame: vec![0; (w * h * if deep { 8 } else { 4 }) as usize],
+            deep,
             has_frame: false,
         })
     }

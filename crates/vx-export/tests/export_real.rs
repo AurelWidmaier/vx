@@ -56,7 +56,10 @@ fn near(a: [u8; 3], b: [u8; 3]) -> bool {
 
 #[test]
 fn exports_video_image_and_audio() {
-    if locate(Tool::Ffmpeg).is_err() || vx_export::renderer::Renderer::new(16, 16).is_err() {
+    if locate(Tool::Ffmpeg).is_err()
+        || vx_export::renderer::Renderer::new(16, 16, vx_export::renderer::OutputDepth::Eight)
+            .is_err()
+    {
         eprintln!("ffmpeg oder GPU fehlt – übersprungen");
         return;
     }
@@ -159,7 +162,10 @@ fn exports_video_image_and_audio() {
 
 #[test]
 fn cancel_removes_partial_files() {
-    if locate(Tool::Ffmpeg).is_err() || vx_export::renderer::Renderer::new(16, 16).is_err() {
+    if locate(Tool::Ffmpeg).is_err()
+        || vx_export::renderer::Renderer::new(16, 16, vx_export::renderer::OutputDepth::Eight)
+            .is_err()
+    {
         return;
     }
     let tmp = tempfile::tempdir().unwrap();
@@ -206,7 +212,10 @@ fn cancel_removes_partial_files() {
 
 #[test]
 fn speed_ramp_exports_picture_and_sound_along_the_curve() {
-    if locate(Tool::Ffmpeg).is_err() || vx_export::renderer::Renderer::new(16, 16).is_err() {
+    if locate(Tool::Ffmpeg).is_err()
+        || vx_export::renderer::Renderer::new(16, 16, vx_export::renderer::OutputDepth::Eight)
+            .is_err()
+    {
         return;
     }
     let tmp = tempfile::tempdir().unwrap();
@@ -264,7 +273,10 @@ fn speed_ramp_exports_picture_and_sound_along_the_curve() {
 
 #[test]
 fn freeze_frame_holds_one_picture() {
-    if locate(Tool::Ffmpeg).is_err() || vx_export::renderer::Renderer::new(16, 16).is_err() {
+    if locate(Tool::Ffmpeg).is_err()
+        || vx_export::renderer::Renderer::new(16, 16, vx_export::renderer::OutputDepth::Eight)
+            .is_err()
+    {
         return;
     }
     let tmp = tempfile::tempdir().unwrap();
@@ -335,7 +347,10 @@ fn freeze_frame_holds_one_picture() {
 
 #[test]
 fn reversed_clip_plays_backwards_with_sound() {
-    if locate(Tool::Ffmpeg).is_err() || vx_export::renderer::Renderer::new(16, 16).is_err() {
+    if locate(Tool::Ffmpeg).is_err()
+        || vx_export::renderer::Renderer::new(16, 16, vx_export::renderer::OutputDepth::Eight)
+            .is_err()
+    {
         return;
     }
     let tmp = tempfile::tempdir().unwrap();

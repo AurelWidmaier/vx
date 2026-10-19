@@ -1,33 +1,73 @@
 //! GPU-Compositor für den Export (wgpu, ohne Fenster).
 //!
-//! Gleiche Geometrie wie die Vorschau (`vx_core::geometry::layer_quad`) und gleiche Überblendung
-//! (Alpha „source-over“ auf den gespeicherten 8-bit-Werten) – damit Export und Vorschau übereinstimmen.
+//! Gleiche Laufzeit wie die Vorschau (`shaders/`, dieselben WGSL-Dateien): Eingang je Ebene in
+//! lineares Rec.709 (Float16) → Zusammensetzen (Geometrie aus `vx_core::geometry::layer_quad`,
+//! Überblendung wie in der Vorschau) → Ausgabe 16 bit je Kanal (`rgba64le` für ffmpeg).
 
 use thiserror::Error;
 use vx_core::geometry::layer_quad;
 use vx_core::resolve::VideoLayer;
 use wgpu::util::DeviceExt;
 
-const SHADER: &str = r#"
-struct Layer { opacity: f32 };
-@group(0) @binding(0) var samp: sampler;
-@group(0) @binding(1) var tex: texture_2d<f32>;
-@group(0) @binding(2) var<uniform> layer: Layer;
+const COMMON: &str = include_str!("../../../shaders/common.wgsl");
+const INPUT: &str = include_str!("../../../shaders/input.wgsl");
+const COMPOSE: &str = include_str!("../../../shaders/compose.wgsl");
 
-struct VsOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f };
+/// Vorspann: Quelle = 16-bit-RGBA aus ffmpeg (`rgba64le`, Rec.709-codiert), 1:1 gelesen.
+const INPUT_PRELUDE_16: &str = r#"
+@group(0) @binding(0) var src: texture_2d<u32>;
+fn source_texel(p: vec2u) -> vec4f { return vec4f(textureLoad(src, p, 0)) / 65535.0; }
+"#;
 
-@vertex fn vs(@location(0) pos: vec2f, @location(1) uv: vec2f) -> VsOut {
-  var o: VsOut;
-  o.pos = vec4f(pos, 0.0, 1.0);
-  o.uv = uv;
-  return o;
-}
+/// Vorspann: Quelle = 8-bit-RGBA (`rgba`); 8-bit-Material verliert dabei nichts.
+const INPUT_PRELUDE_8: &str = r#"
+@group(0) @binding(0) var src: texture_2d<f32>;
+fn source_texel(p: vec2u) -> vec4f { return textureLoad(src, p, 0); }
+"#;
 
-@fragment fn fs(i: VsOut) -> @location(0) vec4f {
-  let c = textureSample(tex, samp, i.uv);
-  return vec4f(c.rgb, c.a * layer.opacity);
+/// Vorspann: Ausgabe als 16-bit-Ganzzahlen (`rgba64le`, für 10-bit-/Profi-Formate).
+const OUTPUT_PRELUDE_16: &str = r#"
+@group(0) @binding(0) var frame_tex: texture_2d<f32>;
+@fragment fn fs_output(@builtin(position) pos: vec4f) -> @location(0) vec4u {
+  return vec4u(round(output_color(textureLoad(frame_tex, vec2u(pos.xy), 0)) * 65535.0));
 }
 "#;
+
+/// Vorspann: Ausgabe 8 bit mit demselben Dithering wie die Vorschau.
+const OUTPUT_PRELUDE_8: &str = r#"
+@group(0) @binding(0) var frame_tex: texture_2d<f32>;
+@fragment fn fs_output(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+  return output_color_8bit(textureLoad(frame_tex, vec2u(pos.xy), 0), floor(pos.xy));
+}
+"#;
+
+/// Bittiefe der Ausgabe (je Kanal).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutputDepth {
+    /// `rgba`, gedithert – für 8-bit-Codecs (H.264 8 bit).
+    Eight,
+    /// `rgba64le` – für 10-bit- und Profi-Codecs.
+    Sixteen,
+}
+
+impl OutputDepth {
+    pub fn bytes_per_pixel(self) -> u32 {
+        match self {
+            OutputDepth::Eight => 4,
+            OutputDepth::Sixteen => 8,
+        }
+    }
+
+    pub fn pix_fmt(self) -> &'static str {
+        match self {
+            OutputDepth::Eight => "rgba",
+            OutputDepth::Sixteen => "rgba64le",
+        }
+    }
+}
+
+/// Arbeitsformat aller Zwischenbilder (wie die Vorschau).
+const WORK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 #[derive(Debug, Error)]
 pub enum RenderError {
@@ -39,28 +79,131 @@ pub enum RenderError {
     Readback(String),
 }
 
-/// Eine Ebene für ein Ausgabebild: decodiertes Quellbild (RGBA, bereits gedreht) + Angaben.
+/// Eine Ebene für ein Ausgabebild: decodiertes Quellbild (bereits gedreht) + Angaben.
 pub struct LayerImage<'a> {
     pub layer: &'a VideoLayer,
+    /// `rgba64le` bei `deep`, sonst `rgba`.
     pub rgba: &'a [u8],
     pub width: u32,
     pub height: u32,
+    /// 16 bit je Kanal (10-bit-/HDR-Quellen), sonst 8 bit.
+    pub deep: bool,
 }
 
 pub struct Renderer {
     device: wgpu::Device,
     queue: wgpu::Queue,
-    pipeline: wgpu::RenderPipeline,
+    input8: wgpu::RenderPipeline,
+    input16: wgpu::RenderPipeline,
+    compose: wgpu::RenderPipeline,
+    output: wgpu::RenderPipeline,
     sampler: wgpu::Sampler,
+    frame: wgpu::Texture,
     target: wgpu::Texture,
     readback: wgpu::Buffer,
     width: u32,
     height: u32,
     padded_row: u32,
+    depth: OutputDepth,
+}
+
+fn texture(
+    device: &wgpu::Device,
+    label: &str,
+    (width, height): (u32, u32),
+    format: wgpu::TextureFormat,
+    usage: wgpu::TextureUsages,
+) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage,
+        view_formats: &[],
+    })
+}
+
+fn fullscreen_pipeline(
+    device: &wgpu::Device,
+    label: &str,
+    code: String,
+    entry: &str,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some(label),
+        source: wgpu::ShaderSource::Wgsl(code.into()),
+    });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some(label),
+        layout: None,
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some("vs_full"),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        primitive: Default::default(),
+        depth_stencil: None,
+        multisample: Default::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &module,
+            entry_point: Some(entry),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// Bildschirmfüllender Pass mit einer Bindung (Eingang/Ausgabe).
+fn run_fullscreen(
+    device: &wgpu::Device,
+    encoder: &mut wgpu::CommandEncoder,
+    pipeline: &wgpu::RenderPipeline,
+    input: &wgpu::TextureView,
+    target: &wgpu::TextureView,
+) {
+    let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: None,
+        layout: &pipeline.get_bind_group_layout(0),
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: wgpu::BindingResource::TextureView(input),
+        }],
+    });
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: None,
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: target,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        ..Default::default()
+    });
+    pass.set_pipeline(pipeline);
+    pass.set_bind_group(0, &bind, &[]);
+    pass.draw(0..3, 0..1);
 }
 
 impl Renderer {
-    pub fn new(width: u32, height: u32) -> Result<Renderer, RenderError> {
+    pub fn new(width: u32, height: u32, depth: OutputDepth) -> Result<Renderer, RenderError> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
@@ -73,16 +216,40 @@ impl Renderer {
         }))
         .map_err(|e| RenderError::Device(e.to_string()))?;
 
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("compositor"),
-            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+        let input8 = fullscreen_pipeline(
+            &device,
+            "input8",
+            format!("{COMMON}{INPUT_PRELUDE_8}{INPUT}"),
+            "fs_input",
+            WORK_FORMAT,
+        );
+        let input16 = fullscreen_pipeline(
+            &device,
+            "input16",
+            format!("{COMMON}{INPUT_PRELUDE_16}{INPUT}"),
+            "fs_input",
+            WORK_FORMAT,
+        );
+        let (output_prelude, output_format) = match depth {
+            OutputDepth::Eight => (OUTPUT_PRELUDE_8, wgpu::TextureFormat::Rgba8Unorm),
+            OutputDepth::Sixteen => (OUTPUT_PRELUDE_16, wgpu::TextureFormat::Rgba16Uint),
+        };
+        let output = fullscreen_pipeline(
+            &device,
+            "output",
+            format!("{COMMON}{output_prelude}"),
+            "fs_output",
+            output_format,
+        );
+        let compose_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("compose"),
+            source: wgpu::ShaderSource::Wgsl(format!("{COMMON}{COMPOSE}").into()),
         });
-        let format = wgpu::TextureFormat::Rgba8Unorm;
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("compositor"),
+        let compose = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("compose"),
             layout: None,
             vertex: wgpu::VertexState {
-                module: &module,
+                module: &compose_module,
                 entry_point: Some("vs"),
                 compilation_options: Default::default(),
                 buffers: &[Some(wgpu::VertexBufferLayout {
@@ -98,11 +265,11 @@ impl Renderer {
             depth_stencil: None,
             multisample: Default::default(),
             fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs"),
+                module: &compose_module,
+                entry_point: Some("fs_compose"),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
-                    format,
+                    format: WORK_FORMAT,
                     blend: Some(wgpu::BlendState {
                         color: wgpu::BlendComponent {
                             src_factor: wgpu::BlendFactor::SrcAlpha,
@@ -126,22 +293,22 @@ impl Renderer {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let target = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("frame"),
-            size: wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        });
+        let frame = texture(
+            &device,
+            "frame",
+            (width, height),
+            WORK_FORMAT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        );
+        let target = texture(
+            &device,
+            "output",
+            (width, height),
+            output_format,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        );
         // Zeilen beim Zurücklesen müssen auf 256 Byte ausgerichtet sein.
-        let padded_row = (width * 4).div_ceil(256) * 256;
+        let padded_row = (width * depth.bytes_per_pixel()).div_ceil(256) * 256;
         let readback = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("readback"),
             size: (padded_row * height) as u64,
@@ -151,97 +318,118 @@ impl Renderer {
         Ok(Renderer {
             device,
             queue,
-            pipeline,
+            input8,
+            input16,
+            compose,
+            output,
             sampler,
+            frame,
             target,
             readback,
             width,
             height,
             padded_row,
+            depth,
         })
     }
 
-    /// Setzt ein Bild zusammen und liefert es als RGBA (dicht gepackt, Zeile für Zeile).
+    /// Setzt ein Bild zusammen und liefert es in der Ausgabe-Bittiefe (dicht gepackt, Zeile für Zeile).
     pub fn render(
         &self,
         background: [f64; 4],
         layers: &[LayerImage],
     ) -> Result<Vec<u8>, RenderError> {
         let device = &self.device;
-        let view = self.target.create_view(&Default::default());
         let mut encoder = device.create_command_encoder(&Default::default());
 
-        // Ressourcen je Ebene vorbereiten (müssen den Render-Pass überleben).
-        let prepared: Vec<(wgpu::Buffer, wgpu::BindGroup)> = layers
-            .iter()
-            .map(|l| {
-                let texture = device.create_texture_with_data(
-                    &self.queue,
-                    &wgpu::TextureDescriptor {
-                        label: Some("layer"),
-                        size: wgpu::Extent3d {
-                            width: l.width,
-                            height: l.height,
-                            depth_or_array_layers: 1,
-                        },
-                        mip_level_count: 1,
-                        sample_count: 1,
-                        dimension: wgpu::TextureDimension::D2,
-                        format: wgpu::TextureFormat::Rgba8Unorm,
-                        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                        view_formats: &[],
+        // 1. Eingang je Ebene: Quelle 1:1 → linear (Float16).
+        let mut prepared = Vec::with_capacity(layers.len());
+        for l in layers {
+            let source = device.create_texture_with_data(
+                &self.queue,
+                &wgpu::TextureDescriptor {
+                    label: Some("source"),
+                    size: wgpu::Extent3d {
+                        width: l.width,
+                        height: l.height,
+                        depth_or_array_layers: 1,
                     },
-                    wgpu::util::TextureDataOrder::LayerMajor,
-                    l.rgba,
-                );
-                // Quelle ist bereits gedreht (ffmpeg dreht beim Decodieren).
-                let quad = layer_quad(
-                    l.layer,
-                    l.width as f64,
-                    l.height as f64,
-                    self.width as f64,
-                    self.height as f64,
-                    true,
-                );
-                let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("quad"),
-                    contents: bytemuck::cast_slice(&quad),
-                    usage: wgpu::BufferUsages::VERTEX,
-                });
-                let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("layer"),
-                    contents: bytemuck::cast_slice(&[l.layer.opacity as f32, 0.0, 0.0, 0.0]),
-                    usage: wgpu::BufferUsages::UNIFORM,
-                });
-                let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("layer"),
-                    layout: &self.pipeline.get_bind_group_layout(0),
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::Sampler(&self.sampler),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::TextureView(
-                                &texture.create_view(&Default::default()),
-                            ),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: uniform.as_entire_binding(),
-                        },
-                    ],
-                });
-                (vertices, bind)
-            })
-            .collect();
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: if l.deep {
+                        wgpu::TextureFormat::Rgba16Uint
+                    } else {
+                        wgpu::TextureFormat::Rgba8Unorm
+                    },
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                    view_formats: &[],
+                },
+                wgpu::util::TextureDataOrder::LayerMajor,
+                l.rgba,
+            );
+            let linear = texture(
+                device,
+                "layer",
+                (l.width, l.height),
+                WORK_FORMAT,
+                wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            );
+            let linear_view = linear.create_view(&Default::default());
+            run_fullscreen(
+                device,
+                &mut encoder,
+                if l.deep { &self.input16 } else { &self.input8 },
+                &source.create_view(&Default::default()),
+                &linear_view,
+            );
+            // Quelle ist bereits gedreht (ffmpeg dreht beim Decodieren).
+            let quad = layer_quad(
+                l.layer,
+                l.width as f64,
+                l.height as f64,
+                self.width as f64,
+                self.height as f64,
+                true,
+            );
+            let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("quad"),
+                contents: bytemuck::cast_slice(&quad),
+                usage: wgpu::BufferUsages::VERTEX,
+            });
+            let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("layer"),
+                contents: bytemuck::cast_slice(&[l.layer.opacity as f32, 0.0, 0.0, 0.0]),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
+            let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("compose"),
+                layout: &self.compose.get_bind_group_layout(0),
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(&linear_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: uniform.as_entire_binding(),
+                    },
+                ],
+            });
+            prepared.push((vertices, bind));
+        }
 
+        // 2. Zusammensetzen (Hintergrund, dann Ebenen).
+        let frame_view = self.frame.create_view(&Default::default());
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("frame"),
+                label: Some("compose"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
+                    view: &frame_view,
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
@@ -256,13 +444,23 @@ impl Renderer {
                 })],
                 ..Default::default()
             });
-            pass.set_pipeline(&self.pipeline);
+            pass.set_pipeline(&self.compose);
             for (vertices, bind) in &prepared {
                 pass.set_bind_group(0, bind, &[]);
                 pass.set_vertex_buffer(0, vertices.slice(..));
                 pass.draw(0..4, 0..1);
             }
         }
+
+        // 3. Ausgabe in der gewählten Bittiefe.
+        let target_view = self.target.create_view(&Default::default());
+        run_fullscreen(
+            device,
+            &mut encoder,
+            &self.output,
+            &frame_view,
+            &target_view,
+        );
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture: &self.target,
@@ -301,7 +499,7 @@ impl Renderer {
             .map_err(|e| RenderError::Readback(e.to_string()))?
             .map_err(|e| RenderError::Readback(e.to_string()))?;
 
-        let row = (self.width * 4) as usize;
+        let row = (self.width * self.depth.bytes_per_pixel()) as usize;
         let mut out = Vec::with_capacity(row * self.height as usize);
         {
             let data = slice
@@ -342,22 +540,32 @@ mod tests {
         }
     }
 
+    /// Einfarbiges Bild `rgba64le` aus 8-bit-Werten (× 257 = volle 16 bit).
     fn solid(w: u32, h: u32, rgba: [u8; 4]) -> Vec<u8> {
-        rgba.iter()
+        let px: Vec<u8> = rgba
+            .iter()
+            .flat_map(|&c| (u16::from(c) * 257).to_le_bytes())
+            .collect();
+        px.iter()
             .copied()
             .cycle()
-            .take((w * h * 4) as usize)
+            .take((w * h * 8) as usize)
             .collect()
     }
 
+    fn px16(img: &[u8], w: u32, x: u32, y: u32) -> [u16; 4] {
+        let o = ((y * w + x) * 8) as usize;
+        std::array::from_fn(|i| u16::from_le_bytes([img[o + 2 * i], img[o + 2 * i + 1]]))
+    }
+
+    /// Bildpunkt als 8-bit-Werte (gerundet).
     fn px(img: &[u8], w: u32, x: u32, y: u32) -> [u8; 4] {
-        let o = ((y * w + x) * 4) as usize;
-        [img[o], img[o + 1], img[o + 2], img[o + 3]]
+        px16(img, w, x, y).map(|v| (f64::from(v) / 257.0).round() as u8)
     }
 
     /// Ohne GPU (z. B. CI ohne Treiber) wird übersprungen statt fehlzuschlagen.
     fn renderer(w: u32, h: u32) -> Option<Renderer> {
-        match Renderer::new(w, h) {
+        match Renderer::new(w, h, OutputDepth::Sixteen) {
             Ok(r) => Some(r),
             Err(e) => {
                 eprintln!("übersprungen: {e}");
@@ -380,10 +588,11 @@ mod tests {
                     rgba: &red,
                     width: 160,
                     height: 90,
+                    deep: true,
                 }],
             )
             .unwrap();
-        assert_eq!(img.len(), 90 * 160 * 4);
+        assert_eq!(img.len(), 90 * 160 * 8);
         assert_eq!(px(&img, 90, 45, 80), [255, 0, 0, 255]);
         assert_eq!(px(&img, 90, 45, 10), [0, 0, 0, 255]);
 
@@ -399,12 +608,14 @@ mod tests {
                         rgba: &red,
                         width: 160,
                         height: 90,
+                        deep: true,
                     },
                     LayerImage {
                         layer: &top,
                         rgba: &green,
                         width: 160,
                         height: 90,
+                        deep: true,
                     },
                 ],
             )
@@ -416,5 +627,36 @@ mod tests {
         );
         // Außerhalb der kleinen Ebene bleibt es rot.
         assert_eq!(px(&img, 90, 5, 80), [255, 0, 0, 255]);
+    }
+
+    #[test]
+    fn linear_working_space_is_lossless_without_effects() {
+        let Some(r) = renderer(160, 90) else { return };
+        // Graukeil 1:1 (gleiche Größe wie das Bild) durch Eingang → linear → Ausgabe.
+        let ramp: Vec<u8> = (0..160u32 * 90)
+            .flat_map(|i| {
+                let v = ((i % 160) * 65535 / 159) as u16;
+                [v, v, v, 65535].into_iter().flat_map(u16::to_le_bytes)
+            })
+            .collect();
+        let l = layer(1.0, 1.0);
+        let img = r
+            .render(
+                [0.0, 0.0, 0.0, 1.0],
+                &[LayerImage {
+                    layer: &l,
+                    rgba: &ramp,
+                    width: 160,
+                    height: 90,
+                    deep: true,
+                }],
+            )
+            .unwrap();
+        for x in 0..160 {
+            let want = (x * 65535 / 159) as i32;
+            let got = i32::from(px16(&img, 160, x, 45)[0]);
+            // Float16 im linearen Raum: höchstens 1/1024 Abweichung (besser als 10 bit).
+            assert!((got - want).abs() <= 64, "x={x}: {got} statt {want}");
+        }
     }
 }

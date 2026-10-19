@@ -1,33 +1,33 @@
 import type { VideoLayer } from "@vx/shared-types";
+import commonWgsl from "../../shaders/common.wgsl?raw";
+import composeWgsl from "../../shaders/compose.wgsl?raw";
+import inputWgsl from "../../shaders/input.wgsl?raw";
 import type { Core } from "./core";
 
 /**
  * WebGPU-Compositor der Vorschau: legt Video-Ebenen (unten → oben) übereinander.
  *
- * Die Geometrie (Drehung der Quelle, Einpassen, Clip-Transform) kommt aus vx-core
- * (`geometry::layer_quad`, per WASM) – dieselbe Rechnung wie im Export.
+ * Gleiche Laufzeit wie der Export (`shaders/`, siehe dortige README): Eingang je Ebene in lineares
+ * Rec.709 (Float16) → Zusammensetzen → Ausgabe. Die Geometrie (Drehung der Quelle, Einpassen,
+ * Clip-Transform) kommt aus vx-core (`geometry::layer_quad`, per WASM).
  */
 
-const SHADER = /* wgsl */ `
-struct Layer { opacity: f32 };
-@group(0) @binding(0) var samp: sampler;
-@group(0) @binding(1) var tex: texture_external;
-@group(0) @binding(2) var<uniform> layer: Layer;
+/** Vorspann: Quelle = VideoFrame (Browser liefert Rec.709-codiertes RGB). */
+const INPUT_PRELUDE = /* wgsl */ `
+@group(0) @binding(0) var src: texture_external;
+fn source_texel(p: vec2u) -> vec4f { return textureLoad(src, p); }
+`;
 
-struct VsOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f };
-
-@vertex fn vs(@location(0) pos: vec2f, @location(1) uv: vec2f) -> VsOut {
-  var o: VsOut;
-  o.pos = vec4f(pos, 0.0, 1.0);
-  o.uv = uv;
-  return o;
-}
-
-@fragment fn fs(i: VsOut) -> @location(0) vec4f {
-  let c = textureSampleBaseClampToEdge(tex, samp, i.uv);
-  return vec4f(c.rgb, c.a * layer.opacity);
+/** Vorspann: Ausgabe in den Canvas (8 bit). */
+const OUTPUT_PRELUDE = /* wgsl */ `
+@group(0) @binding(0) var frame_tex: texture_2d<f32>;
+@fragment fn fs_output(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+  return output_color_8bit(textureLoad(frame_tex, vec2u(pos.xy), 0), floor(pos.xy));
 }
 `;
+
+/** Arbeitsformat aller Zwischenbilder. */
+const WORK_FORMAT: GPUTextureFormat = "rgba16float";
 
 export interface LayerFrame {
   layer: VideoLayer;
@@ -36,13 +36,19 @@ export interface LayerFrame {
   preRotated: boolean;
 }
 
+interface Pipelines {
+  input: GPURenderPipeline;
+  compose: GPURenderPipeline;
+  output: GPURenderPipeline;
+}
+
 export class Compositor {
   private constructor(
     private readonly core: Core,
     private readonly device: GPUDevice,
     private readonly context: GPUCanvasContext,
     private readonly format: GPUTextureFormat,
-    private readonly pipeline: GPURenderPipeline,
+    private readonly pipelines: Pipelines,
     private readonly sampler: GPUSampler,
   ) {
     // WebGPU meldet Validierungsfehler sonst nur still an das Gerät.
@@ -53,6 +59,9 @@ export class Compositor {
 
   private vertexBuffers: GPUBuffer[] = [];
   private uniformBuffers: GPUBuffer[] = [];
+  /** Ebenen-Zwischenbilder (linear) je Ebenen-Platz, wiederverwendet solange die Größe passt. */
+  private layerTextures: GPUTexture[] = [];
+  private frameTexture: GPUTexture | null = null;
 
   static async create(canvas: HTMLCanvasElement, core: Core): Promise<Compositor> {
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
@@ -62,44 +71,72 @@ export class Compositor {
     if (!context) throw new Error("WebGPU-Canvas nicht verfügbar");
     const format = navigator.gpu.getPreferredCanvasFormat();
     context.configure({ device, format, alphaMode: "opaque" });
-    const module = device.createShaderModule({ code: SHADER });
-    const pipeline = device.createRenderPipeline({
-      layout: "auto",
-      vertex: {
-        module,
-        entryPoint: "vs",
-        buffers: [
-          {
-            arrayStride: 16,
-            attributes: [
-              { shaderLocation: 0, offset: 0, format: "float32x2" },
-              { shaderLocation: 1, offset: 8, format: "float32x2" },
-            ],
-          },
-        ],
-      },
-      fragment: {
-        module,
-        entryPoint: "fs",
-        targets: [
-          {
-            format,
-            blend: {
-              color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
-              alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
+
+    const module = (code: string) => device.createShaderModule({ code });
+    const fullscreen = (code: string, entry: string, target: GPUColorTargetState) => {
+      const m = module(code);
+      return device.createRenderPipeline({
+        layout: "auto",
+        vertex: { module: m, entryPoint: "vs_full" },
+        fragment: { module: m, entryPoint: entry, targets: [target] },
+        primitive: { topology: "triangle-list" },
+      });
+    };
+    const composeModule = module(commonWgsl + composeWgsl);
+    const pipelines: Pipelines = {
+      input: fullscreen(commonWgsl + INPUT_PRELUDE + inputWgsl, "fs_input", {
+        format: WORK_FORMAT,
+      }),
+      compose: device.createRenderPipeline({
+        layout: "auto",
+        vertex: {
+          module: composeModule,
+          entryPoint: "vs",
+          buffers: [
+            {
+              arrayStride: 16,
+              attributes: [
+                { shaderLocation: 0, offset: 0, format: "float32x2" },
+                { shaderLocation: 1, offset: 8, format: "float32x2" },
+              ],
             },
-          },
-        ],
-      },
-      primitive: { topology: "triangle-strip" },
-    });
+          ],
+        },
+        fragment: {
+          module: composeModule,
+          entryPoint: "fs_compose",
+          targets: [
+            {
+              format: WORK_FORMAT,
+              blend: {
+                color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
+                alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
+              },
+            },
+          ],
+        },
+        primitive: { topology: "triangle-strip" },
+      }),
+      output: fullscreen(commonWgsl + OUTPUT_PRELUDE, "fs_output", { format }),
+    };
     const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
-    return new Compositor(core, device, context, format, pipeline, sampler);
+    return new Compositor(core, device, context, format, pipelines, sampler);
   }
 
-  /** Zeichnet ein Bild. `background` linear RGBA 0..1; Ebenen von unten nach oben. */
+  /** Zwischenbild in passender Größe (vorhandenes wiederverwenden). */
+  private texture(current: GPUTexture | null | undefined, w: number, h: number): GPUTexture {
+    if (current && current.width === w && current.height === h) return current;
+    current?.destroy();
+    return this.device.createTexture({
+      size: [w, h],
+      format: WORK_FORMAT,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+  }
+
+  /** Zeichnet ein Bild. `background` RGBA 0..1 (codiert); Ebenen von unten nach oben. */
   render(seqWidth: number, seqHeight: number, background: number[], layers: LayerFrame[]): void {
-    const { device } = this;
+    const { device, pipelines } = this;
     // Das Canvas kann zwischenzeitlich von einer anderen Engine konfiguriert worden sein
     // (z. B. doppeltes Mounten im React-Dev-Modus) → vor dem Zeichnen wieder übernehmen.
     if (this.context.getConfiguration()?.device !== device) {
@@ -113,18 +150,41 @@ export class Compositor {
         device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
       );
     }
+    const target = this.context.getCurrentTexture();
+    this.frameTexture = this.texture(this.frameTexture, target.width, target.height);
     const encoder = device.createCommandEncoder();
-    const pass = encoder.beginRenderPass({
+
+    // 1. Eingang je Ebene: Quelle 1:1 → linear (Float16).
+    layers.forEach(({ frame }, i) => {
+      const tex = this.texture(this.layerTextures[i], frame.displayWidth, frame.displayHeight);
+      this.layerTextures[i] = tex;
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [{ view: tex.createView(), loadOp: "clear", storeOp: "store" }],
+      });
+      pass.setPipeline(pipelines.input);
+      pass.setBindGroup(
+        0,
+        device.createBindGroup({
+          layout: pipelines.input.getBindGroupLayout(0),
+          entries: [{ binding: 0, resource: device.importExternalTexture({ source: frame }) }],
+        }),
+      );
+      pass.draw(3);
+      pass.end();
+    });
+
+    // 2. Zusammensetzen auf das Bild (Hintergrund, dann Ebenen).
+    const compose = encoder.beginRenderPass({
       colorAttachments: [
         {
-          view: this.context.getCurrentTexture().createView(),
+          view: this.frameTexture.createView(),
           clearValue: { r: background[0], g: background[1], b: background[2], a: 1 },
           loadOp: "clear",
           storeOp: "store",
         },
       ],
     });
-    pass.setPipeline(this.pipeline);
+    compose.setPipeline(pipelines.compose);
     layers.forEach(({ layer, frame, preRotated }, i) => {
       const quad = this.core.layerQuad(
         JSON.stringify(layer),
@@ -140,24 +200,43 @@ export class Compositor {
         0,
         new Float32Array([layer.opacity, 0, 0, 0]),
       );
-      const bindGroup = device.createBindGroup({
-        layout: this.pipeline.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: this.sampler },
-          { binding: 1, resource: device.importExternalTexture({ source: frame }) },
-          { binding: 2, resource: { buffer: this.uniformBuffers[i] } },
-        ],
-      });
-      pass.setBindGroup(0, bindGroup);
-      pass.setVertexBuffer(0, this.vertexBuffers[i]);
-      pass.draw(4);
+      compose.setBindGroup(
+        0,
+        device.createBindGroup({
+          layout: pipelines.compose.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: this.sampler },
+            { binding: 1, resource: this.layerTextures[i].createView() },
+            { binding: 2, resource: { buffer: this.uniformBuffers[i] } },
+          ],
+        }),
+      );
+      compose.setVertexBuffer(0, this.vertexBuffers[i]);
+      compose.draw(4);
     });
-    pass.end();
+    compose.end();
+
+    // 3. Ausgabe in den Canvas.
+    const out = encoder.beginRenderPass({
+      colorAttachments: [{ view: target.createView(), loadOp: "clear", storeOp: "store" }],
+    });
+    out.setPipeline(pipelines.output);
+    out.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: pipelines.output.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: this.frameTexture.createView() }],
+      }),
+    );
+    out.draw(3);
+    out.end();
     device.queue.submit([encoder.finish()]);
   }
 
   destroy(): void {
     for (const b of [...this.vertexBuffers, ...this.uniformBuffers]) b.destroy();
+    for (const t of this.layerTextures) t.destroy();
+    this.frameTexture?.destroy();
     if (this.context.getConfiguration()?.device === this.device) this.context.unconfigure();
     this.device.destroy();
   }
