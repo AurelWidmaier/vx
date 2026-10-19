@@ -347,4 +347,10 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   M6.2 erledigt: `npm run golden` (nicht in check: braucht GPU + Browser) – Szenen `tests/golden/scenes.json`,
   Referenz `crates/vx-export/examples/golden.rs`, Vorschau `src/dev/golden.ts` über `tests/golden/golden.html`
   im eigenen Headless-Edge (nutzt laufenden Vite :1420, sonst eigenen :1431). Stand: alle Szenen max. 1 Stufe.
+  M6.3 erledigt: Effekt-Kette (Manifest `shader`/`passes`, Vertrag `shaders/effect.wgsl`, Packen in
+  `vx_core::effects::pack_uniforms`, `resolve()` → `VideoLayer.effects`, neutrale entfallen; Export `run_effect`,
+  Vorschau `runEffects`, gleiche Bindungen). `core.adjust` (Einfach: Farbe/Helligkeit/Effekte, 15 Regler, Pässe
+  Weichzeichnen h/v + Anpassen). Reiter „Anpassen“ mit Segmenten (HSL/Kurven/Farbrad folgen, Maske M7); der Effekt
+  wird bei der ersten Änderung angelegt (`findEffect(create)`). Zufall nur per Ganzzahl-Hash (PCG) – Gleitkomma-Hash
+  wich zwischen GPUs ab. Golden inkl. Anpassen: max. 1 Stufe.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

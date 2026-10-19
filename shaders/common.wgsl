@@ -26,15 +26,23 @@ fn output_color(c: vec4f) -> vec4f {
   return vec4f(clamp(c.rgb, vec3f(0.0), vec3f(1.0)), 1.0);
 }
 
-// Ausgabe in 8 bit: feines, ortsfestes Dreiecks-Rauschen (±1 Stufe) statt hartem Abschneiden –
-// Verläufe aus dem Float16-Arbeitsraum zeigen so keine Stufen. Gleich in Vorschau und Export.
-fn hash2(p: vec2f) -> f32 {
-  let q = fract(p * vec2f(0.1031, 0.1030));
-  let r = q + dot(q, q.yx + 33.33);
-  return fract((r.x + r.y) * r.x);
+// Ganzzahl-Hash (PCG) – auf jeder GPU bitgenau gleich. Gleitkomma-Hashes mit `fract()` großer
+// Zahlen kippen je nach Rundung (0,9999 ↔ 0,0001) und liefen zwischen Vorschau und Export auseinander.
+fn pcg(v: u32) -> u32 {
+  let state = v * 747796405u + 2891336453u;
+  let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+  return (word >> 22u) ^ word;
 }
 
+/// Zufallswert 0..1 für eine ganzzahlige Stelle (Pixel, Rauschzelle) und einen Startwert.
+fn hash_cell(p: vec2f, seed: u32) -> f32 {
+  let q = bitcast<vec2u>(vec2i(floor(p)));
+  return f32(pcg(q.x ^ pcg(q.y ^ pcg(seed)))) / 4294967295.0;
+}
+
+// Ausgabe in 8 bit: feines, ortsfestes Dreiecks-Rauschen (±1 Stufe) statt hartem Abschneiden –
+// Verläufe aus dem Float16-Arbeitsraum zeigen so keine Stufen. Gleich in Vorschau und Export.
 fn output_color_8bit(c: vec4f, p: vec2f) -> vec4f {
-  let noise = hash2(p) + hash2(p + vec2f(57.0, 113.0)) - 1.0;
+  let noise = hash_cell(p, 1u) + hash_cell(p, 2u) - 1.0;
   return vec4f(clamp(c.rgb + vec3f(noise / 255.0), vec3f(0.0), vec3f(1.0)), 1.0);
 }

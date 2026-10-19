@@ -123,6 +123,18 @@ pub fn evaluate_param(param_json: &str, t: f64) -> Result<String, JsError> {
         .map_err(|e| JsError::new(&e.to_string()))
 }
 
+/// Shader-Werte eines Effekts aus festen Parametern (Name → ParamValue-JSON), wie `resolve()`.
+#[wasm_bindgen(js_name = packEffectUniforms)]
+pub fn pack_effect_uniforms(effect_id: &str, params_json: &str) -> Result<Vec<f32>, JsError> {
+    let params: std::collections::BTreeMap<String, vx_core::model::ParamValue> =
+        serde_json::from_str(params_json).map_err(|e| JsError::new(&e.to_string()))?;
+    let m = vx_core::effects::manifest(effect_id)
+        .ok_or_else(|| JsError::new(&format!("unbekannter Effekt {effect_id}")))?;
+    Ok(vx_core::effects::pack_uniforms(m, |n| {
+        params.get(n).cloned()
+    }))
+}
+
 #[wasm_bindgen]
 pub struct Timeline {
     project: Option<vx_core::model::ProjectFile>,

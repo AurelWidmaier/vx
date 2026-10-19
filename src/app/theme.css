@@ -95,6 +95,11 @@
   --clip-adjust: #7a6229;
   --clip-edge: rgb(0 0 0 / 0.35);
 
+  /* Anpassen: Schieber-Spuren mit Farbverlauf (Temperatur, Farbton, Sättigung) */
+  --track-temperature: linear-gradient(90deg, #2f6bff, #9aa0a6 50%, #ffd400);
+  --track-tint: linear-gradient(90deg, #22b14c, #9aa0a6 50%, #d63fd6);
+  --track-saturation: linear-gradient(90deg, #6b6b6b, #e02424);
+
   /* Tempo-Kurven (gemessen in features/geschwindigkeitskurven.png) */
   --speed-tile-bg: #3b3b3b;
   --speed-tile-hover: color-mix(in srgb, #3b3b3b 94%, #fff);

@@ -116,7 +116,11 @@
     "duration": "Duration",
     "keepPitch": "Keep pitch",
     "curveHint": "Pitch is kept on curves.",
-    "freezeHint": "Freeze frame: shows one picture without sound. Change its length by trimming in the timeline."
+    "freezeHint": "Freeze frame: shows one picture without sound. Change its length by trimming in the timeline.",
+    "segHsl": "HSL",
+    "segCurves": "Curves",
+    "segWheels": "Color wheels",
+    "adjustLater": "Coming in one of the next steps (M6)."
   },
   "timeline": {
     "select": "Select",

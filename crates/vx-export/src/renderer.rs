@@ -4,6 +4,8 @@
 //! lineares Rec.709 (Float16) → Zusammensetzen (Geometrie aus `vx_core::geometry::layer_quad`,
 //! Überblendung wie in der Vorschau) → Ausgabe 16 bit je Kanal (`rgba64le` für ffmpeg).
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use thiserror::Error;
 use vx_core::geometry::layer_quad;
 use vx_core::resolve::VideoLayer;
@@ -12,6 +14,7 @@ use wgpu::util::DeviceExt;
 const COMMON: &str = include_str!("../../../shaders/common.wgsl");
 const INPUT: &str = include_str!("../../../shaders/input.wgsl");
 const COMPOSE: &str = include_str!("../../../shaders/compose.wgsl");
+const EFFECT: &str = include_str!("../../../shaders/effect.wgsl");
 
 /// Vorspann: Quelle = 16-bit-RGBA aus ffmpeg (`rgba64le`, Rec.709-codiert), 1:1 gelesen.
 const INPUT_PRELUDE_16: &str = r#"
@@ -97,6 +100,10 @@ pub struct Renderer {
     input16: wgpu::RenderPipeline,
     compose: wgpu::RenderPipeline,
     output: wgpu::RenderPipeline,
+    /// Effekt-Pässe: feste Bindungen (siehe `shaders/effect.wgsl`), Pipelines je „id/Einstieg“.
+    effect_layout: wgpu::BindGroupLayout,
+    effect_pipeline_layout: wgpu::PipelineLayout,
+    effect_pipelines: RefCell<HashMap<String, wgpu::RenderPipeline>>,
     sampler: wgpu::Sampler,
     frame: wgpu::Texture,
     target: wgpu::Texture,
@@ -128,6 +135,43 @@ fn texture(
         usage,
         view_formats: &[],
     })
+}
+
+/// Bindungen der Effekt-Pässe (wie `shaders/effect.wgsl` und die Vorschau).
+fn effect_layout_entries() -> [wgpu::BindGroupLayoutEntry; 5] {
+    let fs = wgpu::ShaderStages::FRAGMENT;
+    let tex = |binding| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: fs,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    };
+    let uniform = |binding| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: fs,
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
+    };
+    [
+        wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: fs,
+            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+            count: None,
+        },
+        tex(1),
+        tex(2),
+        uniform(3),
+        uniform(4),
+    ]
 }
 
 fn fullscreen_pipeline(
@@ -293,6 +337,16 @@ impl Renderer {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
+        let effect_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("effect"),
+            entries: &effect_layout_entries(),
+        });
+        let effect_pipeline_layout =
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("effect"),
+                bind_group_layouts: &[Some(&effect_layout)],
+                immediate_size: 0,
+            });
         let frame = texture(
             &device,
             "frame",
@@ -322,6 +376,9 @@ impl Renderer {
             input16,
             compose,
             output,
+            effect_layout,
+            effect_pipeline_layout,
+            effect_pipelines: RefCell::new(HashMap::new()),
             sampler,
             frame,
             target,
@@ -331,6 +388,140 @@ impl Renderer {
             padded_row,
             depth,
         })
+    }
+
+    fn effect_pipeline(&self, id: &str, entry: &str) -> Option<wgpu::RenderPipeline> {
+        let key = format!("{id}/{entry}");
+        if let Some(p) = self.effect_pipelines.borrow().get(&key) {
+            return Some(p.clone());
+        }
+        let source = vx_core::effects::shader_source(id)?;
+        let module = self
+            .device
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some(&key),
+                source: wgpu::ShaderSource::Wgsl(format!("{COMMON}{EFFECT}{source}").into()),
+            });
+        let pipeline = self
+            .device
+            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(&key),
+                layout: Some(&self.effect_pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs_full"),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                primitive: Default::default(),
+                depth_stencil: None,
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: WORK_FORMAT,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                multiview_mask: None,
+                cache: None,
+            });
+        self.effect_pipelines
+            .borrow_mut()
+            .insert(key, pipeline.clone());
+        Some(pipeline)
+    }
+
+    /// Ein Effekt (alle Pässe) auf eine Ebene; liefert das Ergebnisbild. Zwischenbilder kommen in
+    /// `keep`, damit sie bis zum Abschicken leben.
+    fn run_effect(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        l: &LayerImage,
+        effect: &vx_core::resolve::LayerEffect,
+        input: wgpu::TextureView,
+        keep: &mut Vec<wgpu::Texture>,
+    ) -> wgpu::TextureView {
+        let device = &self.device;
+        let mut values = [0f32; vx_core::effects::MAX_UNIFORMS];
+        for (v, u) in values.iter_mut().zip(&effect.uniforms) {
+            *v = *u;
+        }
+        let fx = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("fx"),
+            contents: bytemuck::cast_slice(&values),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        let seconds = l.layer.source_time.0 as f64 / vx_core::time::FLICKS_PER_SECOND as f64;
+        let info = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("info"),
+            contents: bytemuck::cast_slice(&[l.width as f32, l.height as f32, seconds as f32, 0.0]),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        let mut src = input.clone();
+        for entry in vx_core::effects::shader_passes(&effect.effect_id) {
+            let Some(pipeline) = self.effect_pipeline(&effect.effect_id, &entry) else {
+                return input; // unbekannter Effekt: Ebene bleibt unverändert
+            };
+            let out = texture(
+                device,
+                "effect",
+                (l.width, l.height),
+                WORK_FORMAT,
+                wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            );
+            let out_view = out.create_view(&Default::default());
+            let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("effect"),
+                layout: &self.effect_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(&src),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::TextureView(&input),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: fx.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: info.as_entire_binding(),
+                    },
+                ],
+            });
+            {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("effect"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &out_view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                });
+                pass.set_pipeline(&pipeline);
+                pass.set_bind_group(0, &bind, &[]);
+                pass.draw(0..3, 0..1);
+            }
+            keep.push(out);
+            src = out_view;
+        }
+        src
     }
 
     /// Setzt ein Bild zusammen und liefert es in der Ausgabe-Bittiefe (dicht gepackt, Zeile für Zeile).
@@ -383,6 +574,13 @@ impl Renderer {
                 &source.create_view(&Default::default()),
                 &linear_view,
             );
+            // Effekt-Kette auf der Ebene (linear, volle Quellgröße).
+            let mut keep = vec![linear];
+            let mut current = linear_view;
+            for effect in &l.layer.effects {
+                current = self.run_effect(&mut encoder, l, effect, current, &mut keep);
+            }
+            let linear_view = current;
             // Quelle ist bereits gedreht (ffmpeg dreht beim Decodieren).
             let quad = layer_quad(
                 l.layer,
@@ -537,6 +735,7 @@ mod tests {
                 crop: [0.0; 4],
             },
             opacity,
+            effects: Vec::new(),
         }
     }
 
@@ -627,6 +826,54 @@ mod tests {
         );
         // Außerhalb der kleinen Ebene bleibt es rot.
         assert_eq!(px(&img, 90, 5, 80), [255, 0, 0, 255]);
+    }
+
+    fn adjust(name: &str, value: f64) -> vx_core::resolve::LayerEffect {
+        let m = vx_core::effects::manifest("core.adjust").unwrap();
+        vx_core::resolve::LayerEffect {
+            effect_id: "core.adjust".into(),
+            uniforms: vx_core::effects::pack_uniforms(m, |n| {
+                (n == name).then_some(vx_core::model::ParamValue::Number(value))
+            }),
+        }
+    }
+
+    #[test]
+    fn adjust_is_neutral_at_zero_and_exposure_doubles_light() {
+        let Some(r) = renderer(64, 36) else { return };
+        // mittleres Grau (Rec.709-Wert 0,41 ≈ 18 % linear)
+        let grey = solid(64, 36, [105, 105, 105, 255]);
+        let render = |effects: Vec<vx_core::resolve::LayerEffect>| {
+            let mut l = layer(1.0, 1.0);
+            l.effects = effects;
+            let img = r
+                .render(
+                    [0.0, 0.0, 0.0, 1.0],
+                    &[LayerImage {
+                        layer: &l,
+                        rgba: &grey,
+                        width: 64,
+                        height: 36,
+                        deep: true,
+                    }],
+                )
+                .unwrap();
+            px16(&img, 64, 32, 18)[0]
+        };
+        let plain = render(Vec::new());
+        assert!((i32::from(render(vec![adjust("exposure", 0.0)])) - i32::from(plain)).abs() <= 64);
+        // +0,5 = eine Blende: linear doppelt so hell
+        let to_lin = |v: u16| {
+            let e = f64::from(v) / 65535.0;
+            if e < 0.081 {
+                e / 4.5
+            } else {
+                ((e + 0.099) / 1.099).powf(1.0 / 0.45)
+            }
+        };
+        let brighter = render(vec![adjust("exposure", 0.5)]);
+        let ratio = to_lin(brighter) / to_lin(plain);
+        assert!((ratio - 2.0).abs() < 0.02, "Verhältnis {ratio}");
     }
 
     #[test]

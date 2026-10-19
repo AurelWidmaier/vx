@@ -16,4 +16,12 @@ origin?: number,
 /**
  * Slider: Rastpunkte (Modell-Einheiten).
  */
-detents?: Array<number>, control?: ParamControl, keyframable: boolean, };
+detents?: Array<number>, control?: ParamControl, keyframable: boolean, 
+/**
+ * Abschnitt im Inspector (z. B. „Helligkeit“); aufeinanderfolgende Parameter gleicher Gruppe.
+ */
+group?: Localized, 
+/**
+ * Schieber-Spur mit Farbverlauf (Name eines Design-Tokens-Satzes, z. B. „temperature“).
+ */
+track?: string, };

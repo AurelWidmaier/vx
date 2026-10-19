@@ -1,8 +1,11 @@
 import type { VideoLayer } from "@vx/shared-types";
 import commonWgsl from "../../shaders/common.wgsl?raw";
 import composeWgsl from "../../shaders/compose.wgsl?raw";
+import effectWgsl from "../../shaders/effect.wgsl?raw";
 import inputWgsl from "../../shaders/input.wgsl?raw";
 import type { Core } from "./core";
+import { effectPasses, effectShader } from "./effects";
+import { FLICKS_PER_SECOND } from "../editor/time";
 
 /**
  * WebGPU-Compositor der Vorschau: legt Video-Ebenen (unten → oben) übereinander.
@@ -28,6 +31,8 @@ const OUTPUT_PRELUDE = /* wgsl */ `
 
 /** Arbeitsformat aller Zwischenbilder. */
 const WORK_FORMAT: GPUTextureFormat = "rgba16float";
+/** Werte je Effekt im Shader (`array<vec4f, 16>`, wie `vx_core::effects::MAX_UNIFORMS`). */
+const MAX_UNIFORMS = 64;
 
 export interface LayerFrame {
   layer: VideoLayer;
@@ -61,7 +66,11 @@ export class Compositor {
   private uniformBuffers: GPUBuffer[] = [];
   /** Ebenen-Zwischenbilder (linear) je Ebenen-Platz, wiederverwendet solange die Größe passt. */
   private layerTextures: GPUTexture[] = [];
+  /** Je Ebene zwei weitere Zwischenbilder für Effekt-Pässe (Ping-Pong neben dem Eingang). */
+  private effectTextures: GPUTexture[][] = [];
   private frameTexture: GPUTexture | null = null;
+  private effectLayout: GPUBindGroupLayout | null = null;
+  private readonly effectPipelines = new Map<string, GPURenderPipeline | null>();
 
   static async create(canvas: HTMLCanvasElement, core: Core): Promise<Compositor> {
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
@@ -134,6 +143,107 @@ export class Compositor {
     });
   }
 
+  /** Bindungen der Effekt-Pässe (wie `shaders/effect.wgsl` und der Export). */
+  private layoutForEffects(): GPUBindGroupLayout {
+    this.effectLayout ??= this.device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "filtering" } },
+        { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
+        { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
+        { binding: 3, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
+        { binding: 4, visibility: GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
+      ],
+    });
+    return this.effectLayout;
+  }
+
+  private effectPipeline(effectId: string, entry: string): GPURenderPipeline | null {
+    const key = `${effectId}/${entry}`;
+    let p = this.effectPipelines.get(key);
+    if (p !== undefined) return p;
+    const source = effectShader(effectId);
+    if (source) {
+      const module = this.device.createShaderModule({ code: commonWgsl + effectWgsl + source });
+      p = this.device.createRenderPipeline({
+        layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.layoutForEffects()] }),
+        vertex: { module, entryPoint: "vs_full" },
+        fragment: { module, entryPoint: entry, targets: [{ format: WORK_FORMAT }] },
+        primitive: { topology: "triangle-list" },
+      });
+    } else {
+      p = null; // unbekannter Effekt: Ebene bleibt unverändert
+    }
+    this.effectPipelines.set(key, p);
+    return p;
+  }
+
+  /**
+   * Effekt-Kette einer Ebene (linear, volle Quellgröße). Drei Bilder reichen: der Eingang eines
+   * Effekts bleibt stehen, die Pässe schreiben abwechselnd in die beiden anderen.
+   */
+  private runEffects(
+    encoder: GPUCommandEncoder,
+    index: number,
+    layer: VideoLayer,
+    width: number,
+    height: number,
+    buffers: GPUBuffer[],
+  ): GPUTexture {
+    const pool = [this.layerTextures[index], ...(this.effectTextures[index] ?? []).map((t) => t)];
+    while (pool.length < 3) pool.push(null as unknown as GPUTexture);
+    for (let k = 1; k < 3; k++) pool[k] = this.texture(pool[k], width, height);
+    this.effectTextures[index] = [pool[1], pool[2]];
+    let input = pool[0];
+    const { device } = this;
+    for (const effect of layer.effects) {
+      const values = new Float32Array(MAX_UNIFORMS);
+      values.set(effect.uniforms.slice(0, MAX_UNIFORMS));
+      const fx = device.createBuffer({
+        size: values.byteLength,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      });
+      device.queue.writeBuffer(fx, 0, values);
+      const info = device.createBuffer({
+        size: 16,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      });
+      device.queue.writeBuffer(
+        info,
+        0,
+        new Float32Array([width, height, layer.sourceTime / FLICKS_PER_SECOND, 0]),
+      );
+      buffers.push(fx, info);
+      let src = input;
+      for (const entry of effectPasses(effect.effectId)) {
+        const pipeline = this.effectPipeline(effect.effectId, entry);
+        if (!pipeline) break;
+        const out = pool.find((t) => t !== input && t !== src) ?? pool[1];
+        const pass = encoder.beginRenderPass({
+          colorAttachments: [{ view: out.createView(), loadOp: "clear", storeOp: "store" }],
+        });
+        pass.setPipeline(pipeline);
+        pass.setBindGroup(
+          0,
+          device.createBindGroup({
+            layout: this.layoutForEffects(),
+            entries: [
+              { binding: 0, resource: this.sampler },
+              { binding: 1, resource: src.createView() },
+              { binding: 2, resource: input.createView() },
+              { binding: 3, resource: { buffer: fx } },
+              { binding: 4, resource: { buffer: info } },
+            ],
+          }),
+        );
+        pass.draw(3);
+        pass.end();
+        src = out;
+      }
+      input = src;
+    }
+    return input;
+  }
+
   /** Zeichnet ein Bild. `background` RGBA 0..1 (codiert); Ebenen von unten nach oben. */
   render(seqWidth: number, seqHeight: number, background: number[], layers: LayerFrame[]): void {
     const { device, pipelines } = this;
@@ -154,8 +264,10 @@ export class Compositor {
     this.frameTexture = this.texture(this.frameTexture, target.width, target.height);
     const encoder = device.createCommandEncoder();
 
-    // 1. Eingang je Ebene: Quelle 1:1 → linear (Float16).
-    layers.forEach(({ frame }, i) => {
+    // 1. Eingang je Ebene: Quelle 1:1 → linear (Float16), dann ihre Effekte.
+    const buffers: GPUBuffer[] = [];
+    const results: GPUTexture[] = [];
+    layers.forEach(({ frame, layer }, i) => {
       const tex = this.texture(this.layerTextures[i], frame.displayWidth, frame.displayHeight);
       this.layerTextures[i] = tex;
       const pass = encoder.beginRenderPass({
@@ -171,6 +283,10 @@ export class Compositor {
       );
       pass.draw(3);
       pass.end();
+      results[i] =
+        layer.effects.length > 0
+          ? this.runEffects(encoder, i, layer, frame.displayWidth, frame.displayHeight, buffers)
+          : tex;
     });
 
     // 2. Zusammensetzen auf das Bild (Hintergrund, dann Ebenen).
@@ -206,7 +322,7 @@ export class Compositor {
           layout: pipelines.compose.getBindGroupLayout(0),
           entries: [
             { binding: 0, resource: this.sampler },
-            { binding: 1, resource: this.layerTextures[i].createView() },
+            { binding: 1, resource: results[i].createView() },
             { binding: 2, resource: { buffer: this.uniformBuffers[i] } },
           ],
         }),
@@ -231,11 +347,12 @@ export class Compositor {
     out.draw(3);
     out.end();
     device.queue.submit([encoder.finish()]);
+    for (const b of buffers) b.destroy();
   }
 
   destroy(): void {
     for (const b of [...this.vertexBuffers, ...this.uniformBuffers]) b.destroy();
-    for (const t of this.layerTextures) t.destroy();
+    for (const t of [...this.layerTextures, ...this.effectTextures.flat()]) t.destroy();
     this.frameTexture?.destroy();
     if (this.context.getConfiguration()?.device === this.device) this.context.unconfigure();
     this.device.destroy();

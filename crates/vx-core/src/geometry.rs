@@ -93,6 +93,7 @@ mod tests {
                 crop: [0.0; 4],
             },
             opacity: 1.0,
+            effects: Vec::new(),
         }
     }
 

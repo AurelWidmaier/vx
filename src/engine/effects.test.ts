@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { opacityEffect, transformEffect, volumeEffect } from "../editor/default-effects";
-import { EFFECT_MANIFESTS, defaultParams, paramSpec } from "./effects";
+import { EFFECT_MANIFESTS, defaultParams, effectPasses, effectShader, paramSpec } from "./effects";
 
 describe("effect manifests", () => {
   it("are found automatically, the same set as in Rust", () => {
     expect(Object.keys(EFFECT_MANIFESTS).sort()).toEqual([
+      "core.adjust",
       "core.opacity",
       "core.transform",
       "core.volume",
     ]);
+  });
+
+  it("video effects bring their shader and passes", () => {
+    expect(effectShader("core.adjust")).toContain("fn fs_adjust");
+    expect(effectPasses("core.adjust")).toEqual(["fs_blur_h", "fs_blur_v", "fs_adjust"]);
+    expect(effectShader("core.opacity")).toBeUndefined();
   });
 
   it("base effects keep their previous defaults (no change for existing projects)", () => {

@@ -17,6 +17,14 @@ pub struct EffectManifest {
     pub kind: EffectKind,
     pub label: Localized,
     pub params: Vec<ParamSpec>,
+    /// Video-Effekte: WGSL-Datei im Effekt-Ordner (siehe `shaders/README.md`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub shader: Option<String>,
+    /// Fragment-Einstiegspunkte der Pässe in Reihenfolge (Standard: `["fs_effect"]`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub passes: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -102,6 +110,14 @@ pub struct ParamSpec {
     #[ts(optional)]
     pub control: Option<ParamControl>,
     pub keyframable: bool,
+    /// Abschnitt im Inspector (z. B. „Helligkeit“); aufeinanderfolgende Parameter gleicher Gruppe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub group: Option<Localized>,
+    /// Schieber-Spur mit Farbverlauf (Name eines Design-Tokens-Satzes, z. B. „temperature“).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub track: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -168,6 +184,60 @@ pub fn check_manifest(m: &EffectManifest) -> Result<(), String> {
     Ok(())
 }
 
+/// Alle eingebauten Manifeste, einmal geladen (Rendern fragt bei jedem Bild).
+pub fn manifests() -> &'static [EffectManifest] {
+    static CACHE: std::sync::OnceLock<Vec<EffectManifest>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| builtin_manifests().unwrap_or_default())
+}
+
+pub fn manifest(id: &str) -> Option<&'static EffectManifest> {
+    manifests().iter().find(|m| m.id == id)
+}
+
+/// WGSL eines Video-Effekts (Datei laut Manifest).
+pub fn shader_source(id: &str) -> Option<&'static str> {
+    let file = manifest(id)?.shader.as_deref()?;
+    BUILTIN_SHADERS
+        .iter()
+        .find(|(dir, name, _)| *dir == id && *name == file)
+        .map(|(_, _, code)| *code)
+}
+
+/// Fragment-Einstiegspunkte der Pässe eines Effekts.
+pub fn shader_passes(id: &str) -> Vec<String> {
+    manifest(id)
+        .and_then(|m| m.passes.clone())
+        .unwrap_or_else(|| vec!["fs_effect".into()])
+}
+
+/// Höchstens so viele Werte (f32) hat ein Effekt im Shader (`array<vec4f, 16>`).
+pub const MAX_UNIFORMS: usize = 64;
+
+/// Parameterwerte in Manifest-Reihenfolge für den Shader: Zahl/Schalter = 1 Wert, vec2 = 2,
+/// Farbe = 4, Text entfällt. `values` liefert den (ausgewerteten) Wert je Name.
+pub fn pack_uniforms(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue>) -> Vec<f32> {
+    let mut out = Vec::new();
+    for p in &m.params {
+        let v = value(&p.name).unwrap_or_else(|| p.default.clone());
+        match v {
+            ParamValue::Number(n) => out.push(n as f32),
+            ParamValue::Bool(b) => out.push(if b { 1.0 } else { 0.0 }),
+            ParamValue::Vec2(v) => out.extend(v.map(|x| x as f32)),
+            ParamValue::Color(c) => out.extend(c.map(|x| x as f32)),
+            ParamValue::Text(_) => {}
+        }
+    }
+    out.truncate(MAX_UNIFORMS);
+    out
+}
+
+/// Alle Werte auf Standard? Dann wirkt der Effekt nicht und wird gar nicht gerendert.
+pub fn is_neutral(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue>) -> bool {
+    m.params
+        .iter()
+        .all(|p| value(&p.name).is_none_or(|v| v == p.default))
+}
+
 /// Standardwerte eines Effekts als Parameter (statisch, ohne Keyframes).
 pub fn default_params(m: &EffectManifest) -> BTreeMap<String, Param> {
     m.params
@@ -219,7 +289,20 @@ mod tests {
     fn all_builtin_manifests_are_valid() {
         let all = builtin_manifests().unwrap();
         let ids: Vec<&str> = all.iter().map(|m| m.id.as_str()).collect();
-        assert_eq!(ids, ["core.opacity", "core.transform", "core.volume"]);
+        assert_eq!(
+            ids,
+            [
+                "core.adjust",
+                "core.opacity",
+                "core.transform",
+                "core.volume"
+            ]
+        );
+        // Video-Effekte haben ihren Shader samt Pässen
+        for m in all.iter().filter(|m| m.kind == EffectKind::VideoEffect) {
+            assert!(shader_source(&m.id).is_some(), "{}: Shader fehlt", m.id);
+            assert!(m.params.len() <= MAX_UNIFORMS);
+        }
     }
 
     #[test]
@@ -255,8 +338,21 @@ mod tests {
     }
 
     #[test]
+    fn packs_parameters_in_manifest_order() {
+        let m = manifest("core.adjust").unwrap();
+        let packed = pack_uniforms(m, |name| {
+            (name == "exposure").then_some(ParamValue::Number(0.5))
+        });
+        assert_eq!(packed.len(), m.params.len());
+        let i = m.params.iter().position(|p| p.name == "exposure").unwrap();
+        assert_eq!(packed[i], 0.5);
+        assert!(is_neutral(m, |_| None));
+        assert!(!is_neutral(m, |n| (n == "exposure").then_some(ParamValue::Number(0.5))));
+    }
+
+    #[test]
     fn rejects_inconsistent_manifests() {
-        let base = builtin_manifests().unwrap().remove(0); // core.opacity
+        let base = manifest("core.opacity").unwrap().clone();
         let mut m = base.clone();
         m.params[0].default = ParamValue::Bool(true);
         assert!(check_manifest(&m).is_err());

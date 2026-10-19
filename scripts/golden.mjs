@@ -128,6 +128,9 @@ let failed = 0;
 for (const r of result.results) {
   const ok = r.maxDiff <= MAX_DIFF && r.over2 <= MAX_OVER2;
   if (!ok) failed++;
+  if (!ok)
+    for (const w of r.worst ?? [])
+      console.log(`       bei ${w[0]},${w[1]}: Vorschau ${w.slice(2, 5)} Export ${w.slice(5, 8)}`);
   console.log(
     `${ok ? "ok  " : "FEHL"} ${r.name.padEnd(16)} max ${String(r.maxDiff).padStart(3)}  >2: ${(r.over2 * 100).toFixed(3)} %`,
   );

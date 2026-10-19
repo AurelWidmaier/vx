@@ -204,3 +204,27 @@ describe("clip parameter commands", () => {
     expect(transform(s.get().project, s.clipId)?.params.scale).toEqual({ value: 1.2 });
   });
 });
+
+describe("video effects (Anpassen)", () => {
+  const adjust = (p: ProjectFile, clipId: string) =>
+    p.sequences[p.rootSequenceId].tracks
+      .flatMap((t) => t.clips)
+      .find((c) => c.id === clipId)
+      ?.effects.find((e) => e.effectId === "core.adjust");
+
+  it("the first change adds the effect with defaults; undo removes it again", () => {
+    const s = setup();
+    expect(adjust(s.get().project, s.clipId)).toBeUndefined();
+    s.run(setClipParams(s.sid, s.clipId, "core.adjust", { exposure: 0.25 }));
+    const fx = adjust(s.get().project, s.clipId);
+    expect(fx?.params.exposure.value).toBe(0.25);
+    expect(fx?.params.contrast.value).toBe(0);
+    const back = undo(s.get().project, s.get().history);
+    expect(back && adjust(back.project, s.clipId)).toBeUndefined();
+  });
+
+  it("base effects are never added implicitly", () => {
+    const s = setup();
+    expect(s.run(setClipParams(s.sid, s.clipId, "core.volume", { gainDb: -3 }))).toBeNull();
+  });
+});

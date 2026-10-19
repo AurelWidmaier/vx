@@ -131,6 +131,7 @@ export function ParamRow({
           defaultValue={asNumber(spec.default, 0) * k}
           detents={spec.detents?.map((d) => d * k)}
           origin={spec.origin === undefined ? undefined : spec.origin * k}
+          gradient={spec.track ? `var(--track-${spec.track})` : undefined}
           ariaLabel={label}
           disabled={disabled}
           onChange={(v) => set(v / k)}

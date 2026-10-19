@@ -1,10 +1,24 @@
+import { EFFECT_MANIFESTS, newEffectInstance } from "../../engine/effects";
 import type { Clip, EffectInstance, Keyframe, Param, ParamValue, Sequence } from "@vx/shared-types";
 import type { EditCommand } from "../command";
 
-function findEffect(seq: Sequence, clipId: string, effectId: string): EffectInstance | undefined {
+/**
+ * Effekt eines Clips. Video-Effekte (z. B. „Anpassen“) hängen nicht von Anfang an am Clip: die erste
+ * Änderung legt sie mit Standardwerten an (`create`).
+ */
+function findEffect(
+  seq: Sequence,
+  clipId: string,
+  effectId: string,
+  create = true,
+): EffectInstance | undefined {
   for (const track of seq.tracks) {
     const clip = track.clips.find((c) => c.id === clipId);
-    if (clip) return clip.effects.find((e) => e.effectId === effectId);
+    if (!clip) continue;
+    const found = clip.effects.find((e) => e.effectId === effectId);
+    if (found || !create || EFFECT_MANIFESTS[effectId]?.kind !== "video-effect") return found;
+    clip.effects.push(newEffectInstance(effectId));
+    return clip.effects[clip.effects.length - 1];
   }
   return undefined;
 }

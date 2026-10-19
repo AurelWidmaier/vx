@@ -116,7 +116,11 @@
     "duration": "Dauer",
     "keepPitch": "Tonhöhe beibehalten",
     "curveHint": "Tonhöhe bleibt bei Kurven erhalten.",
-    "freezeHint": "Standbild: zeigt ein Bild ohne Ton. Die Länge änderst du durch Trimmen in der Timeline."
+    "freezeHint": "Standbild: zeigt ein Bild ohne Ton. Die Länge änderst du durch Trimmen in der Timeline.",
+    "segHsl": "HSL",
+    "segCurves": "Kurven",
+    "segWheels": "Farbrad",
+    "adjustLater": "Folgt in einem der nächsten Schritte (M6)."
   },
   "timeline": {
     "select": "Auswahl",

@@ -4,8 +4,8 @@
 
 use serde::Deserialize;
 use std::path::PathBuf;
-use vx_core::model::MediaKind;
-use vx_core::resolve::{Transform, VideoLayer};
+use vx_core::model::{MediaKind, ParamValue};
+use vx_core::resolve::{LayerEffect, Transform, VideoLayer};
 use vx_core::time::Flicks;
 use vx_export::renderer::{LayerImage, OutputDepth, Renderer};
 
@@ -40,6 +40,15 @@ struct SceneLayer {
     height: u32,
     transform: SceneTransform,
     opacity: f64,
+    #[serde(default)]
+    effects: Vec<SceneEffect>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SceneEffect {
+    effect_id: String,
+    params: std::collections::BTreeMap<String, f64>,
 }
 
 /// Muster als 8-bit-RGBA – dieselben Ganzzahl-Formeln wie `src/dev/golden-patterns.ts`.
@@ -104,6 +113,19 @@ fn main() {
                         crop: t.crop.unwrap_or([0.0; 4]),
                     },
                     opacity: l.opacity,
+                    effects: l
+                        .effects
+                        .iter()
+                        .map(|e| {
+                            let m = vx_core::effects::manifest(&e.effect_id).expect("Effekt");
+                            LayerEffect {
+                                effect_id: e.effect_id.clone(),
+                                uniforms: vx_core::effects::pack_uniforms(m, |n| {
+                                    e.params.get(n).map(|v| ParamValue::Number(*v))
+                                }),
+                            }
+                        })
+                        .collect(),
                 };
                 (layer, pattern(&l.pattern, l.width, l.height), l)
             })

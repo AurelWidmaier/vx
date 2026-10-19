@@ -3,4 +3,12 @@ import type { EffectKind } from "./EffectKind";
 import type { Localized } from "./Localized";
 import type { ParamSpec } from "./ParamSpec";
 
-export type EffectManifest = { id: string, version: number, kind: EffectKind, label: Localized, params: Array<ParamSpec>, };
+export type EffectManifest = { id: string, version: number, kind: EffectKind, label: Localized, params: Array<ParamSpec>, 
+/**
+ * Video-Effekte: WGSL-Datei im Effekt-Ordner (siehe `shaders/README.md`).
+ */
+shader?: string, 
+/**
+ * Fragment-Einstiegspunkte der Pässe in Reihenfolge (Standard: `["fs_effect"]`).
+ */
+passes?: Array<string>, };

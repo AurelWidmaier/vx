@@ -12,6 +12,24 @@ export const EFFECT_MANIFESTS: Readonly<Record<string, EffectManifest>> = Object
   Object.values(modules).map((m) => [m.id, m]),
 );
 
+// WGSL der Video-Effekte (`effects/<id>/*.wgsl`) – dieselben Dateien bettet der Export ein.
+const shaders = import.meta.glob<string>("../../effects/*/*.wgsl", {
+  eager: true,
+  query: "?raw",
+  import: "default",
+});
+
+/** Shader eines Video-Effekts (Datei laut Manifest) bzw. `undefined`. */
+export function effectShader(effectId: string): string | undefined {
+  const file = EFFECT_MANIFESTS[effectId]?.shader;
+  return file ? shaders[`../../effects/${effectId}/${file}`] : undefined;
+}
+
+/** Fragment-Einstiegspunkte der Pässe (wie `vx_core::effects::shader_passes`). */
+export function effectPasses(effectId: string): string[] {
+  return EFFECT_MANIFESTS[effectId]?.passes ?? ["fs_effect"];
+}
+
 export function effectManifest(effectId: string): EffectManifest {
   const m = EFFECT_MANIFESTS[effectId] as EffectManifest | undefined;
   if (!m) throw new Error(`Unbekannter Effekt "${effectId}"`);

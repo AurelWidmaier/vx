@@ -38,6 +38,40 @@ pub struct VideoLayer {
     pub source_rotation: u16,
     pub transform: Transform,
     pub opacity: f64,
+    /// Video-Effekte in Clip-Reihenfolge (neutrale entfallen), Werte zur Quellzeit ausgewertet.
+    #[serde(default)]
+    pub effects: Vec<LayerEffect>,
+}
+
+/// Ein Video-Effekt einer Ebene: Shader-Werte in Manifest-Reihenfolge (`effects::pack_uniforms`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LayerEffect {
+    pub effect_id: String,
+    pub uniforms: Vec<f32>,
+}
+
+/// Aktive Video-Effekte eines Clips (Reihenfolge wie im Clip), zur Quellzeit `t`.
+pub fn layer_effects(effects: &[EffectInstance], t: Flicks) -> Vec<LayerEffect> {
+    effects
+        .iter()
+        .filter(|e| e.enabled)
+        .filter_map(|e| {
+            let m = crate::effects::manifest(&e.effect_id)?;
+            if m.kind != crate::effects::EffectKind::VideoEffect || m.shader.is_none() {
+                return None;
+            }
+            let value = |name: &str| e.params.get(name).map(|p| evaluate(p, t));
+            if crate::effects::is_neutral(m, value) {
+                return None;
+            }
+            Some(LayerEffect {
+                effect_id: e.effect_id.clone(),
+                uniforms: crate::effects::pack_uniforms(m, value),
+            })
+        })
+        .collect()
 }
 
 /// Clip-Transform. Position in Pixeln relativ zur Bildmitte, Rotation in Grad im Uhrzeigersinn,
@@ -159,6 +193,7 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
                         }
                     },
                     opacity: opacity.clamp(0.0, 1.0),
+                    effects: layer_effects(effects, source_time),
                 });
             }
             StreamKind::Audio => audio.push(AudioSource {

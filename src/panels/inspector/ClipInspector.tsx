@@ -74,7 +74,7 @@ export function ClipInspector({ selected }: { selected: string[] }) {
     audio: "",
     speed: "",
     animation: "M8",
-    adjust: "M6",
+    adjust: "",
   };
 
   return (
@@ -94,6 +94,7 @@ export function ClipInspector({ selected }: { selected: string[] }) {
         {tab === "speed" && (video ?? audio) && (
           <SpeedTab clip={(video ?? audio) as MediaClip} audio={audio} />
         )}
+        {tab === "adjust" && video && <AdjustTab clip={video} />}
         {later[tab] && (
           <p className="inspector__later">{t("inspector.comingWith", { milestone: later[tab] })}</p>
         )}
@@ -346,6 +347,80 @@ function VideoTab({ clip }: { clip: MediaClip }) {
           trailing={keyframes("core.opacity", ["opacity"])}
         />
       </Section>
+    </>
+  );
+}
+
+/** Parameter des Effekts in Abschnitten (aufeinanderfolgende gleiche `group` aus dem Manifest). */
+function paramGroups(effectId: string, language: string): { title: string; names: string[] }[] {
+  const groups: { title: string; names: string[] }[] = [];
+  for (const p of effectManifest(effectId).params) {
+    const title = p.group ? (language.startsWith("de") ? p.group.de : p.group.en) : "";
+    const last = groups.at(-1);
+    if (last && last.title === title) last.names.push(p.name);
+    else groups.push({ title, names: [p.name] });
+  }
+  return groups;
+}
+
+/**
+ * Reiter „Anpassen“ (M6): Segment Einfach mit den Reglern aus `effects/core.adjust` in Abschnitten
+ * (Farbe, Helligkeit, Effekte). Der Effekt hängt erst nach der ersten Änderung am Clip; bis dahin
+ * zeigen die Regler die Standardwerte. HSL, Kurven, Farbrad folgen; Maske mit M7.
+ */
+function AdjustTab({ clip }: { clip: MediaClip }) {
+  const { t, i18n } = useTranslation();
+  const [segment, setSegment] = useState<"basic" | "hsl" | "curves" | "wheels" | "mask">("basic");
+  const fx = effectOf(clip, "core.adjust");
+  const at = useClipTime(clip);
+  const adjust = useParamEditor(clip, "core.adjust", at);
+  const later = t("inspector.adjustLater");
+  return (
+    <>
+      <Tabs
+        className="inspector__segment"
+        ariaLabel={t("inspector.tabAdjust")}
+        value={segment}
+        onChange={setSegment}
+        items={[
+          { value: "basic", label: t("inspector.segBasic") },
+          { value: "hsl", label: t("inspector.segHsl"), disabled: true, title: later },
+          { value: "curves", label: t("inspector.segCurves"), disabled: true, title: later },
+          { value: "wheels", label: t("inspector.segWheels"), disabled: true, title: later },
+          { value: "mask", label: t("inspector.segMask"), disabled: true },
+        ]}
+      />
+      {segment === "basic" &&
+        paramGroups("core.adjust", i18n.language).map((group) => (
+          <Section
+            key={group.title}
+            title={group.title}
+            actions={
+              <>
+                <ResetButton
+                  isDefault={isAtDefault("core.adjust", fx, group.names)}
+                  onReset={() => adjust.set(defaultsOf("core.adjust", group.names))}
+                />
+                <KeyframeControl clip={clip} effectId="core.adjust" names={group.names} at={at} />
+              </>
+            }
+          >
+            {group.names.map((name) => (
+              <ParamRow
+                key={name}
+                effectId="core.adjust"
+                name={name}
+                effect={fx}
+                at={at}
+                onChange={(v, g) => adjust.set({ [name]: v }, g)}
+                onEnd={adjust.end}
+                trailing={
+                  <KeyframeControl clip={clip} effectId="core.adjust" names={[name]} at={at} />
+                }
+              />
+            ))}
+          </Section>
+        ))}
     </>
   );
 }

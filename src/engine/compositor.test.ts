@@ -24,6 +24,7 @@ const layer = (sourceRotation: number): VideoLayer => ({
     crop: [0, 0, 0, 0],
   },
   opacity: 1,
+  effects: [],
 });
 
 const rounded = (q: Float32Array) => Array.from(q).map((v) => Math.round(v * 1000) / 1000);

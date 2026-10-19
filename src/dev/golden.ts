@@ -23,6 +23,7 @@ interface SceneLayer {
     crop?: number[];
   };
   opacity: number;
+  effects?: { effectId: string; params: Record<string, number> }[];
 }
 
 interface Scene {
@@ -39,6 +40,8 @@ export interface GoldenResult {
   maxDiff: number;
   /** Anteil der Bildpunkte mit Abweichung > 2 in einem Kanal. */
   over2: number;
+  /** Die stärksten Abweichungen: x, y, Vorschau RGB, Referenz RGB. */
+  worst: number[][];
 }
 
 async function readCanvas(canvas: HTMLCanvasElement): Promise<Uint8ClampedArray> {
@@ -86,6 +89,16 @@ export async function runGolden(): Promise<GoldenResult[]> {
           crop: [t.crop?.[0] ?? 0, t.crop?.[1] ?? 0, t.crop?.[2] ?? 0, t.crop?.[3] ?? 0],
         },
         opacity: l.opacity,
+        // Werte gepackt wie in `resolve()` (vx-core per WASM)
+        effects: (l.effects ?? []).map((e) => ({
+          effectId: e.effectId,
+          uniforms: [
+            ...core.packEffectUniforms(
+              e.effectId,
+              JSON.stringify(Object.fromEntries(Object.entries(e.params).map(([k, v]) => [k, v]))),
+            ),
+          ],
+        })),
       };
       return { layer, frame: frames[i], preRotated: true };
     });
@@ -100,14 +113,31 @@ export async function runGolden(): Promise<GoldenResult[]> {
     const reference = new Uint8Array(await res.arrayBuffer());
     let maxDiff = 0;
     let over = 0;
+    const worstList: number[][] = [];
     for (let p = 0; p < scene.width * scene.height; p++) {
       let worst = 0;
       for (let c = 0; c < 3; c++)
         worst = Math.max(worst, Math.abs(preview[p * 4 + c] - reference[p * 4 + c]));
       maxDiff = Math.max(maxDiff, worst);
-      if (worst > 2) over++;
+      if (worst > 2) {
+        over++;
+        if (worstList.length < 5) {
+          const at = (img: ArrayLike<number>) => [img[p * 4], img[p * 4 + 1], img[p * 4 + 2]];
+          worstList.push([
+            p % scene.width,
+            Math.floor(p / scene.width),
+            ...at(preview),
+            ...at(reference),
+          ]);
+        }
+      }
     }
-    results.push({ name: scene.name, maxDiff, over2: over / (scene.width * scene.height) });
+    results.push({
+      name: scene.name,
+      maxDiff,
+      over2: over / (scene.width * scene.height),
+      worst: worstList,
+    });
   }
   return results;
 }
