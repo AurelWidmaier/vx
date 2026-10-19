@@ -14,6 +14,7 @@
     "format:check": "prettier --check .",
     "check": "npm run build:wasm && node scripts/check-tokens.mjs && tsc --noEmit && eslint . && prettier --check . && vitest run && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && node scripts/gen-types-index.mjs",
     "test": "vitest run",
+    "golden": "node scripts/golden.mjs",
     "gen:types": "cargo test -p vx-core export_bindings && node scripts/gen-types-index.mjs",
     "build:wasm": "node scripts/build-wasm.mjs"
   },

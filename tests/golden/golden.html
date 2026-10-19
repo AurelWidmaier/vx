@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <title>VX Golden</title>
+  </head>
+  <body>
+    <!-- Golden-Test der Vorschau (npm run golden). Ergebnis in window.__golden. -->
+    <script type="module">
+      import { runGolden } from "/src/dev/golden.ts";
+      runGolden().then(
+        (r) => (window.__golden = { results: r }),
+        (e) => (window.__golden = { error: String(e) }),
+      );
+    </script>
+  </body>
+</html>

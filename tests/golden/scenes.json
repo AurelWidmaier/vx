@@ -1,0 +1,65 @@
+{
+  "_comment": "Golden-Szenen: dieselben Bilder rendern Export (wgpu, examples/golden.rs) und Vorschau (WebGPU, src/dev/golden.ts). Muster werden in beiden Sprachen gleich erzeugt (Ganzzahl-Formeln).",
+  "scenes": [
+    {
+      "name": "ramp-fill",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [{ "pattern": "ramp", "width": 320, "height": 180, "transform": {}, "opacity": 1 }]
+    },
+    {
+      "name": "bars-letterbox",
+      "width": 180,
+      "height": 320,
+      "background": [0.1, 0.1, 0.1, 1],
+      "layers": [{ "pattern": "bars", "width": 320, "height": 180, "transform": {}, "opacity": 1 }]
+    },
+    {
+      "name": "transform",
+      "width": 320,
+      "height": 180,
+      "background": [0.05, 0.05, 0.08, 1],
+      "layers": [
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": { "position": [30, -12], "scale": [1.3, 1.3], "rotation": 17 },
+          "opacity": 1
+        }
+      ]
+    },
+    {
+      "name": "opacity-stack",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        { "pattern": "gradient", "width": 320, "height": 180, "transform": {}, "opacity": 1 },
+        {
+          "pattern": "bars",
+          "width": 320,
+          "height": 180,
+          "transform": { "scale": [0.5, 0.5] },
+          "opacity": 0.5
+        }
+      ]
+    },
+    {
+      "name": "crop-flip",
+      "width": 320,
+      "height": 180,
+      "background": [0.2, 0.2, 0.2, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": { "crop": [0.1, 0.2, 0.1, 0], "flip": [true, false], "scale": [0.8, 0.8] },
+          "opacity": 1
+        }
+      ]
+    }
+  ]
+}

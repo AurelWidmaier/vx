@@ -33,3 +33,6 @@ src/engine/core-wasm/
 
 # FFmpeg für den Release-Build (npm run release, scripts/prepare-ffmpeg.mjs)
 src-tauri/binaries/
+
+# Golden-Tests: erzeugte Bilder
+tests/golden/out/

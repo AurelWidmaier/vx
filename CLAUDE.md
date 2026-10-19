@@ -339,4 +339,12 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   vom Ende her; Ton vorwärts decodiert, in Rust umgedreht, dann Tempo (`filter_samples`); Vorschau-Ton über
   `request_curve_audio` (Clip-Ton). Echter Export-Test (Bild und Ton rückwärts).
   M5 fertig. Offen: Zwischenbilder „Mischen“ (M6). Nächster Meilenstein: M6 (Effekt-Laufzeit + Farbe).
+  M6.1 erledigt (2026-10-19): gemeinsame Render-Laufzeit `shaders/` (common/input/compose.wgsl), Vorschau lädt per
+  `?raw`, Export per `include_str!`; nur ein Vorspann je Plattform. Je Ebene Eingang → lineares Rec.709 Float16 →
+  Zusammensetzen (Überblendung in codierten Werten) → Ausgabe; 8-bit-Ausgabe gedithert (gleich in beiden). Export
+  decodiert 16 bit (`rgba64le`) nur bei > 8 bit/HDR (`decode::deep_source`), Renderer kann 16 bit ausgeben
+  (`OutputDepth::Sixteen`, für späteren 10-bit-/ProRes-Export). Exportdauer unverändert.
+  M6.2 erledigt: `npm run golden` (nicht in check: braucht GPU + Browser) – Szenen `tests/golden/scenes.json`,
+  Referenz `crates/vx-export/examples/golden.rs`, Vorschau `src/dev/golden.ts` über `tests/golden/golden.html`
+  im eigenen Headless-Edge (nutzt laufenden Vite :1420, sonst eigenen :1431). Stand: alle Szenen max. 1 Stufe.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

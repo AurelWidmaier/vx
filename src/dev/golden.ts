@@ -1,0 +1,113 @@
+import type { VideoLayer } from "@vx/shared-types";
+import scenesFile from "../../tests/golden/scenes.json";
+import { Compositor } from "../engine/compositor";
+import { loadCore } from "../engine/core";
+import { goldenPattern } from "./golden-patterns";
+
+/**
+ * Golden-Test der Vorschau: rendert die Szenen aus `tests/golden/scenes.json` mit dem
+ * WebGPU-Compositor und vergleicht Bildpunkt für Bildpunkt mit der Export-Referenz
+ * (`tests/golden/out/rust/<name>.rgba`, erzeugt von `examples/golden.rs`). Gestartet über
+ * `npm run golden` (Seite `tests/golden/golden.html` im Headless-Browser).
+ */
+
+interface SceneLayer {
+  pattern: string;
+  width: number;
+  height: number;
+  transform: {
+    position?: number[];
+    scale?: number[];
+    rotation?: number;
+    flip?: boolean[];
+    crop?: number[];
+  };
+  opacity: number;
+}
+
+interface Scene {
+  name: string;
+  width: number;
+  height: number;
+  background: number[];
+  layers: SceneLayer[];
+}
+
+export interface GoldenResult {
+  name: string;
+  /** Größte Abweichung eines Kanals (0..255). */
+  maxDiff: number;
+  /** Anteil der Bildpunkte mit Abweichung > 2 in einem Kanal. */
+  over2: number;
+}
+
+async function readCanvas(canvas: HTMLCanvasElement): Promise<Uint8ClampedArray> {
+  await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+  const copy = document.createElement("canvas");
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  const g = copy.getContext("2d");
+  if (!g) throw new Error("2D-Canvas fehlt");
+  g.drawImage(canvas, 0, 0);
+  return g.getImageData(0, 0, canvas.width, canvas.height).data;
+}
+
+export async function runGolden(): Promise<GoldenResult[]> {
+  const core = await loadCore();
+  const results: GoldenResult[] = [];
+  for (const scene of (scenesFile as { scenes: Scene[] }).scenes) {
+    const canvas = document.createElement("canvas");
+    canvas.width = scene.width;
+    canvas.height = scene.height;
+    document.body.appendChild(canvas);
+    const compositor = await Compositor.create(canvas, core);
+    const frames = scene.layers.map(
+      (l) =>
+        new VideoFrame(goldenPattern(l.pattern, l.width, l.height), {
+          format: "RGBA",
+          codedWidth: l.width,
+          codedHeight: l.height,
+          timestamp: 0,
+        }),
+    );
+    const layers = scene.layers.map((l, i) => {
+      const t = l.transform;
+      const layer: VideoLayer = {
+        clipId: "c",
+        mediaId: "m",
+        kind: "video",
+        sourceTime: 0,
+        sourceRotation: 0,
+        transform: {
+          position: [t.position?.[0] ?? 0, t.position?.[1] ?? 0],
+          scale: [t.scale?.[0] ?? 1, t.scale?.[1] ?? 1],
+          rotation: t.rotation ?? 0,
+          flip: [t.flip?.[0] ?? false, t.flip?.[1] ?? false],
+          crop: [t.crop?.[0] ?? 0, t.crop?.[1] ?? 0, t.crop?.[2] ?? 0, t.crop?.[3] ?? 0],
+        },
+        opacity: l.opacity,
+      };
+      return { layer, frame: frames[i], preRotated: true };
+    });
+    compositor.render(scene.width, scene.height, scene.background, layers);
+    const preview = await readCanvas(canvas);
+    for (const f of frames) f.close();
+    compositor.destroy();
+    canvas.remove();
+
+    const res = await fetch(`/tests/golden/out/rust/${scene.name}.rgba`);
+    if (!res.ok) throw new Error(`Referenz ${scene.name} fehlt – erst examples/golden ausführen`);
+    const reference = new Uint8Array(await res.arrayBuffer());
+    let maxDiff = 0;
+    let over = 0;
+    for (let p = 0; p < scene.width * scene.height; p++) {
+      let worst = 0;
+      for (let c = 0; c < 3; c++)
+        worst = Math.max(worst, Math.abs(preview[p * 4 + c] - reference[p * 4 + c]));
+      maxDiff = Math.max(maxDiff, worst);
+      if (worst > 2) over++;
+    }
+    results.push({ name: scene.name, maxDiff, over2: over / (scene.width * scene.height) });
+  }
+  return results;
+}

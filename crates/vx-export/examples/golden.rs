@@ -1,0 +1,127 @@
+//! Golden-Referenz: rendert die Szenen aus `tests/golden/scenes.json` mit dem Export-Renderer und
+//! schreibt sie als rohes RGBA nach `tests/golden/out/rust/<name>.rgba`. Die Vorschau
+//! (`src/dev/golden.ts`) rendert dieselben Szenen und vergleicht. Aufruf über `npm run golden`.
+
+use serde::Deserialize;
+use std::path::PathBuf;
+use vx_core::model::MediaKind;
+use vx_core::resolve::{Transform, VideoLayer};
+use vx_core::time::Flicks;
+use vx_export::renderer::{LayerImage, OutputDepth, Renderer};
+
+#[derive(Deserialize)]
+struct File {
+    scenes: Vec<Scene>,
+}
+
+#[derive(Deserialize)]
+struct Scene {
+    name: String,
+    width: u32,
+    height: u32,
+    background: [f64; 4],
+    layers: Vec<SceneLayer>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct SceneTransform {
+    position: Option<[f64; 2]>,
+    scale: Option<[f64; 2]>,
+    rotation: Option<f64>,
+    flip: Option<[bool; 2]>,
+    crop: Option<[f64; 4]>,
+}
+
+#[derive(Deserialize)]
+struct SceneLayer {
+    pattern: String,
+    width: u32,
+    height: u32,
+    transform: SceneTransform,
+    opacity: f64,
+}
+
+/// Muster als 8-bit-RGBA – dieselben Ganzzahl-Formeln wie `src/dev/golden-patterns.ts`.
+fn pattern(name: &str, w: u32, h: u32) -> Vec<u8> {
+    let scale = |v: u32, max: u32| ((v * 255 + (max - 1) / 2) / (max - 1)) as u8;
+    let mut out = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let px: [u8; 3] = match name {
+                "ramp" => [scale(x, w); 3],
+                "bars" => {
+                    const BARS: [[u8; 3]; 8] = [
+                        [235, 235, 235],
+                        [235, 235, 16],
+                        [16, 235, 235],
+                        [16, 235, 16],
+                        [235, 16, 235],
+                        [235, 16, 16],
+                        [16, 16, 235],
+                        [16, 16, 16],
+                    ];
+                    BARS[(x * 8 / w) as usize]
+                }
+                "checker" => {
+                    if (x / 8 + y / 8) % 2 == 1 {
+                        [230, 40, 40]
+                    } else {
+                        [20, 90, 200]
+                    }
+                }
+                _ => [scale(x, w), scale(y, h), 128], // "gradient"
+            };
+            out.extend_from_slice(&[px[0], px[1], px[2], 255]);
+        }
+    }
+    out
+}
+
+fn main() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/golden");
+    let text = std::fs::read_to_string(root.join("scenes.json")).expect("scenes.json");
+    let file: File = serde_json::from_str(&text).expect("scenes.json lesbar");
+    let out = root.join("out/rust");
+    std::fs::create_dir_all(&out).expect("Ausgabeordner");
+    for scene in &file.scenes {
+        let layers: Vec<(VideoLayer, Vec<u8>, &SceneLayer)> = scene
+            .layers
+            .iter()
+            .map(|l| {
+                let t = &l.transform;
+                let layer = VideoLayer {
+                    clip_id: "c".into(),
+                    media_id: "m".into(),
+                    kind: MediaKind::Video,
+                    source_time: Flicks::ZERO,
+                    source_rotation: 0,
+                    transform: Transform {
+                        position: t.position.unwrap_or([0.0, 0.0]),
+                        scale: t.scale.unwrap_or([1.0, 1.0]),
+                        rotation: t.rotation.unwrap_or(0.0),
+                        flip: t.flip.unwrap_or([false, false]),
+                        crop: t.crop.unwrap_or([0.0; 4]),
+                    },
+                    opacity: l.opacity,
+                };
+                (layer, pattern(&l.pattern, l.width, l.height), l)
+            })
+            .collect();
+        let images: Vec<LayerImage> = layers
+            .iter()
+            .map(|(layer, rgba, l)| LayerImage {
+                layer,
+                rgba,
+                width: l.width,
+                height: l.height,
+                deep: false,
+            })
+            .collect();
+        let renderer =
+            Renderer::new(scene.width, scene.height, OutputDepth::Eight).expect("GPU für Golden");
+        let rgba = renderer.render(scene.background, &images).expect("rendern");
+        std::fs::write(out.join(format!("{}.rgba", scene.name)), rgba).expect("schreiben");
+        println!("{}: {}×{}", scene.name, scene.width, scene.height);
+    }
+}
