@@ -1,17 +1,17 @@
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
-import { rangeOfColor } from "../../editor/hsl";
+import { applyPipette } from "../../editor/color-actions";
 
 /**
  * Pipette (Befehl `color.pipette`): liegt über dem Player-Bild, solange sie aktiv ist. Ein Klick liest
- * die Farbe des angezeigten Bildpunkts und wählt den passenden HSL-Bereich; graue Stellen lassen
- * die Wahl unverändert. Danach ist die Pipette wieder aus (Esc bricht ab).
+ * die Farbe des angezeigten Bildpunkts und wendet sie auf das Ziel an (HSL-Bereich wählen bzw.
+ * Kurvenpunkt setzen, `applyPipette`). Danach ist die Pipette wieder aus (Esc bricht ab).
  */
 export function PipetteOverlay({ canvas }: { canvas: RefObject<HTMLCanvasElement | null> }) {
   const { t } = useTranslation();
   const active = useUi((s) => s.pipette);
-  if (!active) return null;
+  if (active === null) return null;
   const pick = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     const c = canvas.current;
@@ -27,10 +27,9 @@ export function PipetteOverlay({ canvas }: { canvas: RefObject<HTMLCanvasElement
     if (g && x >= 0 && y >= 0 && x < c.width && y < c.height) {
       g.drawImage(c, x, y, 1, 1, 0, 0, 1, 1);
       const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
-      const range = rangeOfColor(r, gr, b);
-      if (range !== null) useUi.getState().setHslRange(range);
+      applyPipette(active, r, gr, b);
     }
-    useUi.getState().setPipette(false);
+    useUi.getState().setPipette(null);
   };
   return (
     <div

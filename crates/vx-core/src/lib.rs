@@ -2,6 +2,7 @@
 //! deshalb hier kein IO, keine Threads, keine Plattform-APIs.
 
 pub mod audio;
+pub mod curves;
 pub mod effects;
 pub mod geometry;
 pub mod migrate;
@@ -12,4 +13,4 @@ pub mod timemap;
 pub mod validate;
 
 /// Schema-Version des Projektformats. Erhöhen nur zusammen mit Migration + Test.
-pub const PROJECT_SCHEMA_VERSION: u32 = 6;
+pub const PROJECT_SCHEMA_VERSION: u32 = 7;

@@ -1,5 +1,8 @@
+import { CURVE_CHANNELS, curvePoints, type CurveChannel } from "../../editor/color-actions";
+import { IDENTITY_CURVE, isIdentityCurve } from "../../editor/tone-curve";
+import { ToneCurveEditor } from "./ToneCurveEditor";
 import { HSL_ALL, HSL_RANGES, hslParams } from "../../editor/hsl";
-import { CommandButton } from "../../app/commands/CommandButton";
+import { PipetteButton } from "../../app/commands/CommandButton";
 import { useUi } from "../../app/ui-store";
 import { useCommand } from "../../app/commands/useCommand";
 import { Tooltip } from "../../ui/Tooltip";
@@ -33,7 +36,7 @@ import { useClipTime } from "./clip-time";
 import { KeyframeControl } from "./KeyframeControl";
 import { ParamRow } from "./ParamRow";
 import { SpeedTab } from "./SpeedTab";
-import { defaultsOf, isAtDefault } from "./param-utils";
+import { defaultsOf, isAtDefault, paramLabel } from "./param-utils";
 
 type MediaClip = Extract<Clip, { type: "media" }>;
 type Tab = "video" | "audio" | "speed" | "animation" | "adjust";
@@ -388,7 +391,7 @@ function AdjustTab({ clip }: { clip: MediaClip }) {
         items={[
           { value: "basic", label: t("inspector.segBasic") },
           { value: "hsl", label: t("inspector.segHsl") },
-          { value: "curves", label: t("inspector.segCurves"), disabled: true, title: later },
+          { value: "curves", label: t("inspector.segCurves") },
           { value: "wheels", label: t("inspector.segWheels"), disabled: true, title: later },
           { value: "mask", label: t("inspector.segMask"), disabled: true },
         ]}
@@ -425,6 +428,7 @@ function AdjustTab({ clip }: { clip: MediaClip }) {
           </Section>
         ))}
       {segment === "hsl" && <HslSegment clip={clip} />}
+      {segment === "curves" && <CurvesSegment clip={clip} />}
     </>
   );
 }
@@ -474,7 +478,7 @@ function HslSegment({ clip }: { clip: MediaClip }) {
       }
     >
       <div className="hsl-ranges" role="radiogroup" aria-label={t("inspector.hslTitle")}>
-        <CommandButton id="color.pipette" size="sm" />
+        <PipetteButton target="hsl" />
         {HSL_RANGES.map((r, i) => (
           <button
             key={r.key}
@@ -502,6 +506,72 @@ function HslSegment({ clip }: { clip: MediaClip }) {
           onEnd={hsl.end}
           trailing={<KeyframeControl clip={clip} effectId="core.hsl" names={[name]} at={at} />}
         />
+      ))}
+    </Section>
+  );
+}
+
+const CURVE_COLORS: Record<CurveChannel, string> = {
+  luma: "var(--curve-luma)",
+  red: "var(--hsl-red)",
+  green: "var(--hsl-green)",
+  blue: "var(--hsl-blue)",
+};
+
+/**
+ * Anpassen → Kurven (Effekt `core.curves`): „Alle“ schaltet den Effekt; je Kurve (Leuchtkraft, R, G,
+ * B) eine Zeile mit Pipette und Zurücksetzen, die gewählte ist als Editor aufgeklappt.
+ */
+function CurvesSegment({ clip }: { clip: MediaClip }) {
+  const { t, i18n } = useTranslation();
+  const fx = effectOf(clip, "core.curves");
+  const at = useClipTime(clip);
+  const curves = useParamEditor(clip, "core.curves", at);
+  const [open, setOpen] = useState<CurveChannel>("luma");
+  const label = (ch: CurveChannel) => paramLabel(paramSpec("core.curves", ch), i18n.language);
+  return (
+    <Section
+      title={t("inspector.curvesAll")}
+      enabled={fx?.enabled ?? true}
+      onEnabledChange={curves.setEnabled}
+      actions={
+        <ResetButton
+          isDefault={CURVE_CHANNELS.every((ch) => isIdentityCurve(curvePoints(clip, ch)))}
+          onReset={() =>
+            curves.set(Object.fromEntries(CURVE_CHANNELS.map((ch) => [ch, IDENTITY_CURVE])))
+          }
+        />
+      }
+    >
+      {CURVE_CHANNELS.map((ch) => (
+        <div key={ch} className="curve-block">
+          <div className="curve-row">
+            <button
+              type="button"
+              className={["curve-row__pick", open === ch ? "is-open" : ""].join(" ").trim()}
+              aria-expanded={open === ch}
+              style={{ "--dot": CURVE_COLORS[ch] } as React.CSSProperties}
+              onClick={() => setOpen(ch)}
+            >
+              <span className="curve-row__dot" />
+              {label(ch)}
+            </button>
+            <PipetteButton target={`curve-${ch}`} />
+            <ResetButton
+              isDefault={isIdentityCurve(curvePoints(clip, ch))}
+              onReset={() => curves.set({ [ch]: IDENTITY_CURVE })}
+            />
+          </div>
+          {open === ch && (
+            <ToneCurveEditor
+              points={curvePoints(clip, ch)}
+              color={CURVE_COLORS[ch]}
+              label={label(ch)}
+              onChange={(points, gesture) => curves.set({ [ch]: points }, gesture)}
+              onEnd={curves.end}
+            />
+          )}
+        </div>
       ))}
     </Section>
   );

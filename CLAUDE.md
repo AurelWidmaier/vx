@@ -359,4 +359,11 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Checkbox = Effekt an/aus. Pipette = Befehl `color.pipette` (Esc bricht ab), Klick im Player liest den Bildpunkt
   (`PipetteOverlay`) und wählt den Bereich. Achtung Vitest: `node_modules/.vitest-cache` merkt nicht, wenn ein
   `import.meta.glob` neue Treffer bekommt (neuer Effekt-Ordner) – dann Ordner löschen.
+  M6.5 erledigt: **Schema 7** – `ParamValue::Points` (Punktliste) + `ParamType::Points`. Kurven `core.curves`
+  (Leuchtkraft, R, G, B; Reihenfolge 30): Spline EINMAL in `vx_core::curves` (monoton kubisch, 64 Stützstellen beim
+  Packen, Effektspeicher jetzt 256 Werte), Shader interpoliert nur linear; TS-Spiegel `editor/tone-curve.ts` nur
+  zum Zeichnen (gleiche Testwerte). Segment Kurven: „Alle“ = Effekt an/aus, je Kanal Zeile mit Pipette und
+  Zurücksetzen, `ToneCurveEditor` (Klick setzt Punkt und zieht, Doppelklick/Herausziehen entfernt, eine Geste = ein
+  Undo-Schritt). Pipette hat jetzt ein Ziel (`PipetteTarget`, `PipetteButton`): HSL-Bereich oder Kurvenpunkt beim
+  Tonwert des angeklickten Bildpunkts (`editor/color-actions.ts`).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

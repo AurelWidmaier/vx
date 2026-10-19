@@ -48,7 +48,7 @@ struct SceneLayer {
 #[serde(rename_all = "camelCase")]
 struct SceneEffect {
     effect_id: String,
-    params: std::collections::BTreeMap<String, f64>,
+    params: std::collections::BTreeMap<String, ParamValue>,
 }
 
 /// Muster als 8-bit-RGBA – dieselben Ganzzahl-Formeln wie `src/dev/golden-patterns.ts`.
@@ -121,7 +121,7 @@ fn main() {
                             LayerEffect {
                                 effect_id: e.effect_id.clone(),
                                 uniforms: vx_core::effects::pack_uniforms(m, |n| {
-                                    e.params.get(n).map(|v| ParamValue::Number(*v))
+                                    e.params.get(n).cloned()
                                 }),
                             }
                         })

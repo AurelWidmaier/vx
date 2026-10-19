@@ -17,7 +17,7 @@ const flicks = (s: number) => Math.round(s * FLICKS_PER_SECOND);
 const clampSpeed = (v: number) => Math.min(MAX_CURVE_SPEED, Math.max(MIN_CURVE_SPEED, v));
 
 /** Steigungen der monotonen kubischen Interpolation (Fritsch–Carlson). */
-function pchipSlopes(xs: number[], ys: number[]): number[] {
+export function pchipSlopes(xs: number[], ys: number[]): number[] {
   const n = xs.length;
   if (n < 2) return new Array<number>(n).fill(0);
   const h = xs.slice(0, -1).map((x, k) => Math.max(xs[k + 1] - x, 1e-12));

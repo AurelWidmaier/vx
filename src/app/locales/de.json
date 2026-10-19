@@ -135,7 +135,9 @@
     "hslHue": "Farbton",
     "hslSat": "Sättigung",
     "hslLight": "Helligkeit",
-    "hslTitle": "HSL"
+    "hslTitle": "HSL",
+    "curvesAll": "Alle",
+    "curveEditor": "Kurve {{name}}"
   },
   "timeline": {
     "select": "Auswahl",

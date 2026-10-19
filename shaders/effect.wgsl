@@ -13,7 +13,7 @@
 @group(0) @binding(0) var samp: sampler;
 @group(0) @binding(1) var src: texture_2d<f32>;
 @group(0) @binding(2) var orig: texture_2d<f32>;
-@group(0) @binding(3) var<uniform> fx: array<vec4f, 16>;
+@group(0) @binding(3) var<uniform> fx: array<vec4f, 64>;
 @group(0) @binding(4) var<uniform> info: vec4f;
 
 fn param(i: u32) -> f32 {

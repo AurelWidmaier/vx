@@ -23,7 +23,7 @@ interface SceneLayer {
     crop?: number[];
   };
   opacity: number;
-  effects?: { effectId: string; params: Record<string, number> }[];
+  effects?: { effectId: string; params: Record<string, unknown> }[];
 }
 
 interface Scene {
@@ -92,12 +92,7 @@ export async function runGolden(): Promise<GoldenResult[]> {
         // Werte gepackt wie in `resolve()` (vx-core per WASM)
         effects: (l.effects ?? []).map((e) => ({
           effectId: e.effectId,
-          uniforms: [
-            ...core.packEffectUniforms(
-              e.effectId,
-              JSON.stringify(Object.fromEntries(Object.entries(e.params).map(([k, v]) => [k, v]))),
-            ),
-          ],
+          uniforms: [...core.packEffectUniforms(e.effectId, JSON.stringify(e.params))],
         })),
       };
       return { layer, frame: frames[i], preRotated: true };

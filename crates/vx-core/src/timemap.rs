@@ -97,7 +97,7 @@ impl SpeedFn {
 }
 
 /// Steigungen der monotonen kubischen Interpolation (Fritsch–Carlson, wie scipy `PchipInterpolator`).
-fn pchip_slopes(xs: &[f64], ys: &[f64]) -> Vec<f64> {
+pub(crate) fn pchip_slopes(xs: &[f64], ys: &[f64]) -> Vec<f64> {
     let n = xs.len();
     if n < 2 {
         return vec![0.0; n];

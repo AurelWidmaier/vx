@@ -725,8 +725,11 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     context: "global",
     icon: Pipette,
     enabled: () => inEditor() && hasVideoSelection(),
-    checked: () => useUi.getState().pipette,
-    run: () => useUi.getState().setPipette(!useUi.getState().pipette),
+    checked: () => useUi.getState().pipette !== null,
+    run: () => {
+      const ui = useUi.getState();
+      ui.setPipette(ui.pipette === null ? ui.pipetteTarget : null);
+    },
   },
   {
     id: "player.escape",
@@ -737,10 +740,10 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     // Nur aktiv, solange es etwas zu beenden gibt (sonst bleibt Esc frei, z. B. für Ziehen-Abbrechen).
     enabled: () =>
       useUi.getState().cropClip !== null ||
-      useUi.getState().pipette ||
+      useUi.getState().pipette !== null ||
       useUi.getState().playerFullscreen,
     run: () => {
-      if (useUi.getState().pipette) useUi.getState().setPipette(false);
+      if (useUi.getState().pipette !== null) useUi.getState().setPipette(null);
       else if (useUi.getState().cropClip !== null) exitCropMode();
       else setPlayerFullscreen(false);
     },

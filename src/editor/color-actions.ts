@@ -1,0 +1,64 @@
+import type { Clip } from "@vx/shared-types";
+import { useUi, type PipetteTarget } from "../app/ui-store";
+import { liveSelection } from "./clip-actions";
+import { setClipParams } from "./commands/params";
+import { rangeOfColor } from "./hsl";
+import { selectRootSequence, useEditor } from "./store";
+import { IDENTITY_CURVE, toneCurve, type CurvePoint } from "./tone-curve";
+
+type MediaClip = Extract<Clip, { type: "media" }>;
+
+/** Kurven des Effekts `core.curves` (Parametername = Kanal). */
+export const CURVE_CHANNELS = ["luma", "red", "green", "blue"] as const;
+export type CurveChannel = (typeof CURVE_CHANNELS)[number];
+
+/** Kleinster Abstand zweier Kurvenpunkte in x. */
+export const CURVE_MIN_GAP = 0.02;
+
+/** Ausgewählter Videoclip (Inspector „Anpassen“). */
+function colorTarget(): MediaClip | null {
+  const ids = new Set(liveSelection());
+  return (
+    selectRootSequence(useEditor.getState())
+      .tracks.flatMap((t) => t.clips)
+      .find((c): c is MediaClip => c.type === "media" && c.stream === "video" && ids.has(c.id)) ??
+    null
+  );
+}
+
+/** Punkte einer Kurve des Clips (Standard: neutral). */
+export function curvePoints(clip: Clip, channel: CurveChannel): CurvePoint[] {
+  const v = clip.effects.find((e) => e.effectId === "core.curves")?.params[channel]?.value;
+  return Array.isArray(v) && Array.isArray(v[0]) ? (v as CurvePoint[]) : IDENTITY_CURVE;
+}
+
+/** Punkt bei x genau auf der Kurve einfügen (Form bleibt); `null`, wenn zu nah an einem Punkt. */
+export function addCurvePoint(points: readonly CurvePoint[], x: number): CurvePoint[] | null {
+  if (points.some((p) => Math.abs(p[0] - x) < CURVE_MIN_GAP)) return null;
+  const y = toneCurve(points)(x);
+  return [...points, [x, y] as CurvePoint].sort((a, b) => a[0] - b[0]);
+}
+
+/**
+ * Pipette angewandt (Klick ins Player-Bild, Farbe 0..255): HSL → Farbbereich wählen; Kurve → Punkt
+ * beim Tonwert des Bildpunkts (Luminanz bzw. Kanal) auf die Kurve setzen.
+ */
+export function applyPipette(target: PipetteTarget, r: number, g: number, b: number): void {
+  if (target === "hsl") {
+    const range = rangeOfColor(r, g, b);
+    if (range !== null) useUi.getState().setHslRange(range);
+    return;
+  }
+  const clip = colorTarget();
+  if (!clip) return;
+  const channel = target.slice("curve-".length) as CurveChannel;
+  const value =
+    channel === "luma"
+      ? (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+      : (channel === "red" ? r : channel === "green" ? g : b) / 255;
+  const next = addCurvePoint(curvePoints(clip, channel), value);
+  if (!next) return;
+  const { dispatch } = useEditor.getState();
+  const seq = selectRootSequence(useEditor.getState());
+  dispatch(setClipParams(seq.id, clip.id, "core.curves", { [channel]: next }));
+}

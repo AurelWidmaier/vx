@@ -34,8 +34,9 @@ pub enum LoadError {
 type Migration = fn(&mut Map<String, Value>) -> Result<(), String>;
 
 /// `MIGRATIONS[n]` hebt eine Datei von Schema n auf n + 1.
-const MIGRATIONS: [Migration; PROJECT_SCHEMA_VERSION as usize] =
-    [v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6];
+const MIGRATIONS: [Migration; PROJECT_SCHEMA_VERSION as usize] = [
+    v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7,
+];
 
 /// Lädt, migriert und validiert eine Projektdatei.
 pub fn load_project(json: &str) -> Result<ProjectFile, LoadError> {
@@ -306,6 +307,12 @@ fn v5_to_v6(_obj: &mut Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// Schema 6 → 7: Parameterwert-Art Punktliste (Tonkurven). Keine Datenänderung; die Version
+/// verhindert, dass ältere VX-Versionen Projekte mit Kurven öffnen und die Werte verwerfen.
+fn v6_to_v7(_obj: &mut Map<String, Value>) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -461,7 +468,7 @@ mod tests {
 
     #[test]
     fn rejects_newer_schema() {
-        let newer = EXAMPLE.replacen(r#""schemaVersion": 6"#, r#""schemaVersion": 99"#, 1);
+        let newer = EXAMPLE.replacen(r#""schemaVersion": 7"#, r#""schemaVersion": 99"#, 1);
         assert!(matches!(
             load_project(&newer),
             Err(LoadError::TooNew { found: 99, .. })

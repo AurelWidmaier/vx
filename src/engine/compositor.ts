@@ -31,8 +31,8 @@ const OUTPUT_PRELUDE = /* wgsl */ `
 
 /** Arbeitsformat aller Zwischenbilder. */
 const WORK_FORMAT: GPUTextureFormat = "rgba16float";
-/** Werte je Effekt im Shader (`array<vec4f, 16>`, wie `vx_core::effects::MAX_UNIFORMS`). */
-const MAX_UNIFORMS = 64;
+/** Werte je Effekt im Shader (`array<vec4f, 64>`, wie `vx_core::effects::MAX_UNIFORMS`). */
+const MAX_UNIFORMS = 256;
 
 export interface LayerFrame {
   layer: VideoLayer;

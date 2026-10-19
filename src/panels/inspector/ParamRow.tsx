@@ -28,7 +28,9 @@ function displaySpec(spec: ParamSpec): { k: number; ui: NumberSpec } {
 const asNumber = (v: ParamValue | undefined, fallback: number) =>
   typeof v === "number" ? v : fallback;
 const asVec2 = (v: ParamValue | undefined): [number, number] =>
-  Array.isArray(v) && v.length === 2 ? [v[0], v[1]] : [0, 0];
+  Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && typeof v[1] === "number"
+    ? [v[0], v[1]]
+    : [0, 0];
 
 /**
  * Eine Zeile im Inspector für einen Effekt-Parameter – gebaut aus dem Manifest (Steuerelement,

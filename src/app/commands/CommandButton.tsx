@@ -1,4 +1,5 @@
-import type { LucideIcon } from "lucide-react";
+import { Pipette, type LucideIcon } from "lucide-react";
+import { useUi, type PipetteTarget } from "../ui-store";
 import { Button } from "../../ui/Button";
 import { IconButton } from "../../ui/IconButton";
 import { Tooltip } from "../../ui/Tooltip";
@@ -57,5 +58,30 @@ export function CommandTextButton({
         {label ?? cmd.label}
       </Button>
     </Tooltip>
+  );
+}
+
+/**
+ * Pipette mit festem Ziel (HSL, eine Tonkurve): setzt das Ziel und führt dann den Befehl
+ * `color.pipette` aus. Eingeschaltet erscheint nur der Knopf des aktiven Ziels.
+ */
+export function PipetteButton({ target, label }: { target: PipetteTarget; label?: string }) {
+  const cmd = useCommand("color.pipette");
+  const active = useUi((s) => s.pipette === target);
+  return (
+    <IconButton
+      icon={Pipette}
+      label={label ?? cmd.label}
+      shortcut={cmd.shortcut}
+      disabled={!cmd.enabled}
+      active={active}
+      size="sm"
+      onClick={() => {
+        const ui = useUi.getState();
+        if (ui.pipette !== null && ui.pipette !== target) ui.setPipette(null);
+        ui.setPipetteTarget(target);
+        cmd.run();
+      }}
+    />
   );
 }

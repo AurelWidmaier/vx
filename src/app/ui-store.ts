@@ -6,6 +6,9 @@ import type { ShortcutContext } from "./commands/types";
 /** Zustand der Oberfläche, der NICHT ins Projekt gehört (kein Undo, nicht gespeichert). */
 export type TimelineTool = "select" | "blade";
 
+/** Wofür die Pipette misst: HSL-Farbbereich oder ein Punkt auf einer Tonkurve. */
+export type PipetteTarget = "hsl" | "curve-luma" | "curve-red" | "curve-green" | "curve-blue";
+
 interface UiState {
   /** „styleguide“ nur im Dev-Modus (src/app/StyleGuide.tsx). */
   view: "home" | "editor" | "styleguide";
@@ -37,9 +40,12 @@ interface UiState {
   /** Gewählter HSL-Farbbereich (Index in `HSL_RANGES`). */
   hslRange: number;
   setHslRange(index: number): void;
-  /** Pipette aktiv: der nächste Klick ins Player-Bild wählt den Farbbereich. */
-  pipette: boolean;
-  setPipette(on: boolean): void;
+  /** Pipette aktiv (mit Ziel): der nächste Klick ins Player-Bild liest die Farbe dort. */
+  pipette: PipetteTarget | null;
+  setPipette(target: PipetteTarget | null): void;
+  /** Ziel, das der Befehl `color.pipette` einschaltet (zuletzt benutzte Pipette). */
+  pipetteTarget: PipetteTarget;
+  setPipetteTarget(target: PipetteTarget): void;
   /** Player-Zoom relativ zu „Einpassen“ (1 = ganzes Bild sichtbar). */
   playerZoom: number;
   setPlayerZoom(zoom: number): void;
@@ -99,8 +105,10 @@ export const useUi = create<UiState>()((set) => ({
   setCropClip: (cropClip) => set({ cropClip }),
   hslRange: 0,
   setHslRange: (hslRange) => set({ hslRange }),
-  pipette: false,
+  pipette: null,
   setPipette: (pipette) => set({ pipette }),
+  pipetteTarget: "hsl",
+  setPipetteTarget: (pipetteTarget) => set({ pipetteTarget }),
   playerZoom: 1,
   setPlayerZoom: (playerZoom) => set({ playerZoom }),
   playerFullscreen: false,

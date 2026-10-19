@@ -60,6 +60,8 @@ pub enum ParamType {
     Bool,
     Color,
     Text,
+    /// Punktliste (Tonkurve), nicht keyframefähig.
+    Points,
 }
 
 /// Steuerelement im Inspector.
@@ -160,6 +162,7 @@ fn type_matches(kind: ParamType, v: &ParamValue) -> bool {
             | (ParamType::Bool, ParamValue::Bool(_))
             | (ParamType::Color, ParamValue::Color(_))
             | (ParamType::Text, ParamValue::Text(_))
+            | (ParamType::Points, ParamValue::Points(_))
     )
 }
 
@@ -215,11 +218,12 @@ pub fn shader_passes(id: &str) -> Vec<String> {
         .unwrap_or_else(|| vec!["fs_effect".into()])
 }
 
-/// Höchstens so viele Werte (f32) hat ein Effekt im Shader (`array<vec4f, 16>`).
-pub const MAX_UNIFORMS: usize = 64;
+/// Höchstens so viele Werte (f32) hat ein Effekt im Shader (`array<vec4f, 64>`).
+pub const MAX_UNIFORMS: usize = 256;
 
 /// Parameterwerte in Manifest-Reihenfolge für den Shader: Zahl/Schalter = 1 Wert, vec2 = 2,
-/// Farbe = 4, Text entfällt. `values` liefert den (ausgewerteten) Wert je Name.
+/// Farbe = 4, Punktliste = `curves::CURVE_SAMPLES` abgetastete Werte, Text entfällt. `values`
+/// liefert den (ausgewerteten) Wert je Name.
 pub fn pack_uniforms(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue>) -> Vec<f32> {
     let mut out = Vec::new();
     for p in &m.params {
@@ -229,6 +233,7 @@ pub fn pack_uniforms(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamVal
             ParamValue::Bool(b) => out.push(if b { 1.0 } else { 0.0 }),
             ParamValue::Vec2(v) => out.extend(v.map(|x| x as f32)),
             ParamValue::Color(c) => out.extend(c.map(|x| x as f32)),
+            ParamValue::Points(p) => out.extend(crate::curves::sample(&p)),
             ParamValue::Text(_) => {}
         }
     }
@@ -298,6 +303,7 @@ mod tests {
             ids,
             [
                 "core.adjust",
+                "core.curves",
                 "core.hsl",
                 "core.opacity",
                 "core.transform",

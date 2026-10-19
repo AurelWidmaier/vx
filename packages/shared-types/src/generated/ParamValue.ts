@@ -3,4 +3,4 @@
 /**
  * Wert eines Effekt-Parameters. Welche Variante gilt, legt das Effekt-Manifest fest.
  */
-export type ParamValue = number | boolean | string | [number, number] | [number, number, number, number];
+export type ParamValue = number | boolean | string | [number, number] | [number, number, number, number] | Array<[number, number]>;

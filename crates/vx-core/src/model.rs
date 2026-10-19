@@ -407,6 +407,8 @@ pub enum ParamValue {
     Text(String),
     Vec2(Vec2),
     Color(Color),
+    /// Punktliste (x, y), z. B. Tonkurven. Seit Schema 7.
+    Points(Vec<[f64; 2]>),
 }
 
 /// Jeder Parameter ist keyframefähig: statischer Wert + optionale Keyframes.

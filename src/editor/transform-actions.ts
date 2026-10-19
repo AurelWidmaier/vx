@@ -157,7 +157,10 @@ export function layerGeometry(clipId: string): LayerGeometry | null {
     clip,
     at,
     corners,
-    position: Array.isArray(pos) ? [pos[0], pos[1]] : [0, 0],
+    position:
+      Array.isArray(pos) && typeof pos[0] === "number" && typeof pos[1] === "number"
+        ? [pos[0], pos[1]]
+        : [0, 0],
     scale,
     scaleY,
     uniform,

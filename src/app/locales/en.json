@@ -135,7 +135,9 @@
     "hslHue": "Hue",
     "hslSat": "Saturation",
     "hslLight": "Lightness",
-    "hslTitle": "HSL"
+    "hslTitle": "HSL",
+    "curvesAll": "All",
+    "curveEditor": "Curve {{name}}"
   },
   "timeline": {
     "select": "Select",

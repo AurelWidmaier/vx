@@ -1,0 +1,66 @@
+{
+  "id": "core.curves",
+  "version": 1,
+  "kind": "video-effect",
+  "label": {
+    "de": "Kurven",
+    "en": "Curves"
+  },
+  "shader": "curves.wgsl",
+  "passes": ["fs_effect"],
+  "order": 30,
+  "params": [
+    {
+      "name": "luma",
+      "label": {
+        "de": "Leuchtkraft",
+        "en": "Luminance"
+      },
+      "type": "points",
+      "default": [
+        [0, 0],
+        [1, 1]
+      ],
+      "keyframable": false
+    },
+    {
+      "name": "red",
+      "label": {
+        "de": "Rot (R)",
+        "en": "Red (R)"
+      },
+      "type": "points",
+      "default": [
+        [0, 0],
+        [1, 1]
+      ],
+      "keyframable": false
+    },
+    {
+      "name": "green",
+      "label": {
+        "de": "Grün (G)",
+        "en": "Green (G)"
+      },
+      "type": "points",
+      "default": [
+        [0, 0],
+        [1, 1]
+      ],
+      "keyframable": false
+    },
+    {
+      "name": "blue",
+      "label": {
+        "de": "Blau (B)",
+        "en": "Blue (B)"
+      },
+      "type": "points",
+      "default": [
+        [0, 0],
+        [1, 1]
+      ],
+      "keyframable": false
+    }
+  ]
+}
