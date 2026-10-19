@@ -105,11 +105,12 @@ impl ClipFrames {
                 OsString::from("-i"),
                 path,
             ]);
-            // Ausgabezeit aus Quellzeit: konstant geteilt durch das Tempo, bei einer Kurve der
-            // stückweise Ausdruck aus vx-core (dieselbe Rechnung wie `resolve()`).
-            let pts = match timemap::setpts_seconds_expr(src.time_map, src.source_in, "X") {
-                Some(expr) => format!("setpts='({})/TB'", expr.replace('X', "((PTS-STARTPTS)*TB)")),
-                None => format!("setpts=(PTS-STARTPTS)/{}", constant_speed(src.time_map)),
+            // Konstantes Tempo: Ausgabezeit = Quellzeit / Tempo, ffmpeg liefert direkt im Sequenztakt.
+            // Speed Ramp: Quelle im eigenen Takt (`rate` = Quellrate) – der Export wählt je Ausgabebild
+            // das Bild zur Quellzeit aus `resolve()` (exakt dieselbe Abbildung wie die Vorschau).
+            let pts = match src.time_map {
+                TimeMap::Curve { .. } => "setpts=PTS-STARTPTS".to_owned(),
+                TimeMap::Constant { speed } => format!("setpts=(PTS-STARTPTS)/{speed}"),
             };
             format!(
                 "{}{pts},fps={fps},scale={w}:{h}:flags=bicubic,format=rgba",
@@ -178,13 +179,6 @@ impl Drop for ClipFrames {
     }
 }
 
-fn constant_speed(map: &TimeMap) -> f64 {
-    match map {
-        TimeMap::Constant { speed } => *speed,
-        TimeMap::Curve { .. } => 1.0,
-    }
-}
-
 /// Ton eines Clips als 48-kHz-Stereo-f32 (verschachtelt), Tempo wie in der Vorschau (gleicher Filter,
 /// `vx_media::audio::tempo_filter`). Länge genau `duration`.
 pub fn decode_clip_audio(src: &ClipSource) -> Result<Vec<f32>, ToolError> {
@@ -204,8 +198,7 @@ pub fn decode_clip_audio(src: &ClipSource) -> Result<Vec<f32>, ToolError> {
     match src.time_map {
         // Speed Ramp: Tempo läuft mit der Kurve, Tonhöhe bleibt (rubberband mit Befehlen in Quellzeit).
         TimeMap::Curve { .. } => {
-            let span = timemap::source_span(src.time_map, src.source_in, src.duration);
-            let cmds = timemap::tempo_commands(src.time_map, src.source_in, span, 400);
+            let cmds = timemap::tempo_commands(src.time_map, src.duration, 400);
             let list: Vec<String> = cmds
                 .iter()
                 .map(|(t, v)| format!("{t:.3} rubberband tempo {v:.4}"))

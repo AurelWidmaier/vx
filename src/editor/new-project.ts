@@ -1,8 +1,8 @@
-import type { ProjectFile, Sequence, Track, TrackKind } from "@vx/shared-types";
+﻿import type { ProjectFile, Sequence, Track, TrackKind } from "@vx/shared-types";
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
-/** Kurze, zufällige ID mit Präfix (`s_…`, `t_…`, `c_…`). 48 Bit Zufall reichen pro Projekt. */
+/** Kurze, zufÃ¤llige ID mit PrÃ¤fix (`s_â€¦`, `t_â€¦`, `c_â€¦`). 48 Bit Zufall reichen pro Projekt. */
 export function newId(prefix: string): string {
   return `${prefix}_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
 }
@@ -30,7 +30,7 @@ function emptyTrack(kind: TrackKind, name: string): Track {
 }
 
 /**
- * Neues, leeres Projekt: eine Sequenz im gewählten Format mit je einer Video- und Audiospur.
+ * Neues, leeres Projekt: eine Sequenz im gewÃ¤hlten Format mit je einer Video- und Audiospur.
  * Das Modell kennt beliebig viele Spuren; dies ist nur der Startzustand.
  */
 export function createNewProject(
@@ -64,7 +64,7 @@ export function createNewProject(
   };
 }
 
-/** Passendes Preset zur Größe, sonst `null` (benutzerdefiniertes Format). */
+/** Passendes Preset zur GrÃ¶ÃŸe, sonst `null` (benutzerdefiniertes Format). */
 export function presetForSize(width: number, height: number): AspectPreset | null {
   for (const [name, size] of Object.entries(ASPECT_PRESETS) as [
     AspectPreset,

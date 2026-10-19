@@ -1,106 +1,200 @@
-import type { Clip, Keyframe, TimeMap } from "@vx/shared-types";
+import type { Clip, CurveMode, SpeedPoint, TimeMap } from "@vx/shared-types";
 import { FLICKS_PER_SECOND } from "./time";
 
 /**
- * Zeitabbildung eines Clips (Ausgabezeit ab Clipanfang ↔ Quellzeit) für das Bearbeiten (Teilen,
- * Trimmen, Marker, Keyframes). Gleiche Rechnung wie `vx_core::timemap` (Vorschau und Export rendern
- * über `resolve()` in Rust): Kurven-Keyframes in Quellzeit, Tempo linear dazwischen (Hold = Stufe),
- * je Abschnitt geschlossen gelöst. Tests prüfen dieselben Werte wie in Rust.
+ * Zeitabbildung eines Clips (Ausgabezeit ab Clipanfang ↔ Quellzeit) fürs Bearbeiten (Teilen,
+ * Trimmen, Marker, Keyframes, Live-Dauer im Kurven-Editor). Port von `vx_core::timemap` – gleiche
+ * PCHIP-Interpolation im Log-Raum, gleiche Tabelle (2048 Stützstellen); Tests prüfen dieselben Werte.
+ * Gerendert wird immer über `resolve()` in Rust.
  */
 
-export const MIN_SPEED = 0.1;
-export const MAX_SPEED = 100;
+export const MIN_CURVE_SPEED = 0.1;
+export const MAX_CURVE_SPEED = 10;
+const TABLE_STEPS = 2048;
 
-const clampSpeed = (v: number) => Math.min(MAX_SPEED, Math.max(MIN_SPEED, v));
 const secs = (f: number) => f / FLICKS_PER_SECOND;
 const flicks = (s: number) => Math.round(s * FLICKS_PER_SECOND);
+const clampSpeed = (v: number) => Math.min(MAX_CURVE_SPEED, Math.max(MIN_CURVE_SPEED, v));
 
-interface Segment {
-  s0: number;
-  s1: number;
-  v0: number;
-  k: number;
-}
-
-const vAt = (seg: Segment, s: number) => clampSpeed(seg.v0 + seg.k * (s - seg.s0));
-
-function timeTo(seg: Segment, s: number): number {
-  return Math.abs(seg.k) < 1e-12 ? (s - seg.s0) / seg.v0 : Math.log(vAt(seg, s) / seg.v0) / seg.k;
-}
-
-function sourceAfter(seg: Segment, t: number): number {
-  return Math.abs(seg.k) < 1e-12
-    ? seg.s0 + seg.v0 * t
-    : seg.s0 + (seg.v0 / seg.k) * (Math.exp(seg.k * t) - 1);
-}
-
-function segments(keyframes: readonly Keyframe<number>[], from: number): Segment[] {
-  const points = keyframes.map((k) => ({ s: secs(k.t), v: clampSpeed(k.v), interp: k.interp }));
-  if (points.length === 0) return [{ s0: from, s1: Infinity, v0: 1, k: 0 }];
-  const out: Segment[] = [];
-  if (from < points[0].s) out.push({ s0: from, s1: points[0].s, v0: points[0].v, k: 0 });
-  for (let i = 0; i + 1 < points.length; i++) {
-    const [a, b] = [points[i], points[i + 1]];
-    if (b.s <= from) continue;
-    const k = a.interp === "hold" || b.s <= a.s ? 0 : (b.v - a.v) / (b.s - a.s);
-    const start = Math.max(a.s, from);
-    out.push({ s0: start, s1: b.s, v0: clampSpeed(a.v + k * (start - a.s)), k });
+/** Steigungen der monotonen kubischen Interpolation (Fritsch–Carlson). */
+function pchipSlopes(xs: number[], ys: number[]): number[] {
+  const n = xs.length;
+  if (n < 2) return new Array<number>(n).fill(0);
+  const h = xs.slice(0, -1).map((x, k) => Math.max(xs[k + 1] - x, 1e-12));
+  const delta = h.map((hk, k) => (ys[k + 1] - ys[k]) / hk);
+  if (n === 2) return [delta[0], delta[0]];
+  const d = new Array<number>(n).fill(0);
+  for (let k = 1; k < n - 1; k++) {
+    if (delta[k - 1] * delta[k] <= 0) continue;
+    const w1 = 2 * h[k] + h[k - 1];
+    const w2 = h[k] + 2 * h[k - 1];
+    d[k] = (w1 + w2) / (w1 / delta[k - 1] + w2 / delta[k]);
   }
-  const last = points[points.length - 1];
-  out.push({ s0: Math.max(last.s, from), s1: Infinity, v0: last.v, k: 0 });
-  return out;
+  const end = (h0: number, h1: number, d0: number, d1: number) => {
+    let v = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
+    if (Math.sign(v) !== Math.sign(d0) || d0 === 0) v = 0;
+    else if (Math.sign(d0) !== Math.sign(d1) && Math.abs(v) > 3 * Math.abs(d0)) v = 3 * d0;
+    return v;
+  };
+  d[0] = end(h[0], h[1], delta[0], delta[1]);
+  d[n - 1] = end(h[n - 2], h[n - 3], delta[n - 2], delta[n - 3]);
+  return d;
 }
 
-/** Quellzeit zur Ausgabezeit `local` (Flicks ab Clipanfang). */
-export function sourceAt(map: TimeMap, sourceIn: number, local: number): number {
+/** Tempo-Funktion einer Kurve: x ∈ [0, 1] → Geschwindigkeit (0,1 … 10). */
+export function speedFunction(points: readonly SpeedPoint[]): (x: number) => number {
+  const pts = [...points].sort((a, b) => a.x - b.x);
+  const xs = pts.map((p) => Math.min(1, Math.max(0, p.x)));
+  const ys = pts.map((p) => Math.log10(clampSpeed(p.speed)));
+  const modes: CurveMode[] = pts.map((p) => p.mode);
+  const ds = pchipSlopes(xs, ys);
+  const n = xs.length;
+  const logAt = (x: number): number => {
+    if (n === 0) return 0;
+    if (n === 1 || x <= xs[0]) return ys[0];
+    if (x >= xs[n - 1]) return ys[n - 1];
+    let i = 0;
+    while (i + 1 < n && xs[i + 1] <= x) i++;
+    const h = xs[i + 1] - xs[i];
+    if (h <= 0) return ys[i + 1];
+    const t = (x - xs[i]) / h;
+    if (modes[i] === "hold") return ys[i];
+    if (modes[i] === "linear") return ys[i] + (ys[i + 1] - ys[i]) * t;
+    const [t2, t3] = [t * t, t * t * t];
+    return (
+      (2 * t3 - 3 * t2 + 1) * ys[i] +
+      (t3 - 2 * t2 + t) * h * ds[i] +
+      (-2 * t3 + 3 * t2) * ys[i + 1] +
+      (t3 - t2) * h * ds[i + 1]
+    );
+  };
+  return (x) => clampSpeed(Math.pow(10, logAt(x)));
+}
+
+/** Kumulative Ausgabezeit je Quell-Anteil (Einheit: Quellstrecken), wie `CurveTable` in Rust. */
+export class CurveTable {
+  readonly t: Float64Array;
+  readonly speed: (x: number) => number;
+
+  constructor(points: readonly SpeedPoint[]) {
+    this.speed = speedFunction(points);
+    this.t = new Float64Array(TABLE_STEPS + 1);
+    let acc = 0;
+    let prev = 1 / this.speed(0);
+    for (let i = 1; i <= TABLE_STEPS; i++) {
+      const cur = 1 / this.speed(i / TABLE_STEPS);
+      acc += (prev + cur) / 2 / TABLE_STEPS;
+      this.t[i] = acc;
+      prev = cur;
+    }
+  }
+
+  get total(): number {
+    return this.t[TABLE_STEPS];
+  }
+
+  timeAt(x: number): number {
+    const p = Math.min(1, Math.max(0, x)) * TABLE_STEPS;
+    const i = Math.min(Math.floor(p), TABLE_STEPS - 1);
+    return this.t[i] + (this.t[i + 1] - this.t[i]) * (p - i);
+  }
+
+  xAt(time: number): number {
+    const tt = Math.min(this.total, Math.max(0, time));
+    // erstes i mit t[i] > tt (partition_point), dann ein Schritt zurück
+    let [lo, hi] = [0, TABLE_STEPS + 1];
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (this.t[mid] <= tt) lo = mid + 1;
+      else hi = mid;
+    }
+    const i = Math.min(Math.max(lo, 1), TABLE_STEPS) - 1;
+    const [a, b] = [this.t[i], this.t[i + 1]];
+    return (i + (b > a ? (tt - a) / (b - a) : 0)) / TABLE_STEPS;
+  }
+}
+
+// Kleiner Zwischenspeicher: dieselbe Kurve wird beim Zeichnen/Ziehen oft gefragt.
+const tables = new WeakMap<readonly SpeedPoint[], CurveTable>();
+export function curveTable(points: readonly SpeedPoint[]): CurveTable {
+  let table = tables.get(points);
+  if (!table) {
+    table = new CurveTable(points);
+    tables.set(points, table);
+  }
+  return table;
+}
+
+/** Quellstrecke eines Clips der Länge `duration`. */
+export function sourceSpan(map: TimeMap, duration: number): number {
+  return map.kind === "constant"
+    ? Math.round(duration * map.speed)
+    : flicks(secs(duration) / curveTable(map.points).total);
+}
+
+/** Cliplänge, die eine Quellstrecke `span` abspielt. */
+export function durationFor(map: TimeMap, span: number): number {
+  return map.kind === "constant"
+    ? Math.round(span / map.speed)
+    : flicks(secs(span) * curveTable(map.points).total);
+}
+
+/** Quellzeit zur Ausgabezeit `local` eines Clips der Länge `duration`. */
+export function sourceAt(map: TimeMap, sourceIn: number, duration: number, local: number): number {
   if (map.kind === "constant") return sourceIn + Math.round(local * map.speed);
-  let remaining = Math.max(0, secs(local));
-  for (const seg of segments(map.keyframes, secs(sourceIn))) {
-    const span = Number.isFinite(seg.s1) ? timeTo(seg, seg.s1) : Infinity;
-    if (remaining <= span) return flicks(sourceAfter(seg, remaining));
-    remaining -= span;
-  }
-  return sourceIn;
+  const table = curveTable(map.points);
+  const d = secs(duration);
+  if (d <= 0) return sourceIn;
+  const span = d / table.total;
+  return sourceIn + flicks(table.xAt(secs(local) / span) * span);
 }
 
 /** Ausgabezeit zur Quellzeit `source` (Umkehrung von `sourceAt`). */
-export function localAt(map: TimeMap, sourceIn: number, source: number): number {
+export function localAt(map: TimeMap, sourceIn: number, duration: number, source: number): number {
   if (map.kind === "constant") return Math.round((source - sourceIn) / map.speed);
-  const target = secs(source);
-  let t = 0;
-  for (const seg of segments(map.keyframes, secs(sourceIn))) {
-    if (target <= seg.s1) return flicks(t + timeTo(seg, target));
-    t += timeTo(seg, seg.s1);
-  }
-  return flicks(t);
+  const table = curveTable(map.points);
+  const span = secs(duration) / table.total;
+  if (span <= 0) return 0;
+  return flicks(table.timeAt(secs(source - sourceIn) / span) * span);
 }
 
-/** Quellbereich eines Clips der Länge `duration`. */
-export const sourceSpan = (map: TimeMap, sourceIn: number, duration: number) =>
-  sourceAt(map, sourceIn, duration) - sourceIn;
-
-/** Cliplänge für einen Quellbereich (gleicher Inhalt, andere Zeitabbildung). */
-export const durationFor = (map: TimeMap, sourceIn: number, span: number) =>
-  localAt(map, sourceIn, sourceIn + span);
-
-/** Mittleres Tempo eines Clips (Anzeige, Näherung für Bildstreifen/Tonlinie bei Kurven). */
+/** Mittleres Tempo eines Clips (Anzeige). */
 export function averageSpeed(clip: Clip): number {
   if (clip.type !== "media") return 1;
   if (clip.timeMap.kind === "constant") return clip.timeMap.speed;
-  return clip.duration > 0
-    ? sourceSpan(clip.timeMap, clip.sourceIn, clip.duration) / clip.duration
-    : 1;
+  return clip.duration > 0 ? sourceSpan(clip.timeMap, clip.duration) / clip.duration : 1;
 }
 
-/** Quellzeit am Clip-Ende → Quellbeginn, ab dem `back` Ausgabezeit bis `sourceIn` vergeht (Trim links). */
-export function sourceBefore(map: TimeMap, sourceIn: number, back: number): number {
-  if (map.kind === "constant") return sourceIn - Math.round(back * map.speed);
-  // Bisektion: localAt ist streng monoton in der Startzeit.
-  let [lo, hi] = [0, sourceIn];
-  for (let i = 0; i < 60; i++) {
-    const mid = (lo + hi) / 2;
-    if (localAt(map, mid, sourceIn) > back) lo = mid;
-    else hi = mid;
-  }
-  return Math.round(hi);
+/** Zeitabbildung eines Clips als Funktion Ausgabe → Quelle (Bildstreifen, Tonlinie, Marker). */
+export function clipSourceAt(clip: Clip, local: number): number {
+  return clip.type === "media"
+    ? sourceAt(clip.timeMap, clip.sourceIn, clip.duration, local)
+    : local;
+}
+
+/**
+ * Kurve an der Stelle `xc` (Anteil der Quellstrecke, 0 < xc < 1) teilen: jede Hälfte bekommt die
+ * Punkte ihres Bereichs neu auf 0…1 normalisiert plus einen Randpunkt mit dem Tempo an der
+ * Schnittstelle (Modus des geschnittenen Abschnitts).
+ */
+export function splitCurve(
+  points: readonly SpeedPoint[],
+  xc: number,
+  newId: () => string,
+): [SpeedPoint[], SpeedPoint[]] {
+  const sorted = [...points].sort((a, b) => a.x - b.x);
+  const v = speedFunction(sorted)(xc);
+  const mode = [...sorted].reverse().find((p) => p.x <= xc)?.mode ?? "smooth";
+  const left: SpeedPoint[] = sorted
+    .filter((p) => p.x < xc - 1e-9)
+    .map((p) => ({ ...p, x: p.x / xc }))
+    .concat({ id: newId(), x: 1, speed: v, mode });
+  const right: SpeedPoint[] = [{ id: newId(), x: 0, speed: v, mode }].concat(
+    sorted
+      .filter((p) => p.x > xc + 1e-9)
+      .map((p) => ({ ...p, id: newId(), x: (p.x - xc) / (1 - xc) })),
+  );
+  left[0].x = 0;
+  right[right.length - 1].x = 1;
+  return [left, right];
 }

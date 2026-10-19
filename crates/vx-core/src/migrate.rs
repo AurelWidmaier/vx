@@ -34,7 +34,8 @@ pub enum LoadError {
 type Migration = fn(&mut Map<String, Value>) -> Result<(), String>;
 
 /// `MIGRATIONS[n]` hebt eine Datei von Schema n auf n + 1.
-const MIGRATIONS: [Migration; PROJECT_SCHEMA_VERSION as usize] = [v0_to_v1, v1_to_v2, v2_to_v3];
+const MIGRATIONS: [Migration; PROJECT_SCHEMA_VERSION as usize] =
+    [v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4];
 
 /// Lädt, migriert und validiert eine Projektdatei.
 pub fn load_project(json: &str) -> Result<ProjectFile, LoadError> {
@@ -216,6 +217,83 @@ fn v2_to_v3(obj: &mut Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// Schema 3 → 4: Speed-Ramp-Kurven waren Keyframes in absoluter Quellzeit (linear); jetzt Punkte
+/// über den Anteil der Quellstrecke (x 0 … 1). Die Strecke ergibt sich aus der alten Kurve; Punkte
+/// außerhalb des Clips entfallen, an den Rändern entsteht je ein Punkt mit dem dortigen Tempo.
+fn v3_to_v4(obj: &mut Map<String, Value>) -> Result<(), String> {
+    let Some(Value::Object(sequences)) = obj.get_mut("sequences") else {
+        return Ok(());
+    };
+    for seq in sequences.values_mut() {
+        let Some(tracks) = seq.get_mut("tracks").and_then(Value::as_array_mut) else {
+            continue;
+        };
+        for track in tracks.iter_mut() {
+            let Some(clips) = track.get_mut("clips").and_then(Value::as_array_mut) else {
+                continue;
+            };
+            for clip in clips.iter_mut().filter_map(Value::as_object_mut) {
+                let Some(tm) = clip.get("timeMap").and_then(Value::as_object) else {
+                    continue;
+                };
+                if tm.get("kind").and_then(Value::as_str) != Some("curve") {
+                    continue;
+                }
+                let kfs: Vec<(f64, f64)> = tm
+                    .get("keyframes")
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|k| Some((k.get("t")?.as_f64()?, k.get("v")?.as_f64()?)))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let source_in = clip.get("sourceIn").and_then(Value::as_f64).unwrap_or(0.0);
+                let duration = clip.get("duration").and_then(Value::as_f64).unwrap_or(0.0);
+                // Alte Abbildung: Tempo linear über die Quellzeit → Strecke numerisch integrieren.
+                let v_at = |s: f64| -> f64 {
+                    match kfs.iter().position(|k| k.0 > s) {
+                        None => kfs.last().map_or(1.0, |k| k.1),
+                        Some(0) => kfs[0].1,
+                        Some(i) => {
+                            let (a, b) = (kfs[i - 1], kfs[i]);
+                            a.1 + (b.1 - a.1) * (s - a.0) / (b.0 - a.0)
+                        }
+                    }
+                    .clamp(0.1, 10.0)
+                };
+                let (mut s, mut t) = (source_in, 0.0);
+                let step = 1e-3 * 705_600_000.0; // 1 ms Quellzeit
+                while t < duration && s < source_in + 1e15 {
+                    t += step / v_at(s);
+                    s += step;
+                }
+                let span = (s - source_in).max(1.0);
+                let mut points = vec![(0.0, v_at(source_in))];
+                for &(kt, kv) in &kfs {
+                    let x = (kt - source_in) / span;
+                    if x > 0.0 && x < 1.0 {
+                        points.push((x, kv.clamp(0.1, 10.0)));
+                    }
+                }
+                points.push((1.0, v_at(source_in + span)));
+                let json_points: Vec<Value> = points
+                    .iter()
+                    .enumerate()
+                    .map(|(i, (x, v))| {
+                        serde_json::json!({ "id": format!("sp{i}"), "x": x, "speed": v, "mode": "linear" })
+                    })
+                    .collect();
+                clip.insert(
+                    "timeMap".into(),
+                    serde_json::json!({ "kind": "curve", "points": json_points, "frameBlend": "none" }),
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -324,8 +402,43 @@ mod tests {
     }
 
     #[test]
+    fn migrates_v3_speed_ramps_to_normalized_points() {
+        let mut raw: Value =
+            serde_json::from_str(include_str!("../fixtures/example-project-v3.json")).unwrap();
+        let seq = raw["sequences"]
+            .as_object_mut()
+            .unwrap()
+            .values_mut()
+            .next()
+            .unwrap();
+        let clip = &mut seq["tracks"][0]["clips"][0];
+        let source_in = clip["sourceIn"].as_i64().unwrap();
+        // alte Kurve: 1× → 2× über 1 s Quelle ab dem Clipanfang (absolute Quellzeit)
+        clip["timeMap"] = serde_json::json!({ "kind": "curve", "keyframes": [
+            { "t": source_in, "v": 1.0, "interp": "linear" },
+            { "t": source_in + 705_600_000i64, "v": 2.0, "interp": "linear" }
+        ] });
+        let p = load_project(&raw.to_string()).unwrap();
+        let seq = p.sequences.values().next().unwrap();
+        let crate::model::Clip::Media(m) = &seq.tracks[0].clips[0] else {
+            panic!("Medienclip erwartet")
+        };
+        let crate::model::TimeMap::Curve { points, .. } = &m.time_map else {
+            panic!("Kurve erwartet")
+        };
+        assert!(points.len() >= 2);
+        assert_eq!((points[0].x, points[points.len() - 1].x), (0.0, 1.0));
+        assert!((points[0].speed - 1.0).abs() < 1e-9);
+        assert!(
+            points
+                .iter()
+                .all(|q| q.mode == crate::model::CurveMode::Linear)
+        );
+    }
+
+    #[test]
     fn rejects_newer_schema() {
-        let newer = EXAMPLE.replacen(r#""schemaVersion": 3"#, r#""schemaVersion": 99"#, 1);
+        let newer = EXAMPLE.replacen(r#""schemaVersion": 4"#, r#""schemaVersion": 99"#, 1);
         assert!(matches!(
             load_project(&newer),
             Err(LoadError::TooNew { found: 99, .. })

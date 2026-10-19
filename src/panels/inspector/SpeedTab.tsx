@@ -2,14 +2,13 @@ import type { Clip } from "@vx/shared-types";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
+import { MAX_SPEED, MIN_SPEED, setClipCurve, setClipSpeed } from "../../editor/commands/clips";
 import {
-  MAX_SPEED,
-  MIN_SPEED,
-  setClipCurve,
-  setClipSpeed,
-  type CurvePoint,
-} from "../../editor/commands/clips";
-import { SPEED_PRESETS, matchingPreset } from "../../editor/speed-presets";
+  SPEED_PRESETS,
+  matchingPreset,
+  presetPoints,
+  type PresetPoint,
+} from "../../editor/speed-presets";
 import { averageSpeed, sourceSpan } from "../../editor/timemap";
 import { setClipParams } from "../../editor/commands/params";
 import { selectRootSequence, useEditor } from "../../editor/store";
@@ -38,7 +37,7 @@ export function SpeedTab({ clip, audio }: { clip: MediaClip; audio?: MediaClip }
   const isCurve = clip.timeMap.kind === "curve";
   const [segment, setSegment] = useState<"normal" | "curve">(isCurve ? "curve" : "normal");
   const speed = averageSpeed(clip); // bei einer Kurve: mittleres Tempo
-  const span = sourceSpan(clip.timeMap, clip.sourceIn, clip.duration); // Quellbereich (Flicks)
+  const span = sourceSpan(clip.timeMap, clip.duration); // Quellbereich (Flicks)
   const seconds = clip.duration / FLICKS_PER_SECOND;
   // Tonhöhe beibehalten: Einstellung des Tons (bei Videos der eingebettete/verknüpfte Ton).
   const keepPitch =
@@ -57,10 +56,11 @@ export function SpeedTab({ clip, audio }: { clip: MediaClip; audio?: MediaClip }
   };
   const end = () => useEditor.getState().endGesture();
   const preset = matchingPreset(clip);
-  const setCurve = (points: readonly CurvePoint[]) => {
+  const setCurve = (id: string, points: readonly PresetPoint[]) => {
     const { dispatch } = useEditor.getState();
     const seq = selectRootSequence(useEditor.getState());
-    dispatch(setClipCurve(seq.id, [clip.id], points, useUi.getState().magnetic));
+    const input = { points: presetPoints(points), basePresetId: id };
+    dispatch(setClipCurve(seq.id, [clip.id], input, useUi.getState().magnetic));
   };
   // Dauer eingeben → Tempo daraus (gleicher Quellbereich in der neuen Zeit)
   const setDuration = (s: number) => {
@@ -93,8 +93,8 @@ export function SpeedTab({ clip, audio }: { clip: MediaClip; audio?: MediaClip }
             <Tile label={t("speedPresets.none")} selected={!isCurve} onSelect={() => set(speed)}>
               <CurveArt
                 points={[
-                  { at: 0, speed: 1 },
-                  { at: 1, speed: 1 },
+                  { x: 0, speed: 1 },
+                  { x: 1, speed: 1 },
                 ]}
               />
             </Tile>
@@ -103,7 +103,7 @@ export function SpeedTab({ clip, audio }: { clip: MediaClip; audio?: MediaClip }
                 key={p.id}
                 label={t(`speedPresets.${p.id}`)}
                 selected={preset === p.id}
-                onSelect={() => setCurve(p.points)}
+                onSelect={() => setCurve(p.id, p.points)}
               >
                 <CurveArt points={p.points} />
               </Tile>
@@ -168,11 +168,11 @@ export function SpeedTab({ clip, audio }: { clip: MediaClip; audio?: MediaClip }
 }
 
 /** Kleine Kurvengrafik einer Vorlage: Tempo logarithmisch (0,1×–10× über die Höhe). */
-function CurveArt({ points }: { points: readonly CurvePoint[] }) {
+function CurveArt({ points }: { points: readonly PresetPoint[] }) {
   const [w, h] = [56, 28];
   const y = (v: number) => h / 2 - (Math.log10(Math.min(10, Math.max(0.1, v))) * h) / 2.2;
   const d = points
-    .map((p, i) => `${i === 0 ? "M" : "L"}${(p.at * w).toFixed(1)},${y(p.speed).toFixed(1)}`)
+    .map((p, i) => `${i === 0 ? "M" : "L"}${(p.x * w).toFixed(1)},${y(p.speed).toFixed(1)}`)
     .join(" ");
   return (
     <svg className="speed-curve-art" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden>

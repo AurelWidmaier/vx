@@ -3,6 +3,7 @@ import type {
   MediaAsset,
   ProjectFile,
   Sequence,
+  SpeedPoint,
   TimeMap,
   Track,
   TrackKind,
@@ -11,7 +12,14 @@ import { current, isDraft } from "immer";
 import type { EditCommand } from "../command";
 import { newId } from "../new-project";
 import { floorToFrame, frameToFlicks, snapToFrame } from "../time";
-import { durationFor, localAt, sourceAt, sourceBefore, sourceSpan } from "../timemap";
+import {
+  MAX_CURVE_SPEED,
+  MIN_CURVE_SPEED,
+  durationFor,
+  sourceAt,
+  sourceSpan,
+  splitCurve,
+} from "../timemap";
 import { clipEnd, mainTrack } from "./timeline";
 
 // Bearbeitungsbefehle für vorhandene Clips: verschieben, trimmen, teilen, löschen.
@@ -282,12 +290,16 @@ export function clampTrim(
     if (edge === "end") {
       d = Math.max(d, frame - clip.duration); // min. 1 Frame
       // Quellende (bei Speed Ramp über die Kurve): so lange darf der Clip höchstens werden
-      if (Number.isFinite(limit)) d = Math.min(d, localAt(map, sourceIn, limit) - clip.duration);
+      if (Number.isFinite(limit))
+        d = Math.min(d, durationFor(map, limit - sourceIn) - clip.duration);
       const next = track.clips[index + 1] as Clip | undefined;
       if (!rippling && next) d = Math.min(d, next.start - clipEnd(clip));
     } else {
       d = Math.min(d, clip.duration - frame);
-      d = Math.max(d, -localAt(map, 0, sourceIn)); // Quellanfang
+      // Quellanfang: höchstens bis Quelle 0 verlängern. Das Quellende bleibt fest (bei Speed Ramp
+      // skaliert die Kurve mit, weil sie am Anteil der Quellstrecke hängt).
+      const sourceEnd = sourceIn + sourceSpan(map, clip.duration);
+      d = Math.max(d, clip.duration - durationFor(map, sourceEnd));
       const prev = track.clips[index - 1] as Clip | undefined;
       // Auf der magnetischen Hauptspur rückt beim Verlängern nach links alles Spätere nach.
       if (!rippling) d = Math.max(d, -(clip.start - (prev ? clipEnd(prev) : 0)));
@@ -325,11 +337,9 @@ export function trimClip(p: TrimParams): EditCommand {
           clip.start += d;
           clip.duration -= d;
           if (clip.type === "media") {
-            // Neuer Quellanfang über die Zeitabbildung (Kurve hängt am Inhalt und bleibt gültig).
-            clip.sourceIn =
-              d > 0
-                ? sourceAt(clip.timeMap, clip.sourceIn, d)
-                : sourceBefore(clip.timeMap, clip.sourceIn, -d);
+            // Quellende bleibt; neuer Quellanfang = Ende minus Quellstrecke der neuen Länge.
+            const sourceEnd = clip.sourceIn + sourceSpan(clip.timeMap, clip.duration + d);
+            clip.sourceIn = Math.max(0, sourceEnd - sourceSpan(clip.timeMap, clip.duration));
           }
         }
       }
@@ -379,7 +389,18 @@ function splitInDraft(seq: Sequence, ids: string[], t: number): { left: Clip; ri
     right.duration = clip.duration - leftDuration;
     right.effects = right.effects.map((e) => ({ ...e, id: newId("e") }));
     if (right.type === "media" && clip.type === "media") {
-      right.sourceIn = sourceAt(clip.timeMap, clip.sourceIn, leftDuration);
+      right.sourceIn = sourceAt(clip.timeMap, clip.sourceIn, clip.duration, leftDuration);
+      // Speed Ramp: jede Hälfte bekommt ihren Teil der Kurve (neu auf 0…1 normalisiert).
+      if (clip.timeMap.kind === "curve") {
+        const span = sourceSpan(clip.timeMap, clip.duration);
+        const xc = span > 0 ? (right.sourceIn - clip.sourceIn) / span : 0;
+        if (xc > 1e-6 && xc < 1 - 1e-6) {
+          const [l, r] = splitCurve(clip.timeMap.points, xc, () => newId("sp"));
+          const frameBlend = clip.timeMap.frameBlend;
+          clip.timeMap = { kind: "curve", points: l, frameBlend };
+          right.timeMap = { kind: "curve", points: r, frameBlend };
+        }
+      }
     }
     // Clip-Marker ab der Schnittstelle wandern in die rechte Hälfte – keine doppelten IDs.
     // Mediaclips: Zeit = Quellzeit (bleibt). Ohne Quelle: Zeit ab Clipanfang (rechts verschieben).
@@ -563,7 +584,7 @@ export function setClipSpeed(
           if (!ids.has(clip.id) || clip.type !== "media") continue;
           if (clip.timeMap.kind === "constant" && clip.timeMap.speed === target) continue;
           // Quellbereich bleibt – auch beim Wechsel von einer Kurve zurück auf festes Tempo.
-          const span = sourceSpan(clip.timeMap, clip.sourceIn, clip.duration);
+          const span = sourceSpan(clip.timeMap, clip.duration);
           clip.duration = Math.max(frame, floorToFrame(span / target, rate));
           clip.timeMap = { kind: "constant", speed: target };
           moved.add(clip.id);
@@ -574,30 +595,34 @@ export function setClipSpeed(
   };
 }
 
-/** Punkt einer Tempo-Kurve: Lage als Anteil 0–1 des Quellbereichs, Tempo. */
-export interface CurvePoint {
-  at: number;
-  speed: number;
+/** Neue Kurve eines Clips: Punkte (x = Anteil der Quellstrecke) und Herkunfts-Vorlage. */
+export interface CurveInput {
+  points: readonly SpeedPoint[];
+  basePresetId?: string;
 }
 
 /**
- * Speed Ramp setzen (Reiter „Geschw.“ → Kurve): Punkte als Anteil des Quellbereichs, in Quellzeit
- * umgerechnet (die Kurve hängt am Inhalt). Der Quellbereich bleibt, die Länge folgt der Kurve (auf
- * ganze Bilder abgerundet). Partner bekommen dieselbe Kurve; Tonhöhe bleibt bei Kurven immer erhalten.
+ * Speed Ramp setzen (Vorlage wählen und jede Bearbeitung im Kurven-Editor). Der Quellbereich
+ * bleibt, die Länge folgt der Kurve (auf ganze Bilder abgerundet, nie über das Quellende).
+ * Partner bekommen dieselbe Kurve; Tonhöhe bleibt bei Kurven immer erhalten. `gesture` fasst eine
+ * Zieh-Geste zu einem Undo-Schritt zusammen.
  */
 export function setClipCurve(
   sequenceId: string,
   clipIds: string[],
-  points: readonly CurvePoint[],
+  input: CurveInput,
   magnetic: boolean,
   gesture?: string,
 ): EditCommand {
+  const points = [...input.points]
+    .sort((a, b) => a.x - b.x)
+    .map((p) => ({ ...p, speed: Math.min(MAX_CURVE_SPEED, Math.max(MIN_CURVE_SPEED, p.speed)) }));
   return {
     labelKey: "commands.speedCurve",
     mergeKey: gesture === undefined ? undefined : `curve:${clipIds.join(",")}:${gesture}`,
     apply(draft) {
       const seq = draft.sequences[sequenceId];
-      if (!seq || points.length === 0) return;
+      if (!seq || points.length < 2) return;
       const rate = seq.format.frameRate;
       const frame = frameToFlicks(1, rate);
       const ids = new Set(withLinked(seq, clipIds));
@@ -606,22 +631,16 @@ export function setClipCurve(
         if (track.locked) continue;
         for (const clip of track.clips) {
           if (!ids.has(clip.id) || clip.type !== "media") continue;
-          const span = sourceSpan(clip.timeMap, clip.sourceIn, clip.duration);
+          const span = sourceSpan(clip.timeMap, clip.duration);
+          const frameBlend = clip.timeMap.kind === "curve" ? clip.timeMap.frameBlend : "none";
           const map: TimeMap = {
             kind: "curve",
-            keyframes: [...points]
-              .sort((a, b) => a.at - b.at)
-              .map((p) => ({
-                t: clip.sourceIn + Math.round(Math.min(1, Math.max(0, p.at)) * span),
-                v: Math.min(MAX_SPEED, Math.max(MIN_SPEED, p.speed)),
-                interp: "linear" as const,
-              })),
+            points: points.map((p) => ({ ...p })),
+            frameBlend,
+            ...(input.basePresetId !== undefined && { basePresetId: input.basePresetId }),
           };
           clip.timeMap = map;
-          clip.duration = Math.max(
-            frame,
-            floorToFrame(durationFor(map, clip.sourceIn, span), rate),
-          );
+          clip.duration = Math.max(frame, floorToFrame(durationFor(map, span), rate));
           moved.add(clip.id);
         }
       }

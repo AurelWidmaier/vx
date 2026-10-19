@@ -23,14 +23,14 @@ export function nextMarkerColor(color: MarkerColor): MarkerColor {
 /** Clip-Marker-Zeit (Quellzeit bzw. ab Clipanfang) → Sequenzzeit. */
 export function clipMarkerToSequence(clip: Clip, t: number): number {
   return clip.type === "media"
-    ? clip.start + localAt(clip.timeMap, clip.sourceIn, t)
+    ? clip.start + localAt(clip.timeMap, clip.sourceIn, clip.duration, t)
     : clip.start + t;
 }
 
 /** Sequenzzeit → Clip-Marker-Zeit (Umkehrung von `clipMarkerToSequence`). */
 export function sequenceToClipMarker(clip: Clip, at: number): number {
   return clip.type === "media"
-    ? sourceAt(clip.timeMap, clip.sourceIn, at - clip.start)
+    ? sourceAt(clip.timeMap, clip.sourceIn, clip.duration, at - clip.start)
     : at - clip.start;
 }
 

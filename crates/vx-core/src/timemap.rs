@@ -1,19 +1,22 @@
 //! Zeitabbildung eines Clips: Ausgabezeit (Clip-lokal, ab Clipanfang) ↔ Quellzeit – EINE Rechnung für
-//! Vorschau, Export und Bearbeiten.
+//! Vorschau, Export und (als TS-Port mit denselben Testwerten) das Bearbeiten.
 //!
 //! - `Constant { speed }`: Quelle = `source_in + local × speed`.
-//! - `Curve { keyframes }` (Speed Ramp): Keyframe-Zeit = **Quellzeit** (wie alle Keyframes – die Kurve
-//!   hängt am Inhalt und bleibt beim Trimmen/Teilen gültig), Wert = Geschwindigkeit. Zwischen den
-//!   Punkten verläuft das Tempo linear über die Quellzeit (`Hold` = Stufe), davor/danach konstant.
-//!   Ausgabezeit eines Abschnitts: ∫ ds / v(s) – bei linearem v geschlossen lösbar
-//!   (ln(v₁/v₀)/k), ebenso die Umkehrung (v₀/k · (e^{k·t} − 1)). Exakt und ohne Schrittweite.
+//! - `Curve` (Speed Ramp): Punkte über x ∈ [0, 1] = Anteil der **Quellstrecke** des Clips, Tempo im
+//!   Log-Raum interpoliert – `smooth` = monotone kubische Interpolation (PCHIP, Fritsch–Carlson; kein
+//!   Überschwingen über die Punkte hinaus), `linear` = linear in log10, `hold` = Stufe (Modus gilt ab
+//!   dem Punkt). Ausgabedauer = Quellstrecke · ∫₀¹ dx / v(x), numerisch über eine kumulative Tabelle;
+//!   Ausgabe → Quelle per Binärsuche (monoton, invertierbar). Weil x relativ ist, skaliert die Kurve
+//!   beim Trimmen mit: Quellstrecke = Cliplänge / ∫₀¹ dx / v(x).
 
-use crate::model::{Interpolation, Keyframe, TimeMap};
+use crate::model::{CurveMode, SpeedPoint, TimeMap};
 use crate::time::{FLICKS_PER_SECOND, Flicks};
 
-/// Geschwindigkeiten außerhalb dieses Bereichs werden begrenzt (wie im Reiter „Geschw.“).
-pub const MIN_SPEED: f64 = 0.1;
-pub const MAX_SPEED: f64 = 100.0;
+/// Geschwindigkeitsbereich der Kurven (Y-Achse 0,1× … 10×, logarithmisch).
+pub const MIN_CURVE_SPEED: f64 = 0.1;
+pub const MAX_CURVE_SPEED: f64 = 10.0;
+/// Stützstellen der kumulativen Tabelle (gleich im TS-Port).
+pub const TABLE_STEPS: usize = 2048;
 
 fn secs(f: Flicks) -> f64 {
     f.0 as f64 / FLICKS_PER_SECOND as f64
@@ -23,326 +26,377 @@ fn flicks(s: f64) -> Flicks {
     Flicks((s * FLICKS_PER_SECOND as f64).round() as i64)
 }
 
-/// Ein Abschnitt mit linearem Tempo: ab Quellzeit `s0` (Sekunden) bis `s1`, Tempo `v0` am Anfang,
-/// Steigung `k` (Tempo je Quellsekunde).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Segment {
-    pub s0: f64,
-    pub s1: f64,
-    pub v0: f64,
-    pub k: f64,
+/// Tempo-Funktion einer Kurve: x ∈ [0, 1] → Geschwindigkeit (im Bereich 0,1 … 10).
+pub struct SpeedFn {
+    xs: Vec<f64>,
+    ys: Vec<f64>,
+    ds: Vec<f64>,
+    modes: Vec<CurveMode>,
 }
 
-impl Segment {
-    fn v_at(&self, s: f64) -> f64 {
-        (self.v0 + self.k * (s - self.s0)).clamp(MIN_SPEED, MAX_SPEED)
+impl SpeedFn {
+    pub fn new(points: &[SpeedPoint]) -> SpeedFn {
+        let mut pts: Vec<&SpeedPoint> = points.iter().collect();
+        pts.sort_by(|a, b| a.x.total_cmp(&b.x));
+        let xs: Vec<f64> = pts.iter().map(|p| p.x.clamp(0.0, 1.0)).collect();
+        let ys: Vec<f64> = pts
+            .iter()
+            .map(|p| p.speed.clamp(MIN_CURVE_SPEED, MAX_CURVE_SPEED).log10())
+            .collect();
+        let modes = pts.iter().map(|p| p.mode).collect();
+        let ds = pchip_slopes(&xs, &ys);
+        SpeedFn { xs, ys, ds, modes }
     }
 
-    /// Ausgabezeit für die Quellstrecke s0 → s (Sekunden).
-    pub fn time_to(&self, s: f64) -> f64 {
-        let ds = s - self.s0;
-        if self.k.abs() < 1e-12 {
-            ds / self.v0
-        } else {
-            (self.v_at(s) / self.v0).ln() / self.k
+    /// log10 der Geschwindigkeit an der Stelle x.
+    fn log_at(&self, x: f64) -> f64 {
+        let n = self.xs.len();
+        if n == 0 {
+            return 0.0;
         }
-    }
-
-    /// Quellzeit nach Ausgabezeit `t` ab s0 (Umkehrung von `time_to`).
-    pub fn source_after(&self, t: f64) -> f64 {
-        if self.k.abs() < 1e-12 {
-            self.s0 + self.v0 * t
-        } else {
-            self.s0 + self.v0 / self.k * ((self.k * t).exp() - 1.0)
+        if n == 1 || x <= self.xs[0] {
+            return self.ys[0];
         }
-    }
-}
-
-/// Abschnitte ab Quellzeit `from` (Sekunden); der letzte reicht bis +∞ (konstantes Tempo).
-pub fn segments(keyframes: &[Keyframe<f64>], from: f64) -> Vec<Segment> {
-    let clamp = |v: f64| v.clamp(MIN_SPEED, MAX_SPEED);
-    let points: Vec<(f64, f64, &Interpolation)> = keyframes
-        .iter()
-        .map(|k| (secs(k.t), clamp(k.v), &k.interp))
-        .collect();
-    let Some(first) = points.first() else {
-        return vec![Segment {
-            s0: from,
-            s1: f64::INFINITY,
-            v0: 1.0,
-            k: 0.0,
-        }];
-    };
-    let mut out = Vec::new();
-    // vor dem ersten Punkt: konstant mit dessen Tempo
-    if from < first.0 {
-        out.push(Segment {
-            s0: from,
-            s1: first.0,
-            v0: first.1,
-            k: 0.0,
-        });
-    }
-    for w in points.windows(2) {
-        let ((a, va, interp), (b, vb, _)) = (w[0], w[1]);
-        if b <= from {
-            continue;
+        if x >= self.xs[n - 1] {
+            return self.ys[n - 1];
         }
-        let k = match interp {
-            Interpolation::Hold => 0.0,
-            _ if b > a => (vb - va) / (b - a),
-            _ => 0.0,
-        };
-        let start = a.max(from);
-        let v_start = clamp(va + k * (start - a));
-        out.push(Segment {
-            s0: start,
-            s1: b,
-            v0: v_start,
-            k,
-        });
-    }
-    let last = points[points.len() - 1];
-    out.push(Segment {
-        s0: last.0.max(from),
-        s1: f64::INFINITY,
-        v0: last.1,
-        k: 0.0,
-    });
-    out
-}
-
-/// Geschwindigkeit an der Quellstelle `source` (für Anzeige und Ton-Vorschau).
-pub fn speed_at(map: &TimeMap, source: Flicks) -> f64 {
-    match map {
-        TimeMap::Constant { speed } => *speed,
-        TimeMap::Curve { keyframes } => segments(keyframes, f64::MIN)
-            .into_iter()
-            .find(|seg| secs(source) < seg.s1)
-            .map_or(1.0, |seg| seg.v_at(secs(source).max(seg.s0))),
-    }
-}
-
-/// Quellzeit zur Clip-lokalen Ausgabezeit `local` (ab Clipanfang).
-pub fn source_at(map: &TimeMap, source_in: Flicks, local: Flicks) -> Flicks {
-    match map {
-        TimeMap::Constant { speed } => source_in + Flicks((local.0 as f64 * speed).round() as i64),
-        TimeMap::Curve { keyframes } => {
-            let mut remaining = secs(local).max(0.0);
-            for seg in segments(keyframes, secs(source_in)) {
-                let span = if seg.s1.is_finite() {
-                    seg.time_to(seg.s1)
-                } else {
-                    f64::INFINITY
-                };
-                if remaining <= span {
-                    return flicks(seg.source_after(remaining));
-                }
-                remaining -= span;
+        let i = self.xs.partition_point(|&p| p <= x) - 1;
+        let (x0, x1) = (self.xs[i], self.xs[i + 1]);
+        let h = x1 - x0;
+        if h <= 0.0 {
+            return self.ys[i + 1];
+        }
+        let t = (x - x0) / h;
+        match self.modes[i] {
+            CurveMode::Hold => self.ys[i],
+            CurveMode::Linear => self.ys[i] + (self.ys[i + 1] - self.ys[i]) * t,
+            CurveMode::Smooth => {
+                // kubisches Hermite-Polynom mit den PCHIP-Steigungen
+                let (t2, t3) = (t * t, t * t * t);
+                let h00 = 2.0 * t3 - 3.0 * t2 + 1.0;
+                let h10 = t3 - 2.0 * t2 + t;
+                let h01 = -2.0 * t3 + 3.0 * t2;
+                let h11 = t3 - t2;
+                h00 * self.ys[i]
+                    + h10 * h * self.ds[i]
+                    + h01 * self.ys[i + 1]
+                    + h11 * h * self.ds[i + 1]
             }
-            source_in
+        }
+    }
+
+    pub fn speed(&self, x: f64) -> f64 {
+        10f64
+            .powf(self.log_at(x))
+            .clamp(MIN_CURVE_SPEED, MAX_CURVE_SPEED)
+    }
+}
+
+/// Steigungen der monotonen kubischen Interpolation (Fritsch–Carlson, wie scipy `PchipInterpolator`).
+fn pchip_slopes(xs: &[f64], ys: &[f64]) -> Vec<f64> {
+    let n = xs.len();
+    if n < 2 {
+        return vec![0.0; n];
+    }
+    let h: Vec<f64> = (0..n - 1).map(|k| (xs[k + 1] - xs[k]).max(1e-12)).collect();
+    let delta: Vec<f64> = (0..n - 1).map(|k| (ys[k + 1] - ys[k]) / h[k]).collect();
+    if n == 2 {
+        return vec![delta[0], delta[0]];
+    }
+    let mut d = vec![0.0; n];
+    for k in 1..n - 1 {
+        if delta[k - 1] * delta[k] <= 0.0 {
+            d[k] = 0.0;
+        } else {
+            let w1 = 2.0 * h[k] + h[k - 1];
+            let w2 = h[k] + 2.0 * h[k - 1];
+            d[k] = (w1 + w2) / (w1 / delta[k - 1] + w2 / delta[k]);
+        }
+    }
+    let end = |h0: f64, h1: f64, d0: f64, d1: f64| {
+        let mut v = ((2.0 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
+        if v.signum() != d0.signum() || d0 == 0.0 {
+            v = 0.0;
+        } else if d0.signum() != d1.signum() && v.abs() > 3.0 * d0.abs() {
+            v = 3.0 * d0;
+        }
+        v
+    };
+    d[0] = end(h[0], h[1], delta[0], delta[1]);
+    d[n - 1] = end(h[n - 2], h[n - 3], delta[n - 2], delta[n - 3]);
+    d
+}
+
+/// Kumulative Ausgabezeit je Quell-Anteil: `t[i]` = ∫₀^{i/N} dx / v(x) (Einheit: Quellstrecken).
+pub struct CurveTable {
+    pub t: Vec<f64>,
+    f: SpeedFn,
+}
+
+impl CurveTable {
+    pub fn new(points: &[SpeedPoint]) -> CurveTable {
+        let f = SpeedFn::new(points);
+        let n = TABLE_STEPS;
+        let mut t = Vec::with_capacity(n + 1);
+        t.push(0.0);
+        let mut acc = 0.0;
+        let mut prev = 1.0 / f.speed(0.0);
+        for i in 1..=n {
+            let cur = 1.0 / f.speed(i as f64 / n as f64);
+            acc += (prev + cur) / 2.0 / n as f64;
+            t.push(acc);
+            prev = cur;
+        }
+        CurveTable { t, f }
+    }
+
+    /// ∫₀¹ dx / v(x): Ausgabedauer je Quellsekunde.
+    pub fn total(&self) -> f64 {
+        self.t[TABLE_STEPS]
+    }
+
+    /// Ausgabe-Anteil (0 … total) zur Stelle x (linear zwischen den Stützstellen).
+    pub fn time_at(&self, x: f64) -> f64 {
+        let p = x.clamp(0.0, 1.0) * TABLE_STEPS as f64;
+        let i = (p.floor() as usize).min(TABLE_STEPS - 1);
+        self.t[i] + (self.t[i + 1] - self.t[i]) * (p - i as f64)
+    }
+
+    /// Stelle x zum Ausgabe-Anteil `time` (Umkehrung von `time_at`).
+    pub fn x_at(&self, time: f64) -> f64 {
+        let time = time.clamp(0.0, self.total());
+        let i = self.t.partition_point(|&v| v <= time).clamp(1, TABLE_STEPS) - 1;
+        let (a, b) = (self.t[i], self.t[i + 1]);
+        let frac = if b > a { (time - a) / (b - a) } else { 0.0 };
+        (i as f64 + frac) / TABLE_STEPS as f64
+    }
+
+    pub fn speed(&self, x: f64) -> f64 {
+        self.f.speed(x)
+    }
+}
+
+/// Vorbereitete Abbildung eines Clips (Tabelle einmal gebaut) – für Schleifen über viele Zeitpunkte
+/// (Pegelkurve, Export). Ergebnisse identisch zu `source_at`.
+pub struct Mapper {
+    kind: MapperKind,
+    source_in: Flicks,
+}
+
+enum MapperKind {
+    Constant(f64),
+    Curve { table: CurveTable, span: f64 },
+}
+
+impl Mapper {
+    pub fn new(map: &TimeMap, source_in: Flicks, duration: Flicks) -> Mapper {
+        let kind = match map {
+            TimeMap::Constant { speed } => MapperKind::Constant(*speed),
+            TimeMap::Curve { points, .. } => {
+                let table = CurveTable::new(points);
+                let span = secs(duration) / table.total();
+                MapperKind::Curve { table, span }
+            }
+        };
+        Mapper { kind, source_in }
+    }
+
+    pub fn source_at(&self, local: Flicks) -> Flicks {
+        match &self.kind {
+            MapperKind::Constant(speed) => {
+                self.source_in + Flicks((local.0 as f64 * speed).round() as i64)
+            }
+            MapperKind::Curve { table, span } if *span > 0.0 => {
+                self.source_in + flicks(table.x_at(secs(local) / span) * span)
+            }
+            MapperKind::Curve { .. } => self.source_in,
         }
     }
 }
 
-/// Clip-lokale Ausgabezeit zur Quellzeit `source` (Umkehrung von `source_at`).
-pub fn local_at(map: &TimeMap, source_in: Flicks, source: Flicks) -> Flicks {
+/// Quellstrecke eines Clips der Länge `duration`.
+pub fn source_span(map: &TimeMap, duration: Flicks) -> Flicks {
+    match map {
+        TimeMap::Constant { speed } => Flicks((duration.0 as f64 * speed).round() as i64),
+        TimeMap::Curve { points, .. } => flicks(secs(duration) / CurveTable::new(points).total()),
+    }
+}
+
+/// Cliplänge, die eine Quellstrecke `span` abspielt.
+pub fn duration_for(map: &TimeMap, span: Flicks) -> Flicks {
+    match map {
+        TimeMap::Constant { speed } => Flicks((span.0 as f64 / speed).round() as i64),
+        TimeMap::Curve { points, .. } => flicks(secs(span) * CurveTable::new(points).total()),
+    }
+}
+
+/// Quellzeit zur Ausgabezeit `local` (ab Clipanfang) eines Clips der Länge `duration`.
+pub fn source_at(map: &TimeMap, source_in: Flicks, duration: Flicks, local: Flicks) -> Flicks {
+    Mapper::new(map, source_in, duration).source_at(local)
+}
+
+/// Ausgabezeit zur Quellzeit `source` (Umkehrung von `source_at`).
+pub fn local_at(map: &TimeMap, source_in: Flicks, duration: Flicks, source: Flicks) -> Flicks {
     match map {
         TimeMap::Constant { speed } => {
             Flicks(((source - source_in).0 as f64 / speed).round() as i64)
         }
-        TimeMap::Curve { keyframes } => {
-            let target = secs(source);
-            let mut t = 0.0;
-            for seg in segments(keyframes, secs(source_in)) {
-                if target <= seg.s1 {
-                    return flicks(t + seg.time_to(target));
-                }
-                t += seg.time_to(seg.s1);
+        TimeMap::Curve { points, .. } => {
+            let table = CurveTable::new(points);
+            let span = secs(duration) / table.total();
+            if span <= 0.0 {
+                return Flicks::ZERO;
             }
-            flicks(t)
+            let x = secs(source - source_in) / span;
+            flicks(table.time_at(x) * span)
         }
     }
 }
 
-/// Quellbereich, den ein Clip der Länge `duration` abdeckt.
-pub fn source_span(map: &TimeMap, source_in: Flicks, duration: Flicks) -> Flicks {
-    source_at(map, source_in, duration) - source_in
-}
-
-/// Cliplänge, die einen Quellbereich `span` abspielt (neue Kurve, gleicher Inhalt).
-pub fn duration_for(map: &TimeMap, source_in: Flicks, span: Flicks) -> Flicks {
-    local_at(map, source_in, source_in + span)
-}
-
-/// ffmpeg-`setpts`-Ausdruck (Ausgabesekunden aus Quellsekunden seit `source_in`, Variable `X`):
-/// stückweise je Abschnitt, damit Export und Vorschau dieselbe Kurve fahren. `None` bei konstantem Tempo.
-pub fn setpts_seconds_expr(map: &TimeMap, source_in: Flicks, var: &str) -> Option<String> {
-    let TimeMap::Curve { keyframes } = map else {
-        return None;
-    };
-    let base = secs(source_in);
-    let segs = segments(keyframes, base);
-    // Von hinten verschachteln: if(lt(X, Ende), Abschnitt, Rest)
-    let mut expr = String::new();
-    let mut offsets = Vec::with_capacity(segs.len());
-    let mut t = 0.0;
-    for seg in &segs {
-        offsets.push(t);
-        if seg.s1.is_finite() {
-            t += seg.time_to(seg.s1);
+/// Geschwindigkeit an der Quellzeit `source` (Anzeige, Ton).
+pub fn speed_at(map: &TimeMap, source_in: Flicks, duration: Flicks, source: Flicks) -> f64 {
+    match map {
+        TimeMap::Constant { speed } => *speed,
+        TimeMap::Curve { points, .. } => {
+            let span = secs(source_span(map, duration));
+            let x = if span > 0.0 {
+                secs(source - source_in) / span
+            } else {
+                0.0
+            };
+            SpeedFn::new(points).speed(x)
         }
     }
-    for (i, seg) in segs.iter().enumerate().rev() {
-        let x = format!("({var}-{:.9})", seg.s0 - base);
-        let piece = if seg.k.abs() < 1e-12 {
-            format!("{:.9}+{x}/{:.9}", offsets[i], seg.v0)
-        } else {
-            format!(
-                "{:.9}+log(({v0:.9}+{k:.9}*{x})/{v0:.9})/{k:.9}",
-                offsets[i],
-                v0 = seg.v0,
-                k = seg.k
-            )
-        };
-        expr = if expr.is_empty() {
-            piece
-        } else {
-            format!("if(lt({var},{:.9}),{piece},{expr})", seg.s1 - base)
-        };
-    }
-    Some(expr)
 }
 
-/// Tempo-Befehle für `asendcmd` + `rubberband` (Quellsekunden seit `source_in` → Tempo): an jedem
-/// Abschnittsanfang, in Rampen dazwischen fein gestuft – insgesamt höchstens etwa `max` Befehle
-/// (die Kommandozeile unter Windows ist auf 32 KB begrenzt).
-pub fn tempo_commands(
-    map: &TimeMap,
-    source_in: Flicks,
-    span: Flicks,
-    max: usize,
-) -> Vec<(f64, f64)> {
-    let TimeMap::Curve { keyframes } = map else {
+/// Tempo-Befehle für `asendcmd` + `rubberband` (Quellsekunden seit `source_in` → Tempo), `max`
+/// gleichmäßig verteilt (die Kommandozeile unter Windows ist auf 32 KB begrenzt).
+pub fn tempo_commands(map: &TimeMap, duration: Flicks, max: usize) -> Vec<(f64, f64)> {
+    let TimeMap::Curve { points, .. } = map else {
         return Vec::new();
     };
-    let base = secs(source_in);
-    let end = base + secs(span);
-    let segs: Vec<Segment> = segments(keyframes, base)
-        .into_iter()
-        .filter(|s| s.s0 < end)
-        .collect();
-    let ramp_len: f64 = segs
-        .iter()
-        .filter(|s| s.k.abs() >= 1e-12)
-        .map(|s| s.s1.min(end) - s.s0)
-        .sum();
-    let step = (ramp_len / max.max(1) as f64).max(0.05);
-    let mut out = Vec::new();
-    for seg in segs {
-        let stop = seg.s1.min(end);
-        let mut s = seg.s0;
-        loop {
-            out.push((s - base, seg.v_at(s)));
-            if seg.k.abs() < 1e-12 {
-                break;
-            }
-            s += step;
-            if s >= stop {
-                break;
-            }
-        }
-    }
-    out
+    let f = SpeedFn::new(points);
+    let span = secs(source_span(map, duration));
+    let n = max.max(2);
+    (0..n)
+        .map(|i| {
+            let x = i as f64 / (n - 1) as f64;
+            (x * span, f.speed(x))
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn kf(t: f64, v: f64) -> Keyframe<f64> {
-        Keyframe {
-            t: flicks(t),
-            v,
-            interp: Interpolation::Linear,
-            ease: None,
+    fn pt(x: f64, speed: f64) -> SpeedPoint {
+        SpeedPoint {
+            id: format!("p{x}"),
+            x,
+            speed,
+            mode: CurveMode::Smooth,
         }
     }
 
-    fn near(a: Flicks, b: f64) -> bool {
-        (secs(a) - b).abs() < 1e-6
+    fn curve(points: Vec<SpeedPoint>) -> TimeMap {
+        TimeMap::Curve {
+            points,
+            base_preset_id: None,
+            frame_blend: Default::default(),
+        }
     }
 
     #[test]
-    fn constant_speed_is_a_straight_line() {
-        let map = TimeMap::Constant { speed: 2.0 };
-        let s = source_at(&map, Flicks::from_seconds(1), Flicks::from_seconds(3));
-        assert_eq!(s, Flicks::from_seconds(7));
+    fn constant_speed_halves_and_doubles_the_duration() {
+        let two = TimeMap::Constant { speed: 2.0 };
         assert_eq!(
-            local_at(&map, Flicks::from_seconds(1), s),
-            Flicks::from_seconds(3)
+            duration_for(&two, Flicks::from_seconds(4)),
+            Flicks::from_seconds(2)
         );
+        let flat_half = curve(vec![pt(0.0, 0.5), pt(1.0, 0.5)]);
+        let d = duration_for(&flat_half, Flicks::from_seconds(4));
+        assert!((secs(d) - 8.0).abs() < 1e-6, "{d:?}");
+        let flat_two = curve(vec![pt(0.0, 2.0), pt(1.0, 2.0)]);
+        let d = duration_for(&flat_two, Flicks::from_seconds(4));
+        assert!((secs(d) - 2.0).abs() < 1e-6, "{d:?}");
     }
 
     #[test]
-    fn steps_add_up_like_the_ffmpeg_check() {
-        // 0–1 s Quelle bei 1×, 1–2 s bei 2×, ab 2 s bei 4× (Hold-Stufen)
-        let hold = |t: f64, v: f64| Keyframe {
-            interp: Interpolation::Hold,
-            ..kf(t, v)
-        };
-        let map = TimeMap::Curve {
-            keyframes: vec![hold(0.0, 1.0), hold(1.0, 2.0), hold(2.0, 4.0)],
-        };
-        let d = duration_for(&map, Flicks::ZERO, Flicks::from_seconds(4));
-        assert!(near(d, 2.0), "{d:?}"); // 1 + 0,5 + 0,5
-        assert!(near(source_at(&map, Flicks::ZERO, flicks(1.25)), 1.5));
+    fn pchip_stays_within_the_points_and_the_range() {
+        let f = SpeedFn::new(&[
+            pt(0.0, 1.0),
+            pt(0.3, 8.0),
+            pt(0.5, 0.2),
+            pt(0.7, 8.0),
+            pt(1.0, 1.0),
+        ]);
+        for i in 0..=1000 {
+            let v = f.speed(i as f64 / 1000.0);
+            assert!(
+                (0.2 - 1e-9..=8.0 + 1e-9).contains(&v),
+                "Überschwinger {v} bei {i}"
+            );
+        }
+        // Werte außerhalb des Bereichs werden begrenzt
+        let g = SpeedFn::new(&[pt(0.0, 50.0), pt(1.0, 0.001)]);
+        assert_eq!((g.speed(0.0), g.speed(1.0)), (10.0, 0.1));
     }
 
     #[test]
-    fn linear_ramp_matches_the_closed_form() {
-        // Tempo 1 → 3 über 2 s Quelle: Dauer = ln(3) / 1
-        let map = TimeMap::Curve {
-            keyframes: vec![kf(0.0, 1.0), kf(2.0, 3.0)],
-        };
-        let d = duration_for(&map, Flicks::ZERO, Flicks::from_seconds(2));
-        assert!(near(d, 3f64.ln()), "{d:?}");
-        // Hin und zurück landet wieder am selben Bild
-        for t in [0.1, 0.5, 1.0, 1.09] {
-            let s = source_at(&map, Flicks::ZERO, flicks(t));
-            assert!(near(local_at(&map, Flicks::ZERO, s), t));
+    fn output_and_source_round_trip() {
+        let map = curve(vec![
+            pt(0.0, 1.0),
+            pt(0.44, 4.1),
+            pt(0.69, 0.25),
+            pt(1.0, 1.0),
+        ]);
+        let duration = Flicks::from_seconds(5);
+        for i in 1..50 {
+            let local = Flicks(duration.0 * i / 50);
+            let s = source_at(&map, Flicks::from_seconds(2), duration, local);
+            let back = local_at(&map, Flicks::from_seconds(2), duration, s);
+            assert!(
+                (secs(back) - secs(local)).abs() < 1e-6,
+                "{i}: {back:?} vs {local:?}"
+            );
         }
     }
 
     #[test]
-    fn ffmpeg_expression_and_commands_follow_the_curve() {
-        let map = TimeMap::Curve {
-            keyframes: vec![kf(0.0, 1.0), kf(2.0, 3.0)],
-        };
-        let expr = setpts_seconds_expr(&map, Flicks::ZERO, "X").unwrap();
-        assert!(
-            expr.starts_with("if(lt(X,2.000000000),0.000000000+log("),
-            "{expr}"
-        );
-        assert!(
-            setpts_seconds_expr(&TimeMap::Constant { speed: 2.0 }, Flicks::ZERO, "X").is_none()
-        );
-        let cmds = tempo_commands(&map, Flicks::ZERO, Flicks::from_seconds(3), 10);
-        assert_eq!(cmds[0], (0.0, 1.0));
-        assert!(cmds.len() <= 12, "{}", cmds.len());
-        assert_eq!(cmds.last().map(|c| c.1), Some(3.0)); // nach der Rampe konstant 3×
+    fn hold_and_linear_modes() {
+        let mut a = pt(0.0, 1.0);
+        a.mode = CurveMode::Hold;
+        let f = SpeedFn::new(&[a, pt(0.5, 4.0), pt(1.0, 4.0)]);
+        assert!((f.speed(0.49) - 1.0).abs() < 1e-12);
+        let mut l = pt(0.0, 1.0);
+        l.mode = CurveMode::Linear;
+        let g = SpeedFn::new(&[l, pt(1.0, 100.0)]);
+        // 100 wird auf 10 begrenzt; Mitte in log10 zwischen 1 und 10
+        assert!((g.speed(0.5) - 10f64.sqrt()).abs() < 1e-9);
     }
 
+    /// Referenzwert für `src/editor/timemap.test.ts` (TS-Port muss dasselbe liefern).
     #[test]
-    fn curve_is_anchored_to_the_content_when_trimmed() {
-        let map = TimeMap::Curve {
-            keyframes: vec![kf(2.0, 1.0), kf(4.0, 1.0), kf(5.0, 4.0)],
-        };
-        // Clip beginnt erst bei Quelle 3 s: bis 4 s normal, dann schneller
-        let s = source_at(&map, Flicks::from_seconds(3), Flicks::from_seconds(1));
-        assert!(near(s, 4.0));
-        // Ganz am Ende hält das letzte Tempo
-        let after = source_at(&map, Flicks::from_seconds(6), Flicks::from_seconds(1));
-        assert!(near(after, 10.0));
+    fn same_numbers_as_typescript() {
+        let map = curve(vec![
+            pt(0.0, 1.0),
+            pt(0.44, 4.1),
+            pt(0.69, 0.25),
+            pt(1.0, 1.0),
+        ]);
+        let d = secs(duration_for(&map, Flicks::from_seconds(5)));
+        println!("RUST_WAVE_DURATION = {d:.9}");
+        assert!((d - WAVE_DURATION).abs() < 1e-6, "{d}");
+    }
+
+    const WAVE_DURATION: f64 = 7.387876698;
+
+    #[test]
+    fn tempo_commands_cover_the_source_span() {
+        let map = curve(vec![pt(0.0, 1.0), pt(1.0, 1.0)]);
+        let cmds = tempo_commands(&map, Flicks::from_seconds(3), 4);
+        assert_eq!(cmds.len(), 4);
+        assert!((cmds[3].0 - 3.0).abs() < 1e-6 && (cmds[3].1 - 1.0).abs() < 1e-9);
     }
 }

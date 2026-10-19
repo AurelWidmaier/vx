@@ -5,14 +5,14 @@ import { useTransport } from "../../editor/transport";
 /** Sequenzzeit → Clip-Inhaltszeit (Keyframes, Clip-Marker) – über die Zeitabbildung (auch Speed Ramp). */
 export function sequenceToClip(clip: Clip, t: number): number {
   return clip.type === "media"
-    ? sourceAt(clip.timeMap, clip.sourceIn, t - clip.start)
+    ? sourceAt(clip.timeMap, clip.sourceIn, clip.duration, t - clip.start)
     : t - clip.start;
 }
 
 /** Clip-Inhaltszeit → Sequenzzeit. */
 export function clipToSequence(clip: Clip, t: number): number {
   return clip.type === "media"
-    ? clip.start + localAt(clip.timeMap, clip.sourceIn, t)
+    ? clip.start + localAt(clip.timeMap, clip.sourceIn, clip.duration, t)
     : clip.start + t;
 }
 

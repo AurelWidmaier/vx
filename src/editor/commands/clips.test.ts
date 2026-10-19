@@ -1,4 +1,5 @@
 import type { MediaAsset, ProjectFile, Sequence } from "@vx/shared-types";
+import { sourceAt, sourceSpan } from "../timemap";
 import { describe, expect, it } from "vitest";
 import type { EditCommand } from "../command";
 import { emptyHistory, execute, undo } from "../history";
@@ -502,30 +503,66 @@ describe("constant speed", () => {
 describe("speed ramp", () => {
   it("a curve keeps the source range, the length follows, audio gets the same curve", () => {
     const { p, sid, id } = threeClips();
-    // b: 2 s Quelle. Kurve 1× → 3× über die ganze Strecke: Dauer ln(3) · 2/2 ≈ 1,099 s → 32 Bilder
+    // b: 2 s Quelle. Kurve 1× → 3× linear im Log-Raum: Dauer = 2 · ∫ 3^-x dx = 2 · (2/3)/ln 3
+    // ≈ 1,2137 s → 36 Bilder
     const q = run(
       p,
       setClipCurve(
         sid,
         [id("b")],
-        [
-          { at: 0, speed: 1 },
-          { at: 1, speed: 3 },
-        ],
+        {
+          points: [
+            { id: "p0", x: 0, speed: 1, mode: "linear" },
+            { id: "p1", x: 1, speed: 3, mode: "linear" },
+          ],
+        },
         true,
       ),
     );
     const b = seq(q)
       .tracks.flatMap((t) => t.clips)
       .filter((c) => c.type === "media" && c.mediaId === "b");
-    expect(b.map((c) => c.duration / SEC)).toEqual([32 / 30, 32 / 30]);
+    expect(b.map((c) => c.duration / SEC)).toEqual([36 / 30, 36 / 30]);
     expect(b.every((c) => c.type === "media" && c.timeMap.kind === "curve")).toBe(true);
-    expect(layout(q)[0]).toBe(`Video 1|a:0-4,b:4-${4 + 32 / 30},c:${4 + 32 / 30}-${7 + 32 / 30}`);
+    expect(layout(q)[0]).toBe(`Video 1|a:0-4,b:4-${4 + 36 / 30},c:${4 + 36 / 30}-${7 + 36 / 30}`);
     // zurück auf festes Tempo: gleicher Inhalt → wieder ≈ 2 s bei 1×. Die Kurvenlänge wurde auf ganze
     // Bilder abgerundet (nie über das Quellende); am Ende (3×) kostet ein Bild bis zu 3 Quellbilder.
     const back = run(q, setClipSpeed(sid, [id("b")], 1, true));
     const nb = seq(back).tracks[0].clips[1];
     expect(Math.abs(nb.duration / SEC - 2)).toBeLessThanOrEqual(3 / 30 + 1e-9);
+  });
+
+  it("trimming a ramp scales the curve and stops at the source end", () => {
+    const { p, sid, id } = threeClips();
+    const curve = {
+      points: [
+        { id: "p0", x: 0, speed: 1, mode: "linear" as const },
+        { id: "p1", x: 1, speed: 3, mode: "linear" as const },
+      ],
+    };
+    let q = run(p, setClipCurve(sid, [id("b")], curve, true));
+    // Ende weit hinausziehen: b hat 10 s Quelle → höchstens 10 s · (2/3)/ln 3 ≈ 6,068 s
+    q = run(
+      q,
+      trimClip({ sequenceId: sid, clipId: id("b"), edge: "end", delta: 100 * SEC, magnetic: true }),
+    );
+    const b = seq(q).tracks[0].clips[1];
+    if (b.type !== "media") throw new Error("Medienclip erwartet");
+    expect(b.duration).toBe(182 * (SEC / 30));
+    expect(b.sourceIn + sourceSpan(b.timeMap, b.duration)).toBeLessThanOrEqual(10 * SEC);
+    // Punkte unverändert (Kurve hängt am Anteil der Quellstrecke)
+    expect(b.timeMap.kind === "curve" && b.timeMap.points.map((x) => x.speed)).toEqual([1, 3]);
+    // Anfang nach rechts: Quellende bleibt
+    const end = b.sourceIn + sourceSpan(b.timeMap, b.duration);
+    q = run(
+      q,
+      trimClip({ sequenceId: sid, clipId: id("b"), edge: "start", delta: SEC, magnetic: true }),
+    );
+    const nb = seq(q).tracks[0].clips[1];
+    if (nb.type !== "media") throw new Error("Medienclip erwartet");
+    expect(Math.abs(nb.sourceIn + sourceSpan(nb.timeMap, nb.duration) - end)).toBeLessThanOrEqual(
+      1,
+    );
   });
 
   it("splitting a ramp keeps every picture where it was", () => {
@@ -535,10 +572,12 @@ describe("speed ramp", () => {
       setClipCurve(
         sid,
         [id("b")],
-        [
-          { at: 0, speed: 1 },
-          { at: 1, speed: 3 },
-        ],
+        {
+          points: [
+            { id: "p0", x: 0, speed: 1, mode: "linear" },
+            { id: "p1", x: 1, speed: 3, mode: "linear" },
+          ],
+        },
         true,
       ),
     );
@@ -547,8 +586,18 @@ describe("speed ramp", () => {
     const [left, right] = seq(q).tracks[0].clips.slice(1, 3);
     expect(left.duration + right.duration).toBe(before.duration);
     if (right.type !== "media" || before.type !== "media") throw new Error("Medienclip erwartet");
+    if (left.type !== "media") throw new Error("Medienclip erwartet");
     // rechte Hälfte beginnt genau an der Quellstelle, die vorher bei Bild 15 lag
-    expect(right.timeMap).toEqual(before.timeMap);
-    expect(right.sourceIn).toBeGreaterThan(before.sourceIn);
+    expect(right.sourceIn).toBe(
+      sourceAt(before.timeMap, before.sourceIn, before.duration, 15 * (SEC / 30)),
+    );
+    // jede Hälfte hat ihren Teil der Kurve; an der Schnittstelle dasselbe Tempo
+    if (left.timeMap.kind !== "curve" || right.timeMap.kind !== "curve") throw new Error("Kurve");
+    const [lp, rp] = [left.timeMap.points, right.timeMap.points];
+    expect([lp[0].speed, rp[rp.length - 1].speed]).toEqual([1, 3]);
+    expect(lp[lp.length - 1].speed).toBeCloseTo(rp[0].speed, 12);
+    // Bildstelle bleibt: Quelle am Ende der linken Hälfte ≈ Anfang der rechten (±1 Quellbild)
+    const leftEnd = left.sourceIn + sourceSpan(left.timeMap, left.duration);
+    expect(Math.abs(leftEnd - right.sourceIn)).toBeLessThan(SEC / 30);
   });
 });

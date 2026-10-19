@@ -314,12 +314,25 @@ impl Validator {
                             }
                         }
                     }
-                    TimeMap::Curve { keyframes } => {
-                        self.keyframes_sorted(path, keyframes);
-                        if keyframes.iter().any(|k| !(k.v.is_finite() && k.v > 0.0)) {
+                    TimeMap::Curve { points, .. } => {
+                        let ok = points.len() >= 2
+                            && points.windows(2).all(|w| w[0].x < w[1].x)
+                            && points.first().is_some_and(|p| p.x == 0.0)
+                            && points.last().is_some_and(|p| p.x == 1.0)
+                            && points.iter().all(|p| p.speed.is_finite() && p.speed > 0.0);
+                        if !ok {
                             self.issue(path, IssueKind::InvalidSpeed);
                         }
-                        // Quellbereich bei Kurven prüft die Keyframe-Auswertung (Phase 2).
+                        if let Some(asset) = media.get(&m.media_id)
+                            && asset.kind != MediaKind::Image
+                        {
+                            let span = crate::timemap::source_span(&m.time_map, m.base.duration);
+                            let end = m.source_in.0.saturating_add(span.0);
+                            // Kurve rechnet numerisch: ein Flick Rundung ist kein Fehler.
+                            if m.source_in < Flicks::ZERO || end > asset.info.duration.0 + 1 {
+                                self.issue(path, IssueKind::SourceOutOfRange);
+                            }
+                        }
                     }
                 }
             }

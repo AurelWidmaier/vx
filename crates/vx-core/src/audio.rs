@@ -4,6 +4,7 @@
 use crate::model::{MediaClip, ParamValue};
 use crate::resolve::evaluate;
 use crate::time::{FLICKS_PER_SECOND, Flicks};
+use crate::timemap::Mapper;
 use std::f64::consts::FRAC_PI_2;
 
 /// Blendenkurve (gleichmäßige Leistung: Sinus): klingt natürlicher als eine lineare Rampe, die am
@@ -44,7 +45,13 @@ pub fn keep_pitch(clip: &MediaClip) -> bool {
 
 /// Linearer Pegel (Faktor) zur Clip-lokalen Zeit `local` (Flicks ab Clipanfang, Sequenzzeit).
 pub fn clip_gain(clip: &MediaClip, local: Flicks) -> f64 {
-    let source_time = crate::timemap::source_at(&clip.time_map, clip.source_in, local);
+    let mapper = Mapper::new(&clip.time_map, clip.source_in, clip.base.duration);
+    clip_gain_with(clip, &mapper, local)
+}
+
+/// Wie `clip_gain`, mit vorbereiteter Zeitabbildung (Schleifen über viele Zeitpunkte).
+pub fn clip_gain_with(clip: &MediaClip, mapper: &Mapper, local: Flicks) -> f64 {
+    let source_time = mapper.source_at(local);
     let db = clip
         .base
         .effects
@@ -69,8 +76,9 @@ pub fn clip_gain(clip: &MediaClip, local: Flicks) -> f64 {
 
 /// Pegelkurve ab `from` in Schritten von `step` (für die Wiedergabe: `setValueCurveAtTime`).
 pub fn clip_gain_curve(clip: &MediaClip, from: Flicks, step: Flicks, count: usize) -> Vec<f32> {
+    let mapper = Mapper::new(&clip.time_map, clip.source_in, clip.base.duration);
     (0..count)
-        .map(|i| clip_gain(clip, from + Flicks(step.0 * i as i64)) as f32)
+        .map(|i| clip_gain_with(clip, &mapper, from + Flicks(step.0 * i as i64)) as f32)
         .collect()
 }
 

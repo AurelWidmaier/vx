@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use thiserror::Error;
-use vx_core::model::{Clip, MediaClip, ProjectFile, TrackKind};
+use vx_core::model::{Clip, MediaClip, ProjectFile, TimeMap, TrackKind};
 use vx_core::resolve::resolve;
 use vx_core::time::{FLICKS_PER_SECOND, Flicks, Rounding, flicks_to_sample};
 use vx_media::proxy::h264_encoder;
@@ -304,23 +304,38 @@ pub fn export_project(
                     let Some(asset) = project.media.get(&clip.media_id) else {
                         continue;
                     };
+                    // Speed Ramp: Quelle im eigenen Takt decodieren, Bild über die Quellzeit wählen.
+                    let curve = matches!(clip.time_map, TimeMap::Curve { .. });
+                    let decode_rate = match (&clip.time_map, &asset.info.video) {
+                        (TimeMap::Curve { .. }, Some(v)) => v.frame_rate,
+                        _ => rate,
+                    };
                     if !decoders.contains_key(&layer.clip_id) {
+                        let frames = if curve {
+                            let span =
+                                vx_core::timemap::source_span(&clip.time_map, clip.base.duration);
+                            decode_rate.flicks_to_frame(span, Rounding::Ceil) + 1
+                        } else {
+                            rate.flicks_to_frame(clip.base.duration, Rounding::Ceil)
+                        };
                         let src = ClipSource {
                             asset,
                             source_in: clip.source_in,
                             duration: clip.base.duration,
                             time_map: &clip.time_map,
-                            frames: rate
-                                .flicks_to_frame(clip.base.duration, Rounding::Ceil)
-                                .max(1) as u64,
+                            frames: frames.max(1) as u64,
                             keep_pitch: false, // Bild: kein Ton
                         };
-                        let dec = ClipFrames::open(&src, rate, decode_size(asset, w, h))?;
+                        let dec = ClipFrames::open(&src, decode_rate, decode_size(asset, w, h))?;
                         decoders.insert(layer.clip_id.clone(), dec);
                     }
-                    let index = rate
-                        .flicks_to_frame(t - clip.base.start, Rounding::Floor)
-                        .max(0) as u64;
+                    let index = if curve {
+                        decode_rate
+                            .flicks_to_frame(layer.source_time - clip.source_in, Rounding::Floor)
+                    } else {
+                        rate.flicks_to_frame(t - clip.base.start, Rounding::Floor)
+                    }
+                    .max(0) as u64;
                     if let Some(d) = decoders.get_mut(&layer.clip_id) {
                         d.frame(index);
                     }

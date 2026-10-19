@@ -310,10 +310,59 @@ pub enum TimeMap {
     Constant {
         speed: f64,
     },
-    /// Phase 2: Speed Ramp. Keyframes geben die Geschwindigkeit über die Clip-Zeit an.
+    /// Speed Ramp: Tempo-Punkte über die Quellstrecke des Clips (siehe `timemap`).
     Curve {
-        keyframes: Vec<Keyframe<f64>>,
+        /// Mindestens 2, nach `x` sortiert; erster bei x = 0, letzter bei x = 1.
+        points: Vec<SpeedPoint>,
+        /// Vorlage, aus der die Kurve stammt („Zurücksetzen“ stellt sie wieder her).
+        // `rename_all` am Enum gilt nur für Variantennamen → Felder ausdrücklich in camelCase.
+        #[serde(
+            rename = "basePresetId",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[ts(rename = "basePresetId", optional)]
+        base_preset_id: Option<String>,
+        /// Zwischenbilder bei Zeitlupe (Mischen folgt mit der Effekt-Laufzeit).
+        #[serde(rename = "frameBlend", default)]
+        #[ts(rename = "frameBlend")]
+        frame_blend: FrameBlend,
     },
+}
+
+/// Punkt einer Tempo-Kurve.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SpeedPoint {
+    pub id: Id,
+    /// Anteil der Quellstrecke des Clips, 0 … 1.
+    pub x: f64,
+    /// Geschwindigkeit 0,1 … 10.
+    pub speed: f64,
+    /// Übergang ab diesem Punkt bis zum nächsten.
+    pub mode: CurveMode,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum CurveMode {
+    /// weich (monotone kubische Interpolation im Log-Raum)
+    Smooth,
+    /// linear im Log-Raum
+    Linear,
+    /// Stufe: Tempo bleibt bis zum nächsten Punkt
+    Hold,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum FrameBlend {
+    #[default]
+    None,
+    Blend,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
