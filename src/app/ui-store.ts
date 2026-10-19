@@ -31,6 +31,15 @@ interface UiState {
   /** Waveform logarithmisch (dB) statt linear – leise Passagen (Dialog) besser sichtbar. */
   waveformLog: boolean;
   toggleWaveformLog(): void;
+  /** Clip, dessen Zuschnitt gerade im Player bearbeitet wird (Zuschneiden-Modus). */
+  cropClip: string | null;
+  setCropClip(id: string | null): void;
+  /** Player-Zoom relativ zu „Einpassen“ (1 = ganzes Bild sichtbar). */
+  playerZoom: number;
+  setPlayerZoom(zoom: number): void;
+  /** Player füllt das ganze Fenster (Vollbild). */
+  playerFullscreen: boolean;
+  setPlayerFullscreen(on: boolean): void;
   /** Keyframe-Rauten auf den Clips zeigen (Alt+K). */
   showKeyframes: boolean;
   setShowKeyframes(show: boolean): void;
@@ -80,6 +89,12 @@ export const useUi = create<UiState>()((set) => ({
   toggleSkimming: () => set((s) => ({ skimming: !s.skimming })),
   waveformLog: false,
   toggleWaveformLog: () => set((s) => ({ waveformLog: !s.waveformLog })),
+  cropClip: null,
+  setCropClip: (cropClip) => set({ cropClip }),
+  playerZoom: 1,
+  setPlayerZoom: (playerZoom) => set({ playerZoom }),
+  playerFullscreen: false,
+  setPlayerFullscreen: (playerFullscreen) => set({ playerFullscreen }),
   showKeyframes: true,
   setShowKeyframes: (showKeyframes) => set({ showKeyframes }),
   markerColor: "orange",

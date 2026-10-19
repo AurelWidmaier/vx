@@ -1,6 +1,10 @@
-import { LoaderCircle, Maximize, Pause, Play, Scan } from "lucide-react";
+import { LoaderCircle, Pause, Play, Scan } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CommandButton } from "../../app/commands/CommandButton";
+import { commandEntry } from "../../app/commands/menu";
+import { useUi } from "../../app/ui-store";
+import { openMenuAt } from "../../ui/menu-store";
 import { TransformOverlay } from "./TransformOverlay";
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
@@ -25,6 +29,8 @@ export function PreviewPanel() {
   const duration = sequenceDuration(sequence);
   const playing = usePlayback((s) => s.playing);
   const preparing = usePlayback((s) => s.preparing);
+  const zoom = useUi((s) => s.playerZoom);
+  const fullscreen = useUi((s) => s.playerFullscreen);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<PreviewEngine | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
@@ -128,14 +134,17 @@ export function PreviewPanel() {
   );
 
   return (
-    <div className="preview">
+    <div className={["preview", fullscreen ? "preview--fullscreen" : ""].join(" ").trim()}>
       {/* Titelband 41 px wie Inspector und Medien (Vorlage 174745.png) */}
       <header className="panel-bar">
         <span className="panel-bar__title">{t("preview.title", { name: sequence.name })}</span>
       </header>
       <div className="preview__stage">
         {/* Rahmen und Hilfslinien liegen genau über dem Bild (gleiche Größe wie der Canvas). */}
-        <div className="preview__frame">
+        <div
+          className={["preview__frame", zoom !== 1 ? "is-zoomed" : ""].join(" ").trim()}
+          style={{ "--player-zoom": zoom, "--player-ar": height / width } as React.CSSProperties}
+        >
           <canvas
             ref={canvasRef}
             className="preview__canvas"
@@ -176,28 +185,33 @@ export function PreviewPanel() {
           className={["preview__play", preparing ? "spin" : ""].join(" ")}
         />
         <span className="preview__right">
-          {/* Noch ohne Funktion: Qualität/Einpassen (Player-Zoom) folgen mit M4. */}
+          {/* Vorschauqualität (Halb/Viertel) folgt mit der Effekt-Laufzeit (M6). */}
           <span
             className="preview__tag is-disabled"
-            title={`${t("preview.qualityHint")} – ${t("inspector.comingWith", { milestone: "M4" })}`}
+            title={`${t("preview.qualityHint")} – ${t("inspector.comingWith", { milestone: "M6" })}`}
           >
             {t("preview.quality")}
           </span>
-          <IconButton
-            icon={Scan}
-            size="sm"
-            label={`${t("preview.fit")} – ${t("inspector.comingWith", { milestone: "M4" })}`}
-            disabled
-          />
+          <button
+            type="button"
+            className="preview__tag preview__zoom"
+            aria-haspopup="menu"
+            title={t("preview.zoomMenu")}
+            onClick={(e) =>
+              openMenuAt(e.currentTarget, [
+                commandEntry("player.fit", t),
+                commandEntry("player.zoomIn", t),
+                commandEntry("player.zoomOut", t),
+              ])
+            }
+          >
+            <Scan size={12} strokeWidth={1.75} aria-hidden />
+            {zoom === 1 ? t("preview.fit") : `${Math.round(zoom * 100)} %`}
+          </button>
           <span className="preview__tag" title={t("preview.aspect")}>
             {formatAspect(width, height)}
           </span>
-          <IconButton
-            icon={Maximize}
-            size="sm"
-            label={`${t("preview.fullscreen")} – ${t("inspector.comingWith", { milestone: "M4" })}`}
-            disabled
-          />
+          <CommandButton id="player.fullscreen" size="sm" />
         </span>
       </footer>
     </div>

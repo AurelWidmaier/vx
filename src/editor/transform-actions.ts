@@ -90,6 +90,9 @@ export interface LayerGeometry {
   scaleY: number;
   uniform: boolean;
   rotation: number;
+  /** Zuschnitt [links, oben, rechts, unten] und die Ecken der ungeschnittenen Ebene (Zuschneiden). */
+  crop: [number, number, number, number];
+  fullCorners: [number, number][];
 }
 
 /**
@@ -113,6 +116,12 @@ export function layerGeometry(clipId: string): LayerGeometry | null {
   const scaleY = Number(transformValue(clip, "scaleY", at));
   const uniform = transformValue(clip, "uniformScale", at) !== false;
   const rotation = Number(transformValue(clip, "rotation", at));
+  const crop = CROP.map((n) => Number(transformValue(clip, n, at))) as [
+    number,
+    number,
+    number,
+    number,
+  ];
   const layer = {
     clipId: clip.id,
     mediaId: clip.mediaId,
@@ -127,22 +136,22 @@ export function layerGeometry(clipId: string): LayerGeometry | null {
         transformValue(clip, "flipX", at) === true,
         transformValue(clip, "flipY", at) === true,
       ],
-      crop: CROP.map((n) => Number(transformValue(clip, n, at))),
+      crop,
     },
     opacity: 1,
   };
-  const quad = core.layerQuad(
-    JSON.stringify(layer),
-    video.width,
-    video.height,
-    width,
-    height,
-    false,
-  );
   // NDC → Sequenz-Pixel (y nach unten)
-  const corners = [0, 1, 2, 3].map(
-    (i) => [quad[i * 4] * (width / 2), -quad[i * 4 + 1] * (height / 2)] as [number, number],
-  );
+  const cornersOf = (l: typeof layer) => {
+    const quad = core.layerQuad(JSON.stringify(l), video.width, video.height, width, height, false);
+    return [0, 1, 2, 3].map(
+      (i) => [quad[i * 4] * (width / 2), -quad[i * 4 + 1] * (height / 2)] as [number, number],
+    );
+  };
+  const corners = cornersOf(layer);
+  const fullCorners = cornersOf({
+    ...layer,
+    transform: { ...layer.transform, crop: [0, 0, 0, 0] },
+  });
   const pos = transformValue(clip, "position", at);
   return {
     clip,
@@ -153,6 +162,8 @@ export function layerGeometry(clipId: string): LayerGeometry | null {
     scaleY,
     uniform,
     rotation,
+    crop,
+    fullCorners,
   };
 }
 

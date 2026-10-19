@@ -1,7 +1,6 @@
 import {
   AudioWaveform,
   ChevronDown,
-  Crop,
   Expand,
   Magnet,
   Mic,
@@ -95,7 +94,7 @@ export function TimelineToolbar({
       <CommandButton id="timeline.deleteRight" watchPlayhead />
       <CommandButton id="timeline.delete" icon={Trash2} />
       <CommandButton id="timeline.toggleClip" />
-      {soon(Crop, "timeline.crop")}
+      <CommandButton id="clip.crop" />
       <span className="toolbar-divider" />
       {soon(Snowflake, "timeline.freeze")}
       {soon(Rewind, "timeline.reverse")}

@@ -93,3 +93,41 @@ export function insideQuad(p: Point, corners: readonly Point[]): boolean {
   }
   return true;
 }
+
+/** Punkt in die ungedrehte Ebene umrechnen (relativ zur Position, Drehung im Uhrzeigersinn). */
+export function toLocal(p: Point, position: Point, rotationDeg: number): Point {
+  const a = (rotationDeg * Math.PI) / 180;
+  const [x, y] = [p[0] - position[0], p[1] - position[1]];
+  const [sin, cos] = [Math.sin(a), Math.cos(a)];
+  return [x * cos + y * sin, -x * sin + y * cos];
+}
+
+export type CropEdge = "left" | "top" | "right" | "bottom";
+
+/** Mindestens so viel bleibt vom Bild stehen (Anteil), höchstens so viel lässt sich je Seite kappen. */
+const MIN_KEEP = 0.01;
+const MAX_CROP = 0.9;
+
+/**
+ * Zuschnitt aus der Zeigerposition: `local` in der ungedrehten Ebene, `half` = halbe Breite/Höhe
+ * der ungeschnittenen Ebene. Der Zuschnitt gilt für das angezeigte (gespiegelte) Bild – passend zur
+ * Geometrie. Ergebnis [links, oben, rechts, unten], begrenzt (je Seite ≤ 90 %, Rest ≥ 1 %).
+ */
+export function cropFromPointer(
+  edges: readonly CropEdge[],
+  local: Point,
+  half: Point,
+  crop: readonly [number, number, number, number],
+): [number, number, number, number] {
+  const u = (local[0] + half[0]) / (2 * half[0]);
+  const v = (local[1] + half[1]) / (2 * half[1]);
+  let [l, t, r, b] = crop;
+  const fit = (x: number, other: number) =>
+    Math.min(MAX_CROP, Math.max(0, Math.min(x, 1 - other - MIN_KEEP)));
+  const round = (x: number) => Math.round(x * 1000) / 1000;
+  if (edges.includes("left")) l = fit(u, r);
+  if (edges.includes("right")) r = fit(1 - u, l);
+  if (edges.includes("top")) t = fit(v, b);
+  if (edges.includes("bottom")) b = fit(1 - v, t);
+  return [round(l), round(t), round(r), round(b)];
+}

@@ -61,7 +61,9 @@
     "fit": "Fit",
     "aspectChip": "Ratio",
     "scaleHandle": "Drag to scale",
-    "rotateHandle": "Rotate (Shift: 15° steps, Ctrl: free)"
+    "rotateHandle": "Rotate (Shift: 15° steps, Ctrl: free)",
+    "cropHint": "Crop: drag edges and corners · Esc or Crop ends",
+    "zoomMenu": "Zoom"
   },
   "inspector": {
     "project": "Project",
@@ -364,7 +366,15 @@
     "clip": {
       "flipHorizontal": "Flip horizontally",
       "flipVertical": "Flip vertically",
-      "rotate90": "Rotate 90°"
+      "rotate90": "Rotate 90°",
+      "crop": "Crop"
+    },
+    "player": {
+      "escape": "End crop/full screen",
+      "zoomIn": "Zoom player in",
+      "zoomOut": "Zoom player out",
+      "fit": "Fit player",
+      "fullscreen": "Player full screen"
     }
   },
   "shortcuts": {

@@ -7,6 +7,9 @@ import {
   ArrowRightToLine,
   ClipboardPaste,
   Copy,
+  Crop,
+  Maximize,
+  Scan,
   Diamond,
   Flag,
   FlipHorizontal,
@@ -44,6 +47,15 @@ import {
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { deleteSelectedMedia, selectAllMedia } from "../../editor/media-actions";
 import { importDialog } from "../../editor/media-import";
+import {
+  canCrop,
+  exitCropMode,
+  fitPlayer,
+  setPlayerFullscreen,
+  toggleCropMode,
+  togglePlayerFullscreen,
+  zoomPlayer,
+} from "../../editor/player-actions";
 import {
   flipSelection,
   hasVideoSelection,
@@ -597,6 +609,68 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     icon: RotateCw,
     enabled: () => inEditor() && hasVideoSelection(),
     run: rotateSelection90,
+  },
+  {
+    id: "clip.crop",
+    titleKey: "cmd.clip.crop",
+    category: "player",
+    context: "global",
+    icon: Crop,
+    enabled: () => inEditor() && (useUi.getState().cropClip !== null || canCrop()),
+    checked: () => useUi.getState().cropClip !== null,
+    run: toggleCropMode,
+  },
+  {
+    id: "player.escape",
+    titleKey: "cmd.player.escape",
+    category: "player",
+    context: "global",
+    defaultBindings: key("Escape"),
+    // Nur aktiv, solange es etwas zu beenden gibt (sonst bleibt Esc frei, z. B. für Ziehen-Abbrechen).
+    enabled: () => useUi.getState().cropClip !== null || useUi.getState().playerFullscreen,
+    run: () => {
+      if (useUi.getState().cropClip !== null) exitCropMode();
+      else setPlayerFullscreen(false);
+    },
+  },
+  {
+    id: "player.zoomIn",
+    titleKey: "cmd.player.zoomIn",
+    category: "player",
+    context: "global",
+    defaultBindings: key("Alt++", "Alt+="),
+    enabled: inEditor,
+    run: () => zoomPlayer(1),
+  },
+  {
+    id: "player.zoomOut",
+    titleKey: "cmd.player.zoomOut",
+    category: "player",
+    context: "global",
+    defaultBindings: key("Alt+-"),
+    enabled: inEditor,
+    run: () => zoomPlayer(-1),
+  },
+  {
+    id: "player.fit",
+    titleKey: "cmd.player.fit",
+    category: "player",
+    context: "global",
+    icon: Scan,
+    defaultBindings: key("Alt+Shift+Z"),
+    enabled: inEditor,
+    run: fitPlayer,
+  },
+  {
+    id: "player.fullscreen",
+    titleKey: "cmd.player.fullscreen",
+    category: "player",
+    context: "global",
+    icon: Maximize,
+    defaultBindings: key("Mod+Shift+F"),
+    enabled: inEditor,
+    checked: () => useUi.getState().playerFullscreen,
+    run: togglePlayerFullscreen,
   },
   {
     id: "timeline.toggleMagnet",

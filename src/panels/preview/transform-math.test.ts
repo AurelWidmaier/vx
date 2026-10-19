@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  cropFromPointer,
   insideQuad,
   pointerAngle,
   scaleFactor,
   snapMove,
   snapRotation,
+  toLocal,
   type Point,
 } from "./transform-math";
 
@@ -60,5 +62,19 @@ describe("player transform frame", () => {
     ];
     expect(insideQuad([80, 80], diamond)).toBe(false);
     expect(insideQuad([20, 20], diamond)).toBe(true);
+  });
+
+  it("maps pointers into the unrotated layer and crops edges there", () => {
+    const local = toLocal([0, 100], [0, 0], 90); // 90° gedreht: unten im Bild = rechts in der Ebene
+    expect(local.map((x) => Math.round(x))).toEqual([100, 0]);
+    const half: Point = [200, 100];
+    expect(cropFromPointer(["left"], [-100, 0], half, [0, 0, 0, 0])).toEqual([0.25, 0, 0, 0]);
+    expect(cropFromPointer(["right", "bottom"], [100, 50], half, [0, 0, 0, 0])).toEqual([
+      0, 0, 0.25, 0.25,
+    ]);
+    // nie über die andere Seite hinaus, höchstens 90 % je Seite
+    expect(cropFromPointer(["left"], [190, 0], half, [0, 0, 0.5, 0])).toEqual([0.49, 0, 0.5, 0]);
+    expect(cropFromPointer(["top"], [0, 300], half, [0, 0, 0, 0])).toEqual([0, 0.9, 0, 0]);
+    expect(cropFromPointer(["left"], [-500, 0], half, [0.3, 0, 0, 0])).toEqual([0, 0, 0, 0]);
   });
 });

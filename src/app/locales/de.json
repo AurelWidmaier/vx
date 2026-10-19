@@ -61,7 +61,9 @@
     "fit": "Einpassen",
     "aspectChip": "Verhältnis",
     "scaleHandle": "Größe ziehen",
-    "rotateHandle": "Drehen (Umschalt: 15°-Schritte, Strg: frei)"
+    "rotateHandle": "Drehen (Umschalt: 15°-Schritte, Strg: frei)",
+    "cropHint": "Zuschneiden: Kanten und Ecken ziehen · Esc oder Zuschneiden beendet",
+    "zoomMenu": "Zoom"
   },
   "inspector": {
     "project": "Projekt",
@@ -364,7 +366,15 @@
     "clip": {
       "flipHorizontal": "Horizontal spiegeln",
       "flipVertical": "Vertikal spiegeln",
-      "rotate90": "Um 90° drehen"
+      "rotate90": "Um 90° drehen",
+      "crop": "Zuschneiden"
+    },
+    "player": {
+      "escape": "Zuschneiden/Vollbild beenden",
+      "zoomIn": "Player vergrößern",
+      "zoomOut": "Player verkleinern",
+      "fit": "Player einpassen",
+      "fullscreen": "Player-Vollbild"
     }
   },
   "shortcuts": {

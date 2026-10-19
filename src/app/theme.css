@@ -603,6 +603,40 @@ button {
 
 .preview__stage {
   position: relative;
+  /* Gezoomt größer als die Bühne: scrollen; „safe“ hält den Anfang erreichbar. */
+  overflow: auto;
+  place-items: safe center;
+}
+
+/* Player-Zoom: Größe = eingepasste Größe × Zoom (Seitenverhältnis über --player-ar = Höhe/Breite) */
+.preview__frame.is-zoomed {
+  max-width: none;
+  max-height: none;
+}
+
+.preview__frame.is-zoomed .preview__canvas {
+  max-width: none;
+  max-height: none;
+  height: calc(min(100cqh, 100cqw * var(--player-ar)) * var(--player-zoom));
+}
+
+/* Vollbild: der Player liegt über dem ganzen Fenster (das Fenster selbst geht in Vollbild) */
+.preview--fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: var(--surface-0);
+}
+
+.preview__zoom {
+  gap: 4px;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.preview__zoom:hover {
+  background: var(--surface-hover);
 }
 
 .preview__canvas {
@@ -620,10 +654,10 @@ button {
   max-height: 100cqh;
 }
 
+/* Griffe dürfen über den Bildrand ragen (sonst wären Eckgriffe nur zur Hälfte greifbar). */
 .player-overlay {
   position: absolute;
   inset: 0;
-  overflow: hidden;
   touch-action: none;
 }
 
@@ -668,6 +702,55 @@ button {
   color: var(--surface-0);
   transform: translate(-50%, -50%);
   cursor: grab;
+}
+
+/* Zuschneiden: ganze Ebene gestrichelt, Ausschnitt durchgezogen, Griffe an Ecken und Kanten */
+.player-overlay__full {
+  fill: transparent;
+  stroke: var(--text-2);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.player-overlay__crop {
+  fill: transparent;
+  stroke: var(--text-1);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 1px var(--surface-0));
+}
+
+.player-overlay__crop-handle {
+  position: absolute;
+  border: 1px solid var(--surface-0);
+  background: var(--text-1);
+  transform: translate(-50%, -50%);
+}
+
+.player-overlay__crop-handle--corner {
+  width: 12px;
+  height: 12px;
+  cursor: nwse-resize;
+}
+
+.player-overlay__crop-handle--edge {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  cursor: move;
+}
+
+.player-overlay__hint {
+  position: absolute;
+  top: var(--sp-2);
+  left: 50%;
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: var(--fs-11);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 /* Hilfslinien beim Einrasten (wie in der Timeline) */

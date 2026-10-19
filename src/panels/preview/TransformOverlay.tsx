@@ -12,12 +12,15 @@ import { useTransport } from "../../editor/transport";
 import { usePlayback } from "../../engine/playback";
 import { useCore } from "../../engine/useCore";
 import {
+  cropFromPointer,
   insideQuad,
   pointerAngle,
   scaleFactor,
   snapMove,
   snapRotation,
   type Guides,
+  toLocal,
+  type CropEdge,
   type Point,
 } from "./transform-math";
 
@@ -52,6 +55,7 @@ export function TransformOverlay({ seqWidth, seqHeight }: { seqWidth: number; se
   useEditor((s) => s.project);
   useTransport((s) => s.playhead);
   const selected = useUi((s) => s.selectedClips);
+  const cropClip = useUi((s) => s.cropClip);
   const playing = usePlayback((s) => s.playing);
   const core = useCore();
 
@@ -165,9 +169,27 @@ export function TransformOverlay({ seqWidth, seqHeight }: { seqWidth: number; se
     }));
   };
 
+  /** Zuschneiden: Kante(n) folgen dem Zeiger in der ungedrehten Ebene (auch gedreht/gespiegelt). */
+  const startCrop = (e: React.PointerEvent, g: LayerGeometry, edges: CropEdge[]) => {
+    const [tl, bl, tr] = g.fullCorners;
+    const half: Point = [
+      Math.hypot(tr[0] - tl[0], tr[1] - tl[1]) / 2,
+      Math.hypot(bl[0] - tl[0], bl[1] - tl[1]) / 2,
+    ];
+    drag(e, g, "player-crop", (now) => {
+      const [l, t, r, b] = cropFromPointer(
+        edges,
+        toLocal(now, g.position, g.rotation),
+        half,
+        g.crop,
+      );
+      return { cropLeft: l, cropTop: t, cropRight: r, cropBottom: b };
+    });
+  };
+
   // Klick ins Bild: oberste Ebene unter der Maus wählen (und gleich verschieben können).
   const onBackgroundDown = (e: React.PointerEvent) => {
-    if (e.button !== 0 || !core || playing) return;
+    if (e.button !== 0 || !core || playing || cropClip) return;
     const p = toSequence(e);
     const seq = selectRootSequence(useEditor.getState());
     for (const id of clipsUnderPlayhead()) {
@@ -184,7 +206,46 @@ export function TransformOverlay({ seqWidth, seqHeight }: { seqWidth: number; se
   };
 
   let frame: React.ReactNode = null;
-  if (geometry && k > 0) {
+  if (geometry && k > 0 && cropClip === geometry.clip.id) {
+    const g = geometry;
+    const at = (c: Point) => toScreen([c[0] + g.position[0], c[1] + g.position[1]]);
+    const full = g.fullCorners.map(at);
+    const [tl, bl, tr, br] = g.corners.map(at);
+    const mid = (a: Point, b: Point): Point => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const handles: [Point, CropEdge[]][] = [
+      [tl, ["left", "top"]],
+      [tr, ["right", "top"]],
+      [br, ["right", "bottom"]],
+      [bl, ["left", "bottom"]],
+      [mid(tl, bl), ["left"]],
+      [mid(tr, br), ["right"]],
+      [mid(tl, tr), ["top"]],
+      [mid(bl, br), ["bottom"]],
+    ];
+    frame = (
+      <>
+        <svg className="player-overlay__svg" width={size.w} height={size.h} aria-hidden>
+          <polygon
+            className="player-overlay__full"
+            points={[full[0], full[2], full[3], full[1]].map((p) => p.join(",")).join(" ")}
+          />
+          <polygon
+            className="player-overlay__crop"
+            points={[tl, tr, br, bl].map((p) => p.join(",")).join(" ")}
+          />
+        </svg>
+        {handles.map(([p, edges]) => (
+          <span
+            key={edges.join("-")}
+            className={`player-overlay__crop-handle player-overlay__crop-handle--${edges.length === 2 ? "corner" : "edge"}`}
+            style={{ left: p[0], top: p[1] }}
+            onPointerDown={(e) => e.button === 0 && startCrop(e, g, edges)}
+          />
+        ))}
+        <span className="player-overlay__hint">{t("preview.cropHint")}</span>
+      </>
+    );
+  } else if (geometry && k > 0) {
     const g = geometry;
     const abs = g.corners.map((c) => toScreen([c[0] + g.position[0], c[1] + g.position[1]]));
     const [tl, bl, tr, br] = abs;
