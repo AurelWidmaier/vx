@@ -115,7 +115,7 @@
     "speedCurve": "Curve",
     "duration": "Duration",
     "keepPitch": "Keep pitch",
-    "curveHint": "Speed ramp: pitch is kept. Free point editing follows (M5.2b-2)."
+    "curveHint": "Pitch is kept on curves."
   },
   "timeline": {
     "select": "Select",
@@ -383,6 +383,10 @@
       "zoomOut": "Zoom player out",
       "fit": "Fit player",
       "fullscreen": "Player full screen"
+    },
+    "speed": {
+      "resetCurve": "Reset curve",
+      "savePreset": "Save as preset"
     }
   },
   "shortcuts": {
@@ -461,10 +465,31 @@
   },
   "speedPresets": {
     "none": "None",
-    "montage": "Montage",
-    "hero": "Hero",
-    "bullet": "Bullet",
-    "jumpIn": "Jump in",
-    "jumpOut": "Jump out"
+    "custom": "Custom",
+    "wave": "Wave",
+    "doubleWave": "Double wave",
+    "slowDip": "Slow-motion dip",
+    "jump": "Jump",
+    "rampDown": "Ramp down",
+    "rampUp": "Ramp up",
+    "saveTitle": "Save as preset",
+    "renameTitle": "Rename preset",
+    "nameLabel": "Name",
+    "newName": "My curve",
+    "copyName": "{{name}} (copy)",
+    "rename": "Rename …",
+    "duplicate": "Duplicate",
+    "delete": "Delete",
+    "export": "Export …",
+    "exportAll": "Export all custom …",
+    "import": "Import …",
+    "fileFilter": "VX curve presets",
+    "saveFailed": "Presets could not be saved",
+    "exportFailed": "Export failed",
+    "importFailed": "Import failed",
+    "importEmpty": "The file contains no valid presets.",
+    "imported_one": "{{count}} preset imported",
+    "imported_other": "{{count}} presets imported",
+    "saved": "Preset “{{name}}” saved"
   }
 }

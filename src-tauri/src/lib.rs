@@ -33,6 +33,25 @@ async fn write_shortcuts(app: AppHandle, json: String) -> Result<(), ProjectIoEr
     project_io::write_config_file(&shortcuts_file(&app)?, &json)
 }
 
+fn speed_presets_file(app: &AppHandle) -> Result<PathBuf, ProjectIoError> {
+    Ok(app
+        .path()
+        .app_config_dir()
+        .map_err(std::io::Error::other)?
+        .join("speed-presets.json"))
+}
+
+/// Eigene Vorlagen für Tempo-Kurven (App-Konfiguration). `None` = noch keine Datei.
+#[tauri::command]
+async fn read_speed_presets(app: AppHandle) -> Result<Option<String>, ProjectIoError> {
+    project_io::read_config_file(&speed_presets_file(&app)?)
+}
+
+#[tauri::command]
+async fn write_speed_presets(app: AppHandle, json: String) -> Result<(), ProjectIoError> {
+    project_io::write_config_file(&speed_presets_file(&app)?, &json)
+}
+
 /// Profil exportieren/importieren an einen vom Nutzer gewählten Ort (nur .json, ≤ 1 MB).
 #[tauri::command]
 async fn write_json_file(path: String, json: String) -> Result<(), ProjectIoError> {
@@ -164,6 +183,8 @@ pub fn run() {
             list_recent_projects,
             read_shortcuts,
             write_shortcuts,
+            read_speed_presets,
+            write_speed_presets,
             read_json_file,
             write_json_file,
             touch_recent_project,

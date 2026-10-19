@@ -1,3 +1,5 @@
+import { useCommand } from "../../app/commands/useCommand";
+import { Tooltip } from "../../ui/Tooltip";
 import type { Clip, ParamValue } from "@vx/shared-types";
 import {
   FlipHorizontal,
@@ -105,16 +107,37 @@ export function ClipInspector({ selected }: { selected: string[] }) {
         >
           {t("inspector.applyAll")}
         </button>
-        <button
-          type="button"
-          className="inspector__footer-button inspector__footer-button--primary"
-          disabled
-          title={t("inspector.comingWith", { milestone: "M6" })}
-        >
-          {t("inspector.savePreset")}
-        </button>
+        {tab === "speed" ? (
+          <SavePresetButton label={t("inspector.savePreset")} />
+        ) : (
+          <button
+            type="button"
+            className="inspector__footer-button inspector__footer-button--primary"
+            disabled
+            title={t("inspector.comingWith", { milestone: "M6" })}
+          >
+            {t("inspector.savePreset")}
+          </button>
+        )}
       </footer>
     </div>
+  );
+}
+
+/** Fußleisten-Knopf im Reiter „Geschw.“: eigene Kurven-Vorlage speichern (Befehl `speed.savePreset`). */
+function SavePresetButton({ label }: { label: string }) {
+  const cmd = useCommand("speed.savePreset");
+  return (
+    <Tooltip label={cmd.label} shortcut={cmd.shortcut}>
+      <button
+        type="button"
+        className="inspector__footer-button inspector__footer-button--primary"
+        disabled={!cmd.enabled}
+        onClick={cmd.run}
+      >
+        {label}
+      </button>
+    </Tooltip>
   );
 }
 

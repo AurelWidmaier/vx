@@ -33,6 +33,8 @@ import {
   Undo2,
   ZoomIn,
   ZoomOut,
+  BookmarkPlus,
+  RotateCcw,
 } from "lucide-react";
 import {
   deleteSelectedClips,
@@ -78,6 +80,12 @@ import {
   saveProject,
   saveProjectAs,
 } from "../../editor/project-actions";
+import {
+  canResetCurve,
+  canSaveSpeedPreset,
+  resetSpeedCurve,
+  saveSpeedPreset,
+} from "../../editor/speed-actions";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { goToEnd, goToStart, stepFrames, stepSeconds } from "../../editor/transport-actions";
 import { useTransport } from "../../editor/transport";
@@ -619,6 +627,24 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     enabled: () => inEditor() && (useUi.getState().cropClip !== null || canCrop()),
     checked: () => useUi.getState().cropClip !== null,
     run: toggleCropMode,
+  },
+  {
+    id: "speed.resetCurve",
+    titleKey: "cmd.speed.resetCurve",
+    category: "other",
+    context: "inspector",
+    icon: RotateCcw,
+    enabled: () => inEditor() && canResetCurve(),
+    run: resetSpeedCurve,
+  },
+  {
+    id: "speed.savePreset",
+    titleKey: "cmd.speed.savePreset",
+    category: "other",
+    context: "inspector",
+    icon: BookmarkPlus,
+    enabled: () => inEditor() && canSaveSpeedPreset(),
+    run: saveSpeedPreset,
   },
   {
     id: "player.escape",

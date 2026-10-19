@@ -9,6 +9,8 @@ import { useAutosave } from "./useAutosave";
 import { DragGhost } from "./DragGhost";
 import { HomeScreen } from "./HomeScreen";
 import { MarkerDialog } from "./MarkerDialog";
+import { SpeedPresetNameDialog } from "./SpeedPresetNameDialog";
+import { useUserSpeedPresets } from "../editor/user-speed-presets";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { StyleGuide } from "./StyleGuide";
 import { useUi } from "./ui-store";
@@ -27,6 +29,7 @@ export function App() {
   const view = useUi((s) => s.view);
   const shortcutsOpen = useUi((s) => s.shortcutsOpen);
   const markerDialog = useUi((s) => s.markerDialog);
+  const presetDialog = useUserSpeedPresets((s) => s.dialog);
   return (
     <>
       <View view={view} />
@@ -34,6 +37,13 @@ export function App() {
         <MarkerDialog
           focus={markerDialog.focus}
           onClose={() => useUi.getState().setMarkerDialog(null)}
+        />
+      )}
+      {presetDialog && (
+        <SpeedPresetNameDialog
+          key={JSON.stringify(presetDialog)}
+          dialog={presetDialog}
+          onClose={() => useUserSpeedPresets.getState().setDialog(null)}
         />
       )}
       {shortcutsOpen && (

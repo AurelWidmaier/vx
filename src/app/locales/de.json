@@ -115,7 +115,7 @@
     "speedCurve": "Kurve",
     "duration": "Dauer",
     "keepPitch": "Tonhöhe beibehalten",
-    "curveHint": "Speed Ramp: Tonhöhe bleibt erhalten. Punkte frei bearbeiten folgt (M5.2b-2)."
+    "curveHint": "Tonhöhe bleibt bei Kurven erhalten."
   },
   "timeline": {
     "select": "Auswahl",
@@ -383,6 +383,10 @@
       "zoomOut": "Player verkleinern",
       "fit": "Player einpassen",
       "fullscreen": "Player-Vollbild"
+    },
+    "speed": {
+      "resetCurve": "Kurve zurücksetzen",
+      "savePreset": "Als Voreinstellung speichern"
     }
   },
   "shortcuts": {
@@ -461,10 +465,31 @@
   },
   "speedPresets": {
     "none": "Keine",
-    "montage": "Montage",
-    "hero": "Held",
-    "bullet": "Bullet",
-    "jumpIn": "Sprung rein",
-    "jumpOut": "Sprung raus"
+    "custom": "Benutzerdefiniert",
+    "wave": "Welle",
+    "doubleWave": "Doppelwelle",
+    "slowDip": "Zeitlupen-Senke",
+    "jump": "Sprung",
+    "rampDown": "Rampe runter",
+    "rampUp": "Rampe hoch",
+    "saveTitle": "Als Voreinstellung speichern",
+    "renameTitle": "Vorlage umbenennen",
+    "nameLabel": "Name",
+    "newName": "Meine Kurve",
+    "copyName": "{{name}} (Kopie)",
+    "rename": "Umbenennen …",
+    "duplicate": "Duplizieren",
+    "delete": "Löschen",
+    "export": "Exportieren …",
+    "exportAll": "Alle eigenen exportieren …",
+    "import": "Importieren …",
+    "fileFilter": "VX-Kurvenvorlagen",
+    "saveFailed": "Vorlagen konnten nicht gespeichert werden",
+    "exportFailed": "Export fehlgeschlagen",
+    "importFailed": "Import fehlgeschlagen",
+    "importEmpty": "Die Datei enthält keine gültigen Vorlagen.",
+    "imported_one": "{{count}} Vorlage importiert",
+    "imported_other": "{{count}} Vorlagen importiert",
+    "saved": "Vorlage „{{name}}“ gespeichert"
   }
 }

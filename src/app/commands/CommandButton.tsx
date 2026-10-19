@@ -1,5 +1,7 @@
 import type { LucideIcon } from "lucide-react";
+import { Button } from "../../ui/Button";
 import { IconButton } from "../../ui/IconButton";
+import { Tooltip } from "../../ui/Tooltip";
 import { registry } from "./registry";
 import { useCommand } from "./useCommand";
 
@@ -35,5 +37,25 @@ export function CommandButton({
       size={size}
       onClick={cmd.run}
     />
+  );
+}
+
+/** Text-Knopf für einen App-Befehl (z. B. „Zurücksetzen“ im Kurven-Editor); Taste im Tooltip. */
+export function CommandTextButton({
+  id,
+  label,
+  variant = "secondary",
+}: {
+  id: string;
+  label?: string;
+  variant?: "primary" | "secondary";
+}) {
+  const cmd = useCommand(id);
+  return (
+    <Tooltip label={label ?? cmd.label} shortcut={cmd.shortcut}>
+      <Button variant={variant} size="sm" disabled={!cmd.enabled} onClick={cmd.run}>
+        {label ?? cmd.label}
+      </Button>
+    </Tooltip>
   );
 }

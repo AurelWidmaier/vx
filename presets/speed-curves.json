@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "presets": [
+    {
+      "id": "custom",
+      "points": [
+        { "x": 0, "speed": 1 },
+        { "x": 0.25, "speed": 1 },
+        { "x": 0.5, "speed": 1 },
+        { "x": 0.75, "speed": 1 },
+        { "x": 1, "speed": 1 }
+      ]
+    },
+    {
+      "id": "wave",
+      "points": [
+        { "x": 0, "speed": 1 },
+        { "x": 0.24, "speed": 1 },
+        { "x": 0.44, "speed": 4.1 },
+        { "x": 0.69, "speed": 0.25 },
+        { "x": 0.8, "speed": 1 },
+        { "x": 1, "speed": 1 }
+      ]
+    },
+    {
+      "id": "doubleWave",
+      "points": [
+        { "x": 0, "speed": 1 },
+        { "x": 0.1, "speed": 1 },
+        { "x": 0.28, "speed": 3 },
+        { "x": 0.46, "speed": 0.3 },
+        { "x": 0.51, "speed": 0.3 },
+        { "x": 0.69, "speed": 3 },
+        { "x": 0.87, "speed": 1 },
+        { "x": 1, "speed": 1 }
+      ]
+    },
+    {
+      "id": "slowDip",
+      "points": [
+        { "x": 0, "speed": 2.9 },
+        { "x": 0.34, "speed": 2.9 },
+        { "x": 0.43, "speed": 0.28 },
+        { "x": 0.55, "speed": 0.28 },
+        { "x": 0.69, "speed": 2.9 },
+        { "x": 1, "speed": 2.9 }
+      ]
+    },
+    {
+      "id": "jump",
+      "points": [
+        { "x": 0, "speed": 0.35 },
+        { "x": 0.4, "speed": 0.35 },
+        { "x": 0.5, "speed": 3.2 },
+        { "x": 0.62, "speed": 0.35 },
+        { "x": 1, "speed": 0.35 }
+      ]
+    },
+    {
+      "id": "rampDown",
+      "points": [
+        { "x": 0, "speed": 3.16 },
+        { "x": 0.36, "speed": 3.16 },
+        { "x": 0.64, "speed": 1 },
+        { "x": 1, "speed": 1 }
+      ]
+    },
+    {
+      "id": "rampUp",
+      "points": [
+        { "x": 0, "speed": 1 },
+        { "x": 0.36, "speed": 1 },
+        { "x": 0.66, "speed": 3.16 },
+        { "x": 1, "speed": 3.16 }
+      ]
+    }
+  ]
+}
