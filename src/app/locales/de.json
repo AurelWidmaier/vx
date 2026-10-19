@@ -170,7 +170,8 @@
     "show": "Spur einblenden",
     "unmute": "Ton einschalten",
     "trackName": "Spurname",
-    "freezeBadge": "Standbild"
+    "freezeBadge": "Standbild",
+    "reversedBadge": "Umgekehrt"
   },
   "commands": {
     "renameProject": "Projekt umbenennen",
@@ -210,7 +211,8 @@
     "deleteKeyframe": "Keyframe löschen",
     "speed": "Geschwindigkeit",
     "speedCurve": "Tempo-Kurve",
-    "freezeFrame": "Einfrieren"
+    "freezeFrame": "Einfrieren",
+    "reverse": "Umkehren"
   },
   "file": {
     "menu": "Datei",
@@ -379,7 +381,8 @@
       "flipVertical": "Vertikal spiegeln",
       "rotate90": "Um 90° drehen",
       "crop": "Zuschneiden",
-      "freezeFrame": "Einfrieren (Standbild)"
+      "freezeFrame": "Einfrieren (Standbild)",
+      "reverse": "Umkehren"
     },
     "player": {
       "escape": "Zuschneiden/Vollbild beenden",

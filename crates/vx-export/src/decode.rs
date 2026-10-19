@@ -72,6 +72,165 @@ pub struct ClipSource<'a> {
     pub frames: u64,
     /// Ton: Tonhöhe beim Tempowechsel beibehalten (`rubberband`), sonst wie `playbackRate`.
     pub keep_pitch: bool,
+    /// „Umkehren“: Quellbereich rückwärts (Bild: `ReversedFrames`, Ton: hier umgedreht).
+    pub reversed: bool,
+}
+
+/// Speicher für einen Block rückwärts auszuliefernder Bilder (RGBA in Decodier-Größe).
+const REVERSE_CHUNK_BYTES: usize = 256 * 1024 * 1024;
+
+/// Bilder eines umgekehrten Clips. ffmpeg kann nur vorwärts decodieren: der Quellbereich wird in
+/// Blöcken (je höchstens `REVERSE_CHUNK_BYTES`) vom Ende her vorwärts decodiert und aus dem Block
+/// rückwärts ausgeliefert. Angefragt wird mit dem Quellbild-Index ab `source_in` (im Quelltakt).
+pub struct ReversedFrames {
+    asset: MediaAsset,
+    source_in: Flicks,
+    rate: FrameRate,
+    size: (u32, u32),
+    pub width: u32,
+    pub height: u32,
+    /// Bilder je Block.
+    chunk_frames: u64,
+    /// Erster Index des geladenen Blocks und seine Bilder.
+    chunk: Option<(u64, Vec<Vec<u8>>)>,
+    current: usize,
+}
+
+impl ReversedFrames {
+    pub fn new(asset: &MediaAsset, source_in: Flicks, rate: FrameRate, size: (u32, u32)) -> Self {
+        let frame_bytes = (size.0 as usize * size.1 as usize * 4).max(1);
+        ReversedFrames {
+            asset: asset.clone(),
+            source_in,
+            rate,
+            size,
+            width: size.0,
+            height: size.1,
+            chunk_frames: (REVERSE_CHUNK_BYTES / frame_bytes).max(1) as u64,
+            chunk: None,
+            current: 0,
+        }
+    }
+
+    /// Quellbild `index` (ab `source_in`) bereitstellen.
+    pub fn frame(&mut self, index: u64) -> Result<(), ToolError> {
+        let first = index / self.chunk_frames * self.chunk_frames;
+        if self.chunk.as_ref().is_none_or(|(start, _)| *start != first) {
+            self.chunk = None; // alten Block vor dem neuen freigeben
+            let forward = TimeMap::Constant { speed: 1.0 };
+            let src = ClipSource {
+                asset: &self.asset,
+                source_in: self.source_in + self.rate.frame_to_flicks(first as i64),
+                duration: self.rate.frame_to_flicks(self.chunk_frames as i64),
+                time_map: &forward,
+                frames: self.chunk_frames,
+                keep_pitch: false,
+                reversed: false,
+            };
+            let mut dec = ClipFrames::open(&src, self.rate, self.size)?;
+            let mut frames = Vec::with_capacity(self.chunk_frames as usize);
+            for i in 0..self.chunk_frames {
+                dec.frame(i);
+                if !dec.had_frames() {
+                    break;
+                }
+                frames.push(dec.current().to_vec());
+            }
+            self.chunk = Some((first, frames));
+        }
+        if let Some((start, frames)) = &self.chunk {
+            let i = (index - start) as usize;
+            self.current = i.min(frames.len().saturating_sub(1));
+        }
+        Ok(())
+    }
+
+    pub fn current(&self) -> &[u8] {
+        self.chunk
+            .as_ref()
+            .and_then(|(_, f)| f.get(self.current))
+            .map_or(&[], |v| v.as_slice())
+    }
+
+    pub fn had_frames(&self) -> bool {
+        self.chunk.as_ref().is_some_and(|(_, f)| !f.is_empty())
+    }
+}
+
+/// Tempo-Kette eines Clips für den Ton (leer = unverändert).
+fn tempo_chain(src: &ClipSource) -> Vec<String> {
+    match src.time_map {
+        // Speed Ramp: Tempo läuft mit der Kurve, Tonhöhe bleibt (rubberband mit Befehlen in
+        // Quellzeit bzw. – bei umgekehrten Clips – in Abspielrichtung).
+        TimeMap::Curve { .. } => {
+            let cmds = timemap::tempo_commands(src.time_map, src.duration, 400);
+            let list: Vec<String> = cmds
+                .iter()
+                .map(|(t, v)| format!("{t:.3} rubberband tempo {v:.4}"))
+                .collect();
+            vec![
+                format!("asendcmd=c='{}'", list.join(";")),
+                "rubberband=tempo=1:pitchq=quality".into(),
+            ]
+        }
+        TimeMap::Constant { speed } => tempo_filter(*speed, src.keep_pitch).into_iter().collect(),
+        TimeMap::Freeze => Vec::new(),
+    }
+}
+
+/// Stereo-f32 (48 kHz) durch eine ffmpeg-Filterkette schicken.
+fn filter_samples(samples: &[f32], chain: &str) -> Result<Vec<f32>, ToolError> {
+    let mut cmd = Command::new(locate(Tool::Ffmpeg)?);
+    cmd.args([
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-nostdin",
+        "-f",
+        "f32le",
+        "-ar",
+        "48000",
+        "-ac",
+        "2",
+        "-i",
+        "pipe:0",
+        "-af",
+        chain,
+        "-ac",
+        "2",
+        "-f",
+        "f32le",
+        "pipe:1",
+    ])
+    .stdin(Stdio::piped())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::null());
+    hide_console(&mut cmd);
+    let mut child = cmd.spawn().map_err(|source| ToolError::Spawn {
+        tool: "ffmpeg",
+        source,
+    })?;
+    let bytes: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+    let mut stdin = child.stdin.take();
+    // Schreiben in eigenem Thread: sonst blockieren volle Pipes in beide Richtungen.
+    let writer = std::thread::spawn(move || {
+        if let Some(mut input) = stdin.take() {
+            use std::io::Write;
+            let _ = input.write_all(&bytes);
+        }
+    });
+    let mut out = Vec::new();
+    if let Some(mut stdout) = child.stdout.take() {
+        let _ = stdout.read_to_end(&mut out);
+    }
+    let _ = writer.join();
+    let _ = child.wait();
+    Ok(out
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| f32::from_le_bytes(*b))
+        .collect())
 }
 
 impl ClipFrames {
@@ -187,6 +346,31 @@ pub fn decode_clip_audio(src: &ClipSource) -> Result<Vec<f32>, ToolError> {
     if matches!(src.time_map, TimeMap::Freeze) {
         return Ok(vec![0.0; want]);
     }
+    // Umgekehrt: Quellbereich vorwärts (1×) decodieren, umdrehen, dann Tempo in Abspielrichtung.
+    if src.reversed {
+        let span = timemap::source_span(src.time_map, src.duration);
+        let one = TimeMap::Constant { speed: 1.0 };
+        let forward = ClipSource {
+            asset: src.asset,
+            source_in: src.source_in,
+            duration: span,
+            time_map: &one,
+            frames: 0,
+            keep_pitch: false,
+            reversed: false,
+        };
+        let mut raw = decode_clip_audio(&forward)?;
+        let frames: Vec<[f32; 2]> = raw.as_chunks::<2>().0.iter().rev().copied().collect();
+        raw = frames.into_iter().flatten().collect();
+        let chain = tempo_chain(src);
+        let mut out = if chain.is_empty() {
+            raw
+        } else {
+            filter_samples(&raw, &chain.join(","))?
+        };
+        out.resize(want, 0.0);
+        return Ok(out);
+    }
     let mut args: Vec<OsString> = ["-hide_banner", "-loglevel", "error", "-nostdin", "-ss"]
         .map(OsString::from)
         .to_vec();
@@ -199,20 +383,7 @@ pub fn decode_clip_audio(src: &ClipSource) -> Result<Vec<f32>, ToolError> {
         .into_iter()
         .collect();
     chain.push("aresample=48000".into());
-    match src.time_map {
-        // Speed Ramp: Tempo läuft mit der Kurve, Tonhöhe bleibt (rubberband mit Befehlen in Quellzeit).
-        TimeMap::Curve { .. } => {
-            let cmds = timemap::tempo_commands(src.time_map, src.duration, 400);
-            let list: Vec<String> = cmds
-                .iter()
-                .map(|(t, v)| format!("{t:.3} rubberband tempo {v:.4}"))
-                .collect();
-            chain.push(format!("asendcmd=c='{}'", list.join(";")));
-            chain.push("rubberband=tempo=1:pitchq=quality".into());
-        }
-        TimeMap::Constant { speed } => chain.extend(tempo_filter(*speed, src.keep_pitch)),
-        TimeMap::Freeze => {}
-    }
+    chain.extend(tempo_chain(src));
     let filter = chain.join(",");
     args.extend(
         [

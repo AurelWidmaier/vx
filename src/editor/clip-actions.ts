@@ -3,6 +3,7 @@ import {
   cutTargets,
   deleteClips,
   deleteSide,
+  allReversed,
   extractAudio,
   freezeFrame,
   freezeTarget,
@@ -11,6 +12,7 @@ import {
   splitAll,
   splitClips,
   toggleClipsEnabled,
+  toggleReverse,
   withLinked,
 } from "./commands/clips";
 import { clipEnd } from "./commands/timeline";
@@ -127,4 +129,31 @@ export function freezeAtPlayhead(): void {
   const { command, freezeId } = freezeFrame(seq.id, id, at, useUi.getState().magnetic);
   dispatch(command);
   useUi.getState().setSelectedClips([freezeId]);
+}
+
+/** Auswahl enthält umkehrbare Clips (Medien mit Quelle, keine Standbilder)? */
+export function canReverseSelection(): boolean {
+  const { project } = useEditor.getState();
+  const seq = selectRootSequence(useEditor.getState());
+  const ids = new Set(liveSelection());
+  return seq.tracks.some((t) =>
+    t.clips.some(
+      (c) =>
+        ids.has(c.id) &&
+        c.type === "media" &&
+        c.timeMap.kind !== "freeze" &&
+        project.media[c.mediaId]?.kind !== "image",
+    ),
+  );
+}
+
+export function selectionReversed(): boolean {
+  const { project } = useEditor.getState();
+  return allReversed(project, selectRootSequence(useEditor.getState()), liveSelection());
+}
+
+export function reverseSelection(): void {
+  const { dispatch } = useEditor.getState();
+  const seq = selectRootSequence(useEditor.getState());
+  dispatch(toggleReverse(seq.id, liveSelection()));
 }

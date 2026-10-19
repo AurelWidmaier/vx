@@ -329,5 +329,14 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Taste frei belegbar): teilt den Videoclip samt Ton am Kopf, fügt 3 s Standbild ohne Ton ein, Ripple über alle Spuren,
   ein Undo-Schritt (`freezeFrame`/`freezeTarget` in commands/clips.ts). Standbild beliebig trimmbar, kein Tempo
   (Inspector-Hinweis), Schild „Standbild“ im Clip. Export decodiert ein Bild und hält es, Ton still.
-  Offen in M5: Umkehren; Zwischenbilder „Mischen“ (M6).
+  M5.4 erledigt (2026-10-19, Umkehren): **Schema 6** – `MediaClip.reversed` (fehlt = vorwärts). EINE Rechnung
+  `vx_core::timemap::clip_source_at`/`clip_speed_at` (TS `clipSourceAt`/`clipLocalAt`): Quelle = Ende − Vorwärtsweg
+  − 1 Flick; Tempo/Kurve gelten in Abspielrichtung, Keyframes/Marker bleiben am Inhalt. Teilen/Trimmen: bei
+  umgekehrten Clips tauschen Quellanfang und -ende die Rollen. Befehl `clip.reverse` (Werkzeugleiste mit Zustand,
+  Kontextmenü; Ton/Partner kehren mit um), Schild „Umgekehrt“. Vorschau: Scrubben wie immer, Wiedergabe über
+  `VideoSource.reverseFrame` (GOP ganz decodieren, als eigene ≤ 1280-px-Bilder halten, vorige GOP parallel; gemessen
+  120/120 Bilder richtig, nach Kaltstart p95 0,1 ms). Export: `ReversedFrames` decodiert Blöcke (≤ 256 MB RGBA)
+  vom Ende her; Ton vorwärts decodiert, in Rust umgedreht, dann Tempo (`filter_samples`); Vorschau-Ton über
+  `request_curve_audio` (Clip-Ton). Echter Export-Test (Bild und Ton rückwärts).
+  M5 fertig. Offen: Zwischenbilder „Mischen“ (M6). Nächster Meilenstein: M6 (Effekt-Laufzeit + Farbe).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

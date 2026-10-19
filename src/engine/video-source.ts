@@ -34,6 +34,11 @@ const PLAY_AHEAD_US = 500_000;
 const PLAY_CATCHUP_BUDGET_MS = 30;
 /** Bilder, die mehr als das (µs) hinter dem Ziel liegen, gelten als veraltet. */
 const PLAY_STALE_US = 100_000;
+/**
+ * Rückwärts-Wiedergabe: GOP-Bilder werden verkleinert vorgehalten (längere Kante höchstens so
+ * groß). Die Vorschau ist kleiner; so bleiben zwei GOPs auch bei 4K-Material im Rahmen.
+ */
+const REVERSE_MAX_EDGE = 1280;
 
 /** Fortlaufender Wiedergabe-Decoder (getrennt vom Scrub-Decoder, der mit `flush` arbeitet). */
 interface PlayState {
@@ -91,6 +96,8 @@ export class VideoSource {
   private result: VideoFrame | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private play: PlayState | null = null;
+  /** Rückwärts-Wiedergabe: decodierte GOPs (Schlüssel = Index des Keyframes). */
+  private readonly gops = new Map<number, Promise<VideoFrame[]>>();
   private closed = false;
 
   private constructor(
@@ -172,8 +179,40 @@ export class VideoSource {
     return run;
   }
 
+  /**
+   * Bild für die Wiedergabe eines umgekehrten Clips (die Quellzeit läuft rückwärts). Decoder können
+   * nur vorwärts: die GOP des Ziels wird einmal ganz decodiert und als eigene, verkleinerte Bilder
+   * gehalten (keine Decoder-Puffer); die vorige GOP wird parallel vorbereitet. Aufrufer gibt die
+   * Kopie mit `close()` frei.
+   */
+  async reverseFrame(seconds: number): Promise<VideoFrame | null> {
+    if (this.closed) return null;
+    const cts = Math.floor(seconds * this.timescale + 1e-6) + this.startOffset;
+    const target = this.sampleIndexAt(cts);
+    const targetTs = this.toTimestamp(this.samples[target].cts);
+    const key = this.gopStart(target);
+    const frames = await this.gop(key);
+    // Vorige GOP schon decodieren (rückwärts kommt sie als Nächstes), ältere freigeben.
+    const keep = new Set([key]);
+    if (key > 0) {
+      const previous = this.gopStart(key - 1);
+      keep.add(previous);
+      void this.gop(previous);
+    }
+    for (const [k, p] of this.gops) {
+      if (keep.has(k)) continue;
+      this.gops.delete(k);
+      void p.then((list) => list.forEach((f) => f.close()));
+    }
+    let best: VideoFrame | undefined;
+    for (const f of frames) if (f.timestamp <= targetTs) best = f;
+    return (best ?? frames[0] ?? null)?.clone() ?? null;
+  }
+
   /** Wiedergabe beendet: Decoder und vorgehaltene Bilder freigeben. */
   stopPlayback(): void {
+    for (const p of this.gops.values()) void p.then((list) => list.forEach((f) => f.close()));
+    this.gops.clear();
     if (!this.play) return;
     for (const f of this.play.frames) f.close();
     if (this.play.decoder.state !== "closed") this.play.decoder.close();
@@ -203,6 +242,74 @@ export class VideoSource {
       }
     }
     return best;
+  }
+
+  private gopStart(index: number): number {
+    let i = index;
+    while (i > 0 && !this.samples[i].is_sync) i--;
+    return i;
+  }
+
+  private gop(key: number): Promise<VideoFrame[]> {
+    let p = this.gops.get(key);
+    if (!p) {
+      p = this.decodeGop(key).catch((e: unknown) => {
+        console.error("GOP konnte nicht decodiert werden", e);
+        this.gops.delete(key);
+        return [];
+      });
+      this.gops.set(key, p);
+    }
+    return p;
+  }
+
+  /** Eine ganze GOP mit eigenem Decoder decodieren; Bilder verkleinert kopieren, Originale sofort frei. */
+  private async decodeGop(key: number): Promise<VideoFrame[]> {
+    let end = key;
+    while (end + 1 < this.samples.length && !this.samples[end + 1].is_sync) end++;
+    await this.loadBytes(key, end);
+    const copies: Promise<VideoFrame>[] = [];
+    const decoder = new VideoDecoder({
+      output: (frame) => {
+        const scale = Math.min(
+          1,
+          REVERSE_MAX_EDGE / Math.max(frame.displayWidth, frame.displayHeight),
+        );
+        const timestamp = frame.timestamp;
+        copies.push(
+          createImageBitmap(frame, {
+            resizeWidth: Math.max(1, Math.round(frame.displayWidth * scale)),
+            resizeHeight: Math.max(1, Math.round(frame.displayHeight * scale)),
+            resizeQuality: "medium",
+          })
+            .then((bitmap) => {
+              const copy = new VideoFrame(bitmap, { timestamp });
+              bitmap.close();
+              return copy;
+            })
+            .finally(() => frame.close()),
+        );
+      },
+      error: (e) => console.error("Video-Decoder-Fehler (rückwärts)", e),
+    });
+    decoder.configure(this.config);
+    for (let i = key; i <= end; i++) {
+      const s = this.samples[i];
+      const data = this.bytes.get(i);
+      if (!data) throw new Error("Sample-Daten fehlen");
+      decoder.decode(
+        new EncodedVideoChunk({
+          type: s.is_sync ? "key" : "delta",
+          timestamp: this.toTimestamp(s.cts),
+          duration: Math.round((s.duration / this.timescale) * 1e6),
+          data,
+        }),
+      );
+    }
+    await decoder.flush();
+    decoder.close();
+    const frames = await Promise.all(copies);
+    return frames.sort((a, b) => a.timestamp - b.timestamp);
   }
 
   private async decodeAt(seconds: number): Promise<VideoFrame | null> {

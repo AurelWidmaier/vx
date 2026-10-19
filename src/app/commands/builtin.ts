@@ -37,9 +37,13 @@ import {
   RotateCcw,
   Minus,
   Snowflake,
+  Rewind,
 } from "lucide-react";
 import {
   canFreezeAtPlayhead,
+  canReverseSelection,
+  reverseSelection,
+  selectionReversed,
   deleteSelectedClips,
   freezeAtPlayhead,
   deleteSideAtPlayhead,
@@ -610,6 +614,16 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     icon: Snowflake,
     enabled: () => inEditor() && canFreezeAtPlayhead(),
     run: freezeAtPlayhead,
+  },
+  {
+    id: "clip.reverse",
+    titleKey: "cmd.clip.reverse",
+    category: "timeline",
+    context: "timeline",
+    icon: Rewind,
+    enabled: () => inEditor() && canReverseSelection(),
+    checked: () => inEditor() && selectionReversed(),
+    run: reverseSelection,
   },
   {
     id: "clip.flipHorizontal",

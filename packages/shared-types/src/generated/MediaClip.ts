@@ -15,7 +15,12 @@ sourceIn: Flicks, timeMap: TimeMap,
  * Liegt dann immer deckungsgleich zum Videopartner (Validierung). `false` nach „Audio extrahieren“.
  * Seit Schema 2; fehlt in der Datei, wenn `false`.
  */
-embedded?: boolean, id: string, 
+embedded?: boolean, 
+/**
+ * „Umkehren“: derselbe Quellbereich wird vom Ende zum Anfang abgespielt; Tempo und Kurve
+ * gelten in Abspielrichtung (siehe `timemap::clip_source_at`). Seit Schema 6; fehlt, wenn `false`.
+ */
+reversed?: boolean, id: string, 
 /**
  * Position auf der Sequenz-Zeitachse.
  */

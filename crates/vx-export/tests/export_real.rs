@@ -334,6 +334,96 @@ fn freeze_frame_holds_one_picture() {
 }
 
 #[test]
+fn reversed_clip_plays_backwards_with_sound() {
+    if locate(Tool::Ffmpeg).is_err() || vx_export::renderer::Renderer::new(16, 16).is_err() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    // 1 s rot, dann 1 s blau; Ton: 1 s Sinus, dann 1 s Stille
+    ffmpeg(
+        d,
+        "-f lavfi -i color=c=red:s=320x180:r=30:d=1 -f lavfi -i color=c=blue:s=320x180:r=30:d=1 -f lavfi -i sine=frequency=440:sample_rate=48000:duration=1 -f lavfi -i anullsrc=r=48000:cl=mono:d=1 -filter_complex [0:v][1:v]concat=n=2:v=1[v];[2:a][3:a]concat=n=2:v=0:a=1[a] -map [v] -map [a] -c:v libx264 -pix_fmt yuv420p -c:a pcm_s16le rb.mov",
+    );
+    let info = probe(&d.join("rb.mov")).unwrap();
+    let sec = 705_600_000i64;
+    let clip = |id: &str, stream: &str| {
+        serde_json::json!({
+            "type": "media", "id": id, "mediaId": "m", "stream": stream, "start": 0, "duration": 2 * sec,
+            "sourceIn": 0, "enabled": true, "linkGroup": "l", "reversed": true, "markers": [],
+            "timeMap": { "kind": "constant", "speed": 1 }, "effects": []
+        })
+    };
+    let project: ProjectFile = vx_core::migrate::migrate_to_current(serde_json::json!({
+        "format": "vx-project", "schemaVersion": 6, "id": "p", "name": "T", "createdAt": "", "modifiedAt": "",
+        "media": { "m": { "id": "m", "kind": "video", "name": "rb", "path": d.join("rb.mov").to_string_lossy(),
+            "fingerprint": { "size": 1, "mtime": "", "partialHash": "rb" }, "info": serde_json::to_value(&info.info).unwrap() } },
+        "rootSequenceId": "s",
+        "sequences": { "s": { "id": "s", "name": "S",
+            "format": { "width": 320, "height": 180, "frameRate": { "num": 30, "den": 1 }, "sampleRate": 48000, "background": [0, 0, 0, 1] },
+            "markers": [],
+            "tracks": [
+                { "id": "v", "kind": "video", "name": "V", "muted": false, "locked": false, "hidden": false, "transitions": [], "effects": [], "clips": [clip("cv", "video")] },
+                { "id": "a", "kind": "audio", "name": "A", "muted": false, "locked": false, "hidden": false, "transitions": [], "effects": [], "clips": [clip("ca", "audio")] }
+            ] } }
+    }))
+    .unwrap();
+    vx_core::validate::validate(&project).unwrap();
+    let out = d.join("rev.mp4");
+    export_project(
+        &project,
+        &out,
+        Quality::Small,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    let secs = probe(&out).unwrap().info.duration.as_seconds_f64();
+    assert!((1.95..2.1).contains(&secs), "Länge {secs}");
+    // rückwärts: erst blau, dann rot
+    for (t, want) in [
+        (0.2, [0, 0, 255]),
+        (0.9, [0, 0, 255]),
+        (1.1, [255, 0, 0]),
+        (1.8, [255, 0, 0]),
+    ] {
+        let got = pixel(&out, t, 156, 86);
+        assert!(near(got, want), "bei {t} s: {got:?}");
+    }
+    // Ton rückwärts: erst Stille, dann der Sinus
+    let level = |from: f64| {
+        let o = Command::new(locate(Tool::Ffmpeg).unwrap())
+            .args([
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-ss",
+                &format!("{from}"),
+                "-t",
+                "0.4",
+                "-i",
+            ])
+            .arg(&out)
+            .args(["-map", "0:a", "-ac", "1", "-f", "f32le", "-"])
+            .output()
+            .unwrap()
+            .stdout;
+        let s: Vec<f32> = o
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b))
+            .collect();
+        (s.iter().map(|v| v * v).sum::<f32>() / s.len().max(1) as f32).sqrt()
+    };
+    let (quiet, loud) = (level(0.3), level(1.3));
+    assert!(
+        quiet < 0.01 && loud > 0.1,
+        "Pegel vorn {quiet}, hinten {loud}"
+    );
+}
+
+#[test]
 fn mono_audio_is_dual_mono_at_full_level() {
     if locate(Tool::Ffmpeg).is_err() {
         return;
@@ -360,6 +450,7 @@ fn mono_audio_is_dual_mono_at_full_level() {
         time_map: &vx_core::model::TimeMap::Constant { speed: 1.0 },
         frames: 15,
         keep_pitch: true,
+        reversed: false,
     })
     .unwrap();
     let peak = |ch: usize| {

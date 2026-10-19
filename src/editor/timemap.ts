@@ -207,11 +207,26 @@ export function averageSpeed(clip: Clip): number {
   return clip.duration > 0 ? sourceSpan(clip.timeMap, clip.duration) / clip.duration : 1;
 }
 
-/** Zeitabbildung eines Clips als Funktion Ausgabe → Quelle (Bildstreifen, Tonlinie, Marker). */
+/**
+ * Quellzeit eines Clips zur Ausgabezeit `local` – inkl. Umkehren (wie
+ * `vx_core::timemap::clip_source_at`): umgekehrt = Ende − Vorwärtsweg − 1 Flick, so kommt das
+ * letzte Bild des Bereichs zuerst. Clips ohne Quelle: `local`.
+ */
 export function clipSourceAt(clip: Clip, local: number): number {
-  return clip.type === "media"
-    ? sourceAt(clip.timeMap, clip.sourceIn, clip.duration, local)
-    : local;
+  if (clip.type !== "media") return local;
+  const forward = sourceAt(clip.timeMap, clip.sourceIn, clip.duration, local);
+  if (!clip.reversed) return forward;
+  const span = sourceSpan(clip.timeMap, clip.duration);
+  return Math.max(clip.sourceIn, clip.sourceIn + span - (forward - clip.sourceIn) - 1);
+}
+
+/** Ausgabezeit zur Quellzeit `source` eines Clips (Umkehrung von `clipSourceAt`). */
+export function clipLocalAt(clip: Clip, source: number): number {
+  if (clip.type !== "media") return source;
+  if (!clip.reversed) return localAt(clip.timeMap, clip.sourceIn, clip.duration, source);
+  const span = sourceSpan(clip.timeMap, clip.duration);
+  const forward = clip.sourceIn + span - (source - clip.sourceIn) - 1;
+  return localAt(clip.timeMap, clip.sourceIn, clip.duration, forward);
 }
 
 /**

@@ -6,7 +6,6 @@ import {
   Mic,
   Plus,
   Redo2,
-  Rewind,
   ScanLine,
   ScanEye,
   SeparatorVertical,
@@ -96,7 +95,7 @@ export function TimelineToolbar({
       <CommandButton id="clip.crop" />
       <span className="toolbar-divider" />
       <CommandButton id="clip.freezeFrame" watchPlayhead />
-      {soon(Rewind, "timeline.reverse")}
+      <CommandButton id="clip.reverse" />
       <CommandButton id="clip.flipHorizontal" />
       <CommandButton id="clip.rotate90" />
       <CommandButton id="timeline.addMarker" />

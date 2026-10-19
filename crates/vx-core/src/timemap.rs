@@ -3,6 +3,9 @@
 //!
 //! - `Constant { speed }`: Quelle = `source_in + local × speed`.
 //! - `Freeze`: Standbild – Quelle bleibt `source_in` (Tempo 0, Quellstrecke 0).
+//! - Umgekehrte Clips (`MediaClip::reversed`): dieselbe Abbildung in Abspielrichtung, gespiegelt im
+//!   Quellbereich – Quelle = Ende − Vorwärtsweg − 1 Flick (das letzte Bild des Bereichs kommt zuerst,
+//!   das Bild am Ende selbst gehört nicht mehr zum Clip). `clip_source_at`/`clip_speed_at`.
 //! - `Curve` (Speed Ramp): Punkte über x ∈ [0, 1] = Anteil der **Quellstrecke** des Clips, Tempo im
 //!   Log-Raum interpoliert – `smooth` = monotone kubische Interpolation (PCHIP, Fritsch–Carlson; kein
 //!   Überschwingen über die Punkte hinaus), `linear` = linear in log10, `hold` = Stufe (Modus gilt ab
@@ -10,7 +13,7 @@
 //!   Ausgabe → Quelle per Binärsuche (monoton, invertierbar). Weil x relativ ist, skaliert die Kurve
 //!   beim Trimmen mit: Quellstrecke = Cliplänge / ∫₀¹ dx / v(x).
 
-use crate::model::{CurveMode, SpeedPoint, TimeMap};
+use crate::model::{CurveMode, MediaClip, SpeedPoint, TimeMap};
 use crate::time::{FLICKS_PER_SECOND, Flicks};
 
 /// Geschwindigkeitsbereich der Kurven (Y-Achse 0,1× … 10×, logarithmisch).
@@ -229,6 +232,8 @@ impl CurveClip {
 pub struct Mapper {
     kind: MapperKind,
     source_in: Flicks,
+    /// Umgekehrt: Quellstrecke, in der gespiegelt wird.
+    reversed: Option<Flicks>,
 }
 
 enum MapperKind {
@@ -247,10 +252,34 @@ impl Mapper {
                 ..
             } => MapperKind::Curve(CurveClip::new(points, *source_span, duration)),
         };
-        Mapper { kind, source_in }
+        Mapper {
+            kind,
+            source_in,
+            reversed: None,
+        }
+    }
+
+    /// Abbildung eines Clips inkl. Umkehren.
+    pub fn for_clip(clip: &MediaClip) -> Mapper {
+        let mut m = Mapper::new(&clip.time_map, clip.source_in, clip.base.duration);
+        if clip.reversed {
+            m.reversed = Some(source_span(&clip.time_map, clip.base.duration));
+        }
+        m
     }
 
     pub fn source_at(&self, local: Flicks) -> Flicks {
+        let forward = self.forward_at(local);
+        match self.reversed {
+            Some(span) => {
+                let back = self.source_in + span - (forward - self.source_in) - Flicks(1);
+                back.max(self.source_in)
+            }
+            None => forward,
+        }
+    }
+
+    fn forward_at(&self, local: Flicks) -> Flicks {
         match &self.kind {
             MapperKind::Constant(speed) => {
                 self.source_in + Flicks((local.0 as f64 * speed).round() as i64)
@@ -258,6 +287,24 @@ impl Mapper {
             MapperKind::Curve(c) => self.source_in + flicks(c.x_at(secs(local)) * c.span),
         }
     }
+}
+
+/// Quellzeit eines Clips zur Ausgabezeit `local` – inkl. Umkehren (für `resolve()` und Ton).
+pub fn clip_source_at(clip: &MediaClip, local: Flicks) -> Flicks {
+    Mapper::for_clip(clip).source_at(local)
+}
+
+/// Tatsächliches Tempo (Betrag) eines Clips an der Quellzeit `source` – inkl. Umkehren.
+pub fn clip_speed_at(clip: &MediaClip, source: Flicks) -> f64 {
+    let d = clip.base.duration;
+    let source = if clip.reversed {
+        // in Vorwärts-Koordinaten der Abbildung umrechnen
+        let span = source_span(&clip.time_map, d);
+        clip.source_in + span - (source - clip.source_in)
+    } else {
+        source
+    };
+    speed_at(&clip.time_map, clip.source_in, d, source)
 }
 
 /// Quellstrecke eines Clips der Länge `duration`.
@@ -483,6 +530,28 @@ mod tests {
             (v - 1.0).abs() < (frame as f64 / duration.0 as f64) * 1.01,
             "{v}"
         );
+    }
+
+    #[test]
+    fn reversed_clips_mirror_the_source_range() {
+        let json = r#"{ "id": "c", "start": 0, "duration": 2822400000, "enabled": true,
+            "effects": [], "markers": [], "mediaId": "m", "stream": "video",
+            "sourceIn": 705600000, "timeMap": { "kind": "constant", "speed": 2 }, "reversed": true }"#;
+        let clip: MediaClip = serde_json::from_str(json).unwrap();
+        // 4 s Clip bei 2× = 8 s Quelle ab 1 s: rückwärts von 9 s (exklusiv) nach 1 s
+        assert_eq!(
+            clip_source_at(&clip, Flicks::ZERO),
+            Flicks::from_seconds(9) - Flicks(1)
+        );
+        assert_eq!(
+            clip_source_at(&clip, Flicks::from_seconds(1)),
+            Flicks::from_seconds(7) - Flicks(1)
+        );
+        assert_eq!(
+            clip_source_at(&clip, Flicks::from_seconds(4)),
+            Flicks::from_seconds(1)
+        );
+        assert_eq!(clip_speed_at(&clip, Flicks::from_seconds(5)), 2.0);
     }
 
     #[test]

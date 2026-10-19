@@ -15,6 +15,8 @@ interface FrameSource {
   frameAt(seconds: number): Promise<VideoFrame | null>;
   /** Fortlaufend für die Wiedergabe (Standbilder: wie `frameAt`). */
   playFrame(seconds: number): Promise<VideoFrame | null>;
+  /** Wiedergabe rückwärts (umgekehrte Clips; Standbilder: wie `frameAt`). */
+  reverseFrame(seconds: number): Promise<VideoFrame | null>;
   stopPlayback(): void;
   close(): void;
 }
@@ -47,6 +49,9 @@ class ImageSource implements FrameSource {
 
   playFrame(): Promise<VideoFrame> {
     return this.frameAt();
+  }
+  reverseFrame(): Promise<VideoFrame> {
+    return this.playFrame();
   }
 
   stopPlayback(): void {
@@ -87,6 +92,8 @@ export class PreviewEngine {
 
   private constructor(private readonly compositor: Compositor) {}
 
+  private reversedClips = new Set<string>();
+
   static async create(canvas: HTMLCanvasElement): Promise<PreviewEngine> {
     const core = await loadCore();
     const compositor = await Compositor.create(canvas, core);
@@ -97,6 +104,14 @@ export class PreviewEngine {
 
   setProject(project: ProjectFile): void {
     this.project = project;
+    // Umgekehrte Clips laufen bei der Wiedergabe über den GOP-Puffer der Quelle.
+    this.reversedClips = new Set(
+      Object.values(project.sequences).flatMap((s) =>
+        s.tracks.flatMap((t) =>
+          t.clips.filter((c) => c.type === "media" && c.reversed === true).map((c) => c.id),
+        ),
+      ),
+    );
     this.timeline?.setProject(JSON.stringify(project));
     // Quellen von Medien, die nicht mehr im Projekt sind, schließen.
     for (const [id, source] of this.sources) {
@@ -172,9 +187,11 @@ export class PreviewEngine {
           try {
             const source = await this.source(asset);
             const seconds = layer.sourceTime / FLICKS_PER_SECOND;
-            const frame = await (this.playing
-              ? source.playFrame(seconds)
-              : source.frameAt(seconds));
+            const frame = await (!this.playing
+              ? source.frameAt(seconds)
+              : this.reversedClips.has(layer.clipId)
+                ? source.reverseFrame(seconds)
+                : source.playFrame(seconds));
             if (!frame) return null;
             return {
               layer,

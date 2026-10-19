@@ -45,7 +45,7 @@ pub fn keep_pitch(clip: &MediaClip) -> bool {
 
 /// Linearer Pegel (Faktor) zur Clip-lokalen Zeit `local` (Flicks ab Clipanfang, Sequenzzeit).
 pub fn clip_gain(clip: &MediaClip, local: Flicks) -> f64 {
-    let mapper = Mapper::new(&clip.time_map, clip.source_in, clip.base.duration);
+    let mapper = Mapper::for_clip(clip);
     clip_gain_with(clip, &mapper, local)
 }
 
@@ -76,7 +76,7 @@ pub fn clip_gain_with(clip: &MediaClip, mapper: &Mapper, local: Flicks) -> f64 {
 
 /// Pegelkurve ab `from` in Schritten von `step` (für die Wiedergabe: `setValueCurveAtTime`).
 pub fn clip_gain_curve(clip: &MediaClip, from: Flicks, step: Flicks, count: usize) -> Vec<f32> {
-    let mapper = Mapper::new(&clip.time_map, clip.source_in, clip.base.duration);
+    let mapper = Mapper::for_clip(clip);
     (0..count)
         .map(|i| clip_gain_with(clip, &mapper, from + Flicks(step.0 * i as i64)) as f32)
         .collect()

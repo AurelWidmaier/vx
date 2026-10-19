@@ -118,10 +118,9 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
         let source_time = if asset.kind == MediaKind::Image {
             Flicks::ZERO
         } else {
-            crate::timemap::source_at(&mc.time_map, mc.source_in, mc.base.duration, local)
+            crate::timemap::clip_source_at(mc, local)
         };
-        let speed =
-            crate::timemap::speed_at(&mc.time_map, mc.source_in, mc.base.duration, source_time);
+        let speed = crate::timemap::clip_speed_at(mc, source_time);
         let effects = &mc.base.effects;
         match mc.stream {
             StreamKind::Video => {

@@ -15,6 +15,7 @@ import { FLICKS_PER_SECOND, floorToFrame, frameToFlicks, snapToFrame } from "../
 import {
   MAX_CURVE_SPEED,
   MIN_CURVE_SPEED,
+  clipSourceAt,
   durationFor,
   durationForSpan,
   sourceAt,
@@ -290,21 +291,26 @@ export function clampTrim(
     // Eingebetteter Ton: Nachbarn auf seiner (unsichtbaren) Spur begrenzen nicht, er weicht aus.
     const rippling = groupRipples || isEmbedded(clip);
     const index = track.clips.indexOf(clip);
+    // Wie weit der Clip höchstens wachsen darf: bis zum Quellende bzw. bis Quelle 0. Welche
+    // Grenze gilt, hängt an der Richtung – umgekehrt holt die rechte Kante frühere Quelle.
+    const reversed = clip.type === "media" && clip.reversed === true;
+    const growsSourceEnd = (edge === "end") !== reversed;
+    let maxGrow = Infinity;
+    if (growsSourceEnd && Number.isFinite(limit)) {
+      maxGrow = durationForSpan(map, clip.duration, limit - sourceIn) - clip.duration;
+    } else if (!growsSourceEnd && map.kind !== "freeze") {
+      // Das andere Quellende bleibt fest (bei Speed Ramp skaliert die Kurve mit).
+      const sourceEnd = sourceIn + sourceSpan(map, clip.duration);
+      maxGrow = durationForSpan(map, clip.duration, sourceEnd) - clip.duration;
+    }
     if (edge === "end") {
       d = Math.max(d, frame - clip.duration); // min. 1 Frame
-      // Quellende (bei Speed Ramp über die Kurve): so lange darf der Clip höchstens werden
-      if (Number.isFinite(limit))
-        d = Math.min(d, durationForSpan(map, clip.duration, limit - sourceIn) - clip.duration);
+      d = Math.min(d, maxGrow);
       const next = track.clips[index + 1] as Clip | undefined;
       if (!rippling && next) d = Math.min(d, next.start - clipEnd(clip));
     } else {
       d = Math.min(d, clip.duration - frame);
-      // Quellanfang: höchstens bis Quelle 0 verlängern. Das Quellende bleibt fest (bei Speed Ramp
-      // skaliert die Kurve mit, weil sie am Anteil der Quellstrecke hängt).
-      if (map.kind !== "freeze") {
-        const sourceEnd = sourceIn + sourceSpan(map, clip.duration);
-        d = Math.max(d, clip.duration - durationForSpan(map, clip.duration, sourceEnd));
-      }
+      d = Math.max(d, -maxGrow);
       const prev = track.clips[index - 1] as Clip | undefined;
       // Auf der magnetischen Hauptspur rückt beim Verlängern nach links alles Spätere nach.
       if (!rippling) d = Math.max(d, -(clip.start - (prev ? clipEnd(prev) : 0)));
@@ -345,12 +351,15 @@ export function trimClip(p: TrimParams): EditCommand {
           clip.start += d;
           clip.duration -= d;
         }
+        // Umgekehrt: die linke Kante ist das Quellende, die rechte der Quellanfang.
+        const sourceStartMoves =
+          clip.type === "media" && (p.edge === "start") !== (clip.reversed === true);
         if (clip.type === "media" && clip.timeMap.kind === "curve" && before > 0) {
           const next = (span * clip.duration) / before;
-          if (p.edge === "start")
+          if (sourceStartMoves)
             clip.sourceIn = Math.max(0, clip.sourceIn + span - Math.round(next));
           clip.timeMap = withSourceSpan(clip.timeMap, next);
-        } else if (clip.type === "media" && p.edge === "start") {
+        } else if (clip.type === "media" && sourceStartMoves) {
           // Quellende bleibt; neuer Quellanfang = Ende minus Quellstrecke der neuen Länge.
           const sourceEnd = clip.sourceIn + span;
           clip.sourceIn = Math.max(0, sourceEnd - sourceSpan(clip.timeMap, clip.duration));
@@ -401,28 +410,43 @@ function splitInDraft(seq: Sequence, ids: string[], t: number): { left: Clip; ri
     right.start = t;
     right.duration = clip.duration - leftDuration;
     right.effects = right.effects.map((e) => ({ ...e, id: newId("e") }));
+    // Quellstelle der Schnittstelle (für Clip-Marker): Marker davor/danach in Abspielrichtung.
+    let cut = leftDuration;
+    let rightAbove = true; // rechte Hälfte = höhere Quellzeiten (vorwärts)
     if (right.type === "media" && clip.type === "media") {
-      right.sourceIn = sourceAt(clip.timeMap, clip.sourceIn, clip.duration, leftDuration);
-      // Speed Ramp: jede Hälfte bekommt ihren Teil der Kurve (neu auf 0…1 normalisiert).
+      const span = sourceSpan(clip.timeMap, clip.duration);
+      // Weg in Abspielrichtung bis zur Schnittstelle (vorwärts gerechnet)
+      const offset =
+        sourceAt(clip.timeMap, clip.sourceIn, clip.duration, leftDuration) - clip.sourceIn;
+      if (clip.reversed) {
+        // Umgekehrt: links liegt das Quellende, rechts der Quellanfang.
+        right.sourceIn = clip.sourceIn;
+        clip.sourceIn = clip.sourceIn + span - offset;
+        cut = clip.sourceIn;
+        rightAbove = false;
+      } else {
+        right.sourceIn = clip.sourceIn + offset;
+        cut = right.sourceIn;
+      }
+      // Speed Ramp: jede Hälfte bekommt ihren Teil der Kurve (neu auf 0…1 normalisiert, in
+      // Abspielrichtung – auch bei umgekehrten Clips).
       if (clip.timeMap.kind === "curve") {
-        const span = sourceSpan(clip.timeMap, clip.duration);
-        const xc = span > 0 ? (right.sourceIn - clip.sourceIn) / span : 0;
+        const xc = span > 0 ? offset / span : 0;
         if (xc > 1e-6 && xc < 1 - 1e-6) {
           const [l, r] = splitCurve(clip.timeMap.points, xc, () => newId("sp"));
           const frameBlend = clip.timeMap.frameBlend;
-          const leftSpan = right.sourceIn - clip.sourceIn;
-          clip.timeMap = { kind: "curve", points: l, frameBlend, sourceSpan: leftSpan };
-          right.timeMap = { kind: "curve", points: r, frameBlend, sourceSpan: span - leftSpan };
+          clip.timeMap = { kind: "curve", points: l, frameBlend, sourceSpan: offset };
+          right.timeMap = { kind: "curve", points: r, frameBlend, sourceSpan: span - offset };
         }
       }
     }
     // Clip-Marker ab der Schnittstelle wandern in die rechte Hälfte – keine doppelten IDs.
     // Mediaclips: Zeit = Quellzeit (bleibt). Ohne Quelle: Zeit ab Clipanfang (rechts verschieben).
-    const cut = right.type === "media" ? right.sourceIn : leftDuration;
+    const toRight = (t: number) => (rightAbove ? t >= cut : t < cut);
     right.markers = right.markers
-      .filter((m) => m.t >= cut)
+      .filter((m) => toRight(m.t))
       .map((m) => (right.type === "media" ? m : { ...m, t: m.t - leftDuration }));
-    clip.markers = clip.markers.filter((m) => m.t < cut);
+    clip.markers = clip.markers.filter((m) => !toRight(m.t));
     if (clip.linkGroup) {
       const group = newGroups.get(clip.linkGroup) ?? newId("l");
       newGroups.set(clip.linkGroup, group);
@@ -715,7 +739,7 @@ export function freezeFrame(
       if (!found || found.clip.type !== "media") return;
       const clip = found.clip;
       if (!(clip.start <= t && clipEnd(clip) > t)) return;
-      const source = sourceAt(clip.timeMap, clip.sourceIn, clip.duration, t - clip.start);
+      const source = clipSourceAt(clip, t - clip.start);
       // Kopie des Videoclips vor dem Teilen (Effekte bleiben, neue IDs; keine Marker/Verknüpfung).
       const base = structuredClone(isDraft(clip) ? current(clip) : clip);
       if (clip.start < t) splitInDraft(seq, withLinked(seq, [clip.id]), t);
@@ -735,12 +759,56 @@ export function freezeFrame(
         markers: [],
         sourceIn: source,
         timeMap: { kind: "freeze" },
+        reversed: false,
       };
       found.track.clips.push(still);
       normalize(seq, magnetic, new Set([freezeId]));
     },
   };
   return { command, freezeId };
+}
+
+// ---------------------------------------------------------------------------
+// Umkehren
+// ---------------------------------------------------------------------------
+
+/** Clips, die sich umkehren lassen: Medienclips mit Quelle (keine Standbilder, keine Bilder). */
+function reversible(project: ProjectFile, clip: Clip): clip is MediaClipOf {
+  if (clip.type !== "media" || clip.timeMap.kind === "freeze") return false;
+  const asset = project.media[clip.mediaId] as MediaAsset | undefined;
+  return asset !== undefined && asset.kind !== "image";
+}
+
+/** Sind alle umkehrbaren Clips der Auswahl schon umgekehrt? (Haken am Befehl) */
+export function allReversed(project: ProjectFile, seq: Sequence, clipIds: string[]): boolean {
+  const ids = new Set(clipIds);
+  const clips = seq.tracks.flatMap((t) => t.clips).filter((c) => ids.has(c.id));
+  const media = clips.filter((c) => reversible(project, c));
+  return media.length > 0 && media.every((c) => c.type === "media" && c.reversed === true);
+}
+
+/**
+ * Umkehren an/aus: derselbe Quellbereich läuft rückwärts, Lage und Länge bleiben. Verknüpfter und
+ * eingebetteter Ton kehrt mit um. Ist schon alles umgekehrt, wird es wieder vorwärts.
+ */
+export function toggleReverse(sequenceId: string, clipIds: string[]): EditCommand {
+  return {
+    labelKey: "commands.reverse",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const ids = new Set(withLinked(seq, clipIds));
+      const on = !allReversed(draft, seq, [...ids]);
+      for (const track of seq.tracks) {
+        if (track.locked) continue;
+        for (const clip of track.clips) {
+          if (!ids.has(clip.id) || !reversible(draft, clip)) continue;
+          if (on) clip.reversed = true;
+          else delete clip.reversed;
+        }
+      }
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------

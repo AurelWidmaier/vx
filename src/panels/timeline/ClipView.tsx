@@ -1,5 +1,5 @@
 import type { Clip, MediaAsset } from "@vx/shared-types";
-import { ChevronRight, Snowflake } from "lucide-react";
+import { ChevronRight, Rewind, Snowflake } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { commandEntry } from "../../app/commands/menu";
@@ -10,7 +10,7 @@ import { visibleClipMarkers } from "../../editor/commands/markers";
 import { markerMenuEntries, openMarkerList } from "../../editor/marker-actions";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, formatClipDuration, snapToFrame } from "../../editor/time";
-import { averageSpeed, sourceAt } from "../../editor/timemap";
+import { averageSpeed, clipSourceAt } from "../../editor/timemap";
 import { cacheKey, useThumbnails } from "../../engine/thumbnails";
 import { openContextMenu } from "../../ui/menu-store";
 import { beginClipPointer, useClipPreview } from "./clip-drag";
@@ -74,14 +74,13 @@ export function ClipView({
   const speed = averageSpeed(clip);
   const isCurve = clip.type === "media" && clip.timeMap.kind === "curve";
   const isFreeze = clip.type === "media" && clip.timeMap.kind === "freeze";
+  const isReversed = clip.type === "media" && clip.reversed === true && !isFreeze;
   // Bildstreifen/Tonlinie bei Speed Ramp exakt entlang der Kurve: sie zählen in Ausgabezeit des
   // Clips, `mapTime` rechnet je Kachel/Säule in Quellzeit um (dieselbe Abbildung wie `resolve()`).
   const mapTime = useMemo(
     () =>
-      clip.type === "media" && clip.timeMap.kind !== "constant"
-        ? (local: number) =>
-            sourceAt(clip.timeMap, clip.sourceIn, clip.duration, local * FLICKS_PER_SECOND) /
-            FLICKS_PER_SECOND
+      clip.type === "media" && (clip.timeMap.kind !== "constant" || clip.reversed)
+        ? (local: number) => clipSourceAt(clip, local * FLICKS_PER_SECOND) / FLICKS_PER_SECOND
         : undefined,
     [clip],
   );
@@ -167,6 +166,7 @@ export function ClipView({
       { kind: "separator" },
       commandEntry("timeline.split", t, { label: t("timeline.splitShort") }),
       commandEntry("clip.freezeFrame", t),
+      commandEntry("clip.reverse", t),
       commandEntry("timeline.delete", t, { label: t("timeline.deleteShort") }),
       commandEntry("timeline.rippleDelete", t),
       commandEntry("timeline.toggleClip", t, {
@@ -233,6 +233,12 @@ export function ClipView({
               <span className="clip__chip clip__freeze">
                 <Snowflake size={10} strokeWidth={2} aria-hidden />
                 {t("timeline.freezeBadge")}
+              </span>
+            )}
+            {isReversed && (
+              <span className="clip__chip clip__freeze">
+                <Rewind size={10} strokeWidth={2} aria-hidden />
+                {t("timeline.reversedBadge")}
               </span>
             )}
             <span className="clip__chip">{name}</span>

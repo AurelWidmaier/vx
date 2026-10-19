@@ -1,7 +1,9 @@
 //! Ablauf eines Exports: Ton mischen → Bild für Bild auflösen, decodieren, auf der GPU
 //! zusammensetzen → an den Encoder (ffmpeg) schreiben → atomar umbenennen.
 
-use crate::decode::{ClipFrames, ClipSource, decode_clip_audio, decode_size, hide_console};
+use crate::decode::{
+    ClipFrames, ClipSource, ReversedFrames, decode_clip_audio, decode_size, hide_console,
+};
 use crate::renderer::{LayerImage, RenderError, Renderer};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -74,6 +76,7 @@ pub fn mix_audio(
                 time_map: &m.time_map,
                 frames: 0,
                 keep_pitch: vx_core::audio::keep_pitch(m),
+                reversed: m.reversed,
             };
             let samples = decode_clip_audio(&src)?;
             // Pegel (Lautstärke-Keyframes, Blenden) nach derselben Regel wie die Wiedergabe.
@@ -98,6 +101,46 @@ pub fn mix_audio(
         }
     }
     Ok(mix)
+}
+
+/// Bildquelle eines Clips im Export: vorwärts (ein ffmpeg-Lauf) oder umgekehrt (blockweise).
+enum Decoder {
+    Forward(ClipFrames),
+    // geboxt: hält eine Kopie des Mediums (deutlich größer als der Vorwärts-Decoder)
+    Reversed(Box<ReversedFrames>),
+}
+
+impl Decoder {
+    fn frame(&mut self, index: u64) -> Result<(), ExportError> {
+        match self {
+            Decoder::Forward(d) => {
+                d.frame(index);
+                Ok(())
+            }
+            Decoder::Reversed(d) => d.frame(index).map_err(ExportError::from),
+        }
+    }
+
+    fn current(&self) -> &[u8] {
+        match self {
+            Decoder::Forward(d) => d.current(),
+            Decoder::Reversed(d) => d.current(),
+        }
+    }
+
+    fn had_frames(&self) -> bool {
+        match self {
+            Decoder::Forward(d) => d.had_frames(),
+            Decoder::Reversed(d) => d.had_frames(),
+        }
+    }
+
+    fn size(&self) -> (u32, u32) {
+        match self {
+            Decoder::Forward(d) => (d.width, d.height),
+            Decoder::Reversed(d) => (d.width, d.height),
+        }
+    }
 }
 
 /// Schreibt Stereo-f32 als WAV (IEEE Float). Auch für den Vorschau-Ton von Speed Ramps.
@@ -277,7 +320,7 @@ pub fn export_project(
 
         // 3. Bilder.
         let renderer = Renderer::new(w, h)?;
-        let mut decoders: HashMap<String, ClipFrames> = HashMap::new();
+        let mut decoders: HashMap<String, Decoder> = HashMap::new();
         let clips: HashMap<&str, &MediaClip> = seq
             .tracks
             .iter()
@@ -306,9 +349,12 @@ pub fn export_project(
                     };
                     // Speed Ramp: Quelle im eigenen Takt decodieren, Bild über die Quellzeit wählen.
                     // Standbild: dasselbe – ein Bild an `source_in`, gehalten.
-                    let curve = matches!(clip.time_map, TimeMap::Curve { .. } | TimeMap::Freeze);
-                    let decode_rate = match (&clip.time_map, &asset.info.video) {
-                        (TimeMap::Curve { .. } | TimeMap::Freeze, Some(v)) => v.frame_rate,
+                    let reversed = clip.reversed && !matches!(clip.time_map, TimeMap::Freeze);
+                    // Umgekehrt: ebenso (Blöcke rückwärts aus `ReversedFrames`).
+                    let curve = reversed
+                        || matches!(clip.time_map, TimeMap::Curve { .. } | TimeMap::Freeze);
+                    let decode_rate = match &asset.info.video {
+                        Some(v) if curve => v.frame_rate,
                         _ => rate,
                     };
                     if !decoders.contains_key(&layer.clip_id) {
@@ -326,8 +372,19 @@ pub fn export_project(
                             time_map: &clip.time_map,
                             frames: frames.max(1) as u64,
                             keep_pitch: false, // Bild: kein Ton
+                            reversed: false,
                         };
-                        let dec = ClipFrames::open(&src, decode_rate, decode_size(asset, w, h))?;
+                        let size = decode_size(asset, w, h);
+                        let dec = if reversed {
+                            Decoder::Reversed(Box::new(ReversedFrames::new(
+                                asset,
+                                clip.source_in,
+                                decode_rate,
+                                size,
+                            )))
+                        } else {
+                            Decoder::Forward(ClipFrames::open(&src, decode_rate, size)?)
+                        };
                         decoders.insert(layer.clip_id.clone(), dec);
                     }
                     let index = if curve {
@@ -338,7 +395,7 @@ pub fn export_project(
                     }
                     .max(0) as u64;
                     if let Some(d) = decoders.get_mut(&layer.clip_id) {
-                        d.frame(index);
+                        d.frame(index)?;
                     }
                 }
                 let images: Vec<LayerImage> = graph
@@ -349,8 +406,8 @@ pub fn export_project(
                         d.had_frames().then(|| LayerImage {
                             layer,
                             rgba: d.current(),
-                            width: d.width,
-                            height: d.height,
+                            width: d.size().0,
+                            height: d.size().1,
                         })
                     })
                     .collect();

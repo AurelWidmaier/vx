@@ -69,7 +69,7 @@ function curveAudioBuffer(
   asset: MediaAsset,
   clip: Extract<Clip, { type: "media" }>,
 ): Promise<AudioBuffer | null> {
-  const cacheId = `curve:${cacheKey(asset.fingerprint)}:${clip.sourceIn}:${clip.duration}:${JSON.stringify(clip.timeMap)}`;
+  const cacheId = `curve:${cacheKey(asset.fingerprint)}:${clip.sourceIn}:${clip.duration}:${clip.reversed === true}:${JSON.stringify(clip.timeMap)}:${JSON.stringify(clip.effects.find((e) => e.effectId === "core.volume")?.params.keepPitch ?? null)}`;
   let buffer = buffers.get(cacheId);
   if (!buffer) {
     buffer = mediaIpc
@@ -85,6 +85,11 @@ function curveAudioBuffer(
     buffers.set(cacheId, buffer);
   }
   return buffer;
+}
+
+/** Ton des Clips wird eigens gerendert (Speed Ramp oder umgekehrt) statt aus der Vorschau-WAV. */
+function clipRendered(clip: Clip): boolean {
+  return clip.type === "media" && (clip.timeMap.kind === "curve" || clip.reversed === true);
 }
 
 /** Tempo der Ton-Datei: gedehnt bei „Tonhöhe beibehalten“ und Tempo ≠ 1, sonst Original (1). */
@@ -158,11 +163,10 @@ export async function play(): Promise<void> {
       if (clip.type !== "media") return null;
       const asset = project.media[clip.mediaId] as MediaAsset | undefined;
       if (!asset?.info.audio) return null;
-      // Speed Ramp: eigener, wie im Export gerenderter Ton des Clips (ab Clipanfang).
-      const buffer =
-        clip.timeMap.kind === "curve"
-          ? await curveAudioBuffer(asset, clip)
-          : await audioBuffer(asset, tempoFile(clip));
+      // Speed Ramp / umgekehrt: eigener, wie im Export gerenderter Ton des Clips (ab Clipanfang).
+      const buffer = clipRendered(clip)
+        ? await curveAudioBuffer(asset, clip)
+        : await audioBuffer(asset, tempoFile(clip));
       return buffer ? { clip, buffer } : null;
     }),
   );
@@ -180,7 +184,7 @@ export async function play(): Promise<void> {
     const when = startAt + Math.max(0, clip.start - from) / FLICKS_PER_SECOND;
     // Gedehnte Datei (Tonhöhe beibehalten): ihre Zeit ist Quellzeit / Tempo, abgespielt mit Rate 1.
     // Speed Ramp: die Datei beginnt am Clipanfang, ihre Zeit ist die Ausgabezeit.
-    const curve = clip.timeMap.kind === "curve";
+    const curve = clipRendered(clip);
     const stretched = curve || tempoFile(clip) !== 1;
     const rate = stretched ? 1 : speed;
     const sourceAt = clip.sourceIn + skip * speed; // Quellzeit am Startpunkt (festes Tempo)

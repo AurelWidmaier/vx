@@ -1,5 +1,5 @@
 import type { MediaAsset, ProjectFile, Sequence } from "@vx/shared-types";
-import { sourceAt, sourceSpan } from "../timemap";
+import { clipSourceAt, sourceAt, sourceSpan } from "../timemap";
 import { describe, expect, it } from "vitest";
 import type { EditCommand } from "../command";
 import { emptyHistory, execute, undo } from "../history";
@@ -19,6 +19,7 @@ import {
   splitAll,
   splitClips,
   toggleClipsEnabled,
+  toggleReverse,
   trimClip,
   withLinked,
 } from "./clips";
@@ -642,5 +643,50 @@ describe("freeze frame", () => {
     expect(layout(q)[0]).toBe("Video 1|a:0-4,b:4-27,b:27-29,c:29-32");
     // Tempo lässt sich am Standbild nicht setzen (nichts geändert)
     expect(execute(q, emptyHistory(), setClipSpeed(sid, [freezeId], 2, true))).toBeNull();
+  });
+});
+
+describe("reverse", () => {
+  const clipOf = (p: ProjectFile, name: string, stream = "video") =>
+    seq(p)
+      .tracks.flatMap((t) => t.clips)
+      .filter((c) => c.type === "media" && c.mediaId === name && c.stream === stream);
+
+  it("plays the same source range backwards; audio follows; toggles back", () => {
+    const { p, sid, id } = threeClips();
+    const q = run(p, toggleReverse(sid, [id("b")]));
+    const [v] = clipOf(q, "b");
+    const [a] = clipOf(q, "b", "audio");
+    expect(v.type === "media" && v.reversed && a.type === "media" && a.reversed).toBe(true);
+    // b: Quelle 0–2 s → erstes Bild kurz vor 2 s, letztes Bild bei 0
+    expect(clipSourceAt(v, 0)).toBe(2 * SEC - 1);
+    expect(clipSourceAt(v, 2 * SEC - SEC / 30)).toBe(SEC / 30 - 1);
+    const back = run(q, toggleReverse(sid, [id("b")]));
+    expect(clipOf(back, "b").every((c) => c.type === "media" && !c.reversed)).toBe(true);
+  });
+
+  it("split and trim keep every picture where it was", () => {
+    const { p, sid, id } = threeClips();
+    let q = run(p, toggleReverse(sid, [id("b")]));
+    const before = clipOf(q, "b")[0];
+    const show = (t: number) => {
+      const c = seq(q).tracks[0].clips.find((x) => x.start <= t && x.start + x.duration > t);
+      return c ? clipSourceAt(c, t - c.start) : NaN;
+    };
+    const times = [4, 4.5, 5, 5.5, 5.9].map((s) => s * SEC);
+    const want = times.map(show);
+    q = run(q, splitClips(sid, [before.id], 5 * SEC));
+    expect(times.map(show)).toEqual(want);
+    // Trim am Ende (rechts) holt frühere Quelle – hier nicht möglich (Quelle beginnt bei 0)
+    const right = seq(q).tracks[0].clips[2];
+    expect(right.type === "media" && right.sourceIn).toBe(0);
+    q = run(
+      q,
+      trimClip({ sequenceId: sid, clipId: right.id, edge: "end", delta: -SEC / 2, magnetic: true }),
+    );
+    const trimmed = seq(q).tracks[0].clips[2];
+    // rechte Kante kürzer: der Quellanfang rückt nach (umgekehrt), die Bilder davor bleiben
+    expect(trimmed.type === "media" && trimmed.sourceIn).toBe(SEC / 2);
+    expect(clipSourceAt(trimmed, 0)).toBe(want[2]);
   });
 });

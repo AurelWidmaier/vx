@@ -201,6 +201,8 @@ pub async fn request_curve_audio(
     serde_json::to_string(&clip.time_map)
         .map_err(|e| e.to_string())?
         .hash(&mut h);
+    clip.reversed.hash(&mut h);
+    vx_core::audio::keep_pitch(&clip).hash(&mut h);
     let out =
         cache_dir(&app, "audio")?.join(format!("curve-{:016x}.{AUDIO_CACHE_REV}.wav", h.finish()));
     if out.is_file() {
@@ -223,7 +225,8 @@ pub async fn request_curve_audio(
                 duration: clip.base.duration,
                 time_map: &clip.time_map,
                 frames: 0,
-                keep_pitch: true,
+                keep_pitch: vx_core::audio::keep_pitch(&clip),
+                reversed: clip.reversed,
             };
             let tmp = target.with_extension("tmp.wav");
             let result = vx_export::decode::decode_clip_audio(&src)

@@ -300,6 +300,11 @@ pub struct MediaClip {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
     pub embedded: bool,
+    /// „Umkehren“: derselbe Quellbereich wird vom Ende zum Anfang abgespielt; Tempo und Kurve
+    /// gelten in Abspielrichtung (siehe `timemap::clip_source_at`). Seit Schema 6; fehlt, wenn `false`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub reversed: bool,
 }
 
 /// Abbildung Clip-Zeit → Quellzeit (Geschwindigkeit).

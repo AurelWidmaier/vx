@@ -170,7 +170,8 @@
     "show": "Show track",
     "unmute": "Unmute track",
     "trackName": "Track name",
-    "freezeBadge": "Freeze"
+    "freezeBadge": "Freeze",
+    "reversedBadge": "Reversed"
   },
   "commands": {
     "renameProject": "Rename project",
@@ -210,7 +211,8 @@
     "deleteKeyframe": "Delete keyframe",
     "speed": "Speed",
     "speedCurve": "Speed curve",
-    "freezeFrame": "Freeze frame"
+    "freezeFrame": "Freeze frame",
+    "reverse": "Reverse"
   },
   "file": {
     "menu": "File",
@@ -379,7 +381,8 @@
       "flipVertical": "Flip vertically",
       "rotate90": "Rotate 90°",
       "crop": "Crop",
-      "freezeFrame": "Freeze frame"
+      "freezeFrame": "Freeze frame",
+      "reverse": "Reverse"
     },
     "player": {
       "escape": "End crop/full screen",

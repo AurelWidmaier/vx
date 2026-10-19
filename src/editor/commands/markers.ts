@@ -1,7 +1,7 @@
 import type { Clip, Marker, MarkerColor, Sequence } from "@vx/shared-types";
 import type { EditCommand } from "../command";
 import { newId } from "../new-project";
-import { localAt, sourceAt } from "../timemap";
+import { clipLocalAt, clipSourceAt } from "../timemap";
 import { clipEnd } from "./timeline";
 
 /** Reihenfolge der Markerfarben; „Neue Farbe“ (Alt+M) nimmt die nächste. */
@@ -22,16 +22,12 @@ export function nextMarkerColor(color: MarkerColor): MarkerColor {
 
 /** Clip-Marker-Zeit (Quellzeit bzw. ab Clipanfang) → Sequenzzeit. */
 export function clipMarkerToSequence(clip: Clip, t: number): number {
-  return clip.type === "media"
-    ? clip.start + localAt(clip.timeMap, clip.sourceIn, clip.duration, t)
-    : clip.start + t;
+  return clip.type === "media" ? clip.start + clipLocalAt(clip, t) : clip.start + t;
 }
 
 /** Sequenzzeit → Clip-Marker-Zeit (Umkehrung von `clipMarkerToSequence`). */
 export function sequenceToClipMarker(clip: Clip, at: number): number {
-  return clip.type === "media"
-    ? sourceAt(clip.timeMap, clip.sourceIn, clip.duration, at - clip.start)
-    : at - clip.start;
+  return clip.type === "media" ? clipSourceAt(clip, at - clip.start) : at - clip.start;
 }
 
 /** Clip-Marker, die im sichtbaren (getrimmten) Bereich liegen, mit ihrer Sequenzzeit. */
