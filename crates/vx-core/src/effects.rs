@@ -237,6 +237,17 @@ mod tests {
             .unwrap();
         assert_eq!(tf.effect_version, 3);
         assert_eq!(tf.params["cropLeft"].value, ParamValue::Number(0.0));
+        let vol = seq
+            .tracks
+            .iter()
+            .flat_map(|t| &t.clips)
+            .flat_map(|c| &c.base().effects)
+            .find(|e| e.effect_id == "core.volume")
+            .unwrap();
+        assert_eq!(
+            (vol.effect_version, vol.params["fadeIn"].value.clone()),
+            (2, ParamValue::Number(0.0))
+        );
         assert_eq!(tf.params["uniformScale"].value, ParamValue::Bool(true));
         assert_eq!(tf.params["flipX"].value, ParamValue::Bool(false));
         assert_eq!(tf.params["scaleY"].value, ParamValue::Number(1.0));

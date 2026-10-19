@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SCHEMA_VERSION, createNewProject } from "../editor/new-project";
 import {
+  clipGainCurve,
   evaluateParam,
   initSync,
   frameAt,
@@ -76,5 +77,33 @@ describe("vx-core via WASM", () => {
     expect(at(param("linear"), -100)).toBe(0); // vor dem ersten Keyframe
     expect(at(param("linear"), 5000)).toBe(10); // nach dem letzten
     expect(JSON.parse(evaluateParam(JSON.stringify({ value: [1, 2] }), 0))).toEqual([1, 2]);
+  });
+
+  it("computes the clip gain curve like the export (volume and fades)", () => {
+    const sec = 705_600_000;
+    const clip = {
+      id: "a",
+      start: 0,
+      duration: 4 * sec,
+      enabled: true,
+      effects: [
+        {
+          id: "e",
+          effectId: "core.volume",
+          effectVersion: 2,
+          enabled: true,
+          params: { gainDb: { value: -6 }, fadeIn: { value: 2 }, fadeOut: { value: 0 } },
+        },
+      ],
+      markers: [],
+      mediaId: "m",
+      stream: "audio",
+      sourceIn: 0,
+      timeMap: { kind: "constant", speed: 1 },
+    };
+    const curve = Array.from(clipGainCurve(JSON.stringify(clip), 0, sec, 4));
+    expect(curve[0]).toBe(0); // Einblenden beginnt bei 0
+    expect(curve[1]).toBeCloseTo(Math.pow(10, -6 / 20) * Math.sin(Math.PI / 4), 5);
+    expect(curve[3]).toBeCloseTo(Math.pow(10, -6 / 20), 5);
   });
 });

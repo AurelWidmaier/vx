@@ -6,6 +6,7 @@ import { useEditor } from "../editor/store";
 import { FLICKS_PER_SECOND, frameToFlicks, flicksToFrame } from "../editor/time";
 import { useTransport } from "../editor/transport";
 import { mediaIpc } from "../ipc/media";
+import { coreIfLoaded } from "./core";
 import { cacheKey } from "./thumbnails";
 
 /**
@@ -59,6 +60,39 @@ function audioBuffer(asset: MediaAsset): Promise<AudioBuffer | null> {
 
 const gainFromDb = (db: number) => Math.pow(10, db / 20);
 
+/** Schrittweite der Pegelkurve (wie die 10-ms-Blöcke im Export). */
+const GAIN_STEP_SECONDS = 0.01;
+
+/**
+ * Pegel eines Clips planen: fester Wert, oder – bei Lautstärke-Keyframes bzw. Blenden – die Kurve aus
+ * vx-core (`audio::clip_gain`, dieselbe Regel wie der Export) in 10-ms-Schritten.
+ */
+function applyGain(
+  param: AudioParam,
+  clip: Extract<Clip, { type: "media" }>,
+  skip: number,
+  when: number,
+  seconds: number,
+): void {
+  const volume = clip.effects.find((e) => e.effectId === "core.volume" && e.enabled);
+  const p = volume?.params;
+  const animated = (p?.gainDb?.keyframes?.length ?? 0) > 0;
+  const fades = Number(p?.fadeIn?.value ?? 0) > 0 || Number(p?.fadeOut?.value ?? 0) > 0;
+  const core = coreIfLoaded();
+  if ((!animated && !fades) || !core || seconds <= 0) {
+    param.value = volume ? gainFromDb(Number(p?.gainDb?.value ?? 0)) : 1;
+    return;
+  }
+  const count = Math.max(2, Math.ceil(seconds / GAIN_STEP_SECONDS) + 1);
+  const curve = core.clipGainCurve(
+    JSON.stringify(clip),
+    skip,
+    GAIN_STEP_SECONDS * FLICKS_PER_SECOND,
+    count,
+  );
+  param.setValueCurveAtTime(curve, when, (count - 1) * GAIN_STEP_SECONDS);
+}
+
 /** Hörbare Tonclips (Stumm-Regel wie im Export, siehe `audioMuted`). */
 function audibleClips(project: ProjectFile): Clip[] {
   const seq = project.sequences[project.rootSequenceId];
@@ -108,15 +142,11 @@ export async function play(): Promise<void> {
     const offset = (clip.sourceIn + skip * speed) / FLICKS_PER_SECOND;
     const duration = ((clip.duration - skip) * speed) / FLICKS_PER_SECOND;
     if (duration <= 0 || offset >= buffer.duration) continue;
-    const gainDb = Number(
-      clip.effects.find((e) => e.effectId === "core.volume" && e.enabled)?.params.gainDb?.value ??
-        0,
-    );
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = speed;
     const gain = ctx.createGain();
-    gain.gain.value = gainFromDb(gainDb);
+    applyGain(gain.gain, clip, skip, when, (clip.duration - skip) / FLICKS_PER_SECOND);
     source.connect(gain).connect(ctx.destination);
     source.start(when, offset, duration);
     nodes.push(source);

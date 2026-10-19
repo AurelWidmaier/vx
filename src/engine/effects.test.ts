@@ -28,7 +28,11 @@ describe("effect manifests", () => {
       cropBottom: { value: 0 },
     });
     expect(opacityEffect().params).toEqual({ opacity: { value: 1 } });
-    expect(volumeEffect().params).toEqual({ gainDb: { value: 0 } });
+    expect(volumeEffect().params).toEqual({
+      gainDb: { value: 0 },
+      fadeIn: { value: 0 },
+      fadeOut: { value: 0 },
+    });
     expect(transformEffect().effectVersion).toBe(3);
   });
 

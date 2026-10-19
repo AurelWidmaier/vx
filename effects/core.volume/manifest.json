@@ -1,12 +1,18 @@
 {
   "id": "core.volume",
-  "version": 1,
+  "version": 2,
   "kind": "base",
-  "label": { "de": "Lautstärke", "en": "Volume" },
+  "label": {
+    "de": "Lautstärke",
+    "en": "Volume"
+  },
   "params": [
     {
       "name": "gainDb",
-      "label": { "de": "Lautstärke", "en": "Volume" },
+      "label": {
+        "de": "Lautstärke",
+        "en": "Volume"
+      },
       "type": "number",
       "default": 0,
       "min": -60,
@@ -17,6 +23,36 @@
       "detents": [0],
       "control": "slider",
       "keyframable": true
+    },
+    {
+      "name": "fadeIn",
+      "label": {
+        "de": "Einblenden",
+        "en": "Fade in"
+      },
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 60,
+      "step": 0.1,
+      "unit": "s",
+      "control": "field",
+      "keyframable": false
+    },
+    {
+      "name": "fadeOut",
+      "label": {
+        "de": "Ausblenden",
+        "en": "Fade out"
+      },
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 60,
+      "step": 0.1,
+      "unit": "s",
+      "control": "field",
+      "keyframable": false
     }
   ]
 }

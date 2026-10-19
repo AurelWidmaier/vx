@@ -24,7 +24,6 @@ import { ResetButton } from "../../ui/ResetButton";
 import { Section } from "../../ui/Section";
 import { Switch } from "../../ui/Switch";
 import { Tabs } from "../../ui/Tabs";
-import { NumberField } from "../../ui/NumberField";
 import { useClipTime } from "./clip-time";
 import { KeyframeControl } from "./KeyframeControl";
 import { ParamRow } from "./ParamRow";
@@ -138,6 +137,9 @@ function useParamEditor(clip: MediaClip, effectId: string, at: number | null) {
 
 /** Reset im Abschnitt „Verwandeln“: alle Werte inkl. Schalter. */
 const TRANSFORM_ALL = ["scale", "scaleY", "uniformScale", "position", "rotation", "flipX", "flipY"];
+
+/** Reset im Audio-Abschnitt: Lautstärke und Blenden. */
+const VOLUME_ALL = ["gainDb", "fadeIn", "fadeOut"];
 
 /** Zuschneiden: Anteile links/oben/rechts/unten (im Manifest Teil von `core.transform`). */
 const CROP = ["cropLeft", "cropTop", "cropRight", "cropBottom"];
@@ -329,15 +331,14 @@ function AudioTab({ clip }: { clip: MediaClip }) {
   const keyframes = (
     <KeyframeControl clip={clip} effectId="core.volume" names={["gainDb"]} at={at} />
   );
-  const later = t("inspector.comingWith", { milestone: "M4" });
   return (
     <Section
       title={t("inspector.segBasic")}
       actions={
         <>
           <ResetButton
-            isDefault={isAtDefault("core.volume", vol, ["gainDb"])}
-            onReset={() => volume.set(defaultsOf("core.volume", ["gainDb"]))}
+            isDefault={isAtDefault("core.volume", vol, VOLUME_ALL)}
+            onReset={() => volume.set(defaultsOf("core.volume", VOLUME_ALL))}
           />
           {keyframes}
         </>
@@ -352,30 +353,17 @@ function AudioTab({ clip }: { clip: MediaClip }) {
         onEnd={volume.end}
         trailing={keyframes}
       />
-      <PropertyRow label={t("inspector.fadeIn")} disabled>
-        <span title={later}>
-          <NumberField
-            value={0}
-            spec={{ min: 0, max: 60, step: 0.1 }}
-            unit="s"
-            ariaLabel={t("inspector.fadeIn")}
-            onChange={() => undefined}
-            disabled
-          />
-        </span>
-      </PropertyRow>
-      <PropertyRow label={t("inspector.fadeOut")} disabled>
-        <span title={later}>
-          <NumberField
-            value={0}
-            spec={{ min: 0, max: 60, step: 0.1 }}
-            unit="s"
-            ariaLabel={t("inspector.fadeOut")}
-            onChange={() => undefined}
-            disabled
-          />
-        </span>
-      </PropertyRow>
+      {["fadeIn", "fadeOut"].map((name) => (
+        <ParamRow
+          key={name}
+          effectId="core.volume"
+          name={name}
+          effect={vol}
+          at={at}
+          onChange={(v, g) => volume.set({ [name]: v }, g)}
+          onEnd={volume.end}
+        />
+      ))}
     </Section>
   );
 }

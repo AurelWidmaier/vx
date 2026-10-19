@@ -94,6 +94,25 @@ pub fn validate_project(json: &str) -> Result<Vec<String>, JsError> {
 }
 
 /// Hält ein geparstes Projekt, damit pro Bild nur `resolve` läuft (kein erneutes JSON-Parsen).
+/// Pegelkurve eines Tonclips (JSON `MediaClip`) ab `from` (Flicks ab Clipanfang) in `count` Schritten
+/// von `step` – dieselbe Regel wie der Export (`audio::clip_gain`); für `setValueCurveAtTime`.
+#[wasm_bindgen(js_name = clipGainCurve)]
+pub fn clip_gain_curve(
+    clip_json: &str,
+    from: f64,
+    step: f64,
+    count: usize,
+) -> Result<Vec<f32>, JsError> {
+    let clip: vx_core::model::MediaClip =
+        serde_json::from_str(clip_json).map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(vx_core::audio::clip_gain_curve(
+        &clip,
+        to_flicks(from)?,
+        to_flicks(step)?,
+        count,
+    ))
+}
+
 /// Wert eines Effekt-Parameters (JSON `Param`) zur Clip-Inhaltszeit `t` (Flicks) – dieselbe
 /// Keyframe-Auswertung wie Vorschau und Export (`resolve::evaluate`); Ergebnis als JSON `ParamValue`.
 #[wasm_bindgen(js_name = evaluateParam)]

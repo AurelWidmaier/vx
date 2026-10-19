@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use thiserror::Error;
-use vx_core::model::{Clip, MediaClip, ParamValue, ProjectFile, TimeMap, TrackKind};
-use vx_core::resolve::{evaluate, resolve};
+use vx_core::model::{Clip, MediaClip, ProjectFile, TimeMap, TrackKind};
+use vx_core::resolve::resolve;
 use vx_core::time::{FLICKS_PER_SECOND, Flicks, Rounding, flicks_to_sample};
 use vx_media::proxy::h264_encoder;
 use vx_media::tools::{Tool, ToolError, locate};
@@ -83,22 +83,11 @@ pub fn mix_audio(
                 frames: 0,
             };
             let samples = decode_clip_audio(&src)?;
-            let volume = m
-                .base
-                .effects
-                .iter()
-                .find(|e| e.effect_id == "core.volume" && e.enabled);
+            // Pegel (Lautstärke-Keyframes, Blenden) nach derselben Regel wie die Wiedergabe.
             let gain_at = |sample: usize| {
                 let local =
                     Flicks((sample as f64 / SAMPLE_RATE as f64 * FLICKS_PER_SECOND as f64) as i64);
-                let source_time = m.source_in + Flicks((local.0 as f64 * speed) as i64);
-                match volume
-                    .and_then(|v| v.params.get("gainDb"))
-                    .map(|p| evaluate(p, source_time))
-                {
-                    Some(ParamValue::Number(db)) => 10f32.powf(db as f32 / 20.0),
-                    _ => 1.0,
-                }
+                vx_core::audio::clip_gain(m, local) as f32
             };
             let offset =
                 flicks_to_sample(m.base.start, SAMPLE_RATE, Rounding::Nearest).max(0) as usize;

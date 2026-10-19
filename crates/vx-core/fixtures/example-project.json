@@ -189,10 +189,16 @@
                 {
                   "id": "e_03",
                   "effectId": "core.volume",
-                  "effectVersion": 1,
+                  "effectVersion": 2,
                   "enabled": true,
                   "params": {
                     "gainDb": {
+                      "value": 0
+                    },
+                    "fadeIn": {
+                      "value": 0
+                    },
+                    "fadeOut": {
                       "value": 0
                     }
                   }

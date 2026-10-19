@@ -293,5 +293,18 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   und von der nächsten Clip-Bearbeitung entfernt (`normalize`); Kontextmenüs für freie Fläche, Spurkopf, Lineal, Clip.
   UI-Tests: eigener Headless-Edge gegen `localhost:1420` mit Platzhalter-Medien (Projekt per `__vx` + dynamischem
   Import der Befehle). Achtung: Vite erwischt beim Schreiben manchmal einen leeren Dateistand (Modul ohne Export) –
-  Datei erneut speichern (`touch`). Nächster Schritt: M4 (Parameter, Keyframes, Video/Audio-Eigenschaften).
+  Datei erneut speichern (`touch`).
+  M4 erledigt (2026-10-19, Parameter/Keyframes/Video/Audio): Effekt-Manifeste `effects/core.*/manifest.json`
+  (`vx_core::effects`, build.rs bindet jeden Ordner ein; TS `engine/effects.ts` per import.meta.glob), generischer
+  `ParamRow` (Slider/Feld/Drehrad/X-Y aus dem Manifest), **Effekt-Migration beim Laden** (`effects::upgrade_effects`:
+  neue Parameter mit Standard, kein neues Projektschema; transform v3, volume v2). Keyframes: Raute ‹◇› je Parameter
+  und Abschnitt, Werte am Kopf über WASM `evaluateParam` (= `resolve::evaluate`), Easing-Presets per Rechtsklick,
+  Rauten auf den Clips (ziehen, Kurve, löschen; Alt+K, Umschalt+Alt+K, Umschalt+Klick). Transform: Größe X/Y
+  (einheitlich schaltbar), Spiegeln (UV in Anzeigerichtung), Drehen 90°, Ausrichten, Zuschneiden (Ecken+UV gekürzt,
+  Rest bleibt stehen) – alles in `geometry::layer_quad`, gleich in Vorschau und Export. Player: Rahmen
+  (`TransformOverlay`: ziehen/skalieren/drehen, Einrasten Mitte/Ränder mit Hilfslinien, Strg frei, Klick wählt Ebene),
+  Zuschneiden-Modus, Zoom (Alt++/−, Alt+Umschalt+Z), Vollbild (Strg+Umschalt+F, Tauri-Fenster). Audio: Pegelregel
+  EINMAL in `vx_core::audio::clip_gain` (Lautstärke-Keyframes × Ein-/Ausblenden, Sinus-Kurve), Export nutzt sie,
+  Wiedergabe holt per WASM `clipGainCurve` eine 10-ms-Kurve (`setValueCurveAtTime`). WASM-Neubau darf ohne
+  Rückfrage passieren (Nutzerfreigabe). Nächster Schritt: M5 (Geschwindigkeit, Speed Ramp, Einfrieren, Umkehren).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
