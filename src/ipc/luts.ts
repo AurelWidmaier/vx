@@ -6,6 +6,8 @@ export interface LutEntry {
   name: string;
   dims: number;
   size: number;
+  /** mit VX ausgeliefert (`presets/LUTs`), nicht entfernbar */
+  bundled: boolean;
 }
 
 export const lutsIpc = {

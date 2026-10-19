@@ -14,6 +14,7 @@ import {
   setClipKeyframeEasing,
   keyframeTimes,
   setClipParams,
+  setClipsLut,
   setEffectEnabled,
   setKeyframeEasing,
   toggleKeyframes,
@@ -226,5 +227,25 @@ describe("video effects (Anpassen)", () => {
   it("base effects are never added implicitly", () => {
     const s = setup();
     expect(s.run(setClipParams(s.sid, s.clipId, "core.volume", { gainDb: -3 }))).toBeNull();
+  });
+});
+
+describe("setClipsLut (Filter)", () => {
+  it("adds and enables the LUT effect, keeps the intensity, one undo step", () => {
+    const s = setup();
+    const lut = (p: ProjectFile) =>
+      p.sequences[p.rootSequenceId].tracks
+        .flatMap((t) => t.clips)
+        .find((c) => c.id === s.clipId)
+        ?.effects.find((e) => e.effectId === "core.lut");
+    s.run(setClipParams(s.sid, s.clipId, "core.lut", { intensity: 0.4 }));
+    s.run(setEffectEnabled(s.sid, s.clipId, "core.lut", false));
+    s.run(setClipsLut(s.sid, [s.clipId], "abc123"));
+    const fx = lut(s.get().project);
+    expect(fx?.enabled).toBe(true);
+    expect(fx?.params.lut.value).toBe("abc123");
+    expect(fx?.params.intensity.value).toBe(0.4);
+    const back = undo(s.get().project, s.get().history);
+    expect(back && lut(back.project)?.enabled).toBe(false);
   });
 });

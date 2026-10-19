@@ -57,6 +57,20 @@ export function lutData(id: string): LutData | null | undefined {
   return undefined;
 }
 
+/** LUT-Daten, notfalls erst laden (`null` = fehlt oder kaputt). */
+export function loadLut(id: string): Promise<LutData | null> {
+  const ready = lutData(id);
+  if (ready !== undefined) return Promise.resolve(ready);
+  return new Promise((resolve) => {
+    const stop = useLuts.subscribe(() => {
+      const d = lutData(id);
+      if (d === undefined) return;
+      stop();
+      resolve(d);
+    });
+  });
+}
+
 /** Für Tests/Golden: LUT-Daten direkt bereitstellen (ohne Tauri). */
 export function registerLut(id: string, floats: Float32Array): void {
   data.set(id, decodeLut(floats));

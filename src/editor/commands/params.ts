@@ -79,6 +79,27 @@ export function setClipParams(
   };
 }
 
+/**
+ * LUT auf mehrere Clips legen (Asset-Browser → Filter): legt `core.lut` bei Bedarf an, schaltet ihn
+ * ein und setzt die Datei; die Intensität bleibt. Ein Undo-Schritt.
+ */
+export function setClipsLut(sequenceId: string, clipIds: string[], lut: string): EditCommand {
+  return {
+    labelKey: "commands.applyLut",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      for (const id of clipIds) {
+        if (seq.tracks.some((t) => t.locked && t.clips.some((c) => c.id === id))) continue;
+        const effect = findEffect(seq, id, "core.lut");
+        if (!effect) continue;
+        effect.enabled = true;
+        effect.params.lut = { ...effect.params.lut, value: lut };
+      }
+    },
+  };
+}
+
 /** Keyframe-Zeiten (Clip-Inhaltszeit) der Parameter, sortiert und ohne Doppelte. */
 export function keyframeTimes(effect: EffectInstance | undefined, names: string[]): number[] {
   const times = names.flatMap((n) => effect?.params[n]?.keyframes?.map((k) => k.t) ?? []);

@@ -1,3 +1,4 @@
+import { setClipsLut } from "./commands/params";
 import { create } from "zustand";
 import { i18n } from "../app/i18n";
 import { useUi } from "../app/ui-store";
@@ -100,6 +101,18 @@ export function deleteColorPreset(id: string): void {
 }
 
 /** Auf die gewählten Videoclips anwenden (ein Undo-Schritt); ohne Auswahl ein Hinweis. */
+/** LUT-Kachel angeklickt: LUT auf die gewählten Video-/Anpassungsclips. */
+export function applyLutToSelection(lut: string): void {
+  const targets = selectedVideo().map((c) => c.id);
+  if (targets.length === 0) {
+    toast({ kind: "info", title: i18n.t("colorPresets.selectFirst"), duration: 3000 });
+    return;
+  }
+  const { dispatch } = useEditor.getState();
+  dispatch(setClipsLut(selectRootSequence(useEditor.getState()).id, targets, lut));
+  useUi.getState().setSelectedClips(targets);
+}
+
 export function applyColorPresetToSelection(id: string): void {
   const preset = useColorPresets.getState().presets.find((p) => p.id === id);
   const targets = selectedVideo().map((c) => c.id);

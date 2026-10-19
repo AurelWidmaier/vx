@@ -115,7 +115,7 @@ export async function importLutDialog(): Promise<void> {
   try {
     const entry = await lutsIpc.import(path);
     await refreshLutLibrary();
-    setClipLut(entry.id);
+    if (colorTarget()) setClipLut(entry.id);
   } catch (err) {
     toast({ kind: "error", title: i18n.t("inspector.lutImportFailed"), message: String(err) });
   }

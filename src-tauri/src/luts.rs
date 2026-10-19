@@ -2,10 +2,15 @@
 //! sie nach ihrem Inhalt (BLAKE3) und kopiert sie hierher – Projekte verweisen nur auf diese
 //! Kennung, ein verschobenes Original stört nicht. Vorschau bekommt die Daten als Binärantwort
 //! (gleicher Parser wie der Export, `vx_core::lut`).
+//!
+//! Mitgelieferte LUTs (`presets/LUTs/*.cube`, im Paket als Ressource `luts/`) werden genauso
+//! behandelt: beim ersten Auflisten nach ihrem Inhalt benannt in die Bibliothek kopiert (der Export
+//! findet sie dort), aber nicht in `library.json` eingetragen – sie lassen sich nicht entfernen.
 
 use crate::project_io::{self, ProjectIoError};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use tauri::{AppHandle, Manager};
 
 /// Größte akzeptierte `.cube`-Datei (65³-LUTs haben ~7 MB).
@@ -19,6 +24,9 @@ pub struct LutEntry {
     /// 1 oder 3 (1D/3D)
     pub dims: u8,
     pub size: usize,
+    /// Mit VX ausgeliefert (nicht entfernbar).
+    #[serde(default)]
+    pub bundled: bool,
 }
 
 pub fn lut_dir(app: &AppHandle) -> Result<PathBuf, ProjectIoError> {
@@ -81,6 +89,7 @@ pub async fn import_lut(app: AppHandle, path: String) -> Result<LutEntry, String
             vx_core::lut::LutKind::ThreeD => 3,
         },
         size: lut.size,
+        bundled: false,
     };
     let mut list = read_library(&app).map_err(|e| e.to_string())?;
     if !list.iter().any(|l| l.id == id) {
@@ -93,11 +102,89 @@ pub async fn import_lut(app: AppHandle, path: String) -> Result<LutEntry, String
 #[tauri::command]
 pub async fn list_luts(app: AppHandle) -> Result<Vec<LutEntry>, String> {
     let dir = lut_dir(&app).map_err(|e| e.to_string())?;
-    Ok(read_library(&app)
-        .map_err(|e| e.to_string())?
-        .into_iter()
-        .filter(|l| dir.join(format!("{}.cube", l.id)).is_file())
-        .collect())
+    let mut list = bundled_luts(&app).to_vec();
+    for l in read_library(&app).map_err(|e| e.to_string())? {
+        if dir.join(format!("{}.cube", l.id)).is_file() && !list.iter().any(|b| b.id == l.id) {
+            list.push(l);
+        }
+    }
+    Ok(list)
+}
+
+/// Ordner der mitgelieferten LUTs: Ressource `luts/` des Pakets; im Entwicklungs-Build zur Not
+/// direkt `presets/LUTs` im Repository.
+fn bundled_dir(app: &AppHandle) -> Option<PathBuf> {
+    let resource = app.path().resource_dir().ok().map(|d| d.join("luts"));
+    if let Some(d) = resource.filter(|d| d.is_dir()) {
+        return Some(d);
+    }
+    let dev = Path::new(env!("CARGO_MANIFEST_DIR")).join("../presets/LUTs");
+    (cfg!(debug_assertions) && dev.is_dir()).then_some(dev)
+}
+
+/// Mitgelieferte LUTs (einmal je Programmlauf gelesen und in die Bibliothek kopiert).
+fn bundled_luts(app: &AppHandle) -> &'static [LutEntry] {
+    static BUNDLED: OnceLock<Vec<LutEntry>> = OnceLock::new();
+    BUNDLED.get_or_init(|| {
+        let (Some(src), Ok(dir)) = (bundled_dir(app), lut_dir(app)) else {
+            return Vec::new();
+        };
+        let mut files: Vec<PathBuf> = std::fs::read_dir(&src)
+            .map(|it| {
+                it.filter_map(|e| e.ok().map(|e| e.path()))
+                    .filter(|p| {
+                        p.extension()
+                            .is_some_and(|x| x.eq_ignore_ascii_case("cube"))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        files.sort();
+        let _ = std::fs::create_dir_all(&dir);
+        files
+            .iter()
+            .filter_map(|path| {
+                let text = std::fs::read_to_string(path).ok()?;
+                let lut = match vx_core::lut::parse_cube(&text) {
+                    Ok(l) => l,
+                    Err(e) => {
+                        eprintln!("Mitgelieferte LUT {} unbrauchbar: {e}", path.display());
+                        return None;
+                    }
+                };
+                let id = lut_id(&text);
+                let target = dir.join(format!("{id}.cube"));
+                if !target.is_file() {
+                    project_io::write_config_file(&target, &text).ok()?;
+                }
+                Some(LutEntry {
+                    id,
+                    name: display_name(&path.file_stem()?.to_string_lossy()),
+                    dims: match lut.kind {
+                        vx_core::lut::LutKind::OneD => 1,
+                        vx_core::lut::LutKind::ThreeD => 3,
+                    },
+                    size: lut.size,
+                    bundled: true,
+                })
+            })
+            .collect()
+    })
+}
+
+/// Anzeigename aus dem Dateinamen: Kürzel der Quelle vorn weg (`VEL_`, `YT_`), `_` → Leerzeichen.
+fn display_name(stem: &str) -> String {
+    let rest = match stem.split_once('_') {
+        Some((prefix, rest))
+            if (2..=4).contains(&prefix.len())
+                && prefix.chars().all(|c| c.is_ascii_uppercase())
+                && !rest.is_empty() =>
+        {
+            rest
+        }
+        _ => stem,
+    };
+    rest.replace('_', " ")
 }
 
 /// Aus der Liste nehmen. Die Datei bleibt liegen: Projekte, die sie benutzen, sehen sonst nur noch
@@ -142,5 +229,14 @@ mod tests {
         assert!(is_valid_id(&a));
         assert_eq!(a, lut_id("LUT_1D_SIZE 2\n0 0 0\n1 1 1\n"));
         assert!(!is_valid_id("../x"));
+    }
+
+    #[test]
+    fn display_names_drop_the_source_prefix() {
+        assert_eq!(display_name("VEL_Berlin_Sky"), "Berlin Sky");
+        assert_eq!(display_name("YT_Moody_Dark"), "Moody Dark");
+        assert_eq!(display_name("VEL_2Strip_Process"), "2Strip Process");
+        assert_eq!(display_name("Teal_Orange"), "Teal Orange");
+        assert_eq!(display_name("LOOK"), "LOOK");
     }
 }

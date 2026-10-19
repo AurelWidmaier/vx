@@ -504,6 +504,11 @@ button {
   display: flex;
 }
 
+/* Andere Kategorie aktiv: `display: flex` würde das `hidden`-Attribut sonst überstimmen. */
+.media-pool__main[hidden] {
+  display: none;
+}
+
 /* Navigation links: 120 px inkl. 1-px-Linie, Pillen 24 px im 32-px-Raster */
 .media-nav {
   flex: none;
@@ -3412,6 +3417,77 @@ button {
 
 .clip__icon {
   flex-shrink: 0;
+  color: var(--text-1);
+}
+
+/* Asset-Browser → Filter: LUT-Kacheln (quadratisch, Name darunter) wie „luts preview ui.png“ */
+.lut-browser {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 12px;
+}
+
+.lut-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 86px);
+  gap: 10px 12px;
+  padding: 2px 12px 12px;
+}
+
+.lut-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-11);
+  text-align: center;
+  cursor: pointer;
+}
+
+.lut-card__thumb {
+  position: relative;
+  width: 86px;
+  height: 86px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--surface-active);
+}
+
+.lut-card__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: calc(var(--r-md) - 2px);
+  transition: filter var(--dur-fast) var(--ease-out);
+}
+
+.lut-card__thumb img.is-pending {
+  filter: brightness(0.55);
+}
+
+.lut-card:hover .lut-card__thumb {
+  border-color: var(--line-strong);
+}
+
+.lut-card.is-selected .lut-card__thumb {
+  border-color: var(--accent);
+}
+
+.lut-card__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lut-card:hover .lut-card__name,
+.lut-card.is-selected .lut-card__name {
   color: var(--text-1);
 }
 

@@ -1,4 +1,5 @@
 import { AdjustBrowser } from "./AdjustBrowser";
+import { FilterBrowser } from "./FilterBrowser";
 import type { MediaAsset } from "@vx/shared-types";
 import {
   AudioLines,
@@ -35,7 +36,7 @@ const CATEGORIES: { id: string; icon: LucideIcon; enabled: boolean }[] = [
   { id: "text", icon: Type, enabled: false },
   { id: "effects", icon: Sparkles, enabled: false },
   { id: "transitions", icon: Blend, enabled: false },
-  { id: "filters", icon: Palette, enabled: false },
+  { id: "filters", icon: Palette, enabled: true },
   { id: "adjust", icon: SlidersHorizontal, enabled: true },
 ];
 
@@ -103,6 +104,14 @@ export function MediaPoolPanel() {
         ))}
       </nav>
 
+      {category === "filters" && (
+        <div className="media-pool__main">
+          <nav className="media-nav" aria-label={t("mediaPool.categories.filters")}>
+            <span className="media-nav__item is-active">{t("filters.luts")}</span>
+          </nav>
+          <FilterBrowser />
+        </div>
+      )}
       {category === "adjust" && (
         <div className="media-pool__main">
           <nav className="media-nav" aria-label={t("mediaPool.categories.adjust")}>

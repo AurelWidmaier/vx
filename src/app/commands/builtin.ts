@@ -103,7 +103,7 @@ import {
   resetSpeedCurve,
   saveSpeedPreset,
 } from "../../editor/speed-actions";
-import { addAdjustmentClip, canEditColor, importLutDialog } from "../../editor/color-actions";
+import { addAdjustmentClip, importLutDialog } from "../../editor/color-actions";
 import { canSaveColorPreset, useColorPresets } from "../../editor/user-color-presets";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { goToEnd, goToStart, stepFrames, stepSeconds } from "../../editor/transport-actions";
@@ -746,7 +746,7 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     category: "other",
     context: "global",
     icon: FileInput,
-    enabled: () => inEditor() && canEditColor(),
+    enabled: inEditor,
     run: importLutDialog,
   },
   {
