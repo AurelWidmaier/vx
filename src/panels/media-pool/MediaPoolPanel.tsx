@@ -1,3 +1,4 @@
+import { AdjustBrowser } from "./AdjustBrowser";
 import type { MediaAsset } from "@vx/shared-types";
 import {
   AudioLines,
@@ -35,7 +36,7 @@ const CATEGORIES: { id: string; icon: LucideIcon; enabled: boolean }[] = [
   { id: "effects", icon: Sparkles, enabled: false },
   { id: "transitions", icon: Blend, enabled: false },
   { id: "filters", icon: Palette, enabled: false },
-  { id: "adjust", icon: SlidersHorizontal, enabled: false },
+  { id: "adjust", icon: SlidersHorizontal, enabled: true },
 ];
 
 const KIND_ICON = { video: Film, audio: AudioLines, image: Image } as const;
@@ -61,6 +62,7 @@ export function MediaPoolPanel() {
   const setSelected = useUi((s) => s.setSelectedMedia);
   const dragActive = useUi((s) => s.fileDragActive);
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("media");
   const all = Object.values(media);
   const needle = query.trim().toLocaleLowerCase();
   const assets = needle ? all.filter((m) => m.name.toLocaleLowerCase().includes(needle)) : all;
@@ -90,9 +92,10 @@ export function MediaPoolPanel() {
           <button
             key={id}
             type="button"
-            className={["category-bar__item", id === "media" ? "is-active" : ""].join(" ")}
+            className={["category-bar__item", id === category ? "is-active" : ""].join(" ")}
             disabled={!enabled}
             title={enabled ? undefined : t("app.comingSoon")}
+            onClick={() => setCategory(id)}
           >
             <Icon size={16} strokeWidth={1.75} />
             <span>{t(`mediaPool.categories.${id}`)}</span>
@@ -100,7 +103,15 @@ export function MediaPoolPanel() {
         ))}
       </nav>
 
-      <div className="media-pool__main">
+      {category === "adjust" && (
+        <div className="media-pool__main">
+          <nav className="media-nav" aria-label={t("mediaPool.categories.adjust")}>
+            <span className="media-nav__item is-active">{t("colorPresets.yours")}</span>
+          </nav>
+          <AdjustBrowser />
+        </div>
+      )}
+      <div className="media-pool__main" hidden={category !== "media"}>
         {/* Navigation links (Vorlage: Gruppen-Pille, Unterpunkte als Text, aktiver in Akzent) */}
         <nav className="media-nav" aria-label={t("mediaPool.categories.media")}>
           <span className="media-nav__group">

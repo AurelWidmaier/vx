@@ -9,7 +9,10 @@ import { useAutosave } from "./useAutosave";
 import { DragGhost } from "./DragGhost";
 import { HomeScreen } from "./HomeScreen";
 import { MarkerDialog } from "./MarkerDialog";
+import { NameDialog } from "./NameDialog";
 import { SpeedPresetNameDialog } from "./SpeedPresetNameDialog";
+import { renameColorPreset, saveColorPreset, useColorPresets } from "../editor/user-color-presets";
+import { useTranslation } from "react-i18next";
 import { useUserSpeedPresets } from "../editor/user-speed-presets";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { StyleGuide } from "./StyleGuide";
@@ -20,6 +23,7 @@ import { useMediaAccess } from "./useMediaAccess";
 import { useShortcuts } from "./useShortcuts";
 
 export function App() {
+  const { t } = useTranslation();
   useShortcuts();
   useCloseGuard();
   useAutosave();
@@ -30,6 +34,7 @@ export function App() {
   const shortcutsOpen = useUi((s) => s.shortcutsOpen);
   const markerDialog = useUi((s) => s.markerDialog);
   const presetDialog = useUserSpeedPresets((s) => s.dialog);
+  const colorDialog = useColorPresets((s) => s.dialog);
   return (
     <>
       <View view={view} />
@@ -44,6 +49,22 @@ export function App() {
           key={JSON.stringify(presetDialog)}
           dialog={presetDialog}
           onClose={() => useUserSpeedPresets.getState().setDialog(null)}
+        />
+      )}
+      {colorDialog && (
+        <NameDialog
+          key={JSON.stringify(colorDialog)}
+          title={t(
+            colorDialog.mode === "save" ? "colorPresets.saveTitle" : "colorPresets.renameTitle",
+          )}
+          label={t("speedPresets.nameLabel")}
+          initial={colorDialog.mode === "save" ? t("colorPresets.newName") : colorDialog.initial}
+          onClose={() => useColorPresets.getState().setDialog(null)}
+          onSubmit={(name) =>
+            colorDialog.mode === "save"
+              ? saveColorPreset(name)
+              : renameColorPreset(colorDialog.id, name)
+          }
         />
       )}
       {shortcutsOpen && (

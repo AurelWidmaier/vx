@@ -3387,6 +3387,24 @@ button {
   background: var(--wheel-b);
 }
 
+/* Asset-Browser → Anpassen: eigene Farb-Voreinstellungen */
+.color-preset {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.color-preset__thumb {
+  display: grid;
+  place-items: center;
+  background: var(--wheel-shade), var(--wheel-hues);
+  color: var(--text-1);
+}
+
 .pipette-overlay {
   position: absolute;
   inset: 0;

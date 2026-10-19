@@ -103,6 +103,7 @@ import {
   saveSpeedPreset,
 } from "../../editor/speed-actions";
 import { canEditColor, importLutDialog } from "../../editor/color-actions";
+import { canSaveColorPreset, useColorPresets } from "../../editor/user-color-presets";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { goToEnd, goToStart, stepFrames, stepSeconds } from "../../editor/transport-actions";
 import { useTransport } from "../../editor/transport";
@@ -719,6 +720,15 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     icon: BookmarkPlus,
     enabled: () => inEditor() && canSaveSpeedPreset(),
     run: saveSpeedPreset,
+  },
+  {
+    id: "color.savePreset",
+    titleKey: "cmd.color.savePreset",
+    category: "other",
+    context: "inspector",
+    icon: BookmarkPlus,
+    enabled: () => inEditor() && canSaveColorPreset(),
+    run: () => useColorPresets.getState().setDialog({ mode: "save" }),
   },
   {
     id: "color.importLut",

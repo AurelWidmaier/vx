@@ -377,4 +377,9 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   import/list/remove/read); Projekt speichert nur die Kennung, fehlende Datei = Effekt entfällt (Anzeige „LUT fehlt“).
   Export bekommt den Ordner über `export_project_with(…, Resources)`. Keine LUTs mitgeliefert (Nutzerwunsch).
   Befehl `color.importLut`, Abschnitt LUT oben in Anpassen → Einfach.
+  M6.8a erledigt: eigene Farb-Voreinstellungen (`editor/color-presets.ts` rein + Tests, Store
+  `user-color-presets.ts`, Datei `color-presets.json` in der App-Konfiguration). „Als Voreinstellung speichern“ im
+  Reiter Anpassen = Befehl `color.savePreset` (Werte am Kopf). Asset-Browser-Kategorie „Anpassen“ → „Deine“
+  (`AdjustBrowser`): Klick ersetzt die Farbkorrektur der gewählten Clips (ein Undo-Schritt), Rechtsklick
+  umbenennen/löschen. Gemeinsamer `NameDialog` (auch für Tempo-Vorlagen).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

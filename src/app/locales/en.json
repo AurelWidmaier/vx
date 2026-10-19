@@ -240,7 +240,8 @@
     "speed": "Speed",
     "speedCurve": "Speed curve",
     "freezeFrame": "Freeze frame",
-    "reverse": "Reverse"
+    "reverse": "Reverse",
+    "applyColorPreset": "Apply color preset"
   },
   "file": {
     "menu": "File",
@@ -433,7 +434,8 @@
     },
     "color": {
       "pipette": "Eyedropper (pick color range)",
-      "importLut": "Import LUT …"
+      "importLut": "Import LUT …",
+      "savePreset": "Save color preset"
     }
   },
   "shortcuts": {
@@ -554,5 +556,15 @@
     "framesBlend": "Blend",
     "framesBlendLater": "Blending follows with the effect runtime (M6)",
     "hint": "Double-click: add/remove point · Shift: one axis · Ctrl: grid values · Alt: free · Arrows: move point (Alt+←/→ horizontally)"
+  },
+  "colorPresets": {
+    "yours": "Yours",
+    "empty": "No presets yet. Adjust a clip in the inspector and choose “Save as preset”.",
+    "saveTitle": "Save color preset",
+    "renameTitle": "Rename preset",
+    "newName": "My look",
+    "saved": "Preset “{{name}}” saved",
+    "saveFailed": "Presets could not be saved",
+    "selectFirst": "Select a clip in the timeline first"
   }
 }

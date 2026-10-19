@@ -117,8 +117,11 @@ export function ClipInspector({ selected }: { selected: string[] }) {
         >
           {t("inspector.applyAll")}
         </button>
-        {tab === "speed" ? (
-          <SavePresetButton label={t("inspector.savePreset")} />
+        {tab === "speed" || tab === "adjust" ? (
+          <SavePresetButton
+            command={tab === "speed" ? "speed.savePreset" : "color.savePreset"}
+            label={t("inspector.savePreset")}
+          />
         ) : (
           <button
             type="button"
@@ -135,8 +138,8 @@ export function ClipInspector({ selected }: { selected: string[] }) {
 }
 
 /** Fußleisten-Knopf im Reiter „Geschw.“: eigene Kurven-Vorlage speichern (Befehl `speed.savePreset`). */
-function SavePresetButton({ label }: { label: string }) {
-  const cmd = useCommand("speed.savePreset");
+function SavePresetButton({ label, command }: { label: string; command: string }) {
+  const cmd = useCommand(command);
   return (
     <Tooltip label={cmd.label} shortcut={cmd.shortcut}>
       <button

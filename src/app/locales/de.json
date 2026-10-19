@@ -240,7 +240,8 @@
     "speed": "Geschwindigkeit",
     "speedCurve": "Tempo-Kurve",
     "freezeFrame": "Einfrieren",
-    "reverse": "Umkehren"
+    "reverse": "Umkehren",
+    "applyColorPreset": "Farb-Voreinstellung anwenden"
   },
   "file": {
     "menu": "Datei",
@@ -433,7 +434,8 @@
     },
     "color": {
       "pipette": "Pipette (Farbbereich wählen)",
-      "importLut": "LUT importieren …"
+      "importLut": "LUT importieren …",
+      "savePreset": "Farb-Voreinstellung speichern"
     }
   },
   "shortcuts": {
@@ -554,5 +556,15 @@
     "framesBlend": "Mischen",
     "framesBlendLater": "Mischen folgt mit der Effekt-Laufzeit (M6)",
     "hint": "Doppelklick: Punkt hinzufügen/entfernen · Umschalt: eine Achse · Strg: Rasterwerte · Alt: frei · Pfeile: Punkt schieben (Alt+←/→ waagerecht)"
+  },
+  "colorPresets": {
+    "yours": "Deine",
+    "empty": "Noch keine eigenen Voreinstellungen. Im Inspector unter „Anpassen“ einstellen und „Als Voreinstellung speichern“ wählen.",
+    "saveTitle": "Farb-Voreinstellung speichern",
+    "renameTitle": "Voreinstellung umbenennen",
+    "newName": "Mein Look",
+    "saved": "Voreinstellung „{{name}}“ gespeichert",
+    "saveFailed": "Voreinstellungen konnten nicht gespeichert werden",
+    "selectFirst": "Erst einen Clip in der Timeline auswählen"
   }
 }
