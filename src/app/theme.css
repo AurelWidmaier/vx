@@ -113,6 +113,21 @@
   --hsl-black: #101010;
   --hsl-white: #f2f2f2;
   --curve-luma: #ededed;
+  /* Farbrad: Farbkreis (im Uhrzeigersinn ab rechts = Farbton, wie editor/wheels.ts) */
+  --wheel-hues: conic-gradient(
+    from 90deg,
+    #ff3b30,
+    #ffcc00 60deg,
+    #34c759 120deg,
+    #32d4e6 180deg,
+    #2f6bff 240deg,
+    #d63fd6 300deg,
+    #ff3b30 360deg
+  );
+  --wheel-shade: radial-gradient(circle, #1b1b1b 0%, rgb(27 27 27 / 0.6) 45%, transparent 75%);
+  --wheel-r: #e02424;
+  --wheel-g: #22c55e;
+  --wheel-b: #2f6bff;
   --curve-bg: #07070a;
   --curve-grid: rgb(255 255 255 / 0.1);
 
@@ -3243,6 +3258,133 @@ button {
 
 .tone-curve__point.is-removing {
   opacity: 0.3;
+}
+
+/* Farbräder */
+.wheels-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: var(--sp-4) var(--sp-3);
+  padding-top: var(--sp-2);
+}
+
+.wheel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.wheel__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--text-1);
+  font-size: var(--fs-12);
+}
+
+.wheel__body {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wheel__disc {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border: 3px solid var(--surface-2);
+  border-radius: 50%;
+  background: var(--wheel-shade), var(--wheel-hues);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.wheel__disc:focus-visible,
+.wheel__luma:focus-visible {
+  outline: 2px solid var(--line-focus);
+  outline-offset: 2px;
+}
+
+.wheel__puck {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid var(--surface-1);
+  border-radius: 50%;
+  background: var(--text-1);
+  pointer-events: none;
+}
+
+.wheel__luma {
+  position: relative;
+  width: 6px;
+  height: 84px;
+  border-radius: 3px;
+  background: linear-gradient(to top, var(--hsl-black), var(--hsl-white));
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.wheel__luma-knob {
+  position: absolute;
+  left: 50%;
+  width: 12px;
+  height: 6px;
+  margin: -3px 0 0 -6px;
+  border-radius: 2px;
+  background: var(--text-1);
+  pointer-events: none;
+}
+
+.wheel__fields {
+  display: grid;
+  grid-template-columns: repeat(3, 42px);
+  gap: 2px;
+}
+
+/* Kompakte Felder ohne Pfeile (Werte per Tippen, Mausrad oder Ziehen am Rad). */
+.wheel__field .number-field {
+  width: 100%;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.wheel__field .number-field__input {
+  width: 100%;
+  padding: 0;
+  font-size: var(--fs-11);
+  text-align: center;
+}
+
+.wheel__field .number-field__steppers {
+  display: none;
+}
+
+.wheel__field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.wheel__field::before {
+  height: 3px;
+  margin: 0 8px;
+  border-radius: 2px;
+  content: "";
+}
+
+.wheel__field--r::before {
+  background: var(--wheel-r);
+}
+
+.wheel__field--g::before {
+  background: var(--wheel-g);
+}
+
+.wheel__field--b::before {
+  background: var(--wheel-b);
 }
 
 .pipette-overlay {

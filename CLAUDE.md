@@ -366,4 +366,8 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Zurücksetzen, `ToneCurveEditor` (Klick setzt Punkt und zieht, Doppelklick/Herausziehen entfernt, eine Geste = ein
   Undo-Schritt). Pipette hat jetzt ein Ziel (`PipetteTarget`, `PipetteButton`): HSL-Bereich oder Kurvenpunkt beim
   Tonwert des angeklickten Bildpunkts (`editor/color-actions.ts`).
+  M6.6 erledigt: Farbräder `core.wheels` (Reihenfolge 20): Intensität + Schatten/Mitten/Lichter/Offset als
+  `color` [R, G, B, Helligkeit] = Lift/Gamma/Gain/Offset in Rec.709-Werten. Baustein `ColorWheel` (Puck =
+  ausgewogene Farbverschiebung, `editor/wheels.ts`; Helligkeitsbalken; R/G/B-Felder; Doppelklick = zurück),
+  Farbkreis-Token `--wheel-hues`. Modus „Log“ der Vorlage bewusst weggelassen (nur Primär).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

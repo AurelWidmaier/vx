@@ -11,6 +11,7 @@ describe("effect manifests", () => {
       "core.opacity",
       "core.transform",
       "core.volume",
+      "core.wheels",
     ]);
   });
 

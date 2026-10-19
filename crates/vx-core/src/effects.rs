@@ -307,7 +307,8 @@ mod tests {
                 "core.hsl",
                 "core.opacity",
                 "core.transform",
-                "core.volume"
+                "core.volume",
+                "core.wheels"
             ]
         );
         // Video-Effekte haben ihren Shader samt Pässen

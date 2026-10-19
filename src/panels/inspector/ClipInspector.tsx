@@ -1,3 +1,4 @@
+import { ColorWheel, type WheelValue } from "./ColorWheel";
 import { CURVE_CHANNELS, curvePoints, type CurveChannel } from "../../editor/color-actions";
 import { IDENTITY_CURVE, isIdentityCurve } from "../../editor/tone-curve";
 import { ToneCurveEditor } from "./ToneCurveEditor";
@@ -380,7 +381,6 @@ function AdjustTab({ clip }: { clip: MediaClip }) {
   const fx = effectOf(clip, "core.adjust");
   const at = useClipTime(clip);
   const adjust = useParamEditor(clip, "core.adjust", at);
-  const later = t("inspector.adjustLater");
   return (
     <>
       <Tabs
@@ -392,7 +392,7 @@ function AdjustTab({ clip }: { clip: MediaClip }) {
           { value: "basic", label: t("inspector.segBasic") },
           { value: "hsl", label: t("inspector.segHsl") },
           { value: "curves", label: t("inspector.segCurves") },
-          { value: "wheels", label: t("inspector.segWheels"), disabled: true, title: later },
+          { value: "wheels", label: t("inspector.segWheels") },
           { value: "mask", label: t("inspector.segMask"), disabled: true },
         ]}
       />
@@ -429,6 +429,7 @@ function AdjustTab({ clip }: { clip: MediaClip }) {
         ))}
       {segment === "hsl" && <HslSegment clip={clip} />}
       {segment === "curves" && <CurvesSegment clip={clip} />}
+      {segment === "wheels" && <WheelsSegment clip={clip} />}
     </>
   );
 }
@@ -573,6 +574,67 @@ function CurvesSegment({ clip }: { clip: MediaClip }) {
           )}
         </div>
       ))}
+    </Section>
+  );
+}
+
+const WHEELS = ["shadows", "midtones", "highlights", "offset"] as const;
+const WHEELS_ALL = ["intensity", ...WHEELS];
+
+/**
+ * Anpassen → Farbrad (Effekt `core.wheels`): Intensität und vier Räder (Schatten = Lift, Mitten =
+ * Gamma, Lichter = Gain, Offset). Werte am Kopf ausgewertet – animierte Räder bekommen beim Ändern
+ * einen Keyframe wie alle Parameter.
+ */
+function WheelsSegment({ clip }: { clip: MediaClip }) {
+  const { i18n } = useTranslation();
+  const fx = effectOf(clip, "core.wheels");
+  const at = useClipTime(clip);
+  const wheels = useParamEditor(clip, "core.wheels", at);
+  const core = useCore();
+  const valueOf = (name: string): WheelValue => {
+    const v = evaluateParam(core, fx?.params[name], paramSpec("core.wheels", name).default, at);
+    return Array.isArray(v) && v.length === 4 && typeof v[0] === "number"
+      ? (v as WheelValue)
+      : [0, 0, 0, 0];
+  };
+  return (
+    <Section
+      title={paramLabelOf("core.wheels", i18n.language)}
+      enabled={fx?.enabled ?? true}
+      onEnabledChange={wheels.setEnabled}
+      actions={
+        <>
+          <ResetButton
+            isDefault={isAtDefault("core.wheels", fx, WHEELS_ALL)}
+            onReset={() => wheels.set(defaultsOf("core.wheels", WHEELS_ALL))}
+          />
+          <KeyframeControl clip={clip} effectId="core.wheels" names={WHEELS_ALL} at={at} />
+        </>
+      }
+    >
+      <ParamRow
+        effectId="core.wheels"
+        name="intensity"
+        effect={fx}
+        at={at}
+        onChange={(v, g) => wheels.set({ intensity: v }, g)}
+        onEnd={wheels.end}
+        trailing={
+          <KeyframeControl clip={clip} effectId="core.wheels" names={["intensity"]} at={at} />
+        }
+      />
+      <div className="wheels-grid">
+        {WHEELS.map((name) => (
+          <ColorWheel
+            key={name}
+            label={paramLabel(paramSpec("core.wheels", name), i18n.language)}
+            value={valueOf(name)}
+            onChange={(v, gesture) => wheels.set({ [name]: v }, `${name}:${gesture}`)}
+            onEnd={wheels.end}
+          />
+        ))}
+      </div>
     </Section>
   );
 }

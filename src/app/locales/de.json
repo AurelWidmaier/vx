@@ -137,7 +137,9 @@
     "hslLight": "Helligkeit",
     "hslTitle": "HSL",
     "curvesAll": "Alle",
-    "curveEditor": "Kurve {{name}}"
+    "curveEditor": "Kurve {{name}}",
+    "wheelColor": "{{name}}: Farbe",
+    "wheelLuma": "{{name}}: Helligkeit"
   },
   "timeline": {
     "select": "Auswahl",

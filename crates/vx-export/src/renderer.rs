@@ -917,6 +917,48 @@ mod tests {
     }
 
     #[test]
+    fn color_wheels_shift_highlights_and_respect_intensity() {
+        let Some(r) = renderer(64, 36) else { return };
+        let m = vx_core::effects::manifest("core.wheels").unwrap();
+        let wheels = |intensity: f64| vx_core::resolve::LayerEffect {
+            effect_id: "core.wheels".into(),
+            uniforms: vx_core::effects::pack_uniforms(m, |n| match n {
+                "highlights" => Some(vx_core::model::ParamValue::Color([0.5, 0.0, 0.0, 0.0])),
+                "intensity" => Some(vx_core::model::ParamValue::Number(intensity)),
+                _ => None,
+            }),
+        };
+        let grey = solid(64, 36, [180, 180, 180, 255]);
+        let render = |effects: Vec<vx_core::resolve::LayerEffect>| {
+            let mut l = layer(1.0, 1.0);
+            l.effects = effects;
+            let img = r
+                .render(
+                    [0.0, 0.0, 0.0, 1.0],
+                    &[LayerImage {
+                        layer: &l,
+                        rgba: &grey,
+                        width: 64,
+                        height: 36,
+                        deep: true,
+                    }],
+                )
+                .unwrap();
+            px(&img, 64, 32, 18)
+        };
+        let warm = render(vec![wheels(1.0)]);
+        assert!(
+            warm[0] > 200 && warm[1].abs_diff(180) <= 2,
+            "Lichter rötlich: {warm:?}"
+        );
+        let off = render(vec![wheels(0.0)]);
+        assert!(
+            off[0].abs_diff(180) <= 2,
+            "Intensität 0 = unverändert: {off:?}"
+        );
+    }
+
+    #[test]
     fn linear_working_space_is_lossless_without_effects() {
         let Some(r) = renderer(160, 90) else { return };
         // Graukeil 1:1 (gleiche Größe wie das Bild) durch Eingang → linear → Ausgabe.

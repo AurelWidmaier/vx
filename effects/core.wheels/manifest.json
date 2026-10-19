@@ -1,0 +1,77 @@
+{
+  "id": "core.wheels",
+  "version": 1,
+  "kind": "video-effect",
+  "label": {
+    "de": "Farbrad",
+    "en": "Color wheels"
+  },
+  "shader": "wheels.wgsl",
+  "passes": ["fs_effect"],
+  "order": 20,
+  "params": [
+    {
+      "name": "intensity",
+      "label": {
+        "de": "Intensität",
+        "en": "Intensity"
+      },
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "displayScale": 100,
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "shadows",
+      "label": {
+        "de": "Schatten",
+        "en": "Shadows"
+      },
+      "type": "color",
+      "default": [0, 0, 0, 0],
+      "min": -1,
+      "max": 1,
+      "keyframable": true
+    },
+    {
+      "name": "midtones",
+      "label": {
+        "de": "Mitten",
+        "en": "Midtones"
+      },
+      "type": "color",
+      "default": [0, 0, 0, 0],
+      "min": -1,
+      "max": 1,
+      "keyframable": true
+    },
+    {
+      "name": "highlights",
+      "label": {
+        "de": "Lichter",
+        "en": "Highlights"
+      },
+      "type": "color",
+      "default": [0, 0, 0, 0],
+      "min": -1,
+      "max": 1,
+      "keyframable": true
+    },
+    {
+      "name": "offset",
+      "label": {
+        "de": "Offset",
+        "en": "Offset"
+      },
+      "type": "color",
+      "default": [0, 0, 0, 0],
+      "min": -1,
+      "max": 1,
+      "keyframable": true
+    }
+  ]
+}
