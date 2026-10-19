@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
 import { useEffect } from "react";
-import { CommandTextButton } from "../../app/commands/CommandButton";
 import { MAX_SPEED, MIN_SPEED, setClipSpeed } from "../../editor/commands/clips";
 import { applySpeedPreset } from "../../editor/speed-actions";
 import { selectedPresetId } from "../../editor/speed-presets";
@@ -19,6 +18,7 @@ import { Section } from "../../ui/Section";
 import { Slider } from "../../ui/Slider";
 import { Switch } from "../../ui/Switch";
 import { Tabs } from "../../ui/Tabs";
+import { SpeedCurveEditor } from "./SpeedCurveEditor";
 import { SpeedPresetGrid } from "./SpeedPresetGrid";
 import type { NumberSpec } from "../../ui/value";
 
@@ -80,12 +80,25 @@ export function SpeedTab({ clip, audio }: { clip: MediaClip; audio?: MediaClip }
           <SpeedPresetGrid selected={preset} onSelect={(id) => applySpeedPreset(clip, id)} />
           {isCurve && (
             <>
-              <PropertyRow label={t("inspector.duration")}>
-                <span className="speed__duration">{seconds.toFixed(2)} s</span>
+              <SpeedCurveEditor clip={clip} />
+              <PropertyRow label={t("speedEditor.frames")} layout="stacked">
+                <Tabs
+                  className="inspector__segment"
+                  ariaLabel={t("speedEditor.frames")}
+                  value={clip.timeMap.kind === "curve" ? clip.timeMap.frameBlend : "none"}
+                  onChange={() => {}}
+                  items={[
+                    { value: "none", label: t("speedEditor.framesNone") },
+                    {
+                      value: "blend",
+                      label: t("speedEditor.framesBlend"),
+                      disabled: true,
+                      title: t("speedEditor.framesBlendLater"),
+                    },
+                  ]}
+                />
               </PropertyRow>
-              <div className="speed-actions">
-                <CommandTextButton id="speed.resetCurve" label={t("inspector.reset")} />
-              </div>
+              <p className="inspector__hint">{t("speedEditor.hint")}</p>
             </>
           )}
           <p className="inspector__hint">{t("inspector.curveHint")}</p>

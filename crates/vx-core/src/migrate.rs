@@ -286,7 +286,7 @@ fn v3_to_v4(obj: &mut Map<String, Value>) -> Result<(), String> {
                     .collect();
                 clip.insert(
                     "timeMap".into(),
-                    serde_json::json!({ "kind": "curve", "points": json_points, "frameBlend": "none" }),
+                    serde_json::json!({ "kind": "curve", "points": json_points, "frameBlend": "none", "sourceSpan": span.round() as i64 }),
                 );
             }
         }

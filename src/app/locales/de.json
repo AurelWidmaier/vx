@@ -386,7 +386,15 @@
     },
     "speed": {
       "resetCurve": "Kurve zurücksetzen",
-      "savePreset": "Als Voreinstellung speichern"
+      "savePreset": "Als Voreinstellung speichern",
+      "addPoint": "Kurvenpunkt hinzufügen",
+      "removePoint": "Kurvenpunkt entfernen",
+      "nudgeLeft": "Kurvenpunkt nach links",
+      "nudgeRight": "Kurvenpunkt nach rechts",
+      "nudgeUp": "Kurvenpunkt schneller (+0,1×)",
+      "nudgeDown": "Kurvenpunkt langsamer (−0,1×)",
+      "nudgeUpLarge": "Kurvenpunkt schneller (+1×)",
+      "nudgeDownLarge": "Kurvenpunkt langsamer (−1×)"
     }
   },
   "shortcuts": {
@@ -491,5 +499,21 @@
     "imported_one": "{{count}} Vorlage importiert",
     "imported_other": "{{count}} Vorlagen importiert",
     "saved": "Vorlage „{{name}}“ gespeichert"
+  },
+  "speedEditor": {
+    "duration": "Dauer",
+    "original": "Original",
+    "graph": "Tempo-Kurve",
+    "point": "Kurvenpunkt {{speed}} bei {{time}}",
+    "setOne": "Auf 1x setzen",
+    "transition": "Übergang",
+    "smooth": "Glatt",
+    "linear": "Linear",
+    "hold": "Stufe",
+    "frames": "Zwischenbilder",
+    "framesNone": "Keine",
+    "framesBlend": "Mischen",
+    "framesBlendLater": "Mischen folgt mit der Effekt-Laufzeit (M6)",
+    "hint": "Doppelklick: Punkt hinzufügen/entfernen · Umschalt: eine Achse · Strg: Rasterwerte · Alt: frei · Pfeile: Punkt schieben (Alt+←/→ waagerecht)"
   }
 }

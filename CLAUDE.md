@@ -306,5 +306,22 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   Zuschneiden-Modus, Zoom (Alt++/−, Alt+Umschalt+Z), Vollbild (Strg+Umschalt+F, Tauri-Fenster). Audio: Pegelregel
   EINMAL in `vx_core::audio::clip_gain` (Lautstärke-Keyframes × Ein-/Ausblenden, Sinus-Kurve), Export nutzt sie,
   Wiedergabe holt per WASM `clipGainCurve` eine 10-ms-Kurve (`setValueCurveAtTime`). WASM-Neubau darf ohne
-  Rückfrage passieren (Nutzerfreigabe). Nächster Schritt: M5 (Geschwindigkeit, Speed Ramp, Einfrieren, Umkehren).
+  Rückfrage passieren (Nutzerfreigabe).
+  M5.1–M5.2 erledigt (2026-10-19, Geschwindigkeit): festes Tempo 0,1–100× (`setClipSpeed`, Reiter „Geschw.“),
+  Tonhöhe beibehalten (rubberband, `vx_media::audio::tempo_filter`). Speed Ramp = **Schema 4**:
+  `TimeMap::Curve { points: SpeedPoint{id, x 0…1 = Anteil der Quellstrecke, speed 0,1–10, mode smooth|linear|hold},
+basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung EINMAL in `vx_core::timemap`
+  (PCHIP im log10-Raum, kumulative Tabelle 2048 Schritte, `Mapper`), TS-Port `editor/timemap.ts` mit identischen
+  Testwerten; WASM-`resolve()` = TS im Browser geprüft (0 Flicks Abweichung). `sourceSpan` wird gespeichert: Länge
+  auf ganze Bilder gerundet, Kurve darauf gestaucht – sonst schrumpft die Quelle mit jeder Bearbeitung. Trimmen
+  skaliert die Kurve, Teilen gibt jeder Hälfte ihren Teil (`splitCurve`). Export: Quelle im eigenen Takt decodieren,
+  Bild über `resolve()`-Quellzeit wählen; Ton `asendcmd`+`rubberband` (`tempo_commands`), Vorschau-Ton
+  `request_curve_audio`. Vorlagen `presets/speed-curves.json` (Benutzerdefiniert, Welle, Doppelwelle, Zeitlupen-Senke,
+  Sprung, Rampe runter/hoch; Formen aus `features/geschwindigkeitskurven.png`), Raster `SpeedPresetGrid` (77-px-Kacheln,
+  Mini-Graph = `speed-graph.ts` wie Editor), eigene Vorlagen in `%APPDATA%/dev.vx.editor/speed-presets.json`
+  (`user-speed-presets.ts`, Kontextmenü, Import/Export). Editor `SpeedCurveEditor.tsx`: Dauer Original → neu, Graph
+  10×…0,1×, Punkte ziehen (3 px Schwelle, Umschalt Achse, Strg Raster, Alt frei, rastet auf 1× und Kopf), Geisterpunkt,
+  Doppelklick, Kontextmenü (Übergang), Scrubben, +/−. Befehle `speed.*` (Kontext Inspector: Entf, ↑/↓, Umschalt+↑/↓,
+  Alt+←/→); Tastenzentrale fällt auf die Timeline zurück, wenn der Inspector-Befehl gerade nicht möglich ist.
+  Bildstreifen/Tonlinie folgen der Kurve (`mapTime`). Offen in M5: Einfrieren, Umkehren; Zwischenbilder „Mischen“ (M6).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

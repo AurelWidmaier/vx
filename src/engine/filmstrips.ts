@@ -91,6 +91,11 @@ export interface TileLayoutInput {
   sourceStart: number;
   secondsPerPx: number;
   dpr: number;
+  /**
+   * Speed Ramp: `sourceStart`/`secondsPerPx` zählen dann in Ausgabezeit des Clips, diese Funktion
+   * bildet sie auf Quellzeit ab (s → s). Ohne: Quellzeit linear.
+   */
+  mapTime?: (t: number) => number;
 }
 
 /**
@@ -117,7 +122,8 @@ export function layoutTiles(o: TileLayoutInput): {
     const x0 = Math.round(k * tileCss * o.dpr);
     const x1 = Math.round((k + 1) * tileCss * o.dpr);
     if (x0 >= end) break;
-    const t = o.sourceStart + k * tileCss * o.secondsPerPx;
+    const linear = o.sourceStart + k * tileCss * o.secondsPerPx;
+    const t = o.mapTime ? o.mapTime(linear) : linear;
     const index = Math.min(o.meta.count - 1, Math.max(0, Math.round(t / o.meta.interval)));
     tiles.push({ index, x: x0 - left, width: x1 - x0 });
   }

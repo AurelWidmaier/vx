@@ -327,6 +327,16 @@ pub enum TimeMap {
         #[serde(rename = "frameBlend", default)]
         #[ts(rename = "frameBlend")]
         frame_blend: FrameBlend,
+        /// Quellstrecke der Kurve (exakt). Die Cliplänge ist auf ganze Bilder gerundet; die Kurve
+        /// wird darauf gestaucht, statt die Strecke bei jeder Bearbeitung neu abzuleiten (sonst
+        /// schrumpft der genutzte Quellbereich mit jeder Rundung). Fehlt sie: Länge / ∫ dx / v.
+        #[serde(
+            rename = "sourceSpan",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )]
+        #[ts(rename = "sourceSpan", optional)]
+        source_span: Option<Flicks>,
     },
 }
 

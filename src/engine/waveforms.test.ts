@@ -77,6 +77,10 @@ describe("peak pyramid", () => {
     const fine = Array.from(columnPeaks(p, 0.49, 0.001, 20));
     expect(fine.findIndex((c) => c > 0)).toBeGreaterThanOrEqual(8);
     expect(fine.filter((c) => c > 0).length).toBeLessThanOrEqual(4);
+    // Speed Ramp: Säulen in Ausgabezeit, über die Abbildung in Quellzeit (doppelt so schnell →
+    // die Spitze bei 0,5 s Quelle liegt in Säule 2 statt 5).
+    const ramp = Array.from(columnPeaks(p, 0, 0.1, 5, (t) => 2 * t));
+    expect(ramp.findIndex((c) => c > 0.9)).toBe(2);
     // Außerhalb der Datei: still, kein Fehler.
     expect(Array.from(columnPeaks(p, 5, 0.1, 3))).toEqual([0, 0, 0]);
   });

@@ -125,37 +125,74 @@ export function curveTable(points: readonly SpeedPoint[]): CurveTable {
   return table;
 }
 
-/** Quellstrecke eines Clips der Länge `duration`. */
-export function sourceSpan(map: TimeMap, duration: number): number {
-  return map.kind === "constant"
-    ? Math.round(duration * map.speed)
-    : flicks(secs(duration) / curveTable(map.points).total);
+type CurveMap = Extract<TimeMap, { kind: "curve" }>;
+
+/**
+ * Kurve eines Clips der Länge `duration` (wie `CurveClip` in Rust): gespeicherte Quellstrecke gilt
+ * exakt, die Ausgabe wird auf die (auf ganze Bilder gerundete) Länge gestaucht; ohne gespeicherte
+ * Strecke folgt sie aus Länge / ∫ dx / v(x). Zeiten in Sekunden.
+ */
+function curveClip(map: CurveMap, duration: number) {
+  const table = curveTable(map.points);
+  const d = secs(duration);
+  const span = map.sourceSpan !== undefined ? secs(map.sourceSpan) : d / table.total;
+  return {
+    table,
+    span,
+    xAt: (local: number) => (d <= 0 ? 0 : table.xAt((local / d) * table.total)),
+    localAt: (x: number) => (table.timeAt(x) / table.total) * d,
+    /** tatsächliches Tempo bei x (Kurvenwert × Stauchung durch die Rundung) */
+    speed: (x: number) => table.speed(x) * (d > 0 ? (span * table.total) / d : 1),
+  };
 }
 
-/** Cliplänge, die eine Quellstrecke `span` abspielt. */
+/** Quellstrecke eines Clips der Länge `duration`. */
+export function sourceSpan(map: TimeMap, duration: number): number {
+  if (map.kind === "constant") return Math.round(duration * map.speed);
+  return map.sourceSpan ?? flicks(secs(duration) / curveTable(map.points).total);
+}
+
+/** Natürliche Cliplänge, die eine Quellstrecke `span` mit dieser Abbildung abspielt. */
 export function durationFor(map: TimeMap, span: number): number {
   return map.kind === "constant"
     ? Math.round(span / map.speed)
     : flicks(secs(span) * curveTable(map.points).total);
 }
 
+/**
+ * Länge, bei der ein Clip (jetzt `duration` lang) die Quellstrecke `span` abspielt – bei gleicher
+ * Form und Stauchung (Trimmen: die Kurve skaliert mit). Konstant: `span / Tempo`.
+ */
+export function durationForSpan(map: TimeMap, duration: number, span: number): number {
+  const current = sourceSpan(map, duration);
+  return current > 0 ? Math.round((duration * span) / current) : 0;
+}
+
+/** Abbildung mit neuer Quellstrecke (Kurven speichern sie; konstant: unverändert). */
+export function withSourceSpan(map: TimeMap, span: number): TimeMap {
+  return map.kind === "curve" ? { ...map, sourceSpan: Math.round(span) } : map;
+}
+
 /** Quellzeit zur Ausgabezeit `local` eines Clips der Länge `duration`. */
 export function sourceAt(map: TimeMap, sourceIn: number, duration: number, local: number): number {
   if (map.kind === "constant") return sourceIn + Math.round(local * map.speed);
-  const table = curveTable(map.points);
-  const d = secs(duration);
-  if (d <= 0) return sourceIn;
-  const span = d / table.total;
-  return sourceIn + flicks(table.xAt(secs(local) / span) * span);
+  const c = curveClip(map, duration);
+  return sourceIn + flicks(c.xAt(secs(local)) * c.span);
 }
 
 /** Ausgabezeit zur Quellzeit `source` (Umkehrung von `sourceAt`). */
 export function localAt(map: TimeMap, sourceIn: number, duration: number, source: number): number {
   if (map.kind === "constant") return Math.round((source - sourceIn) / map.speed);
-  const table = curveTable(map.points);
-  const span = secs(duration) / table.total;
-  if (span <= 0) return 0;
-  return flicks(table.timeAt(secs(source - sourceIn) / span) * span);
+  const c = curveClip(map, duration);
+  if (c.span <= 0) return 0;
+  return flicks(c.localAt(secs(source - sourceIn) / c.span));
+}
+
+/** Tatsächliches Tempo an der Quellzeit `source` (wie `vx_core::timemap::speed_at`). */
+export function speedAt(map: TimeMap, sourceIn: number, duration: number, source: number): number {
+  if (map.kind === "constant") return map.speed;
+  const c = curveClip(map, duration);
+  return c.speed(c.span > 0 ? secs(source - sourceIn) / c.span : 0);
 }
 
 /** Mittleres Tempo eines Clips (Anzeige). */

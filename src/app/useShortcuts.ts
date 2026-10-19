@@ -37,9 +37,13 @@ export function useShortcuts(): void {
       const focus = useUi.getState().focusArea;
       const bindings = currentBindings();
       const fallback = FALLBACK[focus];
+      // Ist der Befehl des Bereichs gerade nicht möglich (z. B. Pfeile im Inspector ohne gewählten
+      // Kurvenpunkt), gilt die Belegung des Rückfallbereichs (Bild vor/zurück in der Timeline).
+      const own = findCommand(chord, focus, bindings);
       const id =
-        findCommand(chord, focus, bindings) ??
-        (fallback ? findCommand(chord, fallback, bindings) : null);
+        own && (!fallback || registry.isEnabled(own))
+          ? own
+          : ((fallback ? findCommand(chord, fallback, bindings) : null) ?? own);
       if (!id) return;
       const command = registry.get(id);
       if (!command) return;

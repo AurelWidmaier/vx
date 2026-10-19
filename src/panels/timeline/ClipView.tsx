@@ -1,6 +1,6 @@
 import type { Clip, MediaAsset } from "@vx/shared-types";
 import { ChevronRight } from "lucide-react";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { commandEntry } from "../../app/commands/menu";
 import { useUi } from "../../app/ui-store";
@@ -10,7 +10,7 @@ import { visibleClipMarkers } from "../../editor/commands/markers";
 import { markerMenuEntries, openMarkerList } from "../../editor/marker-actions";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, formatClipDuration, snapToFrame } from "../../editor/time";
-import { averageSpeed } from "../../editor/timemap";
+import { averageSpeed, sourceAt } from "../../editor/timemap";
 import { cacheKey, useThumbnails } from "../../engine/thumbnails";
 import { openContextMenu } from "../../ui/menu-store";
 import { beginClipPointer, useClipPreview } from "./clip-drag";
@@ -71,18 +71,32 @@ export function ClipView({
   start += trimStart;
   duration -= trimStart;
 
-  // Bildstreifen/Tonlinie: bei Speed Ramp vorerst mittleres Tempo (exakt entlang der Kurve: M5.2b-2)
   const speed = averageSpeed(clip);
   const isCurve = clip.type === "media" && clip.timeMap.kind === "curve";
+  // Bildstreifen/Tonlinie bei Speed Ramp exakt entlang der Kurve: sie zählen in Ausgabezeit des
+  // Clips, `mapTime` rechnet je Kachel/Säule in Quellzeit um (dieselbe Abbildung wie `resolve()`).
+  const mapTime = useMemo(
+    () =>
+      clip.type === "media" && clip.timeMap.kind === "curve"
+        ? (local: number) =>
+            sourceAt(clip.timeMap, clip.sourceIn, clip.duration, local * FLICKS_PER_SECOND) /
+            FLICKS_PER_SECOND
+        : undefined,
+    [clip],
+  );
+  const stripStart = (sourceIn: number) =>
+    mapTime ? trimStart / FLICKS_PER_SECOND : (sourceIn + trimStart * speed) / FLICKS_PER_SECOND;
+  const stripSpeed = mapTime ? 1 : speed;
   const gainOf = (c: MediaClip) =>
     Number(c.effects.find((e) => e.effectId === "core.volume")?.params.gainDb?.value ?? 0);
   const waveform = (audioClip: MediaClip, placement: "strip" | "fill") =>
     asset && (
       <ClipWaveform
         asset={asset}
-        sourceStart={(audioClip.sourceIn + trimStart * speed) / FLICKS_PER_SECOND}
+        sourceStart={stripStart(audioClip.sourceIn)}
         duration={duration / FLICKS_PER_SECOND}
-        speed={speed}
+        speed={stripSpeed}
+        mapTime={mapTime}
         gainDb={gainOf(audioClip)}
         pxPerSecond={pxPerSecond}
         clipLeft={toX(start)}
@@ -230,9 +244,10 @@ export function ClipView({
             {clip.type === "media" && asset?.kind === "video" && (
               <ClipFilmstrip
                 asset={asset}
-                sourceStart={(clip.sourceIn + trimStart * speed) / FLICKS_PER_SECOND}
+                sourceStart={stripStart(clip.sourceIn)}
                 duration={duration / FLICKS_PER_SECOND}
-                speed={speed}
+                speed={stripSpeed}
+                mapTime={mapTime}
                 pxPerSecond={pxPerSecond}
                 clipLeft={toX(start)}
               />

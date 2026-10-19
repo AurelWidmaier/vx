@@ -541,14 +541,15 @@ describe("speed ramp", () => {
       ],
     };
     let q = run(p, setClipCurve(sid, [id("b")], curve, true));
-    // Ende weit hinausziehen: b hat 10 s Quelle → höchstens 10 s · (2/3)/ln 3 ≈ 6,068 s
+    // Ende weit hinausziehen: b spielt 2 s Quelle in 36 Bildern (1,2 s) – die Kurve skaliert mit,
+    // also passen die 10 s Quelle in genau 5 · 1,2 s = 6 s (180 Bilder).
     q = run(
       q,
       trimClip({ sequenceId: sid, clipId: id("b"), edge: "end", delta: 100 * SEC, magnetic: true }),
     );
     const b = seq(q).tracks[0].clips[1];
     if (b.type !== "media") throw new Error("Medienclip erwartet");
-    expect(b.duration).toBe(182 * (SEC / 30));
+    expect(b.duration).toBe(180 * (SEC / 30));
     expect(b.sourceIn + sourceSpan(b.timeMap, b.duration)).toBeLessThanOrEqual(10 * SEC);
     // Punkte unverändert (Kurve hängt am Anteil der Quellstrecke)
     expect(b.timeMap.kind === "curve" && b.timeMap.points.map((x) => x.speed)).toEqual([1, 3]);

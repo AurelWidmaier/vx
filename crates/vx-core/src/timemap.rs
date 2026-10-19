@@ -176,6 +176,53 @@ impl CurveTable {
     }
 }
 
+/// Kurve eines Clips mit Länge `duration`: Tabelle, Quellstrecke (s) und Ausgabedauer (s).
+/// Ist `sourceSpan` gespeichert, gilt sie exakt; die Ausgabe wird dann gleichmäßig auf die
+/// (auf ganze Bilder gerundete) Cliplänge gestaucht – weniger als ein Bild Unterschied. Ohne
+/// gespeicherte Strecke folgt sie aus Länge / ∫ dx / v(x).
+struct CurveClip {
+    table: CurveTable,
+    span: f64,
+    duration: f64,
+}
+
+impl CurveClip {
+    fn new(points: &[SpeedPoint], stored: Option<Flicks>, duration: Flicks) -> CurveClip {
+        let table = CurveTable::new(points);
+        let duration = secs(duration);
+        let span = stored.map_or(duration / table.total(), secs);
+        CurveClip {
+            table,
+            span,
+            duration,
+        }
+    }
+
+    /// Ausgabezeit (s ab Clipanfang) → Quell-Anteil x.
+    fn x_at(&self, local: f64) -> f64 {
+        if self.duration <= 0.0 {
+            return 0.0;
+        }
+        self.table.x_at(local / self.duration * self.table.total())
+    }
+
+    /// Quell-Anteil x → Ausgabezeit (s).
+    fn local_at(&self, x: f64) -> f64 {
+        self.table.time_at(x) / self.table.total() * self.duration
+    }
+
+    /// Tatsächliches Tempo bei x (Kurvenwert × Stauchung durch die Rundung der Länge).
+    fn speed(&self, x: f64) -> f64 {
+        let natural = self.span * self.table.total();
+        let k = if self.duration > 0.0 {
+            natural / self.duration
+        } else {
+            1.0
+        };
+        self.table.speed(x) * k
+    }
+}
+
 /// Vorbereitete Abbildung eines Clips (Tabelle einmal gebaut) – für Schleifen über viele Zeitpunkte
 /// (Pegelkurve, Export). Ergebnisse identisch zu `source_at`.
 pub struct Mapper {
@@ -185,18 +232,18 @@ pub struct Mapper {
 
 enum MapperKind {
     Constant(f64),
-    Curve { table: CurveTable, span: f64 },
+    Curve(CurveClip),
 }
 
 impl Mapper {
     pub fn new(map: &TimeMap, source_in: Flicks, duration: Flicks) -> Mapper {
         let kind = match map {
             TimeMap::Constant { speed } => MapperKind::Constant(*speed),
-            TimeMap::Curve { points, .. } => {
-                let table = CurveTable::new(points);
-                let span = secs(duration) / table.total();
-                MapperKind::Curve { table, span }
-            }
+            TimeMap::Curve {
+                points,
+                source_span,
+                ..
+            } => MapperKind::Curve(CurveClip::new(points, *source_span, duration)),
         };
         Mapper { kind, source_in }
     }
@@ -206,10 +253,7 @@ impl Mapper {
             MapperKind::Constant(speed) => {
                 self.source_in + Flicks((local.0 as f64 * speed).round() as i64)
             }
-            MapperKind::Curve { table, span } if *span > 0.0 => {
-                self.source_in + flicks(table.x_at(secs(local) / span) * span)
-            }
-            MapperKind::Curve { .. } => self.source_in,
+            MapperKind::Curve(c) => self.source_in + flicks(c.x_at(secs(local)) * c.span),
         }
     }
 }
@@ -218,11 +262,17 @@ impl Mapper {
 pub fn source_span(map: &TimeMap, duration: Flicks) -> Flicks {
     match map {
         TimeMap::Constant { speed } => Flicks((duration.0 as f64 * speed).round() as i64),
-        TimeMap::Curve { points, .. } => flicks(secs(duration) / CurveTable::new(points).total()),
+        TimeMap::Curve {
+            points,
+            source_span,
+            ..
+        } => {
+            source_span.unwrap_or_else(|| flicks(secs(duration) / CurveTable::new(points).total()))
+        }
     }
 }
 
-/// Cliplänge, die eine Quellstrecke `span` abspielt.
+/// Natürliche Cliplänge, die eine Quellstrecke `span` mit dieser Kurve abspielt.
 pub fn duration_for(map: &TimeMap, span: Flicks) -> Flicks {
     match map {
         TimeMap::Constant { speed } => Flicks((span.0 as f64 / speed).round() as i64),
@@ -241,30 +291,36 @@ pub fn local_at(map: &TimeMap, source_in: Flicks, duration: Flicks, source: Flic
         TimeMap::Constant { speed } => {
             Flicks(((source - source_in).0 as f64 / speed).round() as i64)
         }
-        TimeMap::Curve { points, .. } => {
-            let table = CurveTable::new(points);
-            let span = secs(duration) / table.total();
-            if span <= 0.0 {
+        TimeMap::Curve {
+            points,
+            source_span,
+            ..
+        } => {
+            let c = CurveClip::new(points, *source_span, duration);
+            if c.span <= 0.0 {
                 return Flicks::ZERO;
             }
-            let x = secs(source - source_in) / span;
-            flicks(table.time_at(x) * span)
+            flicks(c.local_at(secs(source - source_in) / c.span))
         }
     }
 }
 
-/// Geschwindigkeit an der Quellzeit `source` (Anzeige, Ton).
+/// Tatsächliche Geschwindigkeit an der Quellzeit `source` (Anzeige, Ton).
 pub fn speed_at(map: &TimeMap, source_in: Flicks, duration: Flicks, source: Flicks) -> f64 {
     match map {
         TimeMap::Constant { speed } => *speed,
-        TimeMap::Curve { points, .. } => {
-            let span = secs(source_span(map, duration));
-            let x = if span > 0.0 {
-                secs(source - source_in) / span
+        TimeMap::Curve {
+            points,
+            source_span,
+            ..
+        } => {
+            let c = CurveClip::new(points, *source_span, duration);
+            let x = if c.span > 0.0 {
+                secs(source - source_in) / c.span
             } else {
                 0.0
             };
-            SpeedFn::new(points).speed(x)
+            c.speed(x)
         }
     }
 }
@@ -272,16 +328,20 @@ pub fn speed_at(map: &TimeMap, source_in: Flicks, duration: Flicks, source: Flic
 /// Tempo-Befehle für `asendcmd` + `rubberband` (Quellsekunden seit `source_in` → Tempo), `max`
 /// gleichmäßig verteilt (die Kommandozeile unter Windows ist auf 32 KB begrenzt).
 pub fn tempo_commands(map: &TimeMap, duration: Flicks, max: usize) -> Vec<(f64, f64)> {
-    let TimeMap::Curve { points, .. } = map else {
+    let TimeMap::Curve {
+        points,
+        source_span,
+        ..
+    } = map
+    else {
         return Vec::new();
     };
-    let f = SpeedFn::new(points);
-    let span = secs(source_span(map, duration));
+    let c = CurveClip::new(points, *source_span, duration);
     let n = max.max(2);
     (0..n)
         .map(|i| {
             let x = i as f64 / (n - 1) as f64;
-            (x * span, f.speed(x))
+            (x * c.span, c.speed(x))
         })
         .collect()
 }
@@ -304,6 +364,7 @@ mod tests {
             points,
             base_preset_id: None,
             frame_blend: Default::default(),
+            source_span: None,
         }
     }
 
@@ -391,6 +452,31 @@ mod tests {
     }
 
     const WAVE_DURATION: f64 = 7.387876698;
+
+    #[test]
+    fn stored_span_is_exact_and_rounding_only_stretches() {
+        let points = vec![pt(0.0, 1.0), pt(0.5, 4.0), pt(1.0, 1.0)];
+        let span = Flicks::from_seconds(4);
+        let natural = duration_for(&curve(points.clone()), span);
+        // auf ganze Bilder (30 fps) gerundet → kürzer; die Quellstrecke bleibt trotzdem exakt
+        let frame = 705_600_000 / 30;
+        let duration = Flicks(natural.0 / frame * frame);
+        let map = TimeMap::Curve {
+            points,
+            base_preset_id: None,
+            frame_blend: Default::default(),
+            source_span: Some(span),
+        };
+        assert_eq!(source_span(&map, duration), span);
+        let end = source_at(&map, Flicks::ZERO, duration, duration);
+        assert!((end.0 - span.0).abs() <= 1, "{end:?}");
+        // Tempo weicht um weniger als ein Bild / Länge ab
+        let v = speed_at(&map, Flicks::ZERO, duration, Flicks::ZERO);
+        assert!(
+            (v - 1.0).abs() < (frame as f64 / duration.0 as f64) * 1.01,
+            "{v}"
+        );
+    }
 
     #[test]
     fn tempo_commands_cover_the_source_span() {

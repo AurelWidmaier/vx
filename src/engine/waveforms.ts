@@ -77,18 +77,23 @@ export function columnPeaks(
   start: number,
   step: number,
   columns: number,
+  /** Speed Ramp: Säulengrenzen (Ausgabezeit) → Quellzeit; ohne = linear. */
+  map: (t: number) => number = (t) => t,
 ): Float32Array {
   const out = new Float32Array(Math.max(0, columns));
   // Etwa 4 Peaks je Säule: die Säulengrenzen treffen dann genau genug (Fehler ≤ ¼ Säule).
-  const level = pickLevel(p, (step * p.sampleRate) / 4);
+  // Bei einer Kurve zählt die mittlere Quellzeit je Säule.
+  const sourceStep = columns > 0 ? (map(start + columns * step) - map(start)) / columns : step;
+  const level = pickLevel(p, (Math.max(sourceStep, 1e-6) * p.sampleRate) / 4);
   const ch = p.channels;
   const perSecond = p.sampleRate / level.samplesPerPeak;
   for (let i = 0; i < columns; i++) {
-    const t0 = start + i * step;
+    const t0 = map(start + i * step);
+    const t1 = map(start + (i + 1) * step);
     const from = Math.max(0, Math.floor(t0 * perSecond));
     // Mindestens ein Peak pro Säule (beim starken Hineinzoomen teilen sich Säulen einen Peak).
     // Jeder Peak gehört zu der Säule, in der er beginnt – keine Doppelzählung an den Grenzen.
-    const to = Math.min(level.count, Math.max(from + 1, Math.floor((t0 + step) * perSecond)));
+    const to = Math.min(level.count, Math.max(from + 1, Math.floor(t1 * perSecond)));
     let peak = 0;
     for (let k = from * ch * 2; k < to * ch * 2; k++) {
       const v = Math.abs(level.data[k]);

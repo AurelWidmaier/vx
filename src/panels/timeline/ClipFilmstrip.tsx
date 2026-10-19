@@ -13,6 +13,11 @@ interface Props {
   pxPerSecond: number;
   /** Linke Clip-Kante in der Timeline (CSS-px) – ändert sie sich, wird neu gemessen. */
   clipLeft: number;
+  /**
+   * Speed Ramp: `sourceStart`/`secondsPerPx` zählen dann in Ausgabezeit des Clips, diese Funktion
+   * bildet sie auf Quellzeit ab (s → s). Ohne: Quellzeit linear.
+   */
+  mapTime?: (t: number) => number;
 }
 
 /**
@@ -27,6 +32,7 @@ export function ClipFilmstrip({
   speed,
   pxPerSecond,
   clipLeft,
+  mapTime,
 }: Props) {
   const anchor = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -60,6 +66,7 @@ export function ClipFilmstrip({
       sourceStart,
       secondsPerPx: speed / pxPerSecond,
       dpr,
+      mapTime,
     });
     const w = Math.max(1, layout.width);
     const h = Math.max(1, Math.round(bandHeight * dpr));
@@ -82,7 +89,7 @@ export function ClipFilmstrip({
       const sy = Math.floor(tile.index / meta.columns) * meta.tileHeight;
       ctx.drawImage(image, sx, sy, meta.tileWidth, meta.tileHeight, tile.x, 0, tile.width, h);
     }
-  }, [strip, bandHeight, width, visible, sourceStart, speed, pxPerSecond]);
+  }, [strip, bandHeight, width, visible, sourceStart, speed, pxPerSecond, mapTime]);
 
   return (
     <div ref={anchor} className="filmstrip-anchor">

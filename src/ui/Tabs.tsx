@@ -4,6 +4,8 @@ export interface TabItem<T extends string> {
   value: T;
   label: string;
   disabled?: boolean;
+  /** Tooltip, z. B. warum ein Eintrag noch deaktiviert ist (Standard: Beschriftung). */
+  title?: string;
 }
 
 interface TabsProps<T extends string> {
@@ -67,7 +69,7 @@ export function Tabs<T extends string>({
           aria-selected={t.value === value}
           tabIndex={t.value === value ? 0 : -1}
           disabled={t.disabled}
-          title={t.label}
+          title={t.title ?? t.label}
           className={["tabs__tab", t.value === value ? "is-selected" : ""].join(" ").trim()}
           onClick={() => onChange(t.value)}
         >

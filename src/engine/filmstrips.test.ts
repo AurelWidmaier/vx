@@ -41,6 +41,13 @@ describe("filmstrip tile layout", () => {
     expect(trimmed.tiles[0].index).toBe(30);
     const fast = layoutTiles({ ...base, secondsPerPx: 0.2 });
     expect(fast.tiles[10].index).toBe(Math.round(10 * 50 * 0.2));
+    // Speed Ramp: Ausgabezeit → Quellzeit über die Kurve (hier: erste Hälfte doppelt so schnell)
+    const ramp = layoutTiles({
+      ...base,
+      mapTime: (t) => (t < 10 ? 2 * t : 20 + (t - 10)),
+    });
+    expect(ramp.tiles[2].index).toBe(Math.round(2 * 2 * 50 * 0.1));
+    expect(ramp.tiles[20].index).toBe(Math.round(20 + (20 * 50 * 0.1 - 10)));
     const short = layoutTiles({ ...base, meta: { ...base.meta, count: 5 }, visibleTo: 6000 });
     expect(Math.max(...short.tiles.map((t) => t.index))).toBe(4);
   });

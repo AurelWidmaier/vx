@@ -35,6 +35,7 @@ import {
   ZoomOut,
   BookmarkPlus,
   RotateCcw,
+  Minus,
 } from "lucide-react";
 import {
   deleteSelectedClips,
@@ -81,8 +82,14 @@ import {
   saveProjectAs,
 } from "../../editor/project-actions";
 import {
+  addPointAtPlayhead,
+  canAddPointAtPlayhead,
+  canRemoveSpeedPoint,
   canResetCurve,
   canSaveSpeedPreset,
+  hasSelectedPoint,
+  nudgeSelectedPoint,
+  removeSpeedPoint,
   resetSpeedCurve,
   saveSpeedPreset,
 } from "../../editor/speed-actions";
@@ -637,6 +644,44 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     enabled: () => inEditor() && canResetCurve(),
     run: resetSpeedCurve,
   },
+  {
+    id: "speed.addPoint",
+    titleKey: "cmd.speed.addPoint",
+    category: "other",
+    context: "inspector",
+    icon: Plus,
+    enabled: () => inEditor() && canAddPointAtPlayhead(),
+    run: addPointAtPlayhead,
+  },
+  {
+    id: "speed.removePoint",
+    titleKey: "cmd.speed.removePoint",
+    category: "other",
+    context: "inspector",
+    icon: Minus,
+    defaultBindings: key("Delete", "Backspace"),
+    enabled: () => inEditor() && canRemoveSpeedPoint(),
+    run: () => removeSpeedPoint(),
+  },
+  ...(
+    [
+      ["nudgeLeft", "Alt+ArrowLeft", "left", 0],
+      ["nudgeRight", "Alt+ArrowRight", "right", 0],
+      ["nudgeUp", "ArrowUp", null, 0.1],
+      ["nudgeDown", "ArrowDown", null, -0.1],
+      ["nudgeUpLarge", "Shift+ArrowUp", null, 1],
+      ["nudgeDownLarge", "Shift+ArrowDown", null, -1],
+    ] as const
+  ).map(([name, chord, dx, dv]): AppCommand => ({
+    id: `speed.${name}`,
+    titleKey: `cmd.speed.${name}`,
+    category: "other",
+    context: "inspector",
+    defaultBindings: key(chord),
+    repeat: true,
+    enabled: () => inEditor() && hasSelectedPoint(),
+    run: () => nudgeSelectedPoint(dx, dv),
+  })),
   {
     id: "speed.savePreset",
     titleKey: "cmd.speed.savePreset",

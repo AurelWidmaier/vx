@@ -18,6 +18,11 @@ interface Props {
   clipLeft: number;
   /** Lage im Clip: „strip“ = Tonstreifen unten im Videoclip, „fill“ = ganzer Audioclip. */
   placement?: "strip" | "fill";
+  /**
+   * Speed Ramp: `sourceStart`/`secondsPerPx` zählen dann in Ausgabezeit des Clips, diese Funktion
+   * bildet sie auf Quellzeit ab (s → s). Ohne: Quellzeit linear.
+   */
+  mapTime?: (t: number) => number;
 }
 
 /**
@@ -33,6 +38,7 @@ export function ClipWaveform({
   pxPerSecond,
   clipLeft,
   placement = "fill",
+  mapTime,
 }: Props) {
   const wave = useWaveform(asset);
   const scale = useUi((s) => (s.waveformLog ? "db" : "linear"));
@@ -52,6 +58,7 @@ export function ClipWaveform({
           visibleTo={visible.to}
           gain={Math.pow(10, gainDb / 20)}
           scale={scale}
+          mapTime={mapTime}
         />
       )}
     </div>

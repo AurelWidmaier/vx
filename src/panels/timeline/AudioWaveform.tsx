@@ -24,6 +24,11 @@ export interface AudioWaveformProps {
   gain: number;
   scale: WaveformScale;
   colors?: Partial<WaveformColors>;
+  /**
+   * Speed Ramp: `sourceStart`/`secondsPerPx` zählen dann in Ausgabezeit des Clips, diese Funktion
+   * bildet sie auf Quellzeit ab (s → s). Ohne: Quellzeit linear.
+   */
+  mapTime?: (t: number) => number;
 }
 
 /**
@@ -35,8 +40,18 @@ export interface AudioWaveformProps {
 export function AudioWaveform(props: AudioWaveformProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [height, setHeight] = useState(0);
-  const { peaks, sourceStart, secondsPerPx, width, visibleFrom, visibleTo, gain, scale, colors } =
-    props;
+  const {
+    peaks,
+    sourceStart,
+    secondsPerPx,
+    width,
+    visibleFrom,
+    visibleTo,
+    gain,
+    scale,
+    colors,
+    mapTime,
+  } = props;
 
   useLayoutEffect(() => {
     const canvas = ref.current;
@@ -82,7 +97,7 @@ export function AudioWaveform(props: AudioWaveformProps) {
     const c = { ...readWaveformColors(canvas), ...colors };
     const step = (pitch / dpr) * secondsPerPx; // Quellzeit je Säule
     const bars = layoutWaveform({
-      cols: columnPeaks(peaks, sourceStart + k0 * step, step, count),
+      cols: columnPeaks(peaks, sourceStart + k0 * step, step, count, mapTime),
       bar,
       pitch,
       height: h,
@@ -118,6 +133,7 @@ export function AudioWaveform(props: AudioWaveformProps) {
   }, [
     peaks,
     sourceStart,
+    mapTime,
     secondsPerPx,
     width,
     visibleFrom,
