@@ -70,6 +70,8 @@ pub struct ClipFrames {
     /// Index des nächsten noch nicht gelesenen Bilds.
     next: u64,
     frame: Vec<u8>,
+    /// Bild davor („Mischen“: Bild i neben Bild i + 1).
+    previous: Vec<u8>,
     has_frame: bool,
     /// `rgba64le` (16 bit) statt `rgba`.
     pub deep: bool,
@@ -322,6 +324,7 @@ impl ClipFrames {
             height: h,
             next: 0,
             frame: vec![0; (w * h * if deep { 8 } else { 4 }) as usize],
+            previous: vec![0; (w * h * if deep { 8 } else { 4 }) as usize],
             deep,
             has_frame: false,
         })
@@ -331,7 +334,9 @@ impl ClipFrames {
     /// bleibt das letzte Bild stehen.
     pub fn frame(&mut self, index: u64) -> &[u8] {
         while self.next <= index {
+            std::mem::swap(&mut self.previous, &mut self.frame);
             if self.stdout.read_exact(&mut self.frame).is_err() {
+                std::mem::swap(&mut self.previous, &mut self.frame);
                 // Quelle zu Ende → letztes Bild halten (bzw. schwarz, falls nie eines kam).
                 self.next = u64::MAX;
                 break;
@@ -340,6 +345,11 @@ impl ClipFrames {
             self.next += 1;
         }
         &self.frame
+    }
+
+    /// Bild vor dem zuletzt gelesenen (nach `frame(i)` also Bild i − 1).
+    pub fn previous(&self) -> &[u8] {
+        &self.previous
     }
 
     /// Zuletzt gelesenes Bild (RGBA).

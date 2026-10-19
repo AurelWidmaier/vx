@@ -314,6 +314,25 @@
           ]
         }
       ]
+    },
+    {
+      "name": "frame-blend",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1,
+          "blend": {
+            "pattern": "checker",
+            "weight": 0.35
+          }
+        }
+      ]
     }
   ]
 }

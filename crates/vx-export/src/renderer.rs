@@ -16,6 +16,7 @@ const INPUT: &str = include_str!("../../../shaders/input.wgsl");
 const COMPOSE: &str = include_str!("../../../shaders/compose.wgsl");
 const EFFECT: &str = include_str!("../../../shaders/effect.wgsl");
 const FRAME: &str = include_str!("../../../shaders/frame.wgsl");
+const BLEND: &str = include_str!("../../../shaders/input_blend.wgsl");
 
 /// Vorspann: Quelle = 16-bit-RGBA aus ffmpeg (`rgba64le`, Rec.709-codiert), 1:1 gelesen.
 const INPUT_PRELUDE_16: &str = r#"
@@ -92,6 +93,8 @@ pub struct LayerImage<'a> {
     pub height: u32,
     /// 16 bit je Kanal (10-bit-/HDR-Quellen), sonst 8 bit.
     pub deep: bool,
+    /// „Mischen“: nächstes Quellbild (gleiches Format), Anteil aus `layer.blend`.
+    pub next: Option<&'a [u8]>,
 }
 
 pub struct Renderer {
@@ -103,6 +106,7 @@ pub struct Renderer {
     output: wgpu::RenderPipeline,
     /// Anpassungsclips: zusammengesetztes Bild zurück in den linearen Raum.
     frame_to_linear: wgpu::RenderPipeline,
+    blend: wgpu::RenderPipeline,
     /// Effekt-Pässe: feste Bindungen (siehe `shaders/effect.wgsl`), Pipelines je „id/Einstieg“.
     effect_layout: wgpu::BindGroupLayout,
     effect_pipeline_layout: wgpu::PipelineLayout,
@@ -379,6 +383,13 @@ impl Renderer {
             "fs_frame_to_linear",
             WORK_FORMAT,
         );
+        let blend = fullscreen_pipeline(
+            &device,
+            "blend",
+            format!("{COMMON}{BLEND}"),
+            "fs_blend",
+            WORK_FORMAT,
+        );
         let output = fullscreen_pipeline(
             &device,
             "output",
@@ -489,6 +500,7 @@ impl Renderer {
             compose,
             output,
             frame_to_linear,
+            blend,
             effect_layout,
             effect_pipeline_layout,
             effect_pipelines: RefCell::new(HashMap::new()),
@@ -682,6 +694,120 @@ impl Renderer {
         src
     }
 
+    /// Eingang: Quellbild 1:1 → linear (Float16).
+    fn input_pass(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        l: &LayerImage,
+        rgba: &[u8],
+        keep: &mut Vec<wgpu::Texture>,
+    ) -> wgpu::TextureView {
+        let device = &self.device;
+        let source = device.create_texture_with_data(
+            &self.queue,
+            &wgpu::TextureDescriptor {
+                label: Some("source"),
+                size: wgpu::Extent3d {
+                    width: l.width,
+                    height: l.height,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: if l.deep {
+                    wgpu::TextureFormat::Rgba16Uint
+                } else {
+                    wgpu::TextureFormat::Rgba8Unorm
+                },
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            },
+            wgpu::util::TextureDataOrder::LayerMajor,
+            rgba,
+        );
+        let linear = texture(
+            device,
+            "layer",
+            (l.width, l.height),
+            WORK_FORMAT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        );
+        let view = linear.create_view(&Default::default());
+        run_fullscreen(
+            device,
+            encoder,
+            if l.deep { &self.input16 } else { &self.input8 },
+            &source.create_view(&Default::default()),
+            &view,
+        );
+        keep.push(linear);
+        view
+    }
+
+    /// Mischen: zwei lineare Bilder mit dem Anteil `weight` des zweiten.
+    fn blend_pass(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        l: &LayerImage,
+        a: &wgpu::TextureView,
+        b: &wgpu::TextureView,
+        weight: f32,
+        keep: &mut Vec<wgpu::Texture>,
+    ) -> wgpu::TextureView {
+        let device = &self.device;
+        let out = texture(
+            device,
+            "blend",
+            (l.width, l.height),
+            WORK_FORMAT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        );
+        let view = out.create_view(&Default::default());
+        let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("blend"),
+            contents: bytemuck::cast_slice(&[weight, 0.0, 0.0, 0.0]),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("blend"),
+            layout: &self.blend.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(a),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(b),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: uniform.as_entire_binding(),
+                },
+            ],
+        });
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("blend"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.blend);
+        pass.set_bind_group(0, &bind, &[]);
+        pass.draw(0..3, 0..1);
+        drop(pass);
+        keep.push(out);
+        view
+    }
+
     fn compose_pass(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -782,47 +908,13 @@ impl Renderer {
         // 1. Eingang je Ebene: Quelle 1:1 → linear (Float16).
         let mut prepared = Vec::with_capacity(layers.len());
         for l in layers {
-            let source = device.create_texture_with_data(
-                &self.queue,
-                &wgpu::TextureDescriptor {
-                    label: Some("source"),
-                    size: wgpu::Extent3d {
-                        width: l.width,
-                        height: l.height,
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format: if l.deep {
-                        wgpu::TextureFormat::Rgba16Uint
-                    } else {
-                        wgpu::TextureFormat::Rgba8Unorm
-                    },
-                    usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                    view_formats: &[],
-                },
-                wgpu::util::TextureDataOrder::LayerMajor,
-                l.rgba,
-            );
-            let linear = texture(
-                device,
-                "layer",
-                (l.width, l.height),
-                WORK_FORMAT,
-                wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-            );
-            let linear_view = linear.create_view(&Default::default());
-            run_fullscreen(
-                device,
-                &mut encoder,
-                if l.deep { &self.input16 } else { &self.input8 },
-                &source.create_view(&Default::default()),
-                &linear_view,
-            );
+            let mut keep = Vec::new();
+            let mut current = self.input_pass(&mut encoder, l, l.rgba, &mut keep);
+            if let (Some(next), Some(blend)) = (l.next, &l.layer.blend) {
+                let b = self.input_pass(&mut encoder, l, next, &mut keep);
+                current = self.blend_pass(&mut encoder, l, &current, &b, blend.weight, &mut keep);
+            }
             // Effekt-Kette auf der Ebene (linear, volle Quellgröße).
-            let mut keep = vec![linear];
-            let mut current = linear_view;
             let seconds = l.layer.source_time.0 as f64 / vx_core::time::FLICKS_PER_SECOND as f64;
             for effect in &l.layer.effects {
                 current = self.run_effect(
@@ -982,6 +1074,7 @@ mod tests {
             },
             opacity,
             effects: Vec::new(),
+            blend: None,
         }
     }
 
@@ -1034,6 +1127,7 @@ mod tests {
                     width: 160,
                     height: 90,
                     deep: true,
+                    next: None,
                 }],
                 &[],
             )
@@ -1055,6 +1149,7 @@ mod tests {
                         width: 160,
                         height: 90,
                         deep: true,
+                        next: None,
                     },
                     LayerImage {
                         layer: &top,
@@ -1062,6 +1157,7 @@ mod tests {
                         width: 160,
                         height: 90,
                         deep: true,
+                        next: None,
                     },
                 ],
                 &[],
@@ -1104,6 +1200,7 @@ mod tests {
                         width: 64,
                         height: 36,
                         deep: true,
+                        next: None,
                     }],
                     &[],
                 )
@@ -1150,6 +1247,7 @@ mod tests {
                         width: 64,
                         height: 36,
                         deep: true,
+                        next: None,
                     }],
                     &[],
                 )
@@ -1194,6 +1292,7 @@ mod tests {
                         width: 64,
                         height: 36,
                         deep: true,
+                        next: None,
                     }],
                     &[],
                 )
@@ -1256,6 +1355,7 @@ mod tests {
                         width: 64,
                         height: 36,
                         deep: true,
+                        next: None,
                     }],
                     &[],
                 )
@@ -1305,6 +1405,7 @@ mod tests {
                 width: 160,
                 height: 90,
                 deep: true,
+                next: None,
             },
             LayerImage {
                 layer: &top,
@@ -1312,6 +1413,7 @@ mod tests {
                 width: 160,
                 height: 90,
                 deep: true,
+                next: None,
             },
         ];
         let plain = r.render([0.0, 0.0, 0.0, 1.0], &images, &[]).unwrap();
@@ -1342,6 +1444,7 @@ mod tests {
                     width: 160,
                     height: 90,
                     deep: true,
+                    next: None,
                 }],
                 &[],
             )

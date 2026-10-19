@@ -5,8 +5,8 @@
 //! Effektwerte (inkl. Keyframes) gelten, entscheidet ausschließlich dieser Code.
 
 use crate::model::{
-    Clip, EffectInstance, Interpolation, Keyframe, MediaClip, MediaKind, Param, ParamValue,
-    ProjectFile, Sequence, StreamKind, Track, TrackKind,
+    Clip, EffectInstance, FrameBlend, Interpolation, Keyframe, MediaAsset, MediaClip, MediaKind,
+    Param, ParamValue, ProjectFile, Sequence, StreamKind, TimeMap, Track, TrackKind,
 };
 use crate::time::Flicks;
 use serde::{Deserialize, Serialize};
@@ -60,6 +60,55 @@ pub struct VideoLayer {
     /// Video-Effekte in Clip-Reihenfolge (neutrale entfallen), Werte zur Quellzeit ausgewertet.
     #[serde(default)]
     pub effects: Vec<LayerEffect>,
+    /// „Mischen“ (Zeitlupe): nächstes Quellbild und sein Anteil – sonst ohne.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub blend: Option<BlendNext>,
+}
+
+/// Zwischenbild: `source_time` zeigt Quellbild i, `next_time` Quellbild i + 1, gemischt mit `weight`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BlendNext {
+    pub next_time: Flicks,
+    pub weight: f32,
+}
+
+/// Zwischenbild bei „Mischen“: nur bei Zeitlupe (Tempo < 1), vorwärts, mit bekannter Quellrate.
+/// `source_time` wird auf den Anfang von Bild i gesetzt (exakt dieses Bild), das Gewicht ist der
+/// Bruchteil bis Bild i + 1.
+fn blend_for(
+    mc: &MediaClip,
+    asset: &MediaAsset,
+    source_time: &mut Flicks,
+    speed: f64,
+) -> Option<BlendNext> {
+    let TimeMap::Curve { frame_blend, .. } = &mc.time_map else {
+        return None;
+    };
+    if *frame_blend != FrameBlend::Blend
+        || mc.reversed
+        || speed >= 1.0
+        || mc.stream != StreamKind::Video
+    {
+        return None;
+    }
+    let rate = asset.info.video.as_ref()?.frame_rate;
+    // Raster ab `source_in`: so zählt auch der Export-Decoder (Bild k = source_in + k / Rate).
+    let rel = *source_time - mc.source_in;
+    let exact = rel.0 as f64 * rate.as_rational().num() as f64
+        / (rate.as_rational().den() as f64 * crate::time::FLICKS_PER_SECOND as f64);
+    let i = exact.floor();
+    let weight = (exact - i) as f32;
+    if weight < 1e-3 {
+        return None;
+    }
+    *source_time = mc.source_in + rate.frame_to_flicks(i as i64);
+    Some(BlendNext {
+        next_time: mc.source_in + rate.frame_to_flicks(i as i64 + 1),
+        weight,
+    })
 }
 
 /// Ein Video-Effekt einer Ebene: Shader-Werte in Manifest-Reihenfolge (`effects::pack_uniforms`).
@@ -219,6 +268,12 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
         };
         let speed = crate::timemap::clip_speed_at(mc, source_time);
         let effects = &mc.base.effects;
+        let mut source_time = source_time;
+        let blend = if asset.kind == MediaKind::Image {
+            None
+        } else {
+            blend_for(mc, asset, &mut source_time, speed)
+        };
         match mc.stream {
             StreamKind::Video => {
                 let tf = find(effects, "core.transform");
@@ -257,6 +312,7 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
                     },
                     opacity: opacity.clamp(0.0, 1.0),
                     effects: layer_effects(effects, source_time),
+                    blend,
                 });
             }
             StreamKind::Audio => audio.push(AudioSource {
@@ -413,6 +469,55 @@ mod tests {
 
     fn project() -> ProjectFile {
         serde_json::from_str(EXAMPLE).unwrap()
+    }
+
+    #[test]
+    fn frame_blend_picks_neighbouring_frames_in_slow_motion() {
+        let mut p = project();
+        let seq = p.sequences.values_mut().next().unwrap();
+        let (clip_id, start, source_in, media_id) = seq.tracks[0]
+            .clips
+            .iter()
+            .find_map(|c| match c {
+                Clip::Media(m) if m.stream == StreamKind::Video => Some((
+                    m.base.id.clone(),
+                    m.base.start,
+                    m.source_in,
+                    m.media_id.clone(),
+                )),
+                _ => None,
+            })
+            .unwrap();
+        for t in &mut seq.tracks {
+            for c in &mut t.clips {
+                if let Clip::Media(m) = c
+                    && m.base.id == clip_id
+                {
+                    m.time_map = serde_json::from_value(serde_json::json!({
+                        "kind": "curve", "frameBlend": "blend",
+                        "points": [
+                            { "id": "a", "x": 0.0, "speed": 0.25, "mode": "linear" },
+                            { "id": "b", "x": 1.0, "speed": 0.25, "mode": "linear" }
+                        ]
+                    }))
+                    .unwrap();
+                }
+            }
+        }
+        let rate = p.media[&media_id].info.video.as_ref().unwrap().frame_rate;
+        let sid = p.root_sequence_id.clone();
+        // 0,25×: Ausgabezeit 1,5 Quellbilder · 4 → Quelle 1,5 Bilder nach source_in
+        let t = start + rate.frame_to_flicks(6);
+        let g = resolve(&p, &sid, t).unwrap();
+        let l = g.layers.iter().find(|l| l.clip_id == clip_id).unwrap();
+        let blend = l.blend.as_ref().expect("Mischen bei Zeitlupe");
+        assert_eq!(l.source_time, source_in + rate.frame_to_flicks(1));
+        assert_eq!(blend.next_time, source_in + rate.frame_to_flicks(2));
+        assert!((blend.weight - 0.5).abs() < 0.01, "{}", blend.weight);
+        // genau auf einem Bild: kein Mischen
+        let g = resolve(&p, &sid, start + rate.frame_to_flicks(8)).unwrap();
+        let l = g.layers.iter().find(|l| l.clip_id == clip_id).unwrap();
+        assert!(l.blend.is_none());
     }
 
     #[test]

@@ -243,7 +243,8 @@
     "freezeFrame": "Freeze frame",
     "reverse": "Reverse",
     "applyColorPreset": "Apply color preset",
-    "insertAdjustment": "Insert adjustment clip"
+    "insertAdjustment": "Insert adjustment clip",
+    "frameBlend": "Set in-between frames"
   },
   "file": {
     "menu": "File",
@@ -557,8 +558,8 @@
     "frames": "Frame interpolation",
     "framesNone": "None",
     "framesBlend": "Blend",
-    "framesBlendLater": "Blending follows with the effect runtime (M6)",
-    "hint": "Double-click: add/remove point · Shift: one axis · Ctrl: grid values · Alt: free · Arrows: move point (Alt+←/→ horizontally)"
+    "hint": "Double-click: add/remove point · Shift: one axis · Ctrl: grid values · Alt: free · Arrows: move point (Alt+←/→ horizontally)",
+    "framesBlendHint": "Slow motion: neighbouring frames are cross-faded instead of repeated"
   },
   "colorPresets": {
     "yours": "Yours",

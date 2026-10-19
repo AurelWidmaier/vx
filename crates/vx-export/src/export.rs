@@ -121,6 +121,14 @@ impl Decoder {
         }
     }
 
+    /// Bild i − 1 (nur vorwärts; für „Mischen“).
+    fn previous(&self) -> Option<&[u8]> {
+        match self {
+            Decoder::Forward(d) => Some(d.previous()),
+            Decoder::Reversed(_) => None,
+        }
+    }
+
     fn current(&self) -> &[u8] {
         match self {
             Decoder::Forward(d) => d.current(),
@@ -422,7 +430,13 @@ pub fn export_project_with(
                         };
                         decoders.insert(layer.clip_id.clone(), dec);
                     }
-                    let index = if curve {
+                    let index = if layer.blend.is_some() {
+                        // Mischen: `source_time` liegt genau auf Bild i; Bild i + 1 lesen, i bleibt
+                        // als Vorgänger stehen.
+                        decode_rate
+                            .flicks_to_frame(layer.source_time - clip.source_in, Rounding::Nearest)
+                            + 1
+                    } else if curve {
                         decode_rate
                             .flicks_to_frame(layer.source_time - clip.source_in, Rounding::Floor)
                     } else {
@@ -438,9 +452,12 @@ pub fn export_project_with(
                     .iter()
                     .filter_map(|layer| {
                         let d = decoders.get(&layer.clip_id)?;
+                        let previous = layer.blend.as_ref().and(d.previous());
                         d.had_frames().then(|| LayerImage {
                             layer,
-                            rgba: d.current(),
+                            // Mischen: Bild i (Vorgänger) und Bild i + 1 (aktuell)
+                            rgba: previous.unwrap_or(d.current()),
+                            next: previous.map(|_| d.current()),
                             width: d.size().0,
                             height: d.size().1,
                             deep: d.deep(),

@@ -2,6 +2,7 @@
 export type { AdjustmentLayer } from "./generated/AdjustmentLayer";
 export type { AudioInfo } from "./generated/AudioInfo";
 export type { AudioSource } from "./generated/AudioSource";
+export type { BlendNext } from "./generated/BlendNext";
 export type { Clip } from "./generated/Clip";
 export type { ClipBase } from "./generated/ClipBase";
 export type { ColorInfo } from "./generated/ColorInfo";

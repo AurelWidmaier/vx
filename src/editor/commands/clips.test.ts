@@ -15,6 +15,7 @@ import {
   moveClips,
   restoreAudio,
   setClipCurve,
+  setFrameBlend,
   setClipSpeed,
   splitAll,
   splitClips,
@@ -533,6 +534,36 @@ describe("speed ramp", () => {
     const back = run(q, setClipSpeed(sid, [id("b")], 1, true));
     const nb = seq(back).tracks[0].clips[1];
     expect(Math.abs(nb.duration / SEC - 2)).toBeLessThanOrEqual(3 / 30 + 1e-9);
+  });
+
+  it("frame blending switches on curves (and partners) without changing the length", () => {
+    const { p, sid, id } = threeClips();
+    const curve = {
+      points: [
+        { id: "p0", x: 0, speed: 0.5, mode: "linear" as const },
+        { id: "p1", x: 1, speed: 0.5, mode: "linear" as const },
+      ],
+    };
+    const q = run(p, setClipCurve(sid, [id("b")], curve, true));
+    const r = run(q, setFrameBlend(sid, [id("b")], "blend"));
+    const b = seq(r)
+      .tracks.flatMap((t) => t.clips)
+      .filter((c) => c.type === "media" && c.mediaId === "b");
+    expect(
+      b.map((c) => c.type === "media" && c.timeMap.kind === "curve" && c.timeMap.frameBlend),
+    ).toEqual(["blend", "blend"]);
+    expect(b.map((c) => c.duration)).toEqual(
+      seq(q)
+        .tracks.flatMap((t) => t.clips)
+        .filter((c) => c.type === "media" && c.mediaId === "b")
+        .map((c) => c.duration),
+    );
+    // eine neue Kurve behält die Einstellung
+    const s2 = run(r, setClipCurve(sid, [id("b")], curve, true));
+    const nb = seq(s2).tracks[0].clips[1];
+    expect(nb.type === "media" && nb.timeMap.kind === "curve" && nb.timeMap.frameBlend).toBe(
+      "blend",
+    );
   });
 
   it("trimming a ramp scales the curve and stops at the source end", () => {

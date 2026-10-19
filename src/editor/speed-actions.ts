@@ -1,9 +1,9 @@
-import type { Clip, CurveMode, SpeedPoint } from "@vx/shared-types";
+import type { Clip, CurveMode, FrameBlend, SpeedPoint } from "@vx/shared-types";
 import { create } from "zustand";
 import { i18n } from "../app/i18n";
 import { useUi } from "../app/ui-store";
 import { liveSelection } from "./clip-actions";
-import { setClipCurve, setClipSpeed } from "./commands/clips";
+import { setClipCurve, setClipSpeed, setFrameBlend } from "./commands/clips";
 import {
   CUSTOM_PRESET,
   NONE_PRESET,
@@ -43,6 +43,13 @@ function dispatchCurve(clip: MediaClip, preset: SpeedPreset): void {
   const seq = selectRootSequence(useEditor.getState());
   const input = { points: presetPoints(preset.points), basePresetId: preset.id };
   dispatch(setClipCurve(seq.id, [clip.id], input, useUi.getState().magnetic));
+}
+
+/** Zwischenbilder der Kurve des Clips (und seiner Partner) setzen. */
+export function setCurveFrameBlend(clip: MediaClip, frameBlend: FrameBlend): void {
+  if (clip.timeMap.kind !== "curve" || clip.timeMap.frameBlend === frameBlend) return;
+  const { dispatch } = useEditor.getState();
+  dispatch(setFrameBlend(selectRootSequence(useEditor.getState()).id, [clip.id], frameBlend));
 }
 
 /** Kachel angeklickt: Vorlage laden (ein Undo-Schritt) bzw. „Keine“ = festes mittleres Tempo. */

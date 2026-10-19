@@ -480,3 +480,77 @@ fn mono_audio_is_dual_mono_at_full_level() {
         assert!((peak(ch) - 0.5).abs() < 0.01, "Kanal {ch}: {}", peak(ch));
     }
 }
+
+#[test]
+fn frame_blend_mixes_neighbouring_frames_in_slow_motion() {
+    if locate(Tool::Ffmpeg).is_err()
+        || vx_export::renderer::Renderer::new(16, 16, vx_export::renderer::OutputDepth::Eight)
+            .is_err()
+    {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    // 1 s rot, dann 1 s blau
+    ffmpeg(
+        d,
+        "-f lavfi -i color=c=red:s=320x180:r=30:d=1 -f lavfi -i color=c=blue:s=320x180:r=30:d=1 -filter_complex [0:v][1:v]concat=n=2:v=1[o] -map [o] -c:v libx264 -pix_fmt yuv420p rb.mp4",
+    );
+    let info = probe(&d.join("rb.mp4")).unwrap();
+    let sec = 705_600_000i64;
+    // 0,25× über die 2 s Quelle → 8 s; Ausgabebild 118 zeigt Quellbild 29,5 (halb rot, halb blau)
+    let clip = |blend: &str| {
+        serde_json::json!({
+            "type": "media", "id": "c", "mediaId": "m", "stream": "video", "start": 0,
+            "duration": 8 * sec, "sourceIn": 0, "enabled": true, "effects": [], "markers": [],
+            "reversed": false,
+            "timeMap": { "kind": "curve", "frameBlend": blend, "sourceSpan": 2 * sec, "points": [
+                { "id": "a", "x": 0.0, "speed": 0.25, "mode": "linear" },
+                { "id": "b", "x": 1.0, "speed": 0.25, "mode": "linear" }
+            ] }
+        })
+    };
+    let export = |blend: &str, name: &str| {
+        let project: ProjectFile = vx_core::migrate::migrate_to_current(serde_json::json!({
+            "format": "vx-project", "schemaVersion": 7, "id": "p", "name": "T", "createdAt": "", "modifiedAt": "",
+            "media": { "m": { "id": "m", "kind": "video", "name": "rb", "path": d.join("rb.mp4").to_string_lossy(),
+                "fingerprint": { "size": 1, "mtime": "", "partialHash": "rb" }, "info": serde_json::to_value(&info.info).unwrap() } },
+            "rootSequenceId": "s",
+            "sequences": { "s": { "id": "s", "name": "S",
+                "format": { "width": 320, "height": 180, "frameRate": { "num": 30, "den": 1 }, "sampleRate": 48000, "background": [0, 0, 0, 1] },
+                "markers": [],
+                "tracks": [{ "id": "v", "kind": "video", "name": "V", "muted": false, "locked": false, "hidden": false, "transitions": [], "effects": [], "clips": [clip(blend)] }] } }
+        }))
+        .unwrap();
+        vx_core::validate::validate(&project).unwrap();
+        let out = d.join(name);
+        export_project(
+            &project,
+            &out,
+            Quality::Small,
+            &AtomicBool::new(false),
+            |_| {},
+        )
+        .unwrap();
+        out
+    };
+    let blended = export("blend", "blend.mp4");
+    let plain = export("none", "none.mp4");
+    // `pixel` sucht genau: `-ss` verwirft Bilder vor dem Zeitpunkt → (k − 0,5) / 30 liefert Bild k.
+    let frame = |k: f64| (k - 0.5) / 30.0;
+    let mixed = pixel(&blended, frame(118.0), 156, 86);
+    assert!(
+        mixed[0] > 120 && mixed[2] > 120,
+        "Zwischenbild erwartet: {mixed:?}"
+    );
+    assert!(
+        near(pixel(&plain, frame(118.0), 156, 86), [255, 0, 0]),
+        "ohne Mischen: rot"
+    );
+    // genau auf einem Quellbild (116 = Quellbild 29): unverändert
+    assert!(near(pixel(&blended, frame(116.0), 156, 86), [255, 0, 0]));
+    // Anteil wächst: 117 (¼ blau) → 119 (¾ blau)
+    let q = pixel(&blended, frame(117.0), 156, 86);
+    let t = pixel(&blended, frame(119.0), 156, 86);
+    assert!(q[2] < mixed[2] && mixed[2] < t[2], "{q:?} {mixed:?} {t:?}");
+}

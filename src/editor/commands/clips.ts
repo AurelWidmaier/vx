@@ -7,6 +7,7 @@ import type {
   TimeMap,
   Track,
   TrackKind,
+  FrameBlend,
 } from "@vx/shared-types";
 import { current, isDraft } from "immer";
 import type { EditCommand } from "../command";
@@ -688,6 +689,32 @@ export function setClipCurve(
         }
       }
       if (moved.size > 0) normalize(seq, magnetic, moved);
+    },
+  };
+}
+
+/**
+ * Zwischenbilder einer Speed Ramp: „Keine“ (nächstes Quellbild) oder „Mischen“ (Nachbarbilder
+ * überblendet, wirkt nur bei Zeitlupe). Länge und Kurve bleiben; gilt auch für die Partner.
+ */
+export function setFrameBlend(
+  sequenceId: string,
+  clipIds: string[],
+  frameBlend: FrameBlend,
+): EditCommand {
+  return {
+    labelKey: "commands.frameBlend",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const ids = new Set(withLinked(seq, clipIds));
+      for (const track of seq.tracks) {
+        if (track.locked) continue;
+        for (const clip of track.clips) {
+          if (!ids.has(clip.id) || clip.type !== "media" || clip.timeMap.kind !== "curve") continue;
+          clip.timeMap.frameBlend = frameBlend;
+        }
+      }
     },
   };
 }

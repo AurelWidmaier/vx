@@ -5,7 +5,7 @@
 use serde::Deserialize;
 use std::path::PathBuf;
 use vx_core::model::{MediaKind, ParamValue};
-use vx_core::resolve::{AdjustmentLayer, LayerEffect, Transform, VideoLayer};
+use vx_core::resolve::{AdjustmentLayer, BlendNext, LayerEffect, Transform, VideoLayer};
 use vx_core::time::Flicks;
 use vx_export::renderer::{LayerImage, OutputDepth, Renderer};
 
@@ -52,6 +52,15 @@ struct SceneLayer {
     opacity: f64,
     #[serde(default)]
     effects: Vec<SceneEffect>,
+    /// „Mischen“: zweites Muster und sein Anteil.
+    #[serde(default)]
+    blend: Option<SceneBlend>,
+}
+
+#[derive(Deserialize)]
+struct SceneBlend {
+    pattern: String,
+    weight: f32,
 }
 
 #[derive(Deserialize)]
@@ -110,6 +119,9 @@ fn layer_effect(e: &SceneEffect) -> LayerEffect {
     }
 }
 
+/// Ebene, Quellbild, ggf. nächstes Bild (Mischen), Szenenangaben.
+type PreparedLayer<'a> = (VideoLayer, Vec<u8>, Option<Vec<u8>>, &'a SceneLayer);
+
 fn main() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/golden");
     let text = std::fs::read_to_string(root.join("scenes.json")).expect("scenes.json");
@@ -117,7 +129,7 @@ fn main() {
     let out = root.join("out/rust");
     std::fs::create_dir_all(&out).expect("Ausgabeordner");
     for scene in &file.scenes {
-        let layers: Vec<(VideoLayer, Vec<u8>, &SceneLayer)> = scene
+        let layers: Vec<PreparedLayer> = scene
             .layers
             .iter()
             .map(|l| {
@@ -137,18 +149,27 @@ fn main() {
                     },
                     opacity: l.opacity,
                     effects: l.effects.iter().map(layer_effect).collect(),
+                    blend: l.blend.as_ref().map(|b| BlendNext {
+                        next_time: Flicks::ZERO,
+                        weight: b.weight,
+                    }),
                 };
-                (layer, pattern(&l.pattern, l.width, l.height), l)
+                let next = l
+                    .blend
+                    .as_ref()
+                    .map(|b| pattern(&b.pattern, l.width, l.height));
+                (layer, pattern(&l.pattern, l.width, l.height), next, l)
             })
             .collect();
         let images: Vec<LayerImage> = layers
             .iter()
-            .map(|(layer, rgba, l)| LayerImage {
+            .map(|(layer, rgba, next, l)| LayerImage {
                 layer,
                 rgba,
                 width: l.width,
                 height: l.height,
                 deep: false,
+                next: next.as_deref(),
             })
             .collect();
         let adjustments: Vec<AdjustmentLayer> = scene

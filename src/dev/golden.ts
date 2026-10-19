@@ -25,6 +25,7 @@ interface SceneLayer {
   };
   opacity: number;
   effects?: { effectId: string; params: Record<string, unknown> }[];
+  blend?: { pattern: string; weight: number };
 }
 
 interface SceneEffect {
@@ -85,6 +86,16 @@ export async function runGolden(): Promise<GoldenResult[]> {
           timestamp: 0,
         }),
     );
+    const nexts = scene.layers.map((l) =>
+      l.blend
+        ? new VideoFrame(goldenPattern(l.blend.pattern, l.width, l.height), {
+            format: "RGBA",
+            codedWidth: l.width,
+            codedHeight: l.height,
+            timestamp: 0,
+          })
+        : undefined,
+    );
     const layers = scene.layers.map((l, i) => {
       const t = l.transform;
       const layer: VideoLayer = {
@@ -107,8 +118,9 @@ export async function runGolden(): Promise<GoldenResult[]> {
           ...(typeof e.params.lut === "string" ? { resource: e.params.lut } : {}),
           uniforms: [...core.packEffectUniforms(e.effectId, JSON.stringify(e.params))],
         })),
+        ...(l.blend ? { blend: { nextTime: 0, weight: l.blend.weight } } : {}),
       };
-      return { layer, frame: frames[i], preRotated: true };
+      return { layer, frame: frames[i], next: nexts[i], preRotated: true };
     });
     const pack = (e: SceneEffect) => ({
       effectId: e.effectId,
@@ -124,6 +136,7 @@ export async function runGolden(): Promise<GoldenResult[]> {
     compositor.render(scene.width, scene.height, scene.background, layers, adjustments);
     const preview = await readCanvas(canvas);
     for (const f of frames) f.close();
+    for (const f of nexts) f?.close();
     compositor.destroy();
     canvas.remove();
 

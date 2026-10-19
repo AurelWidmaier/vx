@@ -94,6 +94,7 @@ mod tests {
             },
             opacity: 1.0,
             effects: Vec::new(),
+            blend: None,
         }
     }
 

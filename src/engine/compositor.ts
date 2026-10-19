@@ -3,6 +3,7 @@ import commonWgsl from "../../shaders/common.wgsl?raw";
 import composeWgsl from "../../shaders/compose.wgsl?raw";
 import effectWgsl from "../../shaders/effect.wgsl?raw";
 import frameWgsl from "../../shaders/frame.wgsl?raw";
+import blendWgsl from "../../shaders/input_blend.wgsl?raw";
 import inputWgsl from "../../shaders/input.wgsl?raw";
 import type { Core } from "./core";
 import { effectPasses, effectShader } from "./effects";
@@ -39,6 +40,8 @@ const MAX_UNIFORMS = 256;
 export interface LayerFrame {
   layer: VideoLayer;
   frame: VideoFrame;
+  /** „Mischen“: nächstes Quellbild, Anteil aus `layer.blend`. */
+  next?: VideoFrame;
   /** Quelle ist schon gedreht (Proxy) → Metadaten-Rotation nicht noch einmal anwenden. */
   preRotated: boolean;
 }
@@ -49,6 +52,7 @@ interface Pipelines {
   output: GPURenderPipeline;
   /** Anpassungsclips: zusammengesetztes Bild zurück in den linearen Raum. */
   frameToLinear: GPURenderPipeline;
+  blend: GPURenderPipeline;
 }
 
 export class Compositor {
@@ -72,6 +76,8 @@ export class Compositor {
   private layerTextures: GPUTexture[] = [];
   /** Je Ebene zwei weitere Zwischenbilder für Effekt-Pässe (Ping-Pong neben dem Eingang). */
   private effectTextures: GPUTexture[][] = [];
+  /** Je Ebene die beiden Eingangsbilder beim Mischen. */
+  private blendTextures: GPUTexture[][] = [];
   private frameTexture: GPUTexture | null = null;
   private effectLayout: GPUBindGroupLayout | null = null;
   /** LUT-Texturen je Kennung (und ein Platzhalter für Effekte ohne Datei). */
@@ -137,6 +143,7 @@ export class Compositor {
       frameToLinear: fullscreen(commonWgsl + frameWgsl, "fs_frame_to_linear", {
         format: WORK_FORMAT,
       }),
+      blend: fullscreen(commonWgsl + blendWgsl, "fs_blend", { format: WORK_FORMAT }),
     };
     const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
     return new Compositor(core, device, context, format, pipelines, sampler);
@@ -446,9 +453,7 @@ export class Compositor {
     // 1. Eingang je Ebene: Quelle 1:1 → linear (Float16), dann ihre Effekte.
     const buffers: GPUBuffer[] = [];
     const results: GPUTexture[] = [];
-    layers.forEach(({ frame, layer }, i) => {
-      const tex = this.texture(this.layerTextures[i], frame.displayWidth, frame.displayHeight);
-      this.layerTextures[i] = tex;
+    const inputPass = (frame: VideoFrame, tex: GPUTexture) => {
       const pass = encoder.beginRenderPass({
         colorAttachments: [{ view: tex.createView(), loadOp: "clear", storeOp: "store" }],
       });
@@ -462,6 +467,46 @@ export class Compositor {
       );
       pass.draw(3);
       pass.end();
+    };
+    layers.forEach(({ frame, next, layer }, i) => {
+      const w = frame.displayWidth;
+      const h = frame.displayHeight;
+      const tex = this.texture(this.layerTextures[i], w, h);
+      this.layerTextures[i] = tex;
+      // Mischen (Zeitlupe): beide Bilder linear, gemischt in das Ebenenbild.
+      if (next && layer.blend && next.displayWidth === w && next.displayHeight === h) {
+        const pair = this.blendTextures[i] ?? [];
+        const a = this.texture(pair[0], w, h);
+        const b = this.texture(pair[1], w, h);
+        this.blendTextures[i] = [a, b];
+        inputPass(frame, a);
+        inputPass(next, b);
+        const weight = device.createBuffer({
+          size: 16,
+          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        });
+        device.queue.writeBuffer(weight, 0, new Float32Array([layer.blend.weight, 0, 0, 0]));
+        buffers.push(weight);
+        const pass = encoder.beginRenderPass({
+          colorAttachments: [{ view: tex.createView(), loadOp: "clear", storeOp: "store" }],
+        });
+        pass.setPipeline(pipelines.blend);
+        pass.setBindGroup(
+          0,
+          device.createBindGroup({
+            layout: pipelines.blend.getBindGroupLayout(0),
+            entries: [
+              { binding: 0, resource: a.createView() },
+              { binding: 1, resource: b.createView() },
+              { binding: 2, resource: { buffer: weight } },
+            ],
+          }),
+        );
+        pass.draw(3);
+        pass.end();
+      } else {
+        inputPass(frame, tex);
+      }
       results[i] =
         layer.effects.length > 0
           ? this.runEffects(encoder, i, layer, frame.displayWidth, frame.displayHeight, buffers)
@@ -546,7 +591,12 @@ export class Compositor {
 
   destroy(): void {
     for (const b of [...this.vertexBuffers, ...this.uniformBuffers]) b.destroy();
-    for (const t of [...this.layerTextures, ...this.effectTextures.flat(), ...this.adjustTextures])
+    for (const t of [
+      ...this.layerTextures,
+      ...this.effectTextures.flat(),
+      ...this.blendTextures.flat(),
+      ...this.adjustTextures,
+    ])
       t.destroy();
     this.fullQuad?.destroy();
     this.frameTexture?.destroy();

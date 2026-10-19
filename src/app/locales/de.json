@@ -243,7 +243,8 @@
     "freezeFrame": "Einfrieren",
     "reverse": "Umkehren",
     "applyColorPreset": "Farb-Voreinstellung anwenden",
-    "insertAdjustment": "Anpassungsclip einfügen"
+    "insertAdjustment": "Anpassungsclip einfügen",
+    "frameBlend": "Zwischenbilder einstellen"
   },
   "file": {
     "menu": "Datei",
@@ -557,8 +558,8 @@
     "frames": "Zwischenbilder",
     "framesNone": "Keine",
     "framesBlend": "Mischen",
-    "framesBlendLater": "Mischen folgt mit der Effekt-Laufzeit (M6)",
-    "hint": "Doppelklick: Punkt hinzufügen/entfernen · Umschalt: eine Achse · Strg: Rasterwerte · Alt: frei · Pfeile: Punkt schieben (Alt+←/→ waagerecht)"
+    "hint": "Doppelklick: Punkt hinzufügen/entfernen · Umschalt: eine Achse · Strg: Rasterwerte · Alt: frei · Pfeile: Punkt schieben (Alt+←/→ waagerecht)",
+    "framesBlendHint": "Zeitlupe: Nachbarbilder werden weich überblendet statt wiederholt"
   },
   "colorPresets": {
     "yours": "Deine",

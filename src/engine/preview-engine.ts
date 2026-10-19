@@ -17,6 +17,8 @@ interface FrameSource {
   playFrame(seconds: number): Promise<VideoFrame | null>;
   /** Wiedergabe rückwärts (umgekehrte Clips; Standbilder: wie `frameAt`). */
   reverseFrame(seconds: number): Promise<VideoFrame | null>;
+  /** Zeitlupe mit Mischen: Nachbarbilder (Standbilder: wie `frameAt`). */
+  blendFrame(seconds: number): Promise<VideoFrame | null>;
   stopPlayback(): void;
   close(): void;
 }
@@ -51,6 +53,9 @@ class ImageSource implements FrameSource {
     return this.frameAt();
   }
   reverseFrame(): Promise<VideoFrame> {
+    return this.playFrame();
+  }
+  blendFrame(): Promise<VideoFrame> {
     return this.playFrame();
   }
 
@@ -187,16 +192,27 @@ export class PreviewEngine {
           try {
             const source = await this.source(asset);
             const seconds = layer.sourceTime / FLICKS_PER_SECOND;
+            // Mischen (Zeitlupe): zwei Nachbarbilder; beim Abspielen aus dem GOP-Speicher.
+            const blend = layer.blend;
             const frame = await (!this.playing
               ? source.frameAt(seconds)
               : this.reversedClips.has(layer.clipId)
                 ? source.reverseFrame(seconds)
-                : source.playFrame(seconds));
+                : blend
+                  ? source.blendFrame(seconds)
+                  : source.playFrame(seconds));
             if (!frame) return null;
+            const next = blend
+              ? await (this.playing ? source.blendFrame : source.frameAt).call(
+                  source,
+                  blend.nextTime / FLICKS_PER_SECOND,
+                )
+              : null;
             return {
               layer,
               preRotated: this.proxied.has(asset.id),
               frame,
+              ...(next ? { next } : {}),
             };
           } catch {
             return null; // Fehler ist bereits über onStatus gemeldet
@@ -224,7 +240,10 @@ export class PreviewEngine {
       this.stats.lastTime = t;
       this.stats.lastClips = layers.map((l) => l.layer.clipId);
     } finally {
-      for (const { frame } of layers) frame.close();
+      for (const { frame, next } of layers) {
+        frame.close();
+        next?.close();
+      }
     }
   }
 

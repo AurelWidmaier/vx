@@ -1,10 +1,10 @@
-import type { Clip } from "@vx/shared-types";
+import type { Clip, FrameBlend } from "@vx/shared-types";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
 import { useEffect } from "react";
 import { MAX_SPEED, MIN_SPEED, setClipSpeed } from "../../editor/commands/clips";
-import { applySpeedPreset } from "../../editor/speed-actions";
+import { applySpeedPreset, setCurveFrameBlend } from "../../editor/speed-actions";
 import { selectedPresetId } from "../../editor/speed-presets";
 import { loadUserSpeedPresets, useUserSpeedPresets } from "../../editor/user-speed-presets";
 import { averageSpeed, sourceSpan } from "../../editor/timemap";
@@ -90,14 +90,13 @@ export function SpeedTab({ clip, audio }: { clip: MediaClip; audio?: MediaClip }
                   className="inspector__segment"
                   ariaLabel={t("speedEditor.frames")}
                   value={clip.timeMap.kind === "curve" ? clip.timeMap.frameBlend : "none"}
-                  onChange={() => {}}
+                  onChange={(v) => setCurveFrameBlend(clip, v as FrameBlend)}
                   items={[
                     { value: "none", label: t("speedEditor.framesNone") },
                     {
                       value: "blend",
                       label: t("speedEditor.framesBlend"),
-                      disabled: true,
-                      title: t("speedEditor.framesBlendLater"),
+                      title: t("speedEditor.framesBlendHint"),
                     },
                   ]}
                 />

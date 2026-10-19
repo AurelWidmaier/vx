@@ -185,19 +185,42 @@ export class VideoSource {
    * gehalten (keine Decoder-Puffer); die vorige GOP wird parallel vorbereitet. Aufrufer gibt die
    * Kopie mit `close()` frei.
    */
-  async reverseFrame(seconds: number): Promise<VideoFrame | null> {
+  reverseFrame(seconds: number): Promise<VideoFrame | null> {
+    return this.cachedFrame(seconds, -1);
+  }
+
+  /**
+   * Bild für die Wiedergabe einer Zeitlupe mit „Mischen“: je Ausgabebild werden zwei
+   * Nachbarbilder gebraucht, die der fortlaufende Wiedergabe-Decoder nicht beide halten kann –
+   * daher wie beim Umkehren aus dem GOP-Zwischenspeicher (nächste GOP wird vorbereitet).
+   */
+  blendFrame(seconds: number): Promise<VideoFrame | null> {
+    return this.cachedFrame(seconds, 1);
+  }
+
+  /** Bild aus dem GOP-Zwischenspeicher; die GOP in Laufrichtung wird schon decodiert. */
+  private async cachedFrame(seconds: number, direction: 1 | -1): Promise<VideoFrame | null> {
     if (this.closed) return null;
     const cts = Math.floor(seconds * this.timescale + 1e-6) + this.startOffset;
     const target = this.sampleIndexAt(cts);
     const targetTs = this.toTimestamp(this.samples[target].cts);
     const key = this.gopStart(target);
     const frames = await this.gop(key);
-    // Vorige GOP schon decodieren (rückwärts kommt sie als Nächstes), ältere freigeben.
+    // Nachbar-GOPs halten (vorwärts: Bild i und i + 1 können in verschiedenen GOPs liegen) und
+    // die in Laufrichtung schon decodieren; ältere freigeben.
     const keep = new Set([key]);
     if (key > 0) {
       const previous = this.gopStart(key - 1);
       keep.add(previous);
-      void this.gop(previous);
+      if (direction < 0) void this.gop(previous);
+    }
+    if (direction > 0) {
+      let end = key;
+      while (end + 1 < this.samples.length && !this.samples[end + 1].is_sync) end++;
+      if (end + 1 < this.samples.length) {
+        keep.add(end + 1);
+        void this.gop(end + 1);
+      }
     }
     for (const [k, p] of this.gops) {
       if (keep.has(k)) continue;

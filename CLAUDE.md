@@ -389,4 +389,12 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Anpassen, 5 s am Kopf, oberste freie Videospur außer der Hauptspur, sonst neue), Timeline violett mit
   Ebenen-Symbol, eigener Inspector (Mischung + Anpassen). Golden „adjustment“: max. 1 Stufe.
   Test-Hinweis: eigener Vite für UI-Tests auf Port 1431 (nicht 1420), damit `tauri dev` des Nutzers frei bleibt.
+  M6.9 erledigt (Zwischenbilder „Mischen“ bei Speed Ramps): `resolve()` setzt bei Kurve + `frameBlend: blend` +
+  Tempo < 1 (vorwärts) `VideoLayer.blend {nextTime, weight}` und rastet `sourceTime` auf Bild i (Raster ab
+  `sourceIn` mit der Quellrate, wie der Export-Decoder). Beide Renderer: beide Bilder durch den Eingangs-Pass, dann
+  `shaders/input_blend.wgsl` (Mischung linear). Export liest Bild i + 1 und hält i als Vorgänger
+  (`ClipFrames::previous`); Vorschau pausiert über `frameAt`, beim Abspielen über den GOP-Speicher
+  (`VideoSource.blendFrame`, ≤ 1280 px wie beim Umkehren). Befehl `setFrameBlend` (Inspector Geschw. → Kurve).
+  Golden „frame-blend“ max. 0; echter Export-Test (rot→blau, 0,25×).
+  M6 damit fertig (ohne mitgelieferte LUTs/Looks – Quellen klärt der Nutzer).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
