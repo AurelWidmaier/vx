@@ -47,6 +47,7 @@ import { Tabs } from "../../ui/Tabs";
 import { useClipTime } from "./clip-time";
 import { KeyframeControl } from "./KeyframeControl";
 import { ParamRow } from "./ParamRow";
+import { MaskSegment } from "./MaskSegment";
 import { SpeedTab } from "./SpeedTab";
 import { defaultsOf, isAtDefault, paramLabel } from "./param-utils";
 
@@ -255,9 +256,30 @@ const ALIGN: { mode: Alignment; icon: LucideIcon; key: string }[] = [
   { mode: "bottom", icon: AlignEndHorizontal, key: "inspector.alignBottom" },
 ];
 
+/** Reiter Video: Segmente Einfach und Maske. */
 function VideoTab({ clip }: { clip: MediaClip }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [segment, setSegment] = useState<"basic" | "mask">("basic");
+  return (
+    <>
+      <Tabs
+        className="inspector__segment"
+        ariaLabel={t("inspector.tabVideo")}
+        value={segment}
+        onChange={setSegment}
+        items={[
+          { value: "basic", label: t("inspector.segBasic") },
+          { value: "mask", label: t("inspector.segMask") },
+        ]}
+      />
+      {segment === "mask" ? <MaskSegment clip={clip} /> : <VideoBasic clip={clip} />}
+    </>
+  );
+}
+
+/** Video → Einfach: Verwandeln, Zuschneiden, Mischung. */
+function VideoBasic({ clip }: { clip: MediaClip }) {
+  const { t, i18n } = useTranslation();
   const tf = effectOf(clip, "core.transform");
   const op = effectOf(clip, "core.opacity");
   const at = useClipTime(clip);
@@ -280,16 +302,6 @@ function VideoTab({ clip }: { clip: MediaClip }) {
 
   return (
     <>
-      <Tabs
-        className="inspector__segment"
-        ariaLabel={t("inspector.tabVideo")}
-        value={segment}
-        onChange={setSegment}
-        items={[
-          { value: "basic", label: t("inspector.segBasic") },
-          { value: "mask", label: t("inspector.segMask"), disabled: true },
-        ]}
-      />
       <Section
         title={title("core.transform")}
         actions={

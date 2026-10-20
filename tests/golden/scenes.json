@@ -368,6 +368,52 @@
           ]
         }
       ]
+    },
+    {
+      "name": "mask",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "bars",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {
+            "scale": [0.9, 0.9],
+            "rotation": 8
+          },
+          "opacity": 1,
+          "effects": [
+            {
+              "effectId": "core.mask",
+              "params": {
+                "shape": "circle",
+                "position": [0.1, 0],
+                "size": [0.6, 0.8],
+                "feather": 0.3
+              }
+            },
+            {
+              "effectId": "core.mask",
+              "params": {
+                "shape": "rect",
+                "rotation": 20,
+                "size": [0.7, 0.7],
+                "roundness": 0.5,
+                "feather": 0.05
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -30,7 +30,33 @@ export function effectPasses(effectId: string): string[] {
   return EFFECT_MANIFESTS[effectId]?.passes ?? ["fs_effect"];
 }
 
-export function effectManifest(effectId: string): EffectManifest {
+/**
+ * Bezug auf eine Effekt-Instanz: die Manifest-ID (= erste Instanz dieses Effekts am Clip) oder
+ * `<manifestId>#<instanzId>` für Effekte, die mehrfach am Clip hängen können (Masken).
+ */
+export function effectRef(effectId: string, instanceId: string): string {
+  return `${effectId}#${instanceId}`;
+}
+
+/** Manifest-ID eines Effekt-Bezugs. */
+export function refEffectId(ref: string): string {
+  const i = ref.indexOf("#");
+  return i < 0 ? ref : ref.slice(0, i);
+}
+
+/** Effekt-Instanz zu einem Bezug (siehe `effectRef`). */
+export function findEffectByRef(
+  effects: readonly EffectInstance[],
+  ref: string,
+): EffectInstance | undefined {
+  const i = ref.indexOf("#");
+  if (i < 0) return effects.find((e) => e.effectId === ref);
+  const id = ref.slice(i + 1);
+  return effects.find((e) => e.id === id);
+}
+
+export function effectManifest(ref: string): EffectManifest {
+  const effectId = refEffectId(ref);
   const m = EFFECT_MANIFESTS[effectId] as EffectManifest | undefined;
   if (!m) throw new Error(`Unbekannter Effekt "${effectId}"`);
   return m;

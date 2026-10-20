@@ -145,7 +145,25 @@
     "lutMissing": "LUT missing",
     "lutFilter": "LUT (.cube)",
     "lutImportFailed": "LUT could not be imported",
-    "freezeShort": "Freeze frame"
+    "freezeShort": "Freeze frame",
+    "mask": "Mask",
+    "maskName": "Mask {{n}}",
+    "maskAdd": "Add mask",
+    "maskRemove": "Delete mask",
+    "maskEnable": "Enable mask",
+    "maskDisable": "Disable mask",
+    "maskSettings": "Mask settings",
+    "maskInvert": "Invert mask",
+    "maskTrack": "Mask tracking",
+    "maskTrackDirection": "Direction",
+    "maskTrackBoth": "Both",
+    "maskTrackRun": "Track",
+    "comingLater": "coming later",
+    "maskShapes": {
+      "text": "Text",
+      "brush": "Brush",
+      "pen": "Pen"
+    }
   },
   "timeline": {
     "select": "Select",
@@ -247,7 +265,10 @@
     "insertAdjustment": "Insert adjustment clip",
     "frameBlend": "Set in-between frames",
     "applyLut": "Apply LUT",
-    "colorManagement": "Toggle color management"
+    "colorManagement": "Toggle color management",
+    "addMask": "Add mask",
+    "removeMask": "Delete mask",
+    "maskShape": "Change mask shape"
   },
   "file": {
     "menu": "File",

@@ -262,6 +262,7 @@ export class Compositor {
     layer: VideoLayer,
     width: number,
     height: number,
+    rotation: number,
     buffers: GPUBuffer[],
   ): GPUTexture {
     const pair = this.effectTextures[index] ?? [];
@@ -278,13 +279,15 @@ export class Compositor {
       width,
       height,
       layer.sourceTime / FLICKS_PER_SECOND,
+      rotation,
       buffers,
     );
   }
 
   /**
    * Effekte nacheinander auf `pool[0]`. Drei Bilder reichen: der Eingang eines Effekts bleibt
-   * stehen, die Pässe schreiben abwechselnd in die beiden anderen.
+   * stehen, die Pässe schreiben abwechselnd in die beiden anderen. `rotation`: Drehung des Inhalts
+   * bis zur Anzeigerichtung (Grad im Uhrzeigersinn, `info.w`) – Masken liegen in Anzeigerichtung.
    */
   private runEffectChain(
     encoder: GPUCommandEncoder,
@@ -293,6 +296,7 @@ export class Compositor {
     width: number,
     height: number,
     seconds: number,
+    rotation: number,
     buffers: GPUBuffer[],
   ): GPUTexture {
     let input = pool[0];
@@ -309,7 +313,7 @@ export class Compositor {
         size: 16,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
-      device.queue.writeBuffer(info, 0, new Float32Array([width, height, seconds, 0]));
+      device.queue.writeBuffer(info, 0, new Float32Array([width, height, seconds, rotation]));
       buffers.push(fx, info);
       // Effekt mit Datei (LUT): solange sie lädt oder fehlt, bleibt das Bild unverändert.
       const resource = this.resourceFor(effect.resource);
@@ -383,6 +387,7 @@ export class Compositor {
       width,
       height,
       adj.time / FLICKS_PER_SECOND,
+      0,
       buffers,
     );
     // Volles Bild als Viereck (Ecken wie `layer_quad`), mit der Deckkraft des Clips darüber.
@@ -468,7 +473,7 @@ export class Compositor {
       pass.draw(3);
       pass.end();
     };
-    layers.forEach(({ frame, next, layer }, i) => {
+    layers.forEach(({ frame, next, layer, preRotated }, i) => {
       const w = frame.displayWidth;
       const h = frame.displayHeight;
       const tex = this.texture(this.layerTextures[i], w, h);
@@ -509,7 +514,15 @@ export class Compositor {
       }
       results[i] =
         layer.effects.length > 0
-          ? this.runEffects(encoder, i, layer, frame.displayWidth, frame.displayHeight, buffers)
+          ? this.runEffects(
+              encoder,
+              i,
+              layer,
+              frame.displayWidth,
+              frame.displayHeight,
+              preRotated ? 0 : layer.sourceRotation,
+              buffers,
+            )
           : tex;
     });
 

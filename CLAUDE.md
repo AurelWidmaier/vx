@@ -426,4 +426,15 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   (`VideoSource.blendFrame`, ≤ 1280 px wie beim Umkehren). Befehl `setFrameBlend` (Inspector Geschw. → Kurve).
   Golden „frame-blend“ max. 0; echter Export-Test (rot→blau, 0,25×).
   M6 damit fertig (ohne mitgelieferte LUTs/Looks – Quellen klärt der Nutzer).
+  M7.1 erledigt (2026-10-20, Masken): Abweichung vom Planentwurf – Masken sind KEIN eigenes Modellfeld, sondern
+  je Maske eine Effekt-Instanz `core.mask` (kein neues Schema, Keyframes/Raute/Zurücksetzen wie überall). Formen
+  Teilen/Filmstreifen/Kreis/Rechteck, Umkehren, Weiche Kante, Abgerundete Ecken, Kombination (Hinzufügen/Abziehen/
+  Schnittmenge, ab der 2. Maske). `resolve::layer_effects` fasst alle aktiven Masken zu EINEM Pass zusammen
+  (`effects::pack_masks`: Anzahl + je Maske 12 Werte, max. 8) – nacheinander geschnitten ließe sich „Hinzufügen“ nicht
+  rechnen. Geometrie in Anteilen der Ebene in Anzeigerichtung (`info.w` = Drehung des Inhalts; Vorschau ohne Proxy
+  = Quell-Drehung, Export 0). Mehrere Instanzen eines Effekts: Bezug `core.mask#<instanzId>` (`effectRef`,
+  `findEffectByRef`), den `setClipParams`/`KeyframeControl`/`ParamRow` verstehen. UI Video → Maske
+  (`MaskSegment.tsx`: Chips mit „+“/×/Kontextmenü, Formkacheln, Text/Pinsel/Stift und Spurmaske deaktiviert),
+  Befehle `commands/masks.ts`. Farb-Voreinstellungen lassen Masken stehen. Tests: Renderer (wgpu), Golden „mask“ max. 0.
+  Offen: Griffe im Player (M7.2), Anpassen → Maske (Effekt-Begrenzung, M7.3), Stift/Pinsel/Text, Tracking (Phase 4).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

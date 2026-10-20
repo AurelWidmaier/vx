@@ -115,7 +115,7 @@ fn layer_effect(e: &SceneEffect) -> LayerEffect {
             Some(ParamValue::Text(id)) => Some(id.clone()),
             _ => None,
         },
-        uniforms: vx_core::effects::pack_uniforms(m, |n| e.params.get(n).cloned()),
+        uniforms: vx_core::effects::pack_effect(m, |n| e.params.get(n).cloned()),
     }
 }
 

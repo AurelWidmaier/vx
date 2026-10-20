@@ -11,6 +11,7 @@ describe("effect manifests", () => {
       "core.curves",
       "core.hsl",
       "core.lut",
+      "core.mask",
       "core.opacity",
       "core.transform",
       "core.volume",

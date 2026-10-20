@@ -142,6 +142,7 @@
   --speed-tile-bg: #3b3b3b;
   --speed-tile-hover: color-mix(in srgb, #3b3b3b 94%, #fff);
   --speed-tile-selected: #444;
+  --mask-chip-bg: #3b3b3b; /* Masken-Chip „Maske 1 Rechteck“ (Vorlage 095619) */
   --speed-curve: #f5c518; /* Amber: Kurve in den Vorlagen */
   --speed-guide: rgb(255 255 255 / 0.18);
   --speed-guide-dashed: rgb(255 255 255 / 0.14);
@@ -3679,4 +3680,87 @@ button.media-nav__item:hover:not(.is-active) {
   align-items: center;
   gap: 4px;
   padding: 0 12px;
+}
+
+/* Maske (Vorlage 095619): Chips mit „+“, Formkacheln 62 px (wie die Tempo-Kacheln, kleiner) */
+.mask-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) 0 var(--sp-3);
+}
+
+.mask-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--mask-chip-bg);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+
+.mask-chip.is-selected {
+  color: var(--text-1);
+  box-shadow: inset 0 0 0 1px var(--text-2);
+}
+
+.mask-chip.is-off .mask-chip__label {
+  text-decoration: line-through;
+}
+
+.mask-chip__label,
+.mask-chip__remove {
+  height: 100%;
+  padding: 0 4px 0 12px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mask-chip__remove {
+  display: grid;
+  place-items: center;
+  padding: 0 8px 0 2px;
+  color: var(--text-3);
+}
+
+.mask-chip__remove:hover {
+  color: var(--text-1);
+}
+
+/* Kachel 62 px, Spalte etwas breiter, damit „Filmstreifen“ ganz lesbar bleibt */
+.mask-shapes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 74px);
+  gap: var(--sp-2) 4px;
+  padding-bottom: var(--sp-2);
+}
+
+.mask-tile {
+  width: 74px;
+}
+
+.mask-tile .speed-tile__art {
+  width: 62px;
+  height: 62px;
+}
+
+.mask-tile:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.mask-tile:disabled:hover .speed-tile__art {
+  background: var(--speed-tile-bg);
+}
+
+.mask-track-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--sp-1);
 }

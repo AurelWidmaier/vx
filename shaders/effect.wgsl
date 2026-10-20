@@ -5,7 +5,7 @@
 //   src   Ergebnis des vorigen Passes (beim ersten Pass = Eingang des Effekts)
 //   orig  Eingang des Effekts (unverändert, für Pässe, die beides brauchen)
 //   fx    Parameter in Manifest-Reihenfolge, `param(i)`
-//   info  Breite, Höhe (Bildpunkte), Quellzeit (s), –
+//   info  Breite, Höhe (Bildpunkte), Quellzeit (s), Drehung bis zur Anzeigerichtung (Grad, im Uhrzeigersinn)
 //   lut   Datei-Textur (Manifest `resource`), `lut_info` Domain + Art
 //
 // Radien und Rauschgrößen in Anteilen der Bildhöhe rechnen (`height_px`), nie in festen Pixeln:

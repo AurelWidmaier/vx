@@ -22,7 +22,12 @@ function projectWithClip(): { p: ProjectFile; sid: string; clip: Clip } {
     start: 0,
     duration: 1000,
     enabled: true,
-    effects: [newEffectInstance("core.transform"), newEffectInstance("core.colorspace"), adjust],
+    effects: [
+      newEffectInstance("core.transform"),
+      newEffectInstance("core.colorspace"),
+      adjust,
+      newEffectInstance("core.mask"),
+    ],
     markers: [],
     mediaId: "m",
     stream: "video",
@@ -59,13 +64,14 @@ describe("color presets", () => {
     const state = execute(p, emptyHistory(), applyColorPreset(sid, ["c1"], preset));
     if (!state) throw new Error("nichts geändert");
     const effects = state.project.sequences[sid].tracks[0].clips[0].effects;
-    // Eingangsfarbraum gehört zur Kamera: bleibt beim Anwenden stehen
+    // Eingangsfarbraum gehört zur Kamera, die Maske zum Bildausschnitt: beide bleiben stehen
     expect(effects.map((e) => e.effectId)).toEqual([
       "core.transform",
       "core.colorspace",
+      "core.mask",
       "core.hsl",
     ]);
-    const hsl = effects[2];
+    const hsl = effects[3];
     expect(hsl.params.blueSat.value).toBe(0.4);
     expect(hsl.params.redHue.value).toBe(0);
     expect("unknown" in hsl.params).toBe(false);

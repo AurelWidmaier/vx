@@ -24,9 +24,12 @@ export const COLOR_PRESET_FILE_VERSION = 1;
 
 /** Farbeffekte = Video-Effekte aus den Manifesten (Anpassen, HSL, Kurven, Farbräder, LUT …). */
 // Ohne Eingangsfarbraum: der gehört zur Kamera des Clips, nicht zum Look – eine Voreinstellung
-// speichert ihn nicht und lässt ihn beim Anwenden stehen.
+// speichert ihn nicht und lässt ihn beim Anwenden stehen. Masken gehören zum Bildausschnitt, nicht
+// zur Farbe.
 export const isColorEffect = (effectId: string) =>
-  EFFECT_MANIFESTS[effectId]?.kind === "video-effect" && effectId !== "core.colorspace";
+  EFFECT_MANIFESTS[effectId]?.kind === "video-effect" &&
+  effectId !== "core.colorspace" &&
+  effectId !== "core.mask";
 
 /**
  * Voreinstellung aus einem Clip: Werte zum Zeitpunkt `at` ausgewertet (`value` liefert sie, damit

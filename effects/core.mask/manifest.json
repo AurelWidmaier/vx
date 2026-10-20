@@ -1,0 +1,132 @@
+{
+  "id": "core.mask",
+  "version": 1,
+  "kind": "video-effect",
+  "label": {
+    "de": "Maske",
+    "en": "Mask"
+  },
+  "shader": "mask.wgsl",
+  "passes": ["fs_effect"],
+  "order": 100,
+  "params": [
+    {
+      "name": "shape",
+      "label": {
+        "de": "Form",
+        "en": "Shape"
+      },
+      "type": "text",
+      "default": "rect",
+      "options": [
+        { "value": "split", "label": { "de": "Teilen", "en": "Split" } },
+        { "value": "filmstrip", "label": { "de": "Filmstreifen", "en": "Filmstrip" } },
+        { "value": "circle", "label": { "de": "Kreis", "en": "Circle" } },
+        { "value": "rect", "label": { "de": "Rechteck", "en": "Rectangle" } }
+      ],
+      "keyframable": false
+    },
+    {
+      "name": "mode",
+      "label": {
+        "de": "Kombination",
+        "en": "Combine"
+      },
+      "type": "text",
+      "default": "add",
+      "options": [
+        { "value": "add", "label": { "de": "Hinzufügen", "en": "Add" } },
+        { "value": "subtract", "label": { "de": "Abziehen", "en": "Subtract" } },
+        { "value": "intersect", "label": { "de": "Schnittmenge", "en": "Intersect" } }
+      ],
+      "keyframable": false
+    },
+    {
+      "name": "invert",
+      "label": {
+        "de": "Umkehren",
+        "en": "Invert"
+      },
+      "type": "bool",
+      "default": false,
+      "keyframable": false
+    },
+    {
+      "name": "position",
+      "label": {
+        "de": "Position",
+        "en": "Position"
+      },
+      "type": "vec2",
+      "default": [0, 0],
+      "min": -2,
+      "max": 2,
+      "step": 0.001,
+      "displayScale": 100,
+      "unit": "%",
+      "control": "vec2",
+      "keyframable": true
+    },
+    {
+      "name": "rotation",
+      "label": {
+        "de": "Drehen",
+        "en": "Rotate"
+      },
+      "type": "number",
+      "default": 0,
+      "min": -36000,
+      "max": 36000,
+      "step": 0.01,
+      "unit": "°",
+      "control": "dial",
+      "keyframable": true
+    },
+    {
+      "name": "size",
+      "label": {
+        "de": "Größe",
+        "en": "Size"
+      },
+      "type": "vec2",
+      "default": [0.5, 0.5],
+      "min": 0,
+      "max": 4,
+      "step": 0.001,
+      "displayScale": 100,
+      "unit": "%",
+      "control": "vec2",
+      "keyframable": true
+    },
+    {
+      "name": "feather",
+      "label": {
+        "de": "Weiche Kante",
+        "en": "Feather"
+      },
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "displayScale": 100,
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "roundness",
+      "label": {
+        "de": "Abgerundete Ecken",
+        "en": "Round corners"
+      },
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "displayScale": 100,
+      "control": "slider",
+      "keyframable": true
+    }
+  ]
+}

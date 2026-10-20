@@ -130,9 +130,7 @@ pub fn pack_effect_uniforms(effect_id: &str, params_json: &str) -> Result<Vec<f3
         serde_json::from_str(params_json).map_err(|e| JsError::new(&e.to_string()))?;
     let m = vx_core::effects::manifest(effect_id)
         .ok_or_else(|| JsError::new(&format!("unbekannter Effekt {effect_id}")))?;
-    Ok(vx_core::effects::pack_uniforms(m, |n| {
-        params.get(n).cloned()
-    }))
+    Ok(vx_core::effects::pack_effect(m, |n| params.get(n).cloned()))
 }
 
 /// `.cube`-LUT lesen (gleicher Parser wie der Export); Aufbau siehe `Lut::to_floats`.

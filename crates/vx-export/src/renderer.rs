@@ -611,6 +611,7 @@ impl Renderer {
             contents: bytemuck::cast_slice(&values),
             usage: wgpu::BufferUsages::UNIFORM,
         });
+        // `info.w` = Drehung bis zur Anzeigerichtung: im Export immer 0, ffmpeg dreht beim Decodieren.
         let info = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("info"),
             contents: bytemuck::cast_slice(&[width as f32, height as f32, seconds as f32, 0.0]),
@@ -1221,6 +1222,81 @@ mod tests {
         let brighter = render(vec![adjust("exposure", 0.5)]);
         let ratio = to_lin(brighter) / to_lin(plain);
         assert!((ratio - 2.0).abs() < 0.02, "Verhältnis {ratio}");
+    }
+
+    #[test]
+    fn masks_cut_combine_and_invert() {
+        let Some(r) = renderer(64, 36) else { return };
+        let white = solid(64, 36, [255, 255, 255, 255]);
+        // Masken wie am Clip angelegt; `layer_effects` fasst sie zu einem Pass zusammen.
+        let render = |masks: serde_json::Value| {
+            let instances: Vec<vx_core::model::EffectInstance> =
+                serde_json::from_value(serde_json::Value::Array(
+                    masks
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .enumerate()
+                        .map(|(i, params)| {
+                            serde_json::json!({ "id": format!("m{i}"), "effectId": "core.mask",
+                                "effectVersion": 1, "enabled": true, "params": params })
+                        })
+                        .collect(),
+                ))
+                .unwrap();
+            let mut l = layer(1.0, 1.0);
+            l.effects = vx_core::resolve::layer_effects(&instances, Flicks::ZERO, false);
+            let img = r
+                .render(
+                    [0.0, 0.0, 0.0, 1.0],
+                    &[LayerImage {
+                        layer: &l,
+                        rgba: &white,
+                        width: 64,
+                        height: 36,
+                        deep: true,
+                        next: None,
+                    }],
+                    &[],
+                )
+                .unwrap();
+            move |x: u32, y: u32| px(&img, 64, x, y)[0]
+        };
+        let v = |x: f64| serde_json::json!({ "value": x });
+        let t = |x: &str| serde_json::json!({ "value": x });
+        let xy = |x: f64, y: f64| serde_json::json!({ "value": [x, y] });
+
+        // Rechteck halb so groß, mittig: innen weiß, Ecke schwarz
+        let at = render(serde_json::json!([{ "shape": t("rect"), "size": xy(0.5, 0.5) }]));
+        assert_eq!((at(32, 18), at(2, 2), at(20, 18)), (255, 0, 255));
+        // Hinzufügen: zwei Kreise links und rechts, dazwischen nichts
+        let circle = |x: f64, mode: &str| {
+            serde_json::json!({ "shape": t("circle"), "mode": t(mode),
+                "position": xy(x, 0.0), "size": xy(0.2, 0.3) })
+        };
+        let at = render(serde_json::json!([circle(-0.3, "add"), circle(0.3, "add")]));
+        assert_eq!((at(13, 18), at(51, 18), at(32, 18)), (255, 255, 0));
+        // Abziehen: großes Rechteck ohne Kreis in der Mitte
+        let at = render(serde_json::json!([
+            { "shape": t("rect"), "size": xy(0.9, 0.9) },
+            circle(0.0, "subtract")
+        ]));
+        assert_eq!((at(32, 18), at(8, 18)), (0, 255));
+        // Teilen: obere Hälfte; umgekehrt die untere; um 90° gedreht die rechte bzw. linke
+        let at = render(serde_json::json!([{ "shape": t("split") }]));
+        assert_eq!((at(32, 4), at(32, 32)), (255, 0));
+        let at = render(serde_json::json!([{ "shape": t("split"), "invert": { "value": true } }]));
+        assert_eq!((at(32, 4), at(32, 32)), (0, 255));
+        let at = render(serde_json::json!([{ "shape": t("split"), "rotation": v(90.0) }]));
+        assert_eq!((at(60, 18), at(4, 18)), (255, 0));
+        // Weiche Kante: an der Kante ein Zwischenwert
+        let at = render(
+            serde_json::json!([{ "shape": t("filmstrip"), "size": xy(1.0, 0.5),
+            "feather": v(0.5) }]),
+        );
+        let edge = at(32, 9);
+        assert!(edge > 60 && edge < 200, "Kante {edge}");
+        assert_eq!(at(32, 18), 255);
     }
 
     #[test]

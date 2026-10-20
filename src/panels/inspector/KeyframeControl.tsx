@@ -11,7 +11,7 @@ import {
 } from "../../editor/commands/params";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { useTransport } from "../../editor/transport";
-import { paramSpec } from "../../engine/effects";
+import { findEffectByRef, paramSpec } from "../../engine/effects";
 import { evaluateParam } from "../../engine/params";
 import { useCore } from "../../engine/useCore";
 import { KeyframeButton } from "../../ui/KeyframeButton";
@@ -30,6 +30,7 @@ export function KeyframeControl({
   at,
 }: {
   clip: Clip;
+  /** Effekt-Bezug (Manifest-ID oder `effectRef`). */
   effectId: string;
   names: string[];
   /** Clip-Inhaltszeit des Abspielkopfs, `null` = Kopf außerhalb des Clips. */
@@ -37,7 +38,7 @@ export function KeyframeControl({
 }) {
   const { t } = useTranslation();
   const core = useCore();
-  const effect = clip.effects.find((e) => e.effectId === effectId);
+  const effect = findEffectByRef(clip.effects, effectId);
   const times = keyframeTimes(effect, names);
   const on = at !== null && hasKeyframeAt(effect, names, at);
   const animated = names.some((n) => isAnimated(effect, n));

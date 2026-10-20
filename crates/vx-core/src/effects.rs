@@ -275,6 +275,44 @@ pub fn pack_uniforms(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamVal
     out
 }
 
+/// Effekt einer Maske. Jede Maske ist eine eigene Instanz (keyframefähig wie jeder Effekt); alle
+/// Masken eines Clips rechnet EIN Pass (`pack_masks`), sonst ließe sich „Hinzufügen“ nicht bilden.
+pub const MASK_EFFECT: &str = "core.mask";
+/// Höchstens so viele Masken je Clip wirken (`effects/core.mask/mask.wgsl`).
+pub const MAX_MASKS: usize = 8;
+/// Werte je Maske im Shader (Manifest-Werte, aufgefüllt).
+pub const MASK_STRIDE: usize = 12;
+/// Kopf vor der ersten Maske: Anzahl + 3 frei.
+const MASK_FIRST: usize = 4;
+// Alle Masken passen in den Effektspeicher des Shaders.
+const _: () = assert!(MASK_FIRST + MAX_MASKS * MASK_STRIDE <= MAX_UNIFORMS);
+
+/// Masken (je `pack_uniforms` des Masken-Manifests) → Shader-Werte: Anzahl, dann je Maske
+/// `MASK_STRIDE` Werte. Mehr als `MAX_MASKS` entfallen.
+pub fn pack_masks(masks: &[Vec<f32>]) -> Vec<f32> {
+    let n = masks.len().min(MAX_MASKS);
+    let mut out = vec![0.0; MASK_FIRST + n * MASK_STRIDE];
+    out[0] = n as f32;
+    for (i, mask) in masks.iter().take(n).enumerate() {
+        let at = MASK_FIRST + i * MASK_STRIDE;
+        for (k, v) in mask.iter().take(MASK_STRIDE).enumerate() {
+            out[at + k] = *v;
+        }
+    }
+    out
+}
+
+/// Shader-Werte EINER Effekt-Instanz, wie `resolve()` sie liefert (eine Maske allein = Liste mit
+/// einer Maske). Für Golden-Szenen und die Vorschau-Prüfung per WASM.
+pub fn pack_effect(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue>) -> Vec<f32> {
+    let values = pack_uniforms(m, value);
+    if m.id == MASK_EFFECT {
+        pack_masks(&[values])
+    } else {
+        values
+    }
+}
+
 /// Alle Werte auf Standard? Dann wirkt der Effekt nicht und wird gar nicht gerendert.
 pub fn is_neutral(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue>) -> bool {
     m.params
@@ -342,6 +380,7 @@ mod tests {
                 "core.curves",
                 "core.hsl",
                 "core.lut",
+                "core.mask",
                 "core.opacity",
                 "core.transform",
                 "core.volume",
@@ -398,6 +437,25 @@ mod tests {
         assert_eq!(packed[i], 0.5);
         assert!(is_neutral(m, |_| None));
         assert!(!is_neutral(m, |n| (n == "exposure").then_some(ParamValue::Number(0.5))));
+    }
+
+    #[test]
+    fn masks_are_packed_with_count_and_fixed_stride() {
+        let m = manifest(MASK_EFFECT).unwrap();
+        let one = pack_uniforms(m, |name| match name {
+            "shape" => Some(ParamValue::Text("circle".into())),
+            "mode" => Some(ParamValue::Text("subtract".into())),
+            _ => None,
+        });
+        // Form, Kombination, Umkehren, Position (2), Drehen, Größe (2), Weiche Kante, Ecken
+        assert_eq!(one.len(), 10);
+        assert_eq!((one[0], one[1]), (2.0, 1.0));
+        let packed = pack_masks(&[one.clone(), one.clone()]);
+        assert_eq!(packed.len(), 4 + 2 * MASK_STRIDE);
+        assert_eq!(packed[0], 2.0);
+        assert_eq!(&packed[4 + MASK_STRIDE..4 + MASK_STRIDE + 10], &one[..]);
+        assert_eq!(pack_masks(&vec![one; 12])[0], MAX_MASKS as f32);
+        assert_eq!(pack_effect(m, |_| None)[0], 1.0);
     }
 
     #[test]

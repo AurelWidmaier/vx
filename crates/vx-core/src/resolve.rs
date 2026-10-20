@@ -156,10 +156,16 @@ fn effect_order(e: &EffectInstance, managed: bool, t: Flicks) -> u32 {
 
 pub fn layer_effects(effects: &[EffectInstance], t: Flicks, managed: bool) -> Vec<LayerEffect> {
     let mut sorted: Vec<&EffectInstance> = effects.iter().collect();
+    // Stabil: Masken (gleiche Stelle) bleiben in der Reihenfolge, in der sie angelegt wurden.
     sorted.sort_by_key(|e| effect_order(e, managed, t));
-    sorted
+    let active = sorted
         .into_iter()
-        .filter(|e| e.enabled && (managed || e.effect_id != COLORSPACE_EFFECT))
+        .filter(|e| e.enabled && (managed || e.effect_id != COLORSPACE_EFFECT));
+    // Alle Masken werden zu EINEM Effekt an der Stelle der ersten (siehe `effects::pack_masks`).
+    let (masks, others): (Vec<&EffectInstance>, Vec<&EffectInstance>) =
+        active.partition(|e| e.effect_id == crate::effects::MASK_EFFECT);
+    let mut out: Vec<LayerEffect> = others
+        .into_iter()
         .filter_map(|e| {
             let m = crate::effects::manifest(&e.effect_id)?;
             if m.kind != crate::effects::EffectKind::VideoEffect || m.shader.is_none() {
@@ -188,7 +194,36 @@ pub fn layer_effects(effects: &[EffectInstance], t: Flicks, managed: bool) -> Ve
                 resource,
             })
         })
-        .collect()
+        .collect();
+    if let Some(m) = crate::effects::manifest(crate::effects::MASK_EFFECT) {
+        let packed: Vec<Vec<f32>> = masks
+            .iter()
+            .map(|e| {
+                crate::effects::pack_uniforms(m, |name| e.params.get(name).map(|p| evaluate(p, t)))
+            })
+            .collect();
+        if !packed.is_empty() {
+            let order = m.order.unwrap_or(u32::MAX);
+            let at = out
+                .iter()
+                .position(|l| {
+                    crate::effects::manifest(&l.effect_id)
+                        .and_then(|x| x.order)
+                        .unwrap_or(u32::MAX)
+                        > order
+                })
+                .unwrap_or(out.len());
+            out.insert(
+                at,
+                LayerEffect {
+                    effect_id: m.id.clone(),
+                    uniforms: crate::effects::pack_masks(&packed),
+                    resource: None,
+                },
+            );
+        }
+    }
+    out
 }
 
 /// Clip-Transform. Position in Pixeln relativ zur Bildmitte, Rotation in Grad im Uhrzeigersinn,
@@ -527,6 +562,37 @@ mod tests {
         );
         assert_eq!(on[0].uniforms[0], 1.0); // Index von S-Log3 / S-Gamut3.Cine
         assert_eq!(on[3].uniforms[17], 1.0);
+    }
+
+    #[test]
+    fn masks_become_one_effect_after_the_colour_chain() {
+        let effects: Vec<EffectInstance> = serde_json::from_value(serde_json::json!([
+            { "id": "m1", "effectId": "core.mask", "effectVersion": 1, "enabled": true,
+              "params": { "shape": { "value": "circle" } } },
+            { "id": "a", "effectId": "core.adjust", "effectVersion": 1, "enabled": true,
+              "params": { "exposure": { "value": 0.5 } } },
+            { "id": "off", "effectId": "core.mask", "effectVersion": 1, "enabled": false,
+              "params": {} },
+            { "id": "m2", "effectId": "core.mask", "effectVersion": 1, "enabled": true,
+              "params": { "shape": { "value": "split" }, "mode": { "value": "intersect" },
+                "rotation": { "value": 0,
+                  "keyframes": [{ "t": 0, "v": 0, "interp": "linear" },
+                                { "t": 705600000, "v": 90, "interp": "linear" }] } } }
+        ]))
+        .unwrap();
+        let half = Flicks(352_800_000);
+        let out = layer_effects(&effects, half, false);
+        let ids: Vec<&str> = out.iter().map(|e| e.effect_id.as_str()).collect();
+        assert_eq!(ids, ["core.adjust", "core.mask"]);
+        let u = &out[1].uniforms;
+        // zwei aktive Masken in Anlege-Reihenfolge, Werte zur Zeit t ausgewertet
+        assert_eq!(u[0], 2.0);
+        let second = 4 + crate::effects::MASK_STRIDE;
+        assert_eq!((u[4], u[second], u[second + 1]), (2.0, 0.0, 2.0));
+        assert_eq!(u[second + 5], 45.0);
+        // Standardwerte sind KEINE neutrale Maske: eine angelegte Maske wirkt immer
+        let plain = layer_effects(&effects[..1], Flicks::ZERO, false);
+        assert_eq!(plain.len(), 1);
     }
 
     #[test]
