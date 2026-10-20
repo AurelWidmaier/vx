@@ -172,6 +172,46 @@ export function layerGeometry(clipId: string): LayerGeometry | null {
   };
 }
 
+/** Was die Masken-Griffe im Player brauchen: Clip, Inhaltszeit und die Fläche (Sequenz-Pixel). */
+export interface MaskLayerGeometry {
+  clip: Clip;
+  at: number | undefined;
+  /** Sichtbare Ecken (Reihenfolge wie `layer_quad`), relativ zur Position. */
+  corners: [number, number][];
+  /** Ungeschnittene Ecken – darin liegen die Masken (Anteile der Ebene). */
+  fullCorners: [number, number][];
+  position: [number, number];
+  flip: [boolean, boolean];
+}
+
+/**
+ * Fläche für Masken-Griffe: Medienclips wie `layerGeometry`; ein Anpassungsclip wirkt auf das ganze
+ * Bild, seine Masken liegen also im Sequenz-Bild (wie im Renderer: Effekte auf dem Gesamtbild).
+ */
+export function maskGeometry(clipId: string): MaskLayerGeometry | null {
+  const media = layerGeometry(clipId);
+  if (media) return media;
+  const seq = selectRootSequence(useEditor.getState());
+  const clip = seq.tracks.flatMap((t) => t.clips).find((c) => c.id === clipId);
+  if (!clip || clip.type !== "generator") return null;
+  const hw = seq.format.width / 2;
+  const hh = seq.format.height / 2;
+  const corners: [number, number][] = [
+    [-hw, -hh],
+    [-hw, hh],
+    [hw, -hh],
+    [hw, hh],
+  ];
+  return {
+    clip,
+    at: clipTimeAtPlayhead(clip),
+    corners,
+    fullCorners: corners,
+    position: [0, 0],
+    flip: [false, false],
+  };
+}
+
 /**
  * Ebene an den Bildrand bzw. in die Mitte setzen. Die Ausdehnung (inkl. Größe, Drehung, Quell-
  * Rotation, Zuschnitt) kommt aus derselben Geometrie wie Vorschau und Export.

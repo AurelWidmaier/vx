@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { MASK_EFFECT, layerAspect, maskShape } from "../../editor/commands/masks";
 import { setClipParams } from "../../editor/commands/params";
 import { selectRootSequence, useEditor } from "../../editor/store";
-import type { LayerGeometry } from "../../editor/transform-actions";
+import type { MaskLayerGeometry } from "../../editor/transform-actions";
 import { effectRef, findEffectByRef, paramSpec } from "../../engine/effects";
 import { evaluateParam } from "../../engine/params";
 import { useCore } from "../../engine/useCore";
@@ -56,7 +56,7 @@ export function MaskOverlay({
   width,
   height,
 }: {
-  geometry: LayerGeometry;
+  geometry: MaskLayerGeometry;
   maskId: string;
   /** Sequenz-Pixel (relativ zur Mitte) → Bildschirm-Pixel im Overlay. */
   toScreen(p: Point): Point;

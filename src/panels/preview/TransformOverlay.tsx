@@ -7,7 +7,7 @@ import { withLinked } from "../../editor/commands/clips";
 import { setClipParams } from "../../editor/commands/params";
 import { clipEnd } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
-import { layerGeometry, type LayerGeometry } from "../../editor/transform-actions";
+import { layerGeometry, maskGeometry, type LayerGeometry } from "../../editor/transform-actions";
 import { useTransport } from "../../editor/transport";
 import { usePlayback } from "../../engine/playback";
 import { useCore } from "../../engine/useCore";
@@ -96,6 +96,9 @@ export function TransformOverlay({ seqWidth, seqHeight }: { seqWidth: number; se
     SNAP_PX / ((ref.current?.getBoundingClientRect().width ?? 1) / seqWidth);
 
   const geometry = target ? layerGeometry(target) : null;
+  // Masken-Griffe: auch für Anpassungsclips (Fläche = ganzes Bild), nicht nur für Medienclips.
+  const maskLayer =
+    target && maskEdit?.clipId === target && cropClip !== target ? maskGeometry(target) : null;
 
   /** Ziehen mit Fensterereignissen; jede Geste ist ein Undo-Schritt. */
   const drag = (
@@ -208,11 +211,11 @@ export function TransformOverlay({ seqWidth, seqHeight }: { seqWidth: number; se
   };
 
   let frame: React.ReactNode = null;
-  if (geometry && k > 0 && maskEdit?.clipId === geometry.clip.id && cropClip !== geometry.clip.id) {
+  if (maskLayer && maskEdit && k > 0) {
     // Maske bearbeiten: statt des Ebenen-Rahmens die Griffe der Maske
     frame = (
       <MaskOverlay
-        geometry={geometry}
+        geometry={maskLayer}
         maskId={maskEdit.maskId}
         toScreen={toScreen}
         toSeq={toSequence}
