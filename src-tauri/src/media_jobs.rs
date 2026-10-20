@@ -297,6 +297,44 @@ pub async fn request_preview_audio(
 
 /// Liefert den Pfad zum Proxy (H.264, ≤1080p, kurzer GOP); erzeugt ihn bei Bedarf im Hintergrund.
 /// Fortschritt kommt über `job-update` mit `kind = "proxy"` und `tag = key`.
+/// Lautheit eines Quellbereichs messen (EBU R128, für „Lautstärke anpassen“). Läuft als Job,
+/// damit die Titelleiste den Fortschritt zeigt und viele Clips nicht gleichzeitig ffmpeg starten.
+#[tauri::command]
+pub async fn measure_loudness(
+    jobs: State<'_, Jobs>,
+    path: String,
+    start: f64,
+    duration: f64,
+    channels: u16,
+) -> Result<vx_media::loudness::Loudness, String> {
+    if !(start.is_finite() && duration.is_finite() && start >= 0.0 && duration > 0.0) {
+        return Err("ungültiger Bereich".into());
+    }
+    let (tx, rx) = mpsc::channel();
+    let label = Path::new(&path)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    jobs.0.submit(
+        "loudness",
+        &label,
+        Priority::High,
+        Box::new(move |ctx| {
+            if ctx.is_cancelled() {
+                return Ok(());
+            }
+            let result = vx_media::loudness::measure(Path::new(&path), start, duration, channels)
+                .map_err(|e| e.to_string());
+            let _ = tx.send(result.clone());
+            result.map(|_| ())
+        }),
+    );
+    tauri::async_runtime::spawn_blocking(move || rx.recv())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "abgebrochen".to_owned())?
+}
+
 #[tauri::command]
 pub async fn request_proxy(
     app: AppHandle,

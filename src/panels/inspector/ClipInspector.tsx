@@ -1,5 +1,6 @@
 import { InfoTip } from "../../ui/InfoTip";
 import { isAdjustmentClip } from "../../editor/commands/timeline";
+import { LOUDNESS_TARGETS, loudnessClips, setLoudnessTarget } from "../../editor/commands/loudness";
 import { useLuts } from "../../engine/luts";
 import { Button } from "../../ui/Button";
 import { Select } from "../../ui/Select";
@@ -20,6 +21,7 @@ import { useCommand } from "../../app/commands/useCommand";
 import { Tooltip } from "../../ui/Tooltip";
 import type { Clip, ParamValue } from "@vx/shared-types";
 import {
+  RefreshCw,
   FlipHorizontal,
   FlipVertical,
   type LucideIcon,
@@ -884,6 +886,15 @@ export function LutControls({ clip }: { clip: Clip }) {
 }
 
 function AudioTab({ clip }: { clip: MediaClip }) {
+  return (
+    <>
+      <AudioBasic clip={clip} />
+      <LoudnessSection clip={clip} />
+    </>
+  );
+}
+
+function AudioBasic({ clip }: { clip: MediaClip }) {
   const { t } = useTranslation();
   const vol = effectOf(clip, "core.volume");
   const at = useClipTime(clip);
@@ -924,6 +935,87 @@ function AudioTab({ clip }: { clip: MediaClip }) {
           onEnd={volume.end}
         />
       ))}
+    </Section>
+  );
+}
+
+/**
+ * Audio → „Lautstärke anpassen“ (Vorlage 095531): Häkchen = Befehl `audio.normalizeLoudness` (misst
+ * alle gewählten Clips nach EBU R128), darunter Zielwert, Messwert und die Angleichung in dB –
+ * gerechnet von vx-core (`normalizeGainDb`), wie Wiedergabe und Export.
+ */
+function LoudnessSection({ clip }: { clip: MediaClip }) {
+  const { t } = useTranslation();
+  const cmd = useCommand("audio.normalizeLoudness");
+  const remeasure = useCommand("audio.remeasureLoudness");
+  const core = useCore();
+  const seq = useEditor(selectRootSequence);
+  const dispatch = useEditor((s) => s.dispatch);
+  const selected = useUi((s) => s.selectedClips);
+  const vol = effectOf(clip, "core.volume");
+  const num = (name: string, fallback: number) => {
+    const v = vol?.params[name]?.value;
+    return typeof v === "number" ? v : fallback;
+  };
+  const on = vol?.params.normalize?.value === true;
+  const target = num("targetLufs", -14);
+  const lufs = num("measuredLufs", -99);
+  const peak = num("measuredPeak", -99);
+  const gain = core ? core.normalizeGainDb(lufs, peak, target) : 0;
+  const fmt = (n: number) =>
+    n.toLocaleString(undefined, { maximumFractionDigits: 1 }).replace("-", "−");
+  return (
+    <Section
+      title={t("inspector.loudness")}
+      enabled={cmd.checked ?? false}
+      onEnabledChange={() => cmd.run()}
+      actions={
+        <>
+          <InfoTip text={t("inspector.loudnessInfo")} />
+          {on && (
+            <IconButton
+              icon={RefreshCw}
+              size="sm"
+              label={remeasure.label}
+              disabled={!remeasure.enabled}
+              onClick={remeasure.run}
+            />
+          )}
+        </>
+      }
+    >
+      {on && (
+        <>
+          <PropertyRow label={t("inspector.loudnessTarget")}>
+            <Select
+              value={String(target)}
+              ariaLabel={t("inspector.loudnessTarget")}
+              options={LOUDNESS_TARGETS.map((v) => ({
+                value: String(v),
+                label: t(`inspector.loudnessTargets.${-v}`),
+              }))}
+              onChange={(v) =>
+                dispatch(
+                  setLoudnessTarget(
+                    seq.id,
+                    loudnessClips(seq, selected).map((c) => c.id),
+                    Number(v),
+                  ),
+                )
+              }
+            />
+          </PropertyRow>
+          <PropertyRow label={t("inspector.loudnessMeasured")}>
+            <span className="inspector__readout">
+              {lufs > -90
+                ? `${fmt(lufs)} LUFS · ${t("inspector.loudnessPeak")} ${fmt(peak)} dBTP → ${
+                    gain >= 0 ? "+" : ""
+                  }${fmt(gain)} dB`
+                : t("inspector.loudnessUnmeasured")}
+            </span>
+          </PropertyRow>
+        </>
+      )}
     </Section>
   );
 }

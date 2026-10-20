@@ -56,6 +56,14 @@ export const mediaIpc = {
     invoke<string>("request_curve_audio", { asset, clip }),
   requestPreviewAudio: (path: string, key: string, tempo = 1) =>
     invoke<string>("request_preview_audio", { path, key, tempo }),
+  /** Lautheit (EBU R128) eines Quellbereichs in Sekunden (`vx_media::loudness`). */
+  measureLoudness: (path: string, start: number, duration: number, channels: number) =>
+    invoke<{ integratedLufs: number; truePeakDb: number }>("measure_loudness", {
+      path,
+      start,
+      duration,
+      channels,
+    }),
   /** Pfad zum Proxy (H.264, ≤1080p) im App-Cache; wird bei Bedarf im Hintergrund erzeugt. */
   requestProxy: (path: string, key: string, duration: number, transfer: string) =>
     invoke<string>("request_proxy", { path, key, duration, transfer }),

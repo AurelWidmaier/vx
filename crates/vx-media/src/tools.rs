@@ -69,6 +69,14 @@ pub fn locate(tool: Tool) -> Result<PathBuf, ToolError> {
 /// Startet das Werkzeug mit `args`, wartet auf das Ende und liefert stdout.
 /// Unter Windows ohne aufblitzendes Konsolenfenster.
 pub fn run(tool: Tool, args: &[&std::ffi::OsStr]) -> Result<Vec<u8>, ToolError> {
+    run_with_stderr(tool, args).map(|(stdout, _)| stdout)
+}
+
+/// Wie `run`, liefert zusätzlich stderr (dort schreiben Analyse-Filter wie `ebur128` ihr Ergebnis).
+pub fn run_with_stderr(
+    tool: Tool,
+    args: &[&std::ffi::OsStr],
+) -> Result<(Vec<u8>, Vec<u8>), ToolError> {
     let name = tool.file_name();
     let mut cmd = Command::new(locate(tool)?);
     cmd.args(args)
@@ -91,7 +99,7 @@ pub fn run(tool: Tool, args: &[&std::ffi::OsStr]) -> Result<Vec<u8>, ToolError> 
             stderr,
         });
     }
-    Ok(stdout)
+    Ok((stdout, stderr))
 }
 
 #[cfg(windows)]

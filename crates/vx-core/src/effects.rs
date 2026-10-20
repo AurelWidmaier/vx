@@ -477,9 +477,10 @@ mod tests {
             .unwrap();
         assert_eq!(
             (vol.effect_version, vol.params["fadeIn"].value.clone()),
-            (3, ParamValue::Number(0.0))
+            (4, ParamValue::Number(0.0))
         );
         assert_eq!(vol.params["keepPitch"].value, ParamValue::Bool(true));
+        assert_eq!(vol.params["normalize"].value, ParamValue::Bool(false));
         assert_eq!(tf.params["uniformScale"].value, ParamValue::Bool(true));
         assert_eq!(tf.params["flipX"].value, ParamValue::Bool(false));
         assert_eq!(tf.params["scaleY"].value, ParamValue::Number(1.0));

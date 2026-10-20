@@ -142,6 +142,12 @@ pub fn layer_effects(effects_json: &str, managed: bool) -> Result<String, JsErro
     serde_json::to_string(&out).map_err(|e| JsError::new(&e.to_string()))
 }
 
+/// Angleichung in dB (Anzeige im Inspector) – dieselbe Regel wie Export und Wiedergabe.
+#[wasm_bindgen(js_name = normalizeGainDb)]
+pub fn normalize_gain_db(lufs: f64, peak: f64, target: f64) -> f64 {
+    vx_core::audio::normalize_gain_db(lufs, peak, target)
+}
+
 /// `.cube`-LUT lesen (gleicher Parser wie der Export); Aufbau siehe `Lut::to_floats`.
 #[wasm_bindgen(js_name = parseCubeLut)]
 pub fn parse_cube_lut(text: &str) -> Result<Vec<f32>, JsError> {

@@ -225,6 +225,7 @@ pub fn run() {
             media_jobs::cancel_jobs,
             media_jobs::request_preview_audio,
             media_jobs::request_curve_audio,
+            media_jobs::measure_loudness,
             media_jobs::request_proxy,
             media_jobs::request_waveform,
             media_jobs::export_project,

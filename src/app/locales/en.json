@@ -166,7 +166,19 @@
       "text": "Text",
       "brush": "Brush",
       "pen": "Pen"
-    }
+    },
+    "loudness": "Normalize loudness",
+    "loudnessInfo": "Adjusts the loudness of the selected clips to a target (EBU R128). The used part of the source is measured; peaks stay below −1 dBTP.",
+    "loudnessTarget": "Target",
+    "loudnessTargets": {
+      "14": "−14 LUFS (social, streaming)",
+      "16": "−16 LUFS (podcast, Apple)",
+      "23": "−23 LUFS (broadcast EBU R128)",
+      "24": "−24 LUFS (US broadcast)"
+    },
+    "loudnessMeasured": "Measured",
+    "loudnessPeak": "peak",
+    "loudnessUnmeasured": "not measured yet"
   },
   "timeline": {
     "select": "Select",
@@ -271,7 +283,9 @@
     "colorManagement": "Toggle color management",
     "addMask": "Add mask",
     "removeMask": "Delete mask",
-    "maskShape": "Change mask shape"
+    "maskShape": "Change mask shape",
+    "normalizeLoudness": "Normalize loudness",
+    "loudnessTarget": "Change target loudness"
   },
   "file": {
     "menu": "File",
@@ -468,6 +482,10 @@
       "importLut": "Import LUT …",
       "savePreset": "Save color preset",
       "toggleManagement": "Color management (pro) on/off"
+    },
+    "audio": {
+      "normalizeLoudness": "Normalize loudness (EBU R128)",
+      "remeasureLoudness": "Measure loudness again"
     }
   },
   "shortcuts": {
@@ -614,5 +632,9 @@
     "managementOff": "Off",
     "managementHint": "For log footage (S-Log, V-Log, C-Log, Apple Log): input color space per clip, log wheels, LUT as conversion.",
     "inputSpace": "Input color space"
+  },
+  "loudness": {
+    "noAudio": "Clip has no audio",
+    "failed": "Could not measure loudness of {{count}} clip(s)"
   }
 }

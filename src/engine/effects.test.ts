@@ -47,6 +47,11 @@ describe("effect manifests", () => {
       fadeIn: { value: 0 },
       fadeOut: { value: 0 },
       keepPitch: { value: true },
+      // Version 4: Lautstärke anpassen – aus, ungemessen
+      normalize: { value: false },
+      targetLufs: { value: -14 },
+      measuredLufs: { value: -99 },
+      measuredPeak: { value: -99 },
     });
     expect(transformEffect().effectVersion).toBe(3);
   });

@@ -3834,3 +3834,10 @@ button.media-nav__item:hover:not(.is-active) {
   border-radius: 50%;
   cursor: pointer;
 }
+
+/* Nur-Lese-Wert in einer Inspector-Zeile (z. B. gemessene Lautheit) */
+.inspector__readout {
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+}

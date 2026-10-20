@@ -462,4 +462,13 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Golden „pen-mask“ max. 1. Masken-Griffe auch für Anpassungsclips (`maskGeometry`: Fläche = ganzes Bild).
   Offen: Pfad frei zeichnen (Klick für Klick), Pinsel/Text-Masken,
   Tracking (Phase 4).
+  M8.1 erledigt (2026-10-20, Lautstärke anpassen): `core.volume` v4 (`normalize`, `targetLufs`, `measuredLufs`,
+  `measuredPeak`; −99 = ungemessen). Messung `vx_media::loudness::measure` (ffmpeg `ebur128`, genutzter Quellbereich,
+  gleicher Weg nach Stereo wie Vorschau/Export) als Job `measure_loudness`. Pegelregel EINMAL in
+  `vx_core::audio::normalize_gain_db` (Ziel − Messwert, ±24 dB, nie über −1 dBTP – kein Limiter) und in `clip_gain`
+  eingerechnet (Export + Wiedergabe); Anzeige per WASM `normalizeGainDb`. Befehle `audio.normalizeLoudness`
+  (misst alle gewählten Tonclips bzw. den Ton gewählter Videos, ein Undo-Schritt) und `audio.remeasureLoudness`;
+  Abschnitt im Audio-Reiter mit Zielwert (−14/−16/−23/−24 LUFS) und Messwert. Offen: nach Trimmen nicht
+  automatisch neu gemessen („neu messen“-Knopf); Globale Bearbeitungen (alle Clips).
+  Animationen (M8) erst nach Rücksprache über Quellen/Vorlagen.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

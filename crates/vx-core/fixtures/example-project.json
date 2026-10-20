@@ -190,7 +190,7 @@
                 {
                   "id": "e_03",
                   "effectId": "core.volume",
-                  "effectVersion": 3,
+                  "effectVersion": 4,
                   "enabled": true,
                   "params": {
                     "gainDb": {
@@ -204,6 +204,18 @@
                     },
                     "keepPitch": {
                       "value": true
+                    },
+                    "normalize": {
+                      "value": false
+                    },
+                    "targetLufs": {
+                      "value": -14
+                    },
+                    "measuredLufs": {
+                      "value": -99
+                    },
+                    "measuredPeak": {
+                      "value": -99
                     }
                   }
                 }

@@ -61,6 +61,7 @@ import {
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { deleteSelectedMedia, selectAllMedia } from "../../editor/media-actions";
 import { importDialog } from "../../editor/media-import";
+import { allNormalized, canNormalize, toggleLoudness } from "../../editor/loudness-actions";
 import {
   canCrop,
   exitCropMode,
@@ -465,6 +466,25 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     defaultBindings: key("Mod+Shift+S"),
     enabled: hasClipSelection,
     run: () => void toggleAudioExtraction(),
+  },
+  {
+    id: "audio.normalizeLoudness",
+    titleKey: "cmd.audio.normalizeLoudness",
+    category: "other",
+    context: "global",
+    icon: AudioLines,
+    enabled: canNormalize,
+    checked: allNormalized,
+    run: () => void toggleLoudness(),
+  },
+  {
+    id: "audio.remeasureLoudness",
+    titleKey: "cmd.audio.remeasureLoudness",
+    category: "other",
+    context: "global",
+    icon: AudioLines,
+    enabled: allNormalized,
+    run: () => void toggleLoudness(true),
   },
   {
     id: "timeline.toggleClip",

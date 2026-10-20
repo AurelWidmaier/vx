@@ -384,3 +384,25 @@ fn filmstrip_has_one_tile_per_interval() {
     assert!(!out.exists() && !d.join("cancelled.tmp.jpg").exists());
     assert!(read_meta(&out).is_none());
 }
+
+#[test]
+fn measures_loudness_of_a_source_range() {
+    use vx_media::loudness::measure;
+    if !tools_available() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    // 2 s leise, dann 2 s laut (Sinus, Mono)
+    ffmpeg(
+        d,
+        "-f lavfi -i sine=frequency=1000:sample_rate=48000 -t 4 -af volume=enable='lt(t,2)':volume=0.05 -ac 1 -c:a pcm_s16le tone.wav",
+    );
+    let quiet = measure(&d.join("tone.wav"), 0.0, 2.0, 1).unwrap();
+    let loud = measure(&d.join("tone.wav"), 2.0, 2.0, 1).unwrap();
+    // Faktor 0,05 = −26 dB Unterschied
+    let diff = loud.integrated_lufs - quiet.integrated_lufs;
+    assert!((diff - 26.0).abs() < 0.5, "{quiet:?} {loud:?}");
+    // `sine` von ffmpeg hat die Amplitude 1/8 → Spitze bei −18 dBTP
+    assert!((loud.true_peak_db + 18.1).abs() < 0.5, "{loud:?}");
+}

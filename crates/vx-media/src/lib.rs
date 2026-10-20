@@ -4,6 +4,7 @@
 pub mod audio;
 pub mod filmstrip;
 pub mod fingerprint;
+pub mod loudness;
 pub mod probe;
 pub mod proxy;
 pub mod thumbnail;

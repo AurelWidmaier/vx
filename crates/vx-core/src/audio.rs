@@ -33,6 +33,48 @@ fn static_number(clip: &MediaClip, name: &str) -> f64 {
         .unwrap_or(0.0)
 }
 
+/// Unter diesem Messwert gilt ein Clip als (noch) nicht gemessen (`measuredLufs` Standard −99).
+pub const UNMEASURED_LUFS: f64 = -90.0;
+/// Höchstens so viel verstärkt bzw. abgesenkt das Angleichen.
+pub const MAX_NORMALIZE_DB: f64 = 24.0;
+/// Obergrenze für den True Peak nach dem Angleichen (wie gängige Plattform-Vorgaben).
+pub const TRUE_PEAK_CEILING_DB: f64 = -1.0;
+
+/// Lautheit angleichen (EBU R128): Verstärkung in dB, mit der der gemessene Bereich `target` LUFS
+/// erreicht – höchstens ±24 dB und nie so viel, dass der True Peak über −1 dBTP steigt (wir
+/// begrenzen nicht, wir übersteuern nur nicht). Ungemessen: 0 dB.
+pub fn normalize_gain_db(measured_lufs: f64, measured_peak: f64, target: f64) -> f64 {
+    if measured_lufs <= UNMEASURED_LUFS {
+        return 0.0;
+    }
+    let gain = (target - measured_lufs).clamp(-MAX_NORMALIZE_DB, MAX_NORMALIZE_DB);
+    gain.min(TRUE_PEAK_CEILING_DB - measured_peak)
+}
+
+/// Angleichung des Clips in dB (0, wenn aus oder ungemessen).
+pub fn clip_normalize_db(clip: &MediaClip) -> f64 {
+    let Some(vol) = clip
+        .base
+        .effects
+        .iter()
+        .find(|e| e.effect_id == "core.volume" && e.enabled)
+    else {
+        return 0.0;
+    };
+    if vol.params.get("normalize").map(|p| &p.value) != Some(&ParamValue::Bool(true)) {
+        return 0.0;
+    }
+    let target = match vol.params.get("targetLufs").map(|p| &p.value) {
+        Some(ParamValue::Number(n)) => *n,
+        _ => -14.0,
+    };
+    normalize_gain_db(
+        static_number(clip, "measuredLufs"),
+        static_number(clip, "measuredPeak"),
+        target,
+    )
+}
+
 /// „Tonhöhe beibehalten“ bei geändertem Tempo (Standard an, wie in Profi-Programmen).
 pub fn keep_pitch(clip: &MediaClip) -> bool {
     clip.base
@@ -65,7 +107,7 @@ pub fn clip_gain_with(clip: &MediaClip, mapper: &Mapper, local: Flicks) -> f64 {
         })
         .unwrap_or(0.0);
     let secs = |f: Flicks| f.0 as f64 / FLICKS_PER_SECOND as f64;
-    10f64.powf(db / 20.0)
+    10f64.powf((db + clip_normalize_db(clip)) / 20.0)
         * fade_gain(
             secs(local),
             secs(clip.base.duration),
@@ -86,6 +128,22 @@ pub fn clip_gain_curve(clip: &MediaClip, from: Flicks, step: Flicks, count: usiz
 mod tests {
     use super::*;
 
+    fn vol_off(clip: &mut MediaClip) {
+        let vol = clip
+            .base
+            .effects
+            .iter_mut()
+            .find(|e| e.effect_id == "core.volume")
+            .unwrap();
+        vol.params.insert(
+            "normalize".into(),
+            crate::model::Param {
+                value: ParamValue::Bool(false),
+                keyframes: None,
+            },
+        );
+    }
+
     #[test]
     fn fades_follow_an_equal_power_curve() {
         assert_eq!(fade_gain(0.0, 10.0, 2.0, 0.0), 0.0);
@@ -94,6 +152,19 @@ mod tests {
         assert_eq!(fade_gain(10.0, 10.0, 0.0, 2.0), 0.0);
         // Blenden länger als der Clip überlagern sich (beide wirken), nie > 1
         assert!(fade_gain(1.0, 2.0, 5.0, 5.0) < 0.5);
+    }
+
+    #[test]
+    fn normalizing_reaches_the_target_without_clipping() {
+        // −23 LUFS, Spitze −10 dBTP → +9 dB auf −14 LUFS
+        assert_eq!(normalize_gain_db(-23.0, -10.0, -14.0), 9.0);
+        // Spitze −3 dBTP: höchstens +2 dB (sonst über −1 dBTP)
+        assert_eq!(normalize_gain_db(-23.0, -3.0, -14.0), 2.0);
+        // zu laut: absenken, Spitze egal
+        assert_eq!(normalize_gain_db(-8.0, 0.5, -14.0), -6.0);
+        // fast Stille: höchstens +24 dB; ungemessen: nichts
+        assert_eq!(normalize_gain_db(-60.0, -50.0, -14.0), 24.0);
+        assert_eq!(normalize_gain_db(-99.0, -99.0, -14.0), 0.0);
     }
 
     #[test]
@@ -123,6 +194,30 @@ mod tests {
         vol.params.get_mut("fadeIn").unwrap().value = ParamValue::Number(2.0);
         let half = 10f64.powf(-6.0 / 20.0);
         assert!((clip_gain(&clip, Flicks::from_seconds(3)) - half).abs() < 1e-9);
+        // Angleichen addiert sich in dB zur Lautstärke
+        let vol = clip
+            .base
+            .effects
+            .iter_mut()
+            .find(|e| e.effect_id == "core.volume")
+            .unwrap();
+        for (name, value) in [
+            ("normalize", ParamValue::Bool(true)),
+            ("targetLufs", ParamValue::Number(-14.0)),
+            ("measuredLufs", ParamValue::Number(-20.0)),
+            ("measuredPeak", ParamValue::Number(-12.0)),
+        ] {
+            vol.params.insert(
+                name.into(),
+                crate::model::Param {
+                    value,
+                    keyframes: None,
+                },
+            );
+        }
+        let plus = 10f64.powf((-6.0 + 6.0) / 20.0);
+        assert!((clip_gain(&clip, Flicks::from_seconds(3)) - plus).abs() < 1e-9);
+        vol_off(&mut clip);
         assert_eq!(clip_gain(&clip, Flicks::ZERO), 0.0);
         let curve = clip_gain_curve(&clip, Flicks::ZERO, Flicks::from_seconds(1), 3);
         assert_eq!(curve.len(), 3);

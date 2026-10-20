@@ -440,9 +440,9 @@ mod tests {
             serde_json::from_str(include_str!("../fixtures/example-project-v4.json")).unwrap();
         let p = load_project(&v4.to_string()).unwrap();
         assert_eq!(p.schema_version, PROJECT_SCHEMA_VERSION);
-        let current: Value =
-            serde_json::from_str(include_str!("../fixtures/example-project.json")).unwrap();
-        assert_eq!(v4["sequences"], current["sequences"]);
+        // Gleich nach dem Laden (Effekt-Migration ergänzt neue Parameter wie im aktuellen Beispiel)
+        let current = load_project(include_str!("../fixtures/example-project.json")).unwrap();
+        assert_eq!(p.sequences, current.sequences);
     }
 
     #[test]

@@ -166,7 +166,19 @@
       "text": "Text",
       "brush": "Pinsel",
       "pen": "Stift"
-    }
+    },
+    "loudness": "Lautstärke anpassen",
+    "loudnessInfo": "Passt die Lautstärke der ausgewählten Clips an einen Zielwert an (EBU R128). Gemessen wird der genutzte Teil der Quelle; die Spitze bleibt unter −1 dBTP.",
+    "loudnessTarget": "Zielwert",
+    "loudnessTargets": {
+      "14": "−14 LUFS (Social, Streaming)",
+      "16": "−16 LUFS (Podcast, Apple)",
+      "23": "−23 LUFS (Rundfunk EBU R128)",
+      "24": "−24 LUFS (US-Rundfunk)"
+    },
+    "loudnessMeasured": "Gemessen",
+    "loudnessPeak": "Spitze",
+    "loudnessUnmeasured": "noch nicht gemessen"
   },
   "timeline": {
     "select": "Auswahl",
@@ -271,7 +283,9 @@
     "colorManagement": "Farbmanagement umschalten",
     "addMask": "Maske hinzufügen",
     "removeMask": "Maske löschen",
-    "maskShape": "Maskenform ändern"
+    "maskShape": "Maskenform ändern",
+    "normalizeLoudness": "Lautstärke anpassen",
+    "loudnessTarget": "Ziel-Lautheit ändern"
   },
   "file": {
     "menu": "Datei",
@@ -468,6 +482,10 @@
       "importLut": "LUT importieren …",
       "savePreset": "Farb-Voreinstellung speichern",
       "toggleManagement": "Farbmanagement (Profi) an/aus"
+    },
+    "audio": {
+      "normalizeLoudness": "Lautstärke anpassen (EBU R128)",
+      "remeasureLoudness": "Lautheit neu messen"
     }
   },
   "shortcuts": {
@@ -614,5 +632,9 @@
     "managementOff": "Aus",
     "managementHint": "Für Log-Material (S-Log, V-Log, C-Log, Apple Log): Eingangsfarbraum je Clip, Log-Farbräder, LUT als Umrechnung.",
     "inputSpace": "Eingangsfarbraum"
+  },
+  "loudness": {
+    "noAudio": "Clip hat keinen Ton",
+    "failed": "Lautheit von {{count}} Clip(s) konnte nicht gemessen werden"
   }
 }
