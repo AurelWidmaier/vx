@@ -127,6 +127,12 @@
   --wheel-shade: radial-gradient(circle, #1b1b1b 0%, rgb(27 27 27 / 0.6) 45%, transparent 75%);
   --wheel-r: #e02424;
   --clip-adjustment: #4b3a72; /* Anpassungsclip: eigene Farbe, klar von Medien unterschieden */
+  --clip-grip: rgb(255 255 255 / 0.75); /* Griffstriche an Anfang/Ende schmaler Clips */
+  /* Trimm-Zeiger: senkrechter Strich mit Pfeilen nach links/rechts (⟨|⟩), Mitte = Hotspot */
+  --cursor-trim:
+    url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='black' stroke-width='4' d='M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4'/%3E%3Cpath stroke='white' stroke-width='2' d='M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4'/%3E%3C/g%3E%3C/svg%3E")
+      12 12,
+    ew-resize;
   --wheel-g: #22c55e;
   --wheel-b: #2f6bff;
   --curve-bg: #07070a;
@@ -1648,8 +1654,9 @@ button {
   z-index: 2;
   top: 0;
   bottom: 0;
-  width: 10px;
-  cursor: ew-resize;
+  /* gleich wie EDGE_PX in clip-drag.ts (bei schmalen Clips ein Drittel) */
+  width: min(12px, 33%);
+  cursor: var(--cursor-trim);
 }
 
 /* Greifzonen zum Trimmen (↔). Bewusst ohne sichtbare Striche: die Bildzone bleibt in jedem Zustand gleich. */
@@ -3408,11 +3415,31 @@ button {
 
 .clip--adjustment .clip__head {
   height: 100%;
+  padding: 0 12px; /* Platz für die Griffstriche */
   background: var(--clip-adjustment);
 }
 
 .clip--adjustment .clip__thumbs {
   display: none;
+}
+
+/* Griffstriche an Anfang und Ende: hier wird gezogen */
+.clip--adjustment .clip__handle::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--clip-grip);
+}
+
+.clip--adjustment .clip__handle--start::after {
+  left: 3px;
+}
+
+.clip--adjustment .clip__handle--end::after {
+  right: 3px;
 }
 
 .clip__icon {

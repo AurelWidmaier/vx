@@ -24,7 +24,7 @@ import {
   splitCurve,
   withSourceSpan,
 } from "../timemap";
-import { clipEnd, mainTrack, rippleAll } from "./timeline";
+import { clipEnd, isAdjustmentClip, mainTrack, rippleAll } from "./timeline";
 
 // Bearbeitungsbefehle für vorhandene Clips: verschieben, trimmen, teilen, löschen.
 //
@@ -197,7 +197,9 @@ export function moveClips(p: MoveParams): EditCommand {
       const delta = Math.max(-minStart, snapToFrame(p.delta, rate));
 
       // Angefassten Clip ggf. auf eine andere Spur legen.
-      const destination = target && !target.locked ? target : primary.track;
+      // Anpassungsclips wirken auf alles darunter und gehören nie auf die Hauptspur.
+      const allowed = target && !(target === main && isAdjustmentClip(primary.clip));
+      const destination = allowed && !target.locked ? target : primary.track;
       if (destination !== primary.track) {
         primary.track.clips.splice(primary.track.clips.indexOf(primary.clip), 1);
         destination.clips.push(primary.clip);
@@ -290,7 +292,9 @@ export function clampTrim(
     const { map, sourceIn } = mapOf(clip);
     const limit = sourceDurationLimit(project, clip);
     // Eingebetteter Ton: Nachbarn auf seiner (unsichtbaren) Spur begrenzen nicht, er weicht aus.
-    const rippling = groupRipples || isEmbedded(clip);
+    // Anpassungsclips lassen sich frei verlängern; ein überdeckter Nachbar weicht auf eine andere Spur.
+    const free = isAdjustmentClip(clip);
+    const rippling = groupRipples || isEmbedded(clip) || free;
     const index = track.clips.indexOf(clip);
     // Wie weit der Clip höchstens wachsen darf: bis zum Quellende bzw. bis Quelle 0. Welche
     // Grenze gilt, hängt an der Richtung – umgekehrt holt die rechte Kante frühere Quelle.
@@ -299,7 +303,8 @@ export function clampTrim(
     let maxGrow = Infinity;
     if (growsSourceEnd && Number.isFinite(limit)) {
       maxGrow = durationForSpan(map, clip.duration, limit - sourceIn) - clip.duration;
-    } else if (!growsSourceEnd && map.kind !== "freeze") {
+    } else if (!growsSourceEnd && map.kind !== "freeze" && clip.type === "media") {
+      // (Clips ohne Quelle – Anpassung, Text – haben keinen Quellanfang, der begrenzt.)
       // Das andere Quellende bleibt fest (bei Speed Ramp skaliert die Kurve mit).
       const sourceEnd = sourceIn + sourceSpan(map, clip.duration);
       maxGrow = durationForSpan(map, clip.duration, sourceEnd) - clip.duration;
@@ -315,6 +320,7 @@ export function clampTrim(
       const prev = track.clips[index - 1] as Clip | undefined;
       // Auf der magnetischen Hauptspur rückt beim Verlängern nach links alles Spätere nach.
       if (!rippling) d = Math.max(d, -(clip.start - (prev ? clipEnd(prev) : 0)));
+      if (free) d = Math.max(d, -clip.start);
     }
   }
   // Richtung 0 auf ganze Frames runden: so bleibt jede Grenze eingehalten.
@@ -366,7 +372,12 @@ export function trimClip(p: TrimParams): EditCommand {
           clip.sourceIn = Math.max(0, sourceEnd - sourceSpan(clip.timeMap, clip.duration));
         }
       }
-      normalize(seq, p.magnetic, new Set());
+      // Ein verlängerter Anpassungsclip bleibt liegen; was er überdeckt, weicht aus („bewegt“ =
+      // die anderen Clips seiner Spur, die bei Überlappung den Platz räumen).
+      const others = isAdjustmentClip(found.clip)
+        ? new Set(found.track.clips.filter((c) => c !== found.clip).map((c) => c.id))
+        : new Set<string>();
+      normalize(seq, p.magnetic, others);
     },
   };
 }

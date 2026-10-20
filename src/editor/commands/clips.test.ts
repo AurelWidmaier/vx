@@ -25,7 +25,7 @@ import {
   withLinked,
 } from "./clips";
 import { importMedia } from "./media";
-import { insertMediaClip } from "./timeline";
+import { insertAdjustmentClip, insertMediaClip, isAdjustmentClip, mainTrack } from "./timeline";
 
 function asset(id: string, seconds: number, audio = true): MediaAsset {
   return {
@@ -719,5 +719,55 @@ describe("reverse", () => {
     // rechte Kante kürzer: der Quellanfang rückt nach (umgekehrt), die Bilder davor bleiben
     expect(trimmed.type === "media" && trimmed.sourceIn).toBe(SEC / 2);
     expect(clipSourceAt(trimmed, 0)).toBe(want[2]);
+  });
+});
+
+describe("adjustment clips", () => {
+  it("extend freely over neighbours (which move away) and never land on the main track", () => {
+    const { p: base, sid } = threeClips();
+    let p = run(
+      base,
+      insertAdjustmentClip(sid, 0, 2 * SEC, "adj1"),
+      insertAdjustmentClip(sid, 3 * SEC, 2 * SEC, "adj2"),
+    );
+    const track = () => seq(p).tracks.find((t) => t.clips.some((c) => c.id === "adj1"));
+    const adj2Track = () => seq(p).tracks.find((t) => t.clips.some((c) => c.id === "adj2"));
+    expect(track()).toBe(adj2Track());
+    // adj1 über adj2 hinweg auf 6 s verlängern: adj1 bleibt, adj2 weicht aus
+    p = run(
+      p,
+      trimClip({ sequenceId: sid, clipId: "adj1", edge: "end", delta: 4 * SEC, magnetic: true }),
+    );
+    const a1 = track()?.clips.find((c) => c.id === "adj1");
+    expect(a1?.duration).toBe(6 * SEC);
+    expect(track()).not.toBe(adj2Track());
+    expect(track()).not.toBe(mainTrack(seq(p)));
+    // nach links nicht vor 0
+    p = run(
+      p,
+      trimClip({
+        sequenceId: sid,
+        clipId: "adj2",
+        edge: "start",
+        delta: -10 * SEC,
+        magnetic: true,
+      }),
+    );
+    expect(adj2Track()?.clips.find((c) => c.id === "adj2")?.start).toBe(0);
+    // auf die Hauptspur ziehen: bleibt auf seiner Spur
+    const main = mainTrack(seq(p));
+    if (!main) throw new Error("Hauptspur fehlt");
+    p = run(
+      p,
+      moveClips({
+        sequenceId: sid,
+        clipIds: ["adj1"],
+        primaryId: "adj1",
+        delta: SEC,
+        targetTrackId: main.id,
+        magnetic: true,
+      }),
+    );
+    expect(mainTrack(seq(p))?.clips.some(isAdjustmentClip)).toBe(false);
   });
 });

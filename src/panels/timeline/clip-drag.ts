@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { useUi } from "../../app/ui-store";
 import { clampTrim, moveClips, trimClip, withLinked, type Edge } from "../../editor/commands/clips";
 import { allMarkerTimes } from "../../editor/commands/markers";
-import { clipEnd } from "../../editor/commands/timeline";
+import { clipEnd, isAdjustmentClip, mainTrack } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, frameToFlicks } from "../../editor/time";
 import { usePlayerPreview, useTransport } from "../../editor/transport";
@@ -30,8 +30,8 @@ export type ClipPreview =
 
 export const useClipPreview = create<{ preview: ClipPreview | null }>()(() => ({ preview: null }));
 
-/** Greifzone an den Clip-Kanten für das Trimmen. */
-export const EDGE_PX = 6;
+/** Greifzone an den Clip-Kanten für das Trimmen (bei schmalen Clips höchstens ein Drittel). */
+export const EDGE_PX = 12;
 /** Erst ab dieser Mausbewegung wird aus einem Klick ein Ziehen. */
 const DRAG_THRESHOLD = 4;
 
@@ -104,8 +104,8 @@ export function beginClipPointer(
   const seq = selectRootSequence(useEditor.getState());
   const rect = clipEl.getBoundingClientRect();
   const offset = e.clientX - rect.left;
-  const edge: Edge | null =
-    offset < EDGE_PX ? "start" : rect.right - e.clientX < EDGE_PX ? "end" : null;
+  const zone = Math.min(EDGE_PX, rect.width / 3);
+  const edge: Edge | null = offset < zone ? "start" : rect.right - e.clientX < zone ? "end" : null;
 
   const selection = selectOnPress(seq, clip, e.ctrlKey || e.metaKey);
   if (!selection.includes(clip.id)) return; // gerade abgewählt
@@ -172,7 +172,9 @@ export function beginClipPointer(
         ? { delta: raw, at: null }
         : snapDelta(raw, [clip.start, clipEnd(clip)], targets, pxPerSecond);
       const over = trackKindAt(x, y);
-      const targetTrackId = over && over.kind === trackKind ? over.id : null;
+      // Anpassungsclips nie auf die Hauptspur (sie bleiben dann auf ihrer Spur).
+      const toMain = over !== null && over.id === mainTrack(seq)?.id && isAdjustmentClip(clip);
+      const targetTrackId = over && over.kind === trackKind && !toMain ? over.id : null;
       useClipPreview.setState({
         preview: {
           kind: "move",
