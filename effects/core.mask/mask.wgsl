@@ -1,6 +1,7 @@
 // Masken eines Clips: ALLE Masken in einem Pass, damit sich „Hinzufügen“ (Vereinigung) rechnen lässt –
 // nacheinander geschnitten wäre das Alpha der ersten Maske schon weg. Gepackt in
-// `vx_core::effects::pack_masks`: fx[0] = Anzahl, ab Wert 4 je Maske `MASK_STRIDE` Werte in
+// `vx_core::effects::pack_masks`: fx[0] = Anzahl, fx[1] = Art (0 = Clip ausschneiden,
+// 1 = Farbkorrektur begrenzen), ab Wert 4 je Maske `MASK_STRIDE` Werte in
 // Manifest-Reihenfolge (Form, Kombination, Umkehren, Position xy, Drehen, Größe wh, Weiche Kante, Ecken).
 //
 // Geometrie in Anzeigerichtung der Ebene (nach der Quell-Drehung `info.w`, vor Spiegeln/Zuschneiden):
@@ -85,6 +86,11 @@ fn mask_distance(shape: u32, q: vec2f, half: vec2f, roundness: f32) -> f32 {
     } else {
       m = max(m, cover);
     }
+  }
+  // Maske der Farbkorrektur: außerhalb bleibt das Bild vor der Korrektur (`orig` = gemerktes Bild).
+  if (param(1u) > 0.5) {
+    let before = textureSampleLevel(orig, samp, uv_of(pos), 0.0);
+    return mix(before, base, m);
   }
   return vec4f(base.rgb, base.a * m);
 }

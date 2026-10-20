@@ -133,6 +133,15 @@ pub fn pack_effect_uniforms(effect_id: &str, params_json: &str) -> Result<Vec<f3
     Ok(vx_core::effects::pack_effect(m, |n| params.get(n).cloned()))
 }
 
+/// Effekt-Kette eines Clips (EffectInstance[]-JSON) zur Zeit 0 wie `resolve()` → LayerEffect[]-JSON.
+#[wasm_bindgen(js_name = layerEffects)]
+pub fn layer_effects(effects_json: &str, managed: bool) -> Result<String, JsError> {
+    let effects: Vec<vx_core::model::EffectInstance> =
+        serde_json::from_str(effects_json).map_err(|e| JsError::new(&e.to_string()))?;
+    let out = vx_core::resolve::layer_effects(&effects, vx_core::time::Flicks::ZERO, managed);
+    serde_json::to_string(&out).map_err(|e| JsError::new(&e.to_string()))
+}
+
 /// `.cube`-LUT lesen (gleicher Parser wie der Export); Aufbau siehe `Lut::to_floats`.
 #[wasm_bindgen(js_name = parseCubeLut)]
 pub fn parse_cube_lut(text: &str) -> Result<Vec<f32>, JsError> {

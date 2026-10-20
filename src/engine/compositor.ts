@@ -156,9 +156,17 @@ export class Compositor {
     return this.device.createTexture({
       size: [w, h],
       format: WORK_FORMAT,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      // Kopieren: gemerktes Zwischenbild der Effekt-Kette (Masken der Farbkorrektur)
+      usage:
+        GPUTextureUsage.RENDER_ATTACHMENT |
+        GPUTextureUsage.TEXTURE_BINDING |
+        GPUTextureUsage.COPY_SRC |
+        GPUTextureUsage.COPY_DST,
     });
   }
+
+  /** Gemerkte Zwischenbilder der Effekt-Ketten (`LayerEffect.snapshot`), je Ebenen-Platz. */
+  private readonly snapshots = new Map<string, GPUTexture>();
 
   /** Bindungen der Effekt-Pässe (wie `shaders/effect.wgsl` und der Export). */
   private layoutForEffects(): GPUBindGroupLayout {
@@ -274,6 +282,7 @@ export class Compositor {
     this.effectTextures[index] = [pool[1], pool[2]];
     return this.runEffectChain(
       encoder,
+      `layer-${index}`,
       layer.effects,
       pool,
       width,
@@ -288,9 +297,12 @@ export class Compositor {
    * Effekte nacheinander auf `pool[0]`. Drei Bilder reichen: der Eingang eines Effekts bleibt
    * stehen, die Pässe schreiben abwechselnd in die beiden anderen. `rotation`: Drehung des Inhalts
    * bis zur Anzeigerichtung (Grad im Uhrzeigersinn, `info.w`) – Masken liegen in Anzeigerichtung.
+   * `snapshot: "save"` kopiert den Eingang eines Effekts in ein eigenes Bild (die drei rotieren),
+   * `"use"` bindet es als `orig` – wie im Export (`run_chain`).
    */
   private runEffectChain(
     encoder: GPUCommandEncoder,
+    slot: string,
     effects: VideoLayer["effects"],
     pool: GPUTexture[],
     width: number,
@@ -300,8 +312,15 @@ export class Compositor {
     buffers: GPUBuffer[],
   ): GPUTexture {
     let input = pool[0];
+    let saved: GPUTexture | null = null;
     const { device } = this;
     for (const effect of effects) {
+      if (effect.snapshot === "save") {
+        saved = this.texture(this.snapshots.get(slot), width, height);
+        this.snapshots.set(slot, saved);
+        encoder.copyTextureToTexture({ texture: input }, { texture: saved }, [width, height]);
+      }
+      const orig = effect.snapshot === "use" && saved ? saved : input;
       const values = new Float32Array(MAX_UNIFORMS);
       values.set(effect.uniforms.slice(0, MAX_UNIFORMS));
       const fx = device.createBuffer({
@@ -334,7 +353,7 @@ export class Compositor {
             entries: [
               { binding: 0, resource: this.sampler },
               { binding: 1, resource: src.createView() },
-              { binding: 2, resource: input.createView() },
+              { binding: 2, resource: orig.createView() },
               { binding: 3, resource: { buffer: fx } },
               { binding: 4, resource: { buffer: info } },
               { binding: 5, resource: resource.view },
@@ -382,6 +401,7 @@ export class Compositor {
     toLinear.end();
     const result = this.runEffectChain(
       encoder,
+      "adjustment",
       adj.effects,
       [base, this.adjustTextures[1], this.adjustTextures[2]],
       width,
@@ -609,6 +629,7 @@ export class Compositor {
       ...this.effectTextures.flat(),
       ...this.blendTextures.flat(),
       ...this.adjustTextures,
+      ...this.snapshots.values(),
     ])
       t.destroy();
     this.fullQuad?.destroy();

@@ -590,8 +590,36 @@ impl Renderer {
         Some(pipeline)
     }
 
+    /// Effekt-Kette auf eine Ebene. Ein gemerktes Zwischenbild (`Snapshot::Save`) wird bei
+    /// `Snapshot::Use` als `orig` gebunden (Masken der Farbkorrektur); jeder Pass schreibt in ein
+    /// neues Bild, das gemerkte bleibt also unverändert.
+    fn run_chain(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        size: (u32, u32),
+        seconds: f64,
+        effects: &[vx_core::resolve::LayerEffect],
+        mut current: wgpu::TextureView,
+        keep: &mut Vec<wgpu::Texture>,
+    ) -> wgpu::TextureView {
+        use vx_core::resolve::Snapshot;
+        let mut saved: Option<wgpu::TextureView> = None;
+        for effect in effects {
+            if effect.snapshot == Snapshot::Save {
+                saved = Some(current.clone());
+            }
+            let orig = match effect.snapshot {
+                Snapshot::Use => saved.clone(),
+                _ => None,
+            };
+            current = self.run_effect(encoder, size, seconds, effect, current, orig, keep);
+        }
+        current
+    }
+
     /// Ein Effekt (alle Pässe) auf eine Ebene; liefert das Ergebnisbild. Zwischenbilder kommen in
-    /// `keep`, damit sie bis zum Abschicken leben.
+    /// `keep`, damit sie bis zum Abschicken leben. `orig`: statt des Eingangs gebundenes Bild.
+    #[allow(clippy::too_many_arguments)]
     fn run_effect(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -599,6 +627,7 @@ impl Renderer {
         seconds: f64,
         effect: &vx_core::resolve::LayerEffect,
         input: wgpu::TextureView,
+        orig: Option<wgpu::TextureView>,
         keep: &mut Vec<wgpu::Texture>,
     ) -> wgpu::TextureView {
         let device = &self.device;
@@ -651,7 +680,9 @@ impl Renderer {
                     },
                     wgpu::BindGroupEntry {
                         binding: 2,
-                        resource: wgpu::BindingResource::TextureView(&input),
+                        resource: wgpu::BindingResource::TextureView(
+                            orig.as_ref().unwrap_or(&input),
+                        ),
                     },
                     wgpu::BindGroupEntry {
                         binding: 3,
@@ -858,9 +889,7 @@ impl Renderer {
         run_fullscreen(device, encoder, &self.frame_to_linear, frame_view, &current);
         keep.push(linear);
         let seconds = adj.time.0 as f64 / vx_core::time::FLICKS_PER_SECOND as f64;
-        for effect in &adj.effects {
-            current = self.run_effect(encoder, size, seconds, effect, current, keep);
-        }
+        current = self.run_chain(encoder, size, seconds, &adj.effects, current, keep);
         // Volles Bild als Viereck (Ecken wie `layer_quad`: oben links, unten links, oben rechts …).
         let quad: [f32; 16] = [
             -1.0, 1.0, 0.0, 0.0, -1.0, -1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, -1.0, 1.0, 1.0,
@@ -917,16 +946,14 @@ impl Renderer {
             }
             // Effekt-Kette auf der Ebene (linear, volle Quellgröße).
             let seconds = l.layer.source_time.0 as f64 / vx_core::time::FLICKS_PER_SECOND as f64;
-            for effect in &l.layer.effects {
-                current = self.run_effect(
-                    &mut encoder,
-                    (l.width, l.height),
-                    seconds,
-                    effect,
-                    current,
-                    &mut keep,
-                );
-            }
+            current = self.run_chain(
+                &mut encoder,
+                (l.width, l.height),
+                seconds,
+                &l.layer.effects,
+                current,
+                &mut keep,
+            );
             let linear_view = current;
             // Quelle ist bereits gedreht (ffmpeg dreht beim Decodieren).
             let quad = layer_quad(
@@ -1176,6 +1203,7 @@ mod tests {
     fn adjust(name: &str, value: f64) -> vx_core::resolve::LayerEffect {
         let m = vx_core::effects::manifest("core.adjust").unwrap();
         vx_core::resolve::LayerEffect {
+            snapshot: Default::default(),
             effect_id: "core.adjust".into(),
             resource: None,
             uniforms: vx_core::effects::pack_uniforms(m, |n| {
@@ -1300,10 +1328,48 @@ mod tests {
     }
 
     #[test]
+    fn color_masks_limit_the_correction_to_the_shape() {
+        let Some(r) = renderer(64, 36) else { return };
+        let grey = solid(64, 36, [105, 105, 105, 255]);
+        let effects: Vec<vx_core::model::EffectInstance> =
+            serde_json::from_value(serde_json::json!([
+                { "id": "a", "effectId": "core.adjust", "effectVersion": 1, "enabled": true,
+                  "params": { "exposure": { "value": 1.0 } } },
+                { "id": "k", "effectId": "core.mask", "effectVersion": 2, "enabled": true,
+                  "params": { "shape": { "value": "rect" }, "size": { "value": [0.5, 0.5] },
+                    "target": { "value": "color" } } }
+            ]))
+            .unwrap();
+        let mut l = layer(1.0, 1.0);
+        l.effects = vx_core::resolve::layer_effects(&effects, Flicks::ZERO, false);
+        let img = r
+            .render(
+                [0.0, 0.0, 0.0, 1.0],
+                &[LayerImage {
+                    layer: &l,
+                    rgba: &grey,
+                    width: 64,
+                    height: 36,
+                    deep: true,
+                    next: None,
+                }],
+                &[],
+            )
+            .unwrap();
+        let inside = px(&img, 64, 32, 18);
+        let outside = px(&img, 64, 3, 3);
+        // innen heller, außen unverändert grau und deckend (Farbmaske schneidet nichts aus)
+        assert!(inside[0] > 150, "innen {inside:?}");
+        assert!(outside[0].abs_diff(105) <= 1, "außen {outside:?}");
+        assert_eq!(outside[3], 255);
+    }
+
+    #[test]
     fn hsl_desaturates_only_the_chosen_range() {
         let Some(r) = renderer(64, 36) else { return };
         let m = vx_core::effects::manifest("core.hsl").unwrap();
         let hsl = vx_core::resolve::LayerEffect {
+            snapshot: Default::default(),
             effect_id: "core.hsl".into(),
             resource: None,
             uniforms: vx_core::effects::pack_uniforms(m, |n| {
@@ -1347,6 +1413,7 @@ mod tests {
         let Some(r) = renderer(64, 36) else { return };
         let m = vx_core::effects::manifest("core.wheels").unwrap();
         let wheels = |intensity: f64| vx_core::resolve::LayerEffect {
+            snapshot: Default::default(),
             effect_id: "core.wheels".into(),
             resource: None,
             uniforms: vx_core::effects::pack_uniforms(m, |n| match n {
@@ -1414,6 +1481,7 @@ mod tests {
         r.set_lut_dir(Some(dir.clone()));
         let m = vx_core::effects::manifest("core.lut").unwrap();
         let lut = |id: &str| vx_core::resolve::LayerEffect {
+            snapshot: Default::default(),
             effect_id: "core.lut".into(),
             resource: Some(id.into()),
             uniforms: vx_core::effects::pack_uniforms(m, |_| None),
@@ -1547,6 +1615,7 @@ mod tests {
                 .collect();
             let mut l = layer(1.0, 1.0);
             l.effects = vec![vx_core::resolve::LayerEffect {
+                snapshot: Default::default(),
                 effect_id: "core.colorspace".into(),
                 resource: None,
                 uniforms: vx_core::effects::pack_uniforms(m, |n| match n {
@@ -1596,6 +1665,7 @@ mod tests {
         let adj = vx_core::resolve::AdjustmentLayer {
             below: 1,
             effects: vec![vx_core::resolve::LayerEffect {
+                snapshot: Default::default(),
                 effect_id: "core.adjust".into(),
                 resource: None,
                 uniforms: vx_core::effects::pack_uniforms(m, |n| {

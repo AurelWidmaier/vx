@@ -37,6 +37,7 @@ export type { Rational } from "./generated/Rational";
 export type { RenderGraph } from "./generated/RenderGraph";
 export type { Sequence } from "./generated/Sequence";
 export type { SequenceFormat } from "./generated/SequenceFormat";
+export type { Snapshot } from "./generated/Snapshot";
 export type { SpeedPoint } from "./generated/SpeedPoint";
 export type { StreamKind } from "./generated/StreamKind";
 export type { TimeMap } from "./generated/TimeMap";

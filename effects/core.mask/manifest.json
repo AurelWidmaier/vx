@@ -1,6 +1,6 @@
 {
   "id": "core.mask",
-  "version": 1,
+  "version": 2,
   "kind": "video-effect",
   "label": {
     "de": "Maske",
@@ -19,10 +19,34 @@
       "type": "text",
       "default": "rect",
       "options": [
-        { "value": "split", "label": { "de": "Teilen", "en": "Split" } },
-        { "value": "filmstrip", "label": { "de": "Filmstreifen", "en": "Filmstrip" } },
-        { "value": "circle", "label": { "de": "Kreis", "en": "Circle" } },
-        { "value": "rect", "label": { "de": "Rechteck", "en": "Rectangle" } }
+        {
+          "value": "split",
+          "label": {
+            "de": "Teilen",
+            "en": "Split"
+          }
+        },
+        {
+          "value": "filmstrip",
+          "label": {
+            "de": "Filmstreifen",
+            "en": "Filmstrip"
+          }
+        },
+        {
+          "value": "circle",
+          "label": {
+            "de": "Kreis",
+            "en": "Circle"
+          }
+        },
+        {
+          "value": "rect",
+          "label": {
+            "de": "Rechteck",
+            "en": "Rectangle"
+          }
+        }
       ],
       "keyframable": false
     },
@@ -35,9 +59,27 @@
       "type": "text",
       "default": "add",
       "options": [
-        { "value": "add", "label": { "de": "Hinzufügen", "en": "Add" } },
-        { "value": "subtract", "label": { "de": "Abziehen", "en": "Subtract" } },
-        { "value": "intersect", "label": { "de": "Schnittmenge", "en": "Intersect" } }
+        {
+          "value": "add",
+          "label": {
+            "de": "Hinzufügen",
+            "en": "Add"
+          }
+        },
+        {
+          "value": "subtract",
+          "label": {
+            "de": "Abziehen",
+            "en": "Subtract"
+          }
+        },
+        {
+          "value": "intersect",
+          "label": {
+            "de": "Schnittmenge",
+            "en": "Intersect"
+          }
+        }
       ],
       "keyframable": false
     },
@@ -127,6 +169,32 @@
       "displayScale": 100,
       "control": "slider",
       "keyframable": true
+    },
+    {
+      "name": "target",
+      "label": {
+        "de": "Wirkt auf",
+        "en": "Applies to"
+      },
+      "type": "text",
+      "default": "clip",
+      "options": [
+        {
+          "value": "clip",
+          "label": {
+            "de": "Clip (ausschneiden)",
+            "en": "Clip (cut out)"
+          }
+        },
+        {
+          "value": "color",
+          "label": {
+            "de": "Farbkorrektur",
+            "en": "Color correction"
+          }
+        }
+      ],
+      "keyframable": false
     }
   ]
 }

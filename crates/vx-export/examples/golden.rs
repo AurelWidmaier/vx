@@ -55,6 +55,9 @@ struct SceneLayer {
     /// „Mischen“: zweites Muster und sein Anteil.
     #[serde(default)]
     blend: Option<SceneBlend>,
+    /// Effekte wie am Clip: Kette über `resolve::layer_effects` (Reihenfolge, Masken, Zwischenbild).
+    #[serde(default)]
+    chain: bool,
 }
 
 #[derive(Deserialize)]
@@ -110,6 +113,7 @@ fn pattern(name: &str, w: u32, h: u32) -> Vec<u8> {
 fn layer_effect(e: &SceneEffect) -> LayerEffect {
     let m = vx_core::effects::manifest(&e.effect_id).expect("Effekt");
     LayerEffect {
+        snapshot: Default::default(),
         effect_id: e.effect_id.clone(),
         resource: match e.params.get("lut") {
             Some(ParamValue::Text(id)) => Some(id.clone()),
@@ -117,6 +121,34 @@ fn layer_effect(e: &SceneEffect) -> LayerEffect {
         },
         uniforms: vx_core::effects::pack_effect(m, |n| e.params.get(n).cloned()),
     }
+}
+
+/// Szenen-Effekte als Effekt-Instanzen eines Clips → Kette wie `resolve()`.
+fn chain(effects: &[SceneEffect]) -> Vec<LayerEffect> {
+    let instances: Vec<vx_core::model::EffectInstance> = effects
+        .iter()
+        .enumerate()
+        .map(|(i, e)| vx_core::model::EffectInstance {
+            id: format!("e{i}"),
+            effect_id: e.effect_id.clone(),
+            effect_version: vx_core::effects::manifest(&e.effect_id).map_or(1, |m| m.version),
+            enabled: true,
+            params: e
+                .params
+                .iter()
+                .map(|(k, v)| {
+                    (
+                        k.clone(),
+                        vx_core::model::Param {
+                            value: v.clone(),
+                            keyframes: None,
+                        },
+                    )
+                })
+                .collect(),
+        })
+        .collect();
+    vx_core::resolve::layer_effects(&instances, Flicks::ZERO, false)
 }
 
 /// Ebene, Quellbild, ggf. nächstes Bild (Mischen), Szenenangaben.
@@ -148,7 +180,11 @@ fn main() {
                         crop: t.crop.unwrap_or([0.0; 4]),
                     },
                     opacity: l.opacity,
-                    effects: l.effects.iter().map(layer_effect).collect(),
+                    effects: if l.chain {
+                        chain(&l.effects)
+                    } else {
+                        l.effects.iter().map(layer_effect).collect()
+                    },
                     blend: l.blend.as_ref().map(|b| BlendNext {
                         next_time: Flicks::ZERO,
                         weight: b.weight,

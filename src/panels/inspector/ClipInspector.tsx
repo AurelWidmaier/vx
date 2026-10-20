@@ -452,7 +452,7 @@ function paramGroups(effectId: string, language: string): { title: string; names
 /**
  * Reiter „Anpassen“ (M6): Segment Einfach mit den Reglern aus `effects/core.adjust` in Abschnitten
  * (Farbe, Helligkeit, Effekte). Der Effekt hängt erst nach der ersten Änderung am Clip; bis dahin
- * zeigen die Regler die Standardwerte. HSL, Kurven, Farbrad folgen; Maske mit M7.
+ * zeigen die Regler die Standardwerte. Maske = Farbkorrektur nur innerhalb der Maske (M7.3).
  */
 function AdjustTab({ clip }: { clip: Clip }) {
   const { t, i18n } = useTranslation();
@@ -472,7 +472,7 @@ function AdjustTab({ clip }: { clip: Clip }) {
           { value: "hsl", label: t("inspector.segHsl") },
           { value: "curves", label: t("inspector.segCurves") },
           { value: "wheels", label: t("inspector.segWheels") },
-          { value: "mask", label: t("inspector.segMask"), disabled: true },
+          { value: "mask", label: t("inspector.segMask") },
         ]}
       />
       {segment === "basic" && <ColorManagementSection clip={clip} />}
@@ -510,6 +510,7 @@ function AdjustTab({ clip }: { clip: Clip }) {
       {segment === "hsl" && <HslSegment clip={clip} />}
       {segment === "curves" && <CurvesSegment clip={clip} />}
       {segment === "wheels" && <WheelsSegment clip={clip} />}
+      {segment === "mask" && <MaskSegment clip={clip} target="color" />}
     </>
   );
 }

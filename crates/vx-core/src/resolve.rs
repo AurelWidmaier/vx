@@ -112,7 +112,7 @@ fn blend_for(
 }
 
 /// Ein Video-Effekt einer Ebene: Shader-Werte in Manifest-Reihenfolge (`effects::pack_uniforms`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct LayerEffect {
@@ -122,7 +122,35 @@ pub struct LayerEffect {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub resource: Option<String>,
+    /// Zwischenbild der Kette: vor diesem Effekt merken bzw. statt `orig` binden (Masken der
+    /// Farbkorrektur mischen zwischen dem Bild vor und nach der Korrektur).
+    #[serde(default, skip_serializing_if = "Snapshot::is_none")]
+    #[ts(as = "Option<Snapshot>", optional)]
+    pub snapshot: Snapshot,
 }
+
+/// Rolle eines Effekts beim gemerkten Zwischenbild (`LayerEffect::snapshot`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Snapshot {
+    #[default]
+    None,
+    /// Eingang dieses Effekts merken (bevor er läuft).
+    Save,
+    /// Gemerktes Bild als `orig` binden.
+    Use,
+}
+
+impl Snapshot {
+    fn is_none(&self) -> bool {
+        *self == Snapshot::None
+    }
+}
+
+/// Erste Stelle der Farbkorrektur in der Kette: davor liegen nur Umrechnungen (Eingangsfarbraum,
+/// LUT als Umrechnung). Eine Maske der Farbkorrektur begrenzt alles ab hier.
+const CORRECTION_ORDER: u32 = 10;
 
 /// Aktive Video-Effekte eines Clips in fester Reihenfolge (Manifest `order`, sonst wie im Clip),
 /// zur Quellzeit `t`.
@@ -155,16 +183,17 @@ fn effect_order(e: &EffectInstance, managed: bool, t: Flicks) -> u32 {
 }
 
 pub fn layer_effects(effects: &[EffectInstance], t: Flicks, managed: bool) -> Vec<LayerEffect> {
+    use crate::effects::{MASK_EFFECT, MaskKind};
     let mut sorted: Vec<&EffectInstance> = effects.iter().collect();
     // Stabil: Masken (gleiche Stelle) bleiben in der Reihenfolge, in der sie angelegt wurden.
     sorted.sort_by_key(|e| effect_order(e, managed, t));
     let active = sorted
         .into_iter()
         .filter(|e| e.enabled && (managed || e.effect_id != COLORSPACE_EFFECT));
-    // Alle Masken werden zu EINEM Effekt an der Stelle der ersten (siehe `effects::pack_masks`).
     let (masks, others): (Vec<&EffectInstance>, Vec<&EffectInstance>) =
-        active.partition(|e| e.effect_id == crate::effects::MASK_EFFECT);
-    let mut out: Vec<LayerEffect> = others
+        active.partition(|e| e.effect_id == MASK_EFFECT);
+    // (Stelle in der Kette, Effekt)
+    let mut out: Vec<(u32, LayerEffect)> = others
         .into_iter()
         .filter_map(|e| {
             let m = crate::effects::manifest(&e.effect_id)?;
@@ -188,42 +217,73 @@ pub fn layer_effects(effects: &[EffectInstance], t: Flicks, managed: bool) -> Ve
                 },
                 None => None,
             };
-            Some(LayerEffect {
-                effect_id: e.effect_id.clone(),
-                uniforms: crate::effects::pack_uniforms(m, value),
-                resource,
-            })
+            Some((
+                effect_order(e, managed, t),
+                LayerEffect {
+                    effect_id: e.effect_id.clone(),
+                    uniforms: crate::effects::pack_uniforms(m, value),
+                    resource,
+                    snapshot: Snapshot::None,
+                },
+            ))
         })
         .collect();
-    if let Some(m) = crate::effects::manifest(crate::effects::MASK_EFFECT) {
-        let packed: Vec<Vec<f32>> = masks
+    let Some(m) = crate::effects::manifest(MASK_EFFECT) else {
+        return out.into_iter().map(|(_, e)| e).collect();
+    };
+    let mask_order = m.order.unwrap_or(u32::MAX);
+    // Alle Masken eines Ziels werden zu EINEM Effekt (siehe `effects::pack_masks`).
+    let pack = |kind: MaskKind| -> Vec<Vec<f32>> {
+        masks
             .iter()
+            .filter(|e| crate::effects::mask_kind(e) == kind)
             .map(|e| {
                 crate::effects::pack_uniforms(m, |name| e.params.get(name).map(|p| evaluate(p, t)))
             })
-            .collect();
-        if !packed.is_empty() {
-            let order = m.order.unwrap_or(u32::MAX);
-            let at = out
-                .iter()
-                .position(|l| {
-                    crate::effects::manifest(&l.effect_id)
-                        .and_then(|x| x.order)
-                        .unwrap_or(u32::MAX)
-                        > order
-                })
-                .unwrap_or(out.len());
-            out.insert(
-                at,
+            .collect()
+    };
+    let color = pack(MaskKind::Color);
+    let first = out.iter().position(|(o, _)| *o >= CORRECTION_ORDER);
+    let last = out.iter().rposition(|(o, _)| *o < mask_order);
+    // Ohne Korrektur gibt es nichts zu begrenzen.
+    if let (false, Some(first), Some(last)) = (color.is_empty(), first, last)
+        && first <= last
+    {
+        // Bild vor der Korrektur merken, danach mit der Maske zurückmischen.
+        out[first].1.snapshot = Snapshot::Save;
+        out.insert(
+            last + 1,
+            (
+                mask_order,
                 LayerEffect {
                     effect_id: m.id.clone(),
-                    uniforms: crate::effects::pack_masks(&packed),
+                    uniforms: crate::effects::pack_masks(&color, MaskKind::Color),
                     resource: None,
+                    snapshot: Snapshot::Use,
                 },
-            );
-        }
+            ),
+        );
     }
-    out
+    let clip = pack(MaskKind::Clip);
+    if !clip.is_empty() {
+        let at = out
+            .iter()
+            .rposition(|(o, _)| *o <= mask_order)
+            .map_or(0, |i| i + 1);
+        out.insert(
+            at,
+            (
+                mask_order,
+                LayerEffect {
+                    effect_id: m.id.clone(),
+                    uniforms: crate::effects::pack_masks(&clip, MaskKind::Clip),
+                    resource: None,
+                    snapshot: Snapshot::None,
+                },
+            ),
+        );
+    }
+    out.into_iter().map(|(_, e)| e).collect()
 }
 
 /// Clip-Transform. Position in Pixeln relativ zur Bildmitte, Rotation in Grad im Uhrzeigersinn,
@@ -593,6 +653,45 @@ mod tests {
         // Standardwerte sind KEINE neutrale Maske: eine angelegte Maske wirkt immer
         let plain = layer_effects(&effects[..1], Flicks::ZERO, false);
         assert_eq!(plain.len(), 1);
+    }
+
+    #[test]
+    fn color_masks_limit_the_correction_but_not_the_conversion() {
+        let effects: Vec<EffectInstance> = serde_json::from_value(serde_json::json!([
+            { "id": "k", "effectId": "core.mask", "effectVersion": 2, "enabled": true,
+              "params": { "shape": { "value": "circle" }, "target": { "value": "color" } } },
+            { "id": "a", "effectId": "core.adjust", "effectVersion": 1, "enabled": true,
+              "params": { "exposure": { "value": 0.5 } } },
+            { "id": "h", "effectId": "core.hsl", "effectVersion": 1, "enabled": true,
+              "params": { "redSat": { "value": -1.0 } } },
+            { "id": "c", "effectId": "core.colorspace", "effectVersion": 1, "enabled": true,
+              "params": { "profile": { "value": "slog3-sgamut3cine" } } },
+            { "id": "m", "effectId": "core.mask", "effectVersion": 2, "enabled": true,
+              "params": { "shape": { "value": "rect" } } }
+        ]))
+        .unwrap();
+        let out = layer_effects(&effects, Flicks::ZERO, true);
+        let ids: Vec<(&str, Snapshot)> = out
+            .iter()
+            .map(|e| (e.effect_id.as_str(), e.snapshot))
+            .collect();
+        // Eingangsfarbraum bleibt außerhalb; gemerkt wird vor der ersten Korrektur, zurückgemischt
+        // nach der letzten; die Clip-Maske schneidet ganz am Ende aus.
+        assert_eq!(
+            ids,
+            [
+                ("core.colorspace", Snapshot::None),
+                ("core.adjust", Snapshot::Save),
+                ("core.hsl", Snapshot::None),
+                ("core.mask", Snapshot::Use),
+                ("core.mask", Snapshot::None),
+            ]
+        );
+        assert_eq!((out[3].uniforms[0], out[3].uniforms[1]), (1.0, 1.0));
+        assert_eq!((out[4].uniforms[0], out[4].uniforms[1]), (1.0, 0.0));
+        // ohne Korrektur: die Farbmaske hat nichts zu begrenzen
+        let only = layer_effects(&effects[..1], Flicks::ZERO, true);
+        assert!(only.is_empty());
     }
 
     #[test]

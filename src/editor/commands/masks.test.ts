@@ -10,6 +10,7 @@ import {
   clipMasks,
   layerAspect,
   maskShape,
+  maskTarget,
   newMask,
   removeMask,
   setMaskShape,
@@ -114,6 +115,19 @@ describe("masks", () => {
     expect(clipMasks(clip())[0].enabled).toBe(false);
     run(removeMask(sid, clipId, a.id));
     expect(clipMasks(clip())).toHaveLength(0);
+  });
+
+  it("keeps clip masks and color masks apart", () => {
+    const { run, sid, clipId, clip } = setup();
+    const cut = newMask("rect", 1);
+    const grade = newMask("circle", 1, "color");
+    run(addMask(sid, clipId, cut));
+    run(addMask(sid, clipId, grade));
+    expect(clipMasks(clip(), "clip").map((m) => m.id)).toEqual([cut.id]);
+    expect(clipMasks(clip(), "color").map((m) => m.id)).toEqual([grade.id]);
+    expect(maskTarget(clipMasks(clip(), "color")[0])).toBe("color");
+    run(setMasksEnabled(sid, clipId, false, "color"));
+    expect(clipMasks(clip()).map((m) => m.enabled)).toEqual([true, false]);
   });
 
   it("allows at most MAX_MASKS masks", () => {

@@ -8,11 +8,19 @@ export const MASK_EFFECT = "core.mask";
 export const MAX_MASKS = 8;
 
 export type MaskShape = "split" | "filmstrip" | "circle" | "rect";
+/** Worauf eine Maske wirkt: Clip ausschneiden (Video → Maske) oder Farbkorrektur begrenzen (Anpassen → Maske). */
+export type MaskTarget = "clip" | "color";
+
+export function maskTarget(mask: EffectInstance): MaskTarget {
+  return mask.params.target?.value === "color" ? "color" : "clip";
+}
 export const MASK_SHAPES: readonly MaskShape[] = ["split", "filmstrip", "circle", "rect"];
 
-/** Masken eines Clips in Anlege-Reihenfolge (= Reihenfolge der Kombination). */
-export function clipMasks(clip: Clip): EffectInstance[] {
-  return clip.effects.filter((e) => e.effectId === MASK_EFFECT);
+/** Masken eines Clips (eines Ziels) in Anlege-Reihenfolge (= Reihenfolge der Kombination). */
+export function clipMasks(clip: Clip, target?: MaskTarget): EffectInstance[] {
+  return clip.effects.filter(
+    (e) => e.effectId === MASK_EFFECT && (target === undefined || maskTarget(e) === target),
+  );
 }
 
 export function maskShape(mask: EffectInstance): MaskShape {
@@ -52,8 +60,13 @@ export function maskShapeDefaults(shape: MaskShape, aspect: number): Record<stri
 }
 
 /** Neue Maske einer Form (Instanz mit eigener ID, damit die UI sie gleich auswählen kann). */
-export function newMask(shape: MaskShape, aspect: number): EffectInstance {
+export function newMask(
+  shape: MaskShape,
+  aspect: number,
+  target: MaskTarget = "clip",
+): EffectInstance {
   const mask = newEffectInstance(MASK_EFFECT);
+  mask.params.target = { value: target };
   for (const [name, value] of Object.entries(maskShapeDefaults(shape, aspect))) {
     mask.params[name] = { value };
   }
@@ -67,13 +80,13 @@ function findClip(draft: { sequences: Record<string, Sequence> }, sequenceId: st
   return track.clips.find((c) => c.id === id);
 }
 
-/** Maske an einen Clip hängen (höchstens `MAX_MASKS`). */
+/** Maske an einen Clip hängen (höchstens `MAX_MASKS` je Ziel). */
 export function addMask(sequenceId: string, clipId: string, mask: EffectInstance): EditCommand {
   return {
     labelKey: "commands.addMask",
     apply(draft) {
       const clip = findClip(draft, sequenceId, clipId);
-      if (!clip || clipMasks(clip).length >= MAX_MASKS) return;
+      if (!clip || clipMasks(clip, maskTarget(mask)).length >= MAX_MASKS) return;
       clip.effects.push(structuredClone(mask));
     },
   };
@@ -116,14 +129,19 @@ export function setMaskShape(
   };
 }
 
-/** Alle Masken eines Clips ein- oder ausschalten (Häkchen „Maske“). */
-export function setMasksEnabled(sequenceId: string, clipId: string, enabled: boolean): EditCommand {
+/** Alle Masken eines Ziels ein- oder ausschalten (Häkchen „Maske“). */
+export function setMasksEnabled(
+  sequenceId: string,
+  clipId: string,
+  enabled: boolean,
+  target: MaskTarget = "clip",
+): EditCommand {
   return {
     labelKey: "commands.toggleEffect",
     apply(draft) {
       const clip = findClip(draft, sequenceId, clipId);
       if (!clip) return;
-      for (const mask of clipMasks(clip)) mask.enabled = enabled;
+      for (const mask of clipMasks(clip, target)) mask.enabled = enabled;
     },
   };
 }

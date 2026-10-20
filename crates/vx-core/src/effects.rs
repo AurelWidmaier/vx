@@ -282,17 +282,38 @@ pub const MASK_EFFECT: &str = "core.mask";
 pub const MAX_MASKS: usize = 8;
 /// Werte je Maske im Shader (Manifest-Werte, aufgefüllt).
 pub const MASK_STRIDE: usize = 12;
-/// Kopf vor der ersten Maske: Anzahl + 3 frei.
+/// Kopf vor der ersten Maske: Anzahl, Art (`MaskKind`), 2 frei.
 const MASK_FIRST: usize = 4;
 // Alle Masken passen in den Effektspeicher des Shaders.
 const _: () = assert!(MASK_FIRST + MAX_MASKS * MASK_STRIDE <= MAX_UNIFORMS);
 
-/// Masken (je `pack_uniforms` des Masken-Manifests) → Shader-Werte: Anzahl, dann je Maske
+/// Worauf eine Maske wirkt (Parameter `target`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MaskKind {
+    /// Schneidet den Clip aus (Alpha).
+    Clip = 0,
+    /// Begrenzt die Farbkorrektur: außerhalb bleibt das Bild vor der Korrektur.
+    Color = 1,
+}
+
+fn kind_of(target: Option<&ParamValue>) -> MaskKind {
+    match target {
+        Some(ParamValue::Text(t)) if t == "color" => MaskKind::Color,
+        _ => MaskKind::Clip,
+    }
+}
+
+pub fn mask_kind(e: &crate::model::EffectInstance) -> MaskKind {
+    kind_of(e.params.get("target").map(|p| &p.value))
+}
+
+/// Masken (je `pack_uniforms` des Masken-Manifests) → Shader-Werte: Anzahl und Art, dann je Maske
 /// `MASK_STRIDE` Werte. Mehr als `MAX_MASKS` entfallen.
-pub fn pack_masks(masks: &[Vec<f32>]) -> Vec<f32> {
+pub fn pack_masks(masks: &[Vec<f32>], kind: MaskKind) -> Vec<f32> {
     let n = masks.len().min(MAX_MASKS);
     let mut out = vec![0.0; MASK_FIRST + n * MASK_STRIDE];
     out[0] = n as f32;
+    out[1] = kind as u8 as f32;
     for (i, mask) in masks.iter().take(n).enumerate() {
         let at = MASK_FIRST + i * MASK_STRIDE;
         for (k, v) in mask.iter().take(MASK_STRIDE).enumerate() {
@@ -305,9 +326,9 @@ pub fn pack_masks(masks: &[Vec<f32>]) -> Vec<f32> {
 /// Shader-Werte EINER Effekt-Instanz, wie `resolve()` sie liefert (eine Maske allein = Liste mit
 /// einer Maske). Für Golden-Szenen und die Vorschau-Prüfung per WASM.
 pub fn pack_effect(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue>) -> Vec<f32> {
-    let values = pack_uniforms(m, value);
+    let values = pack_uniforms(m, &value);
     if m.id == MASK_EFFECT {
-        pack_masks(&[values])
+        pack_masks(&[values], kind_of(value("target").as_ref()))
     } else {
         values
     }
@@ -447,14 +468,17 @@ mod tests {
             "mode" => Some(ParamValue::Text("subtract".into())),
             _ => None,
         });
-        // Form, Kombination, Umkehren, Position (2), Drehen, Größe (2), Weiche Kante, Ecken
-        assert_eq!(one.len(), 10);
+        // Form, Kombination, Umkehren, Position (2), Drehen, Größe (2), Weiche Kante, Ecken, Ziel
+        assert_eq!(one.len(), 11);
         assert_eq!((one[0], one[1]), (2.0, 1.0));
-        let packed = pack_masks(&[one.clone(), one.clone()]);
+        let packed = pack_masks(&[one.clone(), one.clone()], MaskKind::Clip);
         assert_eq!(packed.len(), 4 + 2 * MASK_STRIDE);
         assert_eq!(packed[0], 2.0);
-        assert_eq!(&packed[4 + MASK_STRIDE..4 + MASK_STRIDE + 10], &one[..]);
-        assert_eq!(pack_masks(&vec![one; 12])[0], MAX_MASKS as f32);
+        assert_eq!(&packed[4 + MASK_STRIDE..4 + MASK_STRIDE + 11], &one[..]);
+        assert_eq!(
+            pack_masks(&vec![one; 12], MaskKind::Color)[0],
+            MAX_MASKS as f32
+        );
         assert_eq!(pack_effect(m, |_| None)[0], 1.0);
     }
 

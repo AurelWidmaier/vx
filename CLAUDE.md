@@ -444,5 +444,12 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   y ∈ [0, 1] – folgt Größe, Drehung und Spiegeln der Ebene). Solange Video → Maske offen ist (`useUi.maskEdit`),
   ersetzt es den Ebenen-Rahmen: Ziehen im Bild verschiebt, Seiten-/Eckgriffe skalieren, runder Griff dreht
   (Umschalt 15°), Kreis-Griff zieht die weiche Kante; Linien (Teilen/Filmstreifen) enden am Bildrand.
-  Offen: Anpassen → Maske (Effekt-Begrenzung, M7.3), Stift/Pinsel/Text, Tracking (Phase 4).
+  M7.3 erledigt: Anpassen → Maske = Farbkorrektur nur innerhalb der Maske. `core.mask` v2 hat `target` (clip |
+  color; Effekt-Migration setzt „clip“). `layer_effects` merkt das Bild vor der ersten Korrektur (Reihenfolge ≥ 10,
+  also nach Eingangsfarbraum/LUT-Umrechnung: `LayerEffect.snapshot = save`) und mischt nach der letzten Korrektur
+  mit der Maske zurück (`use`, Shader-Kopf fx[1] = 1 → `mix(orig, src, m)`); ohne Korrektur entfällt die Farbmaske.
+  Export `run_chain` hält das gemerkte Bild, Vorschau kopiert es (`copyTextureToTexture`, eigene Textur je Ebene).
+  Golden-Szenen mit `"chain": true` laufen durch `layer_effects` (WASM `layerEffects`); „color-mask“ max. 1.
+  Gleiche Bedienung wie Video → Maske (`MaskSegment target="color"`), auch für Anpassungsclips (dort ohne Player-Griffe).
+  Offen: Stift/Pinsel/Text-Masken, Player-Griffe für Anpassungsclips, Tracking (Phase 4).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

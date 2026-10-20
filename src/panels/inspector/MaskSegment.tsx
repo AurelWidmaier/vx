@@ -17,6 +17,7 @@ import {
   setMaskShape,
   setMasksEnabled,
   type MaskShape,
+  type MaskTarget,
 } from "../../editor/commands/masks";
 import { setClipParams, setEffectEnabled } from "../../editor/commands/params";
 import { selectRootSequence, useEditor } from "../../editor/store";
@@ -66,14 +67,14 @@ function ShapeArt({ shape }: { shape: MaskShape | (typeof LATER_SHAPES)[number] 
  * Raute, Keyframes und Zurücksetzen wie bei allen Parametern funktionieren. Werte in Prozent der
  * Ebene (Anzeigerichtung): Position = Versatz der Mitte, Größe = Breite/Höhe.
  */
-export function MaskSegment({ clip }: { clip: Clip }) {
+export function MaskSegment({ clip, target = "clip" }: { clip: Clip; target?: MaskTarget }) {
   const { t, i18n } = useTranslation();
   const seq = useEditor(selectRootSequence);
   const media = useEditor((s) => s.project.media);
   const dispatch = useEditor((s) => s.dispatch);
   const endGesture = useEditor((s) => s.endGesture);
   const at = useClipTime(clip);
-  const masks = clipMasks(clip);
+  const masks = clipMasks(clip, target);
   const [wanted, setWanted] = useState<string | null>(null);
   const mask = masks.find((m) => m.id === wanted) ?? masks[0];
   const index = mask ? masks.indexOf(mask) : -1;
@@ -96,7 +97,7 @@ export function MaskSegment({ clip }: { clip: Clip }) {
   const set = (values: Record<string, ParamValue>, gesture?: string) =>
     dispatch(setClipParams(seq.id, clip.id, ref, values, gesture, at ?? undefined));
   const add = (s: MaskShape) => {
-    const m = newMask(s, aspect);
+    const m = newMask(s, aspect, target);
     dispatch(addMask(seq.id, clip.id, m));
     setWanted(m.id);
   };
@@ -143,7 +144,9 @@ export function MaskSegment({ clip }: { clip: Clip }) {
         title={t("inspector.mask")}
         enabled={masks.length === 0 || masks.some((m) => m.enabled)}
         onEnabledChange={
-          masks.length > 0 ? (on) => dispatch(setMasksEnabled(seq.id, clip.id, on)) : undefined
+          masks.length > 0
+            ? (on) => dispatch(setMasksEnabled(seq.id, clip.id, on, target))
+            : undefined
         }
       >
         <div className="mask-chips">

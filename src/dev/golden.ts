@@ -26,6 +26,8 @@ interface SceneLayer {
   opacity: number;
   effects?: { effectId: string; params: Record<string, unknown> }[];
   blend?: { pattern: string; weight: number };
+  /** Effekte wie am Clip: Kette über `resolve::layer_effects` (WASM). */
+  chain?: boolean;
 }
 
 interface SceneEffect {
@@ -113,11 +115,28 @@ export async function runGolden(): Promise<GoldenResult[]> {
         },
         opacity: l.opacity,
         // Werte gepackt wie in `resolve()` (vx-core per WASM)
-        effects: (l.effects ?? []).map((e) => ({
-          effectId: e.effectId,
-          ...(typeof e.params.lut === "string" ? { resource: e.params.lut } : {}),
-          uniforms: [...core.packEffectUniforms(e.effectId, JSON.stringify(e.params))],
-        })),
+        effects: l.chain
+          ? (JSON.parse(
+              core.layerEffects(
+                JSON.stringify(
+                  (l.effects ?? []).map((e, k) => ({
+                    id: `e${k}`,
+                    effectId: e.effectId,
+                    effectVersion: 99,
+                    enabled: true,
+                    params: Object.fromEntries(
+                      Object.entries(e.params).map(([n, v]) => [n, { value: v }]),
+                    ),
+                  })),
+                ),
+                false,
+              ),
+            ) as VideoLayer["effects"])
+          : (l.effects ?? []).map((e) => ({
+              effectId: e.effectId,
+              ...(typeof e.params.lut === "string" ? { resource: e.params.lut } : {}),
+              uniforms: [...core.packEffectUniforms(e.effectId, JSON.stringify(e.params))],
+            })),
         ...(l.blend ? { blend: { nextTime: 0, weight: l.blend.weight } } : {}),
       };
       return { layer, frame: frames[i], next: nexts[i], preRotated: true };
