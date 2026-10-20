@@ -972,6 +972,22 @@ button.media-nav__item:hover:not(.is-active) {
   height: 100%;
   display: flex;
   flex-direction: column;
+  container: inspector-panel / inline-size;
+}
+
+/* Schmaler Inspector: Reiter enger, damit alle fünf sichtbar bleiben */
+@container inspector-panel (max-width: 340px) {
+  .inspector__bar {
+    padding: 0 8px;
+  }
+
+  .inspector__bar .tabs--text {
+    gap: var(--sp-2);
+  }
+
+  .inspector__bar .tabs--text .tabs__tab {
+    font-size: var(--fs-11);
+  }
 }
 
 /* Kopfband 41 px mit Reitern bzw. Titel, darunter 1 px Linie */
@@ -982,6 +998,9 @@ button.media-nav__item:hover:not(.is-active) {
   gap: 20px;
   height: 41px;
   padding: 0 12px;
+  /* schmaler Inspector: Reiter scrollen statt über den Rand zu laufen */
+  overflow-x: auto;
+  scrollbar-width: none;
   border-bottom: 1px solid var(--inspector-bar-line);
   background: var(--inspector-bar);
 }
@@ -1000,6 +1019,31 @@ button.media-nav__item:hover:not(.is-active) {
   min-height: 0;
   overflow: auto;
   padding: 7px 12px;
+  container: inspector / inline-size;
+}
+
+/* Schmaler Inspector: Bezeichnung über die Steuerung, damit Felder, Drehrad und Keyframe-Pfeile
+   nebeneinander Platz haben (sonst schieben sie sich übereinander). */
+@container inspector (max-width: 330px) {
+  .property-row:not(.property-row--split) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .property-row:not(.property-row--split) .property-row__label {
+    grid-column: 1 / -1;
+  }
+
+  .property-row:not(.property-row--split) .property-row__control {
+    grid-column: 1 / 2;
+  }
+
+  .inspector .property-row {
+    padding: 4px 0;
+  }
+}
+
+.property-row__control .number-field {
+  min-width: 0;
 }
 
 /* Fußleiste 36 px, Knöpfe rechtsbündig */
@@ -1015,7 +1059,10 @@ button.media-nav__item:hover:not(.is-active) {
 }
 
 .inspector__footer-button {
-  min-width: 72px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   height: 20px;
   padding: 0 var(--sp-3);
   border: none;
@@ -3592,4 +3639,36 @@ button.media-nav__item:hover:not(.is-active) {
   margin: var(--sp-2) 0 0;
   color: var(--text-2);
   font-size: var(--fs-11);
+}
+
+/* ⓘ mit Erklärung im Tooltip (statt Text im Panel) */
+.info-tip {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: var(--text-3);
+  vertical-align: middle;
+  cursor: help;
+}
+
+.info-tip:hover,
+.info-tip:focus-visible {
+  color: var(--text-1);
+  outline: none;
+}
+
+.inspector__note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0;
+  color: var(--text-2);
+  font-size: var(--fs-11);
+}
+
+/* Farbmanagement aus: eine Zeile statt eines leeren Abschnitts */
+.inspector__cm-row {
+  border-bottom: 1px solid var(--inspector-divider);
 }

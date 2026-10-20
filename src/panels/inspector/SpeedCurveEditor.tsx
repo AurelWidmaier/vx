@@ -387,7 +387,8 @@ export function SpeedCurveEditor({ clip }: { clip: MediaClip }) {
               <text
                 className="speed-editor__readout"
                 x={headPx + (headPx > width - 48 ? -6 : 6)}
-                y={14}
+                // links unter die Achsbeschriftung „10x“ ausweichen, sonst liegen beide übereinander
+                y={headPx < 44 ? 32 : 14}
                 textAnchor={headPx > width - 48 ? "end" : "start"}
               >
                 {formatSpeed(speedAt(headX), lang)}

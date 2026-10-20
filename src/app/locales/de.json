@@ -117,7 +117,7 @@
     "duration": "Dauer",
     "keepPitch": "Tonhöhe beibehalten",
     "curveHint": "Tonhöhe bleibt bei Kurven erhalten.",
-    "freezeHint": "Standbild: zeigt ein Bild ohne Ton. Die Länge änderst du durch Trimmen in der Timeline.",
+    "freezeHint": "Ein Bild ohne Ton. Länge durch Trimmen in der Timeline.",
     "segHsl": "HSL",
     "segCurves": "Kurven",
     "segWheels": "Farbrad",
@@ -144,7 +144,8 @@
     "lutNone": "Keine",
     "lutMissing": "LUT fehlt",
     "lutFilter": "LUT (.cube)",
-    "lutImportFailed": "LUT konnte nicht importiert werden"
+    "lutImportFailed": "LUT konnte nicht importiert werden",
+    "freezeShort": "Standbild"
   },
   "timeline": {
     "select": "Auswahl",
@@ -586,7 +587,7 @@
     "management": "Farbmanagement",
     "managementOn": "An (Profi)",
     "managementOff": "Aus",
-    "managementHint": "Für Log-Material (S-Log, V-Log, C-Log, Apple Log …) einschalten: dann lässt sich je Clip der Eingangsfarbraum wählen, die Farbräder bekommen einen Log-Modus und LUTs können als Umrechnung vor der Korrektur laufen. Aus = alles wie bisher.",
+    "managementHint": "Für Log-Material (S-Log, V-Log, C-Log, Apple Log): Eingangsfarbraum je Clip, Log-Farbräder, LUT als Umrechnung.",
     "inputSpace": "Eingangsfarbraum"
   }
 }

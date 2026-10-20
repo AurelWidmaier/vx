@@ -1,3 +1,4 @@
+import { InfoTip } from "../../ui/InfoTip";
 import { isAdjustmentClip } from "../../editor/commands/timeline";
 import { useLuts } from "../../engine/luts";
 import { Button } from "../../ui/Button";
@@ -772,12 +773,12 @@ function ColorManagementSection({ clip }: { clip: Clip }) {
   const cs = useParamEditor(clip, "core.colorspace", at);
   if (!managed) {
     return (
-      <Section
-        title={t("color.management")}
-        actions={<CommandSwitch id="color.toggleManagement" />}
-      >
-        <p className="inspector__hint">{t("color.managementHint")}</p>
-      </Section>
+      <div className="inspector__cm-row">
+        <PropertyRow label={t("color.management")} layout="split">
+          <InfoTip text={t("color.managementHint")} />
+          <CommandSwitch id="color.toggleManagement" />
+        </PropertyRow>
+      </div>
     );
   }
   const names = ["profile", "exposure", "highlights"];

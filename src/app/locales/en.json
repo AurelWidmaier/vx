@@ -117,7 +117,7 @@
     "duration": "Duration",
     "keepPitch": "Keep pitch",
     "curveHint": "Pitch is kept on curves.",
-    "freezeHint": "Freeze frame: shows one picture without sound. Change its length by trimming in the timeline.",
+    "freezeHint": "One picture without sound. Change the length by trimming in the timeline.",
     "segHsl": "HSL",
     "segCurves": "Curves",
     "segWheels": "Color wheels",
@@ -144,7 +144,8 @@
     "lutNone": "None",
     "lutMissing": "LUT missing",
     "lutFilter": "LUT (.cube)",
-    "lutImportFailed": "LUT could not be imported"
+    "lutImportFailed": "LUT could not be imported",
+    "freezeShort": "Freeze frame"
   },
   "timeline": {
     "select": "Select",
@@ -586,7 +587,7 @@
     "management": "Color management",
     "managementOn": "On (pro)",
     "managementOff": "Off",
-    "managementHint": "Turn on for log footage (S-Log, V-Log, C-Log, Apple Log …): pick the input color space per clip, use the log mode of the color wheels and run LUTs as a conversion before grading. Off = everything as before.",
+    "managementHint": "For log footage (S-Log, V-Log, C-Log, Apple Log): input color space per clip, log wheels, LUT as conversion.",
     "inputSpace": "Input color space"
   }
 }

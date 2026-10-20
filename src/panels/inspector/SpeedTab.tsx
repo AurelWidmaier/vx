@@ -1,3 +1,4 @@
+import { InfoTip } from "../../ui/InfoTip";
 import type { Clip, FrameBlend } from "@vx/shared-types";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -64,7 +65,11 @@ export function SpeedTab({ clip, audio }: { clip: MediaClip; audio?: MediaClip }
   };
 
   if (clip.timeMap.kind === "freeze") {
-    return <p className="inspector__hint">{t("inspector.freezeHint")}</p>;
+    return (
+      <p className="inspector__note">
+        {t("inspector.freezeShort")} <InfoTip text={t("inspector.freezeHint")} />
+      </p>
+    );
   }
 
   return (
@@ -80,7 +85,18 @@ export function SpeedTab({ clip, audio }: { clip: MediaClip; audio?: MediaClip }
         ]}
       />
       {segment === "curve" && (
-        <Section title={t("inspector.speedCurve")}>
+        <Section
+          title={t("inspector.speedCurve")}
+          actions={
+            <InfoTip
+              text={
+                isCurve
+                  ? `${t("speedEditor.hint")} · ${t("inspector.curveHint")}`
+                  : t("inspector.curveHint")
+              }
+            />
+          }
+        >
           <SpeedPresetGrid selected={preset} onSelect={(id) => applySpeedPreset(clip, id)} />
           {isCurve && (
             <>
@@ -101,10 +117,8 @@ export function SpeedTab({ clip, audio }: { clip: MediaClip; audio?: MediaClip }
                   ]}
                 />
               </PropertyRow>
-              <p className="inspector__hint">{t("speedEditor.hint")}</p>
             </>
           )}
-          <p className="inspector__hint">{t("inspector.curveHint")}</p>
         </Section>
       )}
       {segment === "normal" && (
