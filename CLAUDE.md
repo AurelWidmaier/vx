@@ -451,5 +451,14 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Export `run_chain` hält das gemerkte Bild, Vorschau kopiert es (`copyTextureToTexture`, eigene Textur je Ebene).
   Golden-Szenen mit `"chain": true` laufen durch `layer_effects` (WASM `layerEffects`); „color-mask“ max. 1.
   Gleiche Bedienung wie Video → Maske (`MaskSegment target="color"`), auch für Anpassungsclips (dort ohne Player-Griffe).
-  Offen: Stift/Pinsel/Text-Masken, Player-Griffe für Anpassungsclips, Tracking (Phase 4).
+  M7.4 erledigt: Stift-Maske. `core.mask` v3: Form `pen` + Parameter `path` (Punktliste, je Knoten Anker/Griff
+  davor/Griff danach im Maskenrahmen ±1 – Position, Drehen, Größe samt Keyframes wirken also auch auf den Pfad; der
+  Pfad selbst ist nicht animierbar). Bezier → Polygon EINMAL in `vx_core::mask_path::flatten` (≤ 128 Ecken),
+  `effects::pack_mask`/`pack_masks` legen die Polygone hinter die Masken (Wert 11 der Maske zeigt darauf); Shader
+  `pen_distance` (Quilez `sdPolygon`). Effektspeicher dafür auf 1024 Werte (`array<vec4f, 256>`) vergrößert.
+  Player: Ankerpunkte ziehen, Doppelklick auf die Kante fügt ein (gerade Kante → Ecke, sonst de Casteljau),
+  Doppelklick auf einen Punkt = Ecke/rund, Alt+Ziehen zieht Griffe heraus, Griffe gespiegelt (Alt = Knick),
+  Rechtsklick löscht (min. 3); nur ein Eck-Griff zum Skalieren. Ziehen erst ab 3 px (Klick = kein Undo-Schritt).
+  Golden „pen-mask“ max. 1. Offen: Pfad frei zeichnen (Klick für Klick), Pinsel/Text-Masken, Player-Griffe für
+  Anpassungsclips, Tracking (Phase 4).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

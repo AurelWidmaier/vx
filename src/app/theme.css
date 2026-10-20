@@ -3797,3 +3797,40 @@ button.media-nav__item:hover:not(.is-active) {
   cursor: ns-resize;
   pointer-events: auto;
 }
+
+/* Stift-Maske: Ankerpunkte (Quadrat), Griffe (Kreis) und Griff-Linien; Pfad per Doppelklick erweitern */
+.player-overlay__mask-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+  cursor: copy;
+}
+
+.player-overlay__mask-handle-line {
+  stroke: var(--text-2);
+  stroke-width: 1;
+}
+
+.player-overlay__anchor,
+.player-overlay__pen-handle {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--surface-0);
+  background: var(--text-1);
+  transform: translate(-50%, -50%);
+  cursor: move;
+  pointer-events: auto;
+}
+
+.player-overlay__anchor.is-selected {
+  background: var(--accent);
+}
+
+.player-overlay__pen-handle {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  cursor: pointer;
+}

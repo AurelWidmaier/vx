@@ -7,14 +7,27 @@ export const MASK_EFFECT = "core.mask";
 /** Höchstens so viele Masken wirken je Clip (`vx_core::effects::MAX_MASKS`). */
 export const MAX_MASKS = 8;
 
-export type MaskShape = "split" | "filmstrip" | "circle" | "rect";
+export type MaskShape = "split" | "filmstrip" | "circle" | "rect" | "pen";
 /** Worauf eine Maske wirkt: Clip ausschneiden (Video → Maske) oder Farbkorrektur begrenzen (Anpassen → Maske). */
 export type MaskTarget = "clip" | "color";
 
 export function maskTarget(mask: EffectInstance): MaskTarget {
   return mask.params.target?.value === "color" ? "color" : "clip";
 }
-export const MASK_SHAPES: readonly MaskShape[] = ["split", "filmstrip", "circle", "rect"];
+export const MASK_SHAPES: readonly MaskShape[] = ["split", "filmstrip", "circle", "rect", "pen"];
+
+/**
+ * Startpfad der Stift-Maske: Quadrat über die Maskenbox. Format wie `vx_core::mask_path`: je Knoten
+ * Anker, Griff davor, Griff danach im Maskenrahmen ±1.
+ */
+export const DEFAULT_PEN_PATH: [number, number][] = (
+  [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ] as [number, number][]
+).flatMap((p) => [p, p, p]);
 
 /** Masken eines Clips (eines Ziels) in Anlege-Reihenfolge (= Reihenfolge der Kombination). */
 export function clipMasks(clip: Clip, target?: MaskTarget): EffectInstance[] {
@@ -51,6 +64,10 @@ export function maskShapeDefaults(shape: MaskShape, aspect: number): Record<stri
     case "rect": {
       const side = 0.5 * Math.min(aspect, 1);
       return { shape, size: [side / aspect, side] };
+    }
+    case "pen": {
+      const side = 0.5 * Math.min(aspect, 1);
+      return { shape, size: [side / aspect, side], path: DEFAULT_PEN_PATH };
     }
     case "filmstrip":
       return { shape, size: [1, 0.3] };
@@ -123,6 +140,9 @@ export function setMaskShape(
       if (!mask || maskShape(mask) === shape) return;
       for (const [name, value] of Object.entries(maskShapeDefaults(shape, aspect))) {
         if ((mask.params[name]?.keyframes?.length ?? 0) > 0) continue;
+        // Ein gezeichneter Pfad bleibt, wenn man zwischendurch eine andere Form probiert.
+        const path = mask.params[name]?.value;
+        if (name === "path" && Array.isArray(path) && path.length > 0) continue;
         mask.params[name] = { ...mask.params[name], value };
       }
     },

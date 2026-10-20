@@ -1,6 +1,6 @@
 {
   "id": "core.mask",
-  "version": 2,
+  "version": 3,
   "kind": "video-effect",
   "label": {
     "de": "Maske",
@@ -45,6 +45,13 @@
           "label": {
             "de": "Rechteck",
             "en": "Rectangle"
+          }
+        },
+        {
+          "value": "pen",
+          "label": {
+            "de": "Stift",
+            "en": "Pen"
           }
         }
       ],
@@ -194,6 +201,16 @@
           }
         }
       ],
+      "keyframable": false
+    },
+    {
+      "name": "path",
+      "label": {
+        "de": "Pfad",
+        "en": "Path"
+      },
+      "type": "points",
+      "default": [],
       "keyframable": false
     }
   ]

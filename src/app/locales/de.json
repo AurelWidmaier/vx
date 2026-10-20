@@ -66,7 +66,8 @@
     "zoomMenu": "Zoom",
     "pipetteHint": "In das Bild klicken, um den Farbbereich zu wählen (Esc bricht ab)",
     "maskSize": "Größe der Maske",
-    "maskFeather": "Weiche Kante ziehen"
+    "maskFeather": "Weiche Kante ziehen",
+    "penAnchor": "Punkt ziehen · Doppelklick: Ecke/rund · Alt+Ziehen: Griffe · Rechtsklick: löschen"
   },
   "inspector": {
     "project": "Projekt",

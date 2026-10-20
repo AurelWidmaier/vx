@@ -2,7 +2,8 @@
 // nacheinander geschnitten wäre das Alpha der ersten Maske schon weg. Gepackt in
 // `vx_core::effects::pack_masks`: fx[0] = Anzahl, fx[1] = Art (0 = Clip ausschneiden,
 // 1 = Farbkorrektur begrenzen), ab Wert 4 je Maske `MASK_STRIDE` Werte in
-// Manifest-Reihenfolge (Form, Kombination, Umkehren, Position xy, Drehen, Größe wh, Weiche Kante, Ecken).
+// Manifest-Reihenfolge (Form, Kombination, Umkehren, Position xy, Drehen, Größe wh, Weiche Kante, Ecken,
+// Ziel), Wert 11 = Stelle des Stift-Polygons (siehe `pack_masks`).
 //
 // Geometrie in Anzeigerichtung der Ebene (nach der Quell-Drehung `info.w`, vor Spiegeln/Zuschneiden):
 // Position = Versatz der Mitte in Anteilen von Breite/Höhe (y nach unten), Größe in Anteilen von
@@ -27,8 +28,39 @@ fn display_uv(uv: vec2f, rot: f32) -> vec2f {
   return uv;
 }
 
+/// Stift: Abstand zum Polygon (Ecken im Maskenrahmen ±1, ab Wert `at`: Anzahl, dann x, y …),
+/// Vorzeichen über die Gerade-Ungerade-Regel (innen negativ). Nach Quilez' `sdPolygon`.
+fn pen_distance(q: vec2f, half: vec2f, at: u32) -> f32 {
+  if (at == 0u) {
+    return 1e9;
+  }
+  let n = u32(param(at));
+  if (n < 3u) {
+    return 1e9;
+  }
+  var prev = vec2f(param(at + 2u * n - 1u), param(at + 2u * n)) * half;
+  var d = 1e18;
+  var s = 1.0;
+  for (var i = 0u; i < n; i++) {
+    let v = vec2f(param(at + 1u + 2u * i), param(at + 2u + 2u * i)) * half;
+    let e = prev - v;
+    let w = q - v;
+    let b = w - e * clamp(dot(w, e) / max(dot(e, e), 1e-12), 0.0, 1.0);
+    d = min(d, dot(b, b));
+    let c = vec3<bool>((q.y >= v.y), (q.y < prev.y), (e.x * w.y > e.y * w.x));
+    if (all(c) || !any(c)) {
+      s = -s;
+    }
+    prev = v;
+  }
+  return s * sqrt(d);
+}
+
 /// Vorzeichenbehafteter Abstand (Bildpunkte, innen negativ) zur Form im eigenen Koordinatensystem.
-fn mask_distance(shape: u32, q: vec2f, half: vec2f, roundness: f32) -> f32 {
+fn mask_distance(shape: u32, q: vec2f, half: vec2f, roundness: f32, polygon: u32) -> f32 {
+  if (shape == 4u) {
+    return pen_distance(q, half, polygon);
+  }
   if (shape == 0u) {
     // Teilen: Halbebene oberhalb der Linie
     return q.y;
@@ -72,7 +104,7 @@ fn mask_distance(shape: u32, q: vec2f, half: vec2f, roundness: f32) -> f32 {
     let d0 = p - c;
     // Drehung im Uhrzeigersinn (y nach unten) zurückrechnen
     let q = vec2f(cos(a) * d0.x + sin(a) * d0.y, -sin(a) * d0.x + cos(a) * d0.y);
-    let d = mask_distance(shape, q, half, param(o + 9u));
+    let d = mask_distance(shape, q, half, param(o + 9u), u32(param(o + 11u)));
     var cover = 1.0 - smoothstep(-0.5 * feather, 0.5 * feather, d);
     if (invert) {
       cover = 1.0 - cover;

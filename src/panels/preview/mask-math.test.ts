@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_PEN_PATH } from "../../editor/commands/masks";
 import {
   contentFrame,
+  deleteNode,
+  insertNode,
+  moveAnchor,
+  moveHandle,
+  nearestOnPath,
+  penNodes,
+  penPoints,
+  penSvgPath,
+  toggleSmooth,
   fromSequence,
   maskCenter,
   maskOutline,
@@ -72,5 +82,60 @@ describe("mask math", () => {
     expect(size[0]).toBeCloseTo(0.6 / ASPECT);
     expect(size[1]).toBe(0.5);
     expect(pointerAngle(m, ASPECT, [c[0], c[1] + 1])).toBeCloseTo(90);
+  });
+});
+
+describe("pen path", () => {
+  const square = penNodes(DEFAULT_PEN_PATH);
+
+  it("reads and writes the node format", () => {
+    expect(square).toHaveLength(4);
+    expect(penPoints(square)).toEqual(DEFAULT_PEN_PATH);
+  });
+
+  it("inserts a node without changing the shape", () => {
+    const smooth = toggleSmooth(square, 1);
+    const { segment, t } = nearestOnPath(smooth, [1, 0]);
+    expect(segment).toBe(1);
+    const more = insertNode(smooth, segment, t);
+    expect(more).toHaveLength(5);
+    // neuer Knoten liegt auf der alten Kurve: dort wieder die nächste Stelle, Abstand 0
+    const again = nearestOnPath(more, more[2].a);
+    expect([
+      [1, 1],
+      [2, 0],
+    ]).toContainEqual([again.segment, again.t]);
+    // Die halbe Kurve davor endet im neuen Knoten, die Griffe sind kürzer geworden
+    expect(more[1].out[0]).toBeLessThan(smooth[1].out[0]);
+    expect(more[2].a[0]).toBeGreaterThan(0.9);
+  });
+
+  it("inserts corners on straight edges", () => {
+    const more = insertNode(square, 1, 0.5);
+    expect(more[2]).toEqual({ a: [1, 0], in: [1, 0], out: [1, 0] });
+    expect(more[1]).toEqual(square[1]);
+  });
+
+  it("toggles corners, moves anchors and mirrors handles", () => {
+    const smooth = toggleSmooth(square, 0);
+    expect(smooth[0].in).not.toEqual(smooth[0].a);
+    expect(toggleSmooth(smooth, 0)[0]).toEqual({ a: [-1, -1], in: [-1, -1], out: [-1, -1] });
+    const moved = moveAnchor(smooth, 0, [-0.5, -0.5]);
+    expect(moved[0].a).toEqual([-0.5, -0.5]);
+    close(
+      [moved[0].out[0] - moved[0].a[0], moved[0].out[1] - moved[0].a[1]],
+      [smooth[0].out[0] - smooth[0].a[0], smooth[0].out[1] - smooth[0].a[1]],
+    );
+    const pulled = moveHandle(smooth, 0, "out", [0, -1], true);
+    expect(pulled[0].in).toEqual([-2, -1]);
+    expect(moveHandle(smooth, 0, "out", [0, -1], false)[0].in).toEqual(smooth[0].in);
+    expect(deleteNode(square, 0)).toHaveLength(3);
+    expect(deleteNode(deleteNode(square, 0), 0)).toHaveLength(3);
+  });
+
+  it("builds a closed svg path", () => {
+    const d = penSvgPath(square, (p) => p);
+    expect(d.startsWith("M -1.00 -1.00 C")).toBe(true);
+    expect(d.endsWith("Z")).toBe(true);
   });
 });

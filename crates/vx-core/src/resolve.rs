@@ -233,12 +233,12 @@ pub fn layer_effects(effects: &[EffectInstance], t: Flicks, managed: bool) -> Ve
     };
     let mask_order = m.order.unwrap_or(u32::MAX);
     // Alle Masken eines Ziels werden zu EINEM Effekt (siehe `effects::pack_masks`).
-    let pack = |kind: MaskKind| -> Vec<Vec<f32>> {
+    let pack = |kind: MaskKind| -> Vec<crate::effects::PackedMask> {
         masks
             .iter()
             .filter(|e| crate::effects::mask_kind(e) == kind)
             .map(|e| {
-                crate::effects::pack_uniforms(m, |name| e.params.get(name).map(|p| evaluate(p, t)))
+                crate::effects::pack_mask(m, |name| e.params.get(name).map(|p| evaluate(p, t)))
             })
             .collect()
     };

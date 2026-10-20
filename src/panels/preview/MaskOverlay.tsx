@@ -1,5 +1,6 @@
 import type { ParamValue } from "@vx/shared-types";
 import { RotateCw } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MASK_EFFECT, layerAspect, maskShape } from "../../editor/commands/masks";
 import { setClipParams } from "../../editor/commands/params";
@@ -15,8 +16,18 @@ import {
   fromSequence,
   maskCenter,
   maskHalf,
+  deleteNode,
+  insertNode,
   maskOutline,
+  moveAnchor,
+  moveHandle,
   movedPosition,
+  nearestOnPath,
+  penNodes,
+  penPoints,
+  penSvgPath,
+  toggleSmooth,
+  type PenNode,
   pointerAngle,
   resizedSize,
   toMaskLocal,
@@ -25,6 +36,8 @@ import {
 } from "./mask-math";
 import { snapRotation, type Point } from "./transform-math";
 
+/** Erst ab so viel Bewegung (Bildschirm-Pixel) ist ein Klick ein Ziehen – sonst kein Undo-Schritt. */
+const DRAG_THRESHOLD_PX = 3;
 /** Abstand der Griffe für Drehen und weiche Kante außerhalb der Form (Bildschirm-Pixel). */
 const HANDLE_GAP_PX = 22;
 
@@ -58,6 +71,8 @@ export function MaskOverlay({
   const core = useCore();
   const seq = useEditor(selectRootSequence);
   const media = useEditor((s) => s.project.media);
+  // Stift: gewählter Knoten (zeigt seine Griffe)
+  const [selected, setSelected] = useState<number | null>(null);
   const ref = effectRef(MASK_EFFECT, maskId);
   const effect = findEffectByRef(g.clip.effects, ref);
   if (!effect) return null;
@@ -80,6 +95,11 @@ export function MaskOverlay({
     feather: Number(value("feather")) || 0,
     roundness: Number(value("roundness")) || 0,
   };
+  const rawPath = value("path");
+  const nodes: PenNode[] =
+    m.shape === "pen" && Array.isArray(rawPath)
+      ? penNodes(rawPath.filter((p): p is [number, number] => Array.isArray(p)))
+      : [];
   const frame = contentFrame(g.fullCorners, g.position, g.flip, aspect);
   const screen = (c: Point) => toScreen(toSequence(frame, c));
   const content = (e: { clientX: number; clientY: number }) => fromSequence(frame, toSeq(e));
@@ -95,8 +115,13 @@ export function MaskOverlay({
     e.stopPropagation();
     e.preventDefault();
     const { dispatch } = useEditor.getState();
-    const move = (ev: PointerEvent) =>
-      dispatch(setClipParams(seq.id, g.clip.id, ref, values(content(ev), ev), gesture, g.at));
+    const start = [e.clientX, e.clientY];
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      moved ||= Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) >= DRAG_THRESHOLD_PX;
+      if (moved)
+        dispatch(setClipParams(seq.id, g.clip.id, ref, values(content(ev), ev), gesture, g.at));
+    };
     const up = (ev: PointerEvent) => {
       move(ev);
       window.removeEventListener("pointermove", move);
@@ -116,10 +141,16 @@ export function MaskOverlay({
       return { position: [round(p[0]), round(p[1])] };
     });
   };
-  const startResize = (e: React.PointerEvent, axes: { w: boolean; h: boolean }) => {
+  const startResize = (e: React.PointerEvent, axes: { w: boolean; h: boolean }, offset = 0) => {
     if (e.button !== 0) return;
     drag(e, "mask-size", (now) => {
-      const s = resizedSize(m, aspect, now, axes);
+      // Griff außerhalb der Box (Stift): sein Abstand zählt nicht zur Größe
+      const q = toMaskLocal(m, aspect, now);
+      const inner: Point = [
+        Math.sign(q[0]) * Math.max(0, Math.abs(q[0]) - offset),
+        Math.sign(q[1]) * Math.max(0, Math.abs(q[1]) - offset),
+      ];
+      const s = resizedSize(m, aspect, fromMaskLocal(m, aspect, inner), axes);
       return { size: [round(s[0]), round(s[1])] };
     });
   };
@@ -135,6 +166,47 @@ export function MaskOverlay({
     }));
   };
   const half = maskHalf(m, aspect);
+
+  // Stift: Pfad im Maskenrahmen (±1) ↔ Inhalt ↔ Bildschirm
+  const frameToScreen = (p: Point) =>
+    screen(fromMaskLocal(m, aspect, [p[0] * half[0], p[1] * half[1]]));
+  const toFrame = (c: Point): Point => {
+    const q = toMaskLocal(m, aspect, c);
+    return [half[0] ? q[0] / half[0] : 0, half[1] ? q[1] / half[1] : 0];
+  };
+  const rounded = (next: PenNode[]): Point[] =>
+    penPoints(next).map(([x, y]): Point => [round(x), round(y)]);
+  const setPath = (next: PenNode[], gesture?: string) =>
+    useEditor
+      .getState()
+      .dispatch(setClipParams(seq.id, g.clip.id, ref, { path: rounded(next) }, gesture, g.at));
+  const startAnchor = (e: React.PointerEvent, i: number) => {
+    e.stopPropagation();
+    if (e.button === 2) return; // Rechtsklick löscht (onContextMenu)
+    if (e.button !== 0) return;
+    setSelected(i);
+    // Alt: Griffe aus dem Anker ziehen (weicher Knoten), sonst Anker verschieben
+    const pull = e.altKey;
+    drag(e, pull ? "mask-pen-handle" : "mask-pen-anchor", (now) => {
+      const p = toFrame(now);
+      const next = pull ? moveHandle(nodes, i, "out", p, true) : moveAnchor(nodes, i, p);
+      return { path: rounded(next) };
+    });
+  };
+  const startHandle = (e: React.PointerEvent, i: number, which: "in" | "out") => {
+    if (e.button !== 0) return;
+    drag(e, "mask-pen-handle", (now, ev) => {
+      // weicher Knoten: Gegengriff spiegeln; Alt = Griffe unabhängig (Knick)
+      const next = moveHandle(nodes, i, which, toFrame(now), !ev.altKey);
+      return { path: rounded(next) };
+    });
+  };
+  const insertAt = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const { segment, t: at } = nearestOnPath(nodes, toFrame(content(e)));
+    setPath(insertNode(nodes, segment, at));
+    setSelected(segment + 1);
+  };
   // Linien-Formen haben keine eigene Höhe: Griffe hängen an der Linie (Teilen) bzw. am Band.
   const edgeY = m.shape === "split" ? 0 : half[1];
   const startFeather = (e: React.PointerEvent) => {
@@ -148,18 +220,31 @@ export function MaskOverlay({
   };
 
   const outline = maskOutline(m, aspect);
-  const sized = m.shape === "circle" || m.shape === "rect";
-  const handles: { at: Point; axes: { w: boolean; h: boolean }; key: string }[] = sized
-    ? [
-        { at: [half[0], 0], axes: { w: true, h: false }, key: "r" },
-        { at: [-half[0], 0], axes: { w: true, h: false }, key: "l" },
-        { at: [0, half[1]], axes: { w: false, h: true }, key: "b" },
-        { at: [0, -half[1]], axes: { w: false, h: true }, key: "t" },
-        { at: [half[0], half[1]], axes: { w: true, h: true }, key: "br" },
-      ]
-    : m.shape === "filmstrip"
-      ? [{ at: [0, -half[1]], axes: { w: false, h: true }, key: "t" }]
-      : [];
+  const sized = m.shape === "circle" || m.shape === "rect" || m.shape === "pen";
+  // Stift: nur ein Eck-Griff, etwas außerhalb der Box – Seiten und Ecken der Box liegen oft genau
+  // auf Pfadpunkten und -kanten (Startquadrat), dort soll man Punkte greifen bzw. einfügen.
+  const penCorner = gap * 0.6;
+  const handles: { at: Point; axes: { w: boolean; h: boolean }; key: string; offset?: number }[] =
+    m.shape === "pen"
+      ? [
+          {
+            at: [half[0] + penCorner, half[1] + penCorner],
+            axes: { w: true, h: true },
+            key: "br",
+            offset: penCorner,
+          },
+        ]
+      : sized
+        ? [
+            { at: [half[0], 0], axes: { w: true, h: false }, key: "r" },
+            { at: [-half[0], 0], axes: { w: true, h: false }, key: "l" },
+            { at: [0, half[1]], axes: { w: false, h: true }, key: "b" },
+            { at: [0, -half[1]], axes: { w: false, h: true }, key: "t" },
+            { at: [half[0], half[1]], axes: { w: true, h: true }, key: "br" },
+          ]
+        : m.shape === "filmstrip"
+          ? [{ at: [0, -half[1]], axes: { w: false, h: true }, key: "t" }]
+          : [];
   const rotateAt = screen(fromMaskLocal(m, aspect, [0, -edgeY - gap]));
   const featherAt = screen(fromMaskLocal(m, aspect, [0, edgeY + gap + featherUnits(m, aspect)]));
   const center = screen(maskCenter(m, aspect));
@@ -193,8 +278,78 @@ export function MaskOverlay({
             );
           })}
         </g>
+        {nodes.length > 1 && (
+          <>
+            <path className="player-overlay__mask-line" d={penSvgPath(nodes, frameToScreen)} />
+            {/* breite, unsichtbare Trefferfläche: Doppelklick fügt einen Punkt ein */}
+            <path
+              className="player-overlay__mask-hit"
+              d={penSvgPath(nodes, frameToScreen)}
+              onDoubleClick={insertAt}
+            />
+          </>
+        )}
+        {selected !== null &&
+          nodes[selected] &&
+          (["in", "out"] as const).map((w) => {
+            const a = frameToScreen(nodes[selected].a);
+            const h = frameToScreen(nodes[selected][w]);
+            return (
+              <line
+                key={w}
+                className="player-overlay__mask-handle-line"
+                x1={a[0]}
+                y1={a[1]}
+                x2={h[0]}
+                y2={h[1]}
+              />
+            );
+          })}
         <circle className="player-overlay__mask-center" cx={center[0]} cy={center[1]} r={3} />
       </svg>
+      {nodes.map((n, i) => {
+        const p = frameToScreen(n.a);
+        return (
+          <span
+            key={`a${i}`}
+            className={["player-overlay__anchor", i === selected ? "is-selected" : ""]
+              .join(" ")
+              .trim()}
+            style={{ left: p[0], top: p[1] }}
+            title={t("preview.penAnchor")}
+            onPointerDown={(e) => startAnchor(e, i)}
+            onDoubleClick={(e) => {
+              e.stopPropagation();
+              setPath(toggleSmooth(nodes, i));
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setPath(deleteNode(nodes, i));
+              setSelected(null);
+            }}
+          />
+        );
+      })}
+      {selected !== null &&
+        nodes[selected] &&
+        (["in", "out"] as const)
+          .filter(
+            (w) =>
+              nodes[selected][w][0] !== nodes[selected].a[0] ||
+              nodes[selected][w][1] !== nodes[selected].a[1],
+          )
+          .map((w) => {
+            const p = frameToScreen(nodes[selected][w]);
+            return (
+              <span
+                key={`h${w}`}
+                className="player-overlay__pen-handle"
+                style={{ left: p[0], top: p[1] }}
+                onPointerDown={(e) => startHandle(e, selected, w)}
+              />
+            );
+          })}
       {handles.map((h) => {
         const p = screen(fromMaskLocal(m, aspect, h.at));
         return (
@@ -203,7 +358,7 @@ export function MaskOverlay({
             className="player-overlay__corner"
             style={{ left: p[0], top: p[1] }}
             title={t("preview.maskSize")}
-            onPointerDown={(e) => startResize(e, h.axes)}
+            onPointerDown={(e) => startResize(e, h.axes, h.offset)}
           />
         );
       })}

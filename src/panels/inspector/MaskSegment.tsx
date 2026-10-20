@@ -33,8 +33,8 @@ import { KeyframeControl } from "./KeyframeControl";
 import { paramLabel } from "./param-utils";
 import { ParamRow } from "./ParamRow";
 
-/** Formen, die erst später kommen (Text-Rendering, Pinsel-Daten, Bezier-Pfad). */
-const LATER_SHAPES = ["text", "brush", "pen"] as const;
+/** Formen, die erst später kommen (Text-Rendering, Pinsel-Daten). */
+const LATER_SHAPES = ["text", "brush"] as const;
 
 /** Keyframefähige Werte einer Maske (Raute im Abschnittskopf). */
 const ANIMATED = ["position", "rotation", "size", "feather", "roundness"];

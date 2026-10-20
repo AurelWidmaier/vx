@@ -14,7 +14,7 @@
 @group(0) @binding(0) var samp: sampler;
 @group(0) @binding(1) var src: texture_2d<f32>;
 @group(0) @binding(2) var orig: texture_2d<f32>;
-@group(0) @binding(3) var<uniform> fx: array<vec4f, 64>;
+@group(0) @binding(3) var<uniform> fx: array<vec4f, 256>;
 @group(0) @binding(4) var<uniform> info: vec4f;
 // Datei-Textur des Effekts (LUT; sonst 1×1×1) und ihre Angaben: [0] = Domain-Min + Art (1 = 1D,
 // 3 = 3D), [1] = Domain-Max.

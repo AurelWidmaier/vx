@@ -65,6 +65,8 @@ export interface MaskValues {
   size: Point;
   feather: number;
   roundness: number;
+  /** Stift: Pfad im Maskenrahmen (siehe `penNodes`). */
+  path?: Point[];
 }
 
 export function maskCenter(m: MaskValues, aspect: number): Point {
@@ -110,6 +112,8 @@ export function maskOutline(m: MaskValues, aspect: number): { points: Point[]; c
   const at = (q: Point) => fromMaskLocal(m, aspect, q);
   const line = (y: number) => ({ points: [at([-LONG, y]), at([LONG, y])], closed: false });
   switch (m.shape) {
+    case "pen":
+      return []; // Bezier-Pfad: zeichnet der Player direkt (`penSvgPath`)
     case "split":
       return [line(0)];
     case "filmstrip":
@@ -170,4 +174,146 @@ export function resizedSize(
 export function pointerAngle(m: MaskValues, aspect: number, c: Point): number {
   const d = sub(c, maskCenter(m, aspect));
   return (Math.atan2(d[1], d[0]) * 180) / Math.PI;
+}
+
+// ---------------------------------------------------------------------------
+// Stift-Maske: Pfad aus Knoten (Anker + Griff davor + Griff danach) im Maskenrahmen ±1
+// (Format wie `vx_core::mask_path`; geschlossen, Griff = Anker heißt Ecke).
+// ---------------------------------------------------------------------------
+
+export interface PenNode {
+  a: Point;
+  in: Point;
+  out: Point;
+}
+
+export function penNodes(points: readonly Point[]): PenNode[] {
+  const nodes: PenNode[] = [];
+  for (let i = 0; i + 2 < points.length; i += 3)
+    nodes.push({ a: points[i], in: points[i + 1], out: points[i + 2] });
+  return nodes;
+}
+
+export function penPoints(nodes: readonly PenNode[]): Point[] {
+  return nodes.flatMap((n) => [n.a, n.in, n.out]);
+}
+
+const same = (p: Point, q: Point) => p[0] === q[0] && p[1] === q[1];
+
+const lerp = (p: Point, q: Point, t: number): Point => [
+  p[0] + (q[0] - p[0]) * t,
+  p[1] + (q[1] - p[1]) * t,
+];
+
+function bezierAt(a: Point, b: Point, c: Point, d: Point, t: number): Point {
+  const ab = lerp(a, b, t);
+  const bc = lerp(b, c, t);
+  const cd = lerp(c, d, t);
+  return lerp(lerp(ab, bc, t), lerp(bc, cd, t), t);
+}
+
+/** Nächste Stelle auf dem Pfad: Abschnitt (ab Knoten i) und Parameter t. */
+export function nearestOnPath(nodes: readonly PenNode[], p: Point): { segment: number; t: number } {
+  let best = { segment: 0, t: 0.5, d: Infinity };
+  nodes.forEach((n, i) => {
+    const m = nodes[(i + 1) % nodes.length];
+    for (let k = 0; k <= 32; k++) {
+      const t = k / 32;
+      const q = bezierAt(n.a, n.out, m.in, m.a, t);
+      const d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2;
+      if (d < best.d) best = { segment: i, t, d };
+    }
+  });
+  return { segment: best.segment, t: best.t };
+}
+
+/**
+ * Knoten im Abschnitt `segment` bei `t` einfügen, ohne die Form zu ändern (de Casteljau). Auf einer
+ * geraden Kante entsteht eine Ecke (sonst lägen unsichtbare Griffe auf der Linie).
+ */
+export function insertNode(nodes: readonly PenNode[], segment: number, t: number): PenNode[] {
+  const out = nodes.map((n) => ({ ...n }));
+  const n = out[segment];
+  const j = (segment + 1) % out.length;
+  const m = out[j];
+  if (same(n.out, n.a) && same(m.in, m.a)) {
+    const p = lerp(n.a, m.a, t);
+    out.splice(segment + 1, 0, { a: p, in: p, out: p });
+    return out;
+  }
+  const ab = lerp(n.a, n.out, t);
+  const bc = lerp(n.out, m.in, t);
+  const cd = lerp(m.in, m.a, t);
+  const abc = lerp(ab, bc, t);
+  const bcd = lerp(bc, cd, t);
+  const mid = lerp(abc, bcd, t);
+  n.out = ab;
+  m.in = cd;
+  out.splice(segment + 1, 0, { a: mid, in: abc, out: bcd });
+  return out;
+}
+
+/** Knoten entfernen; mindestens drei bleiben. */
+export function deleteNode(nodes: readonly PenNode[], i: number): PenNode[] {
+  return nodes.length <= 3 ? [...nodes] : nodes.filter((_, k) => k !== i);
+}
+
+/**
+ * Ecke ↔ weich: Ecken bekommen Griffe entlang der Richtung zwischen den Nachbarn (ein Sechstel
+ * ihres Abstands), weiche Knoten werden zur Ecke.
+ */
+export function toggleSmooth(nodes: readonly PenNode[], i: number): PenNode[] {
+  const out = nodes.map((n) => ({ ...n }));
+  const n = out[i];
+  if (!same(n.in, n.a) || !same(n.out, n.a)) {
+    out[i] = { a: n.a, in: n.a, out: n.a };
+    return out;
+  }
+  const prev = out[(i + out.length - 1) % out.length].a;
+  const next = out[(i + 1) % out.length].a;
+  const d: Point = [(next[0] - prev[0]) / 6, (next[1] - prev[1]) / 6];
+  out[i] = { a: n.a, in: [n.a[0] - d[0], n.a[1] - d[1]], out: [n.a[0] + d[0], n.a[1] + d[1]] };
+  return out;
+}
+
+/** Anker verschieben (Griffe wandern mit). */
+export function moveAnchor(nodes: readonly PenNode[], i: number, to: Point): PenNode[] {
+  return nodes.map((n, k) => {
+    if (k !== i) return n;
+    const d: Point = [to[0] - n.a[0], to[1] - n.a[1]];
+    const shift = (p: Point): Point => [p[0] + d[0], p[1] + d[1]];
+    return { a: to, in: shift(n.in), out: shift(n.out) };
+  });
+}
+
+/** Griff ziehen; `mirror`: der Gegengriff spiegelt sich um den Anker (weicher Knoten). */
+export function moveHandle(
+  nodes: readonly PenNode[],
+  i: number,
+  which: "in" | "out",
+  to: Point,
+  mirror: boolean,
+): PenNode[] {
+  return nodes.map((n, k) => {
+    if (k !== i) return n;
+    const other: Point = [2 * n.a[0] - to[0], 2 * n.a[1] - to[1]];
+    return which === "in"
+      ? { a: n.a, in: to, out: mirror ? other : n.out }
+      : { a: n.a, out: to, in: mirror ? other : n.in };
+  });
+}
+
+/** SVG-Pfad (Bildschirm) des geschlossenen Bezier-Pfads; `map` bildet Rahmen-Punkte ab (affin). */
+export function penSvgPath(nodes: readonly PenNode[], map: (p: Point) => Point): string {
+  if (nodes.length < 2) return "";
+  const f = (p: Point) =>
+    map(p)
+      .map((v) => v.toFixed(2))
+      .join(" ");
+  let d = `M ${f(nodes[0].a)}`;
+  nodes.forEach((n, i) => {
+    const m = nodes[(i + 1) % nodes.length];
+    d += ` C ${f(n.out)} ${f(m.in)} ${f(m.a)}`;
+  });
+  return `${d} Z`;
 }

@@ -246,8 +246,8 @@ pub fn shader_passes(id: &str) -> Vec<String> {
         .unwrap_or_else(|| vec!["fs_effect".into()])
 }
 
-/// Höchstens so viele Werte (f32) hat ein Effekt im Shader (`array<vec4f, 64>`).
-pub const MAX_UNIFORMS: usize = 256;
+/// Höchstens so viele Werte (f32) hat ein Effekt im Shader (`array<vec4f, 256>`, 4 KB).
+pub const MAX_UNIFORMS: usize = 1024;
 
 /// Parameterwerte in Manifest-Reihenfolge für den Shader: Zahl/Schalter = 1 Wert, vec2 = 2,
 /// Farbe = 4, Punktliste = `curves::CURVE_SAMPLES` abgetastete Werte, Text entfällt. `values`
@@ -255,24 +255,31 @@ pub const MAX_UNIFORMS: usize = 256;
 pub fn pack_uniforms(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue>) -> Vec<f32> {
     let mut out = Vec::new();
     for p in &m.params {
-        let v = value(&p.name).unwrap_or_else(|| p.default.clone());
-        match v {
-            ParamValue::Number(n) => out.push(n as f32),
-            ParamValue::Bool(b) => out.push(if b { 1.0 } else { 0.0 }),
-            ParamValue::Vec2(v) => out.extend(v.map(|x| x as f32)),
-            ParamValue::Color(c) => out.extend(c.map(|x| x as f32)),
-            ParamValue::Points(p) => out.extend(crate::curves::sample(&p)),
-            // Auswahl: Index des Werts (unbekannt → erster Eintrag); freier Text entfällt.
-            ParamValue::Text(t) => {
-                if let Some(options) = &p.options {
-                    let i = options.iter().position(|o| o.value == t).unwrap_or(0);
-                    out.push(i as f32);
-                }
-            }
-        }
+        pack_value(
+            p,
+            value(&p.name).unwrap_or_else(|| p.default.clone()),
+            &mut out,
+        );
     }
     out.truncate(MAX_UNIFORMS);
     out
+}
+
+fn pack_value(p: &ParamSpec, v: ParamValue, out: &mut Vec<f32>) {
+    match v {
+        ParamValue::Number(n) => out.push(n as f32),
+        ParamValue::Bool(b) => out.push(if b { 1.0 } else { 0.0 }),
+        ParamValue::Vec2(v) => out.extend(v.map(|x| x as f32)),
+        ParamValue::Color(c) => out.extend(c.map(|x| x as f32)),
+        ParamValue::Points(p) => out.extend(crate::curves::sample(&p)),
+        // Auswahl: Index des Werts (unbekannt → erster Eintrag); freier Text entfällt.
+        ParamValue::Text(t) => {
+            if let Some(options) = &p.options {
+                let i = options.iter().position(|o| o.value == t).unwrap_or(0);
+                out.push(i as f32);
+            }
+        }
+    }
 }
 
 /// Effekt einer Maske. Jede Maske ist eine eigene Instanz (keyframefähig wie jeder Effekt); alle
@@ -280,8 +287,10 @@ pub fn pack_uniforms(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamVal
 pub const MASK_EFFECT: &str = "core.mask";
 /// Höchstens so viele Masken je Clip wirken (`effects/core.mask/mask.wgsl`).
 pub const MAX_MASKS: usize = 8;
-/// Werte je Maske im Shader (Manifest-Werte, aufgefüllt).
+/// Werte je Maske im Shader: Manifest-Werte ohne Pfad (11), dann die Stelle ihres Polygons.
 pub const MASK_STRIDE: usize = 12;
+/// Wert der Maske, der auf ihr Polygon zeigt (Index im Effektspeicher; 0 = keins).
+const MASK_POLYGON: usize = 11;
 /// Kopf vor der ersten Maske: Anzahl, Art (`MaskKind`), 2 frei.
 const MASK_FIRST: usize = 4;
 // Alle Masken passen in den Effektspeicher des Shaders.
@@ -307,17 +316,46 @@ pub fn mask_kind(e: &crate::model::EffectInstance) -> MaskKind {
     kind_of(e.params.get("target").map(|p| &p.value))
 }
 
-/// Masken (je `pack_uniforms` des Masken-Manifests) → Shader-Werte: Anzahl und Art, dann je Maske
-/// `MASK_STRIDE` Werte. Mehr als `MAX_MASKS` entfallen.
-pub fn pack_masks(masks: &[Vec<f32>], kind: MaskKind) -> Vec<f32> {
+/// Eine Maske für den Shader: ihre Werte (Manifest-Reihenfolge, ohne Pfad) und – bei der
+/// Stift-Form – das Polygon ihres Pfads im Maskenrahmen.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PackedMask {
+    pub values: Vec<f32>,
+    pub polygon: Vec<[f32; 2]>,
+}
+
+/// Werte einer Maske (Masken-Manifest) packen; der Pfad wird zum Polygon (`mask_path::flatten`).
+pub fn pack_mask(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue>) -> PackedMask {
+    let mut values = Vec::new();
+    let mut polygon = Vec::new();
+    for p in &m.params {
+        let v = value(&p.name).unwrap_or_else(|| p.default.clone());
+        match (p.name.as_str(), v) {
+            ("path", ParamValue::Points(points)) => polygon = crate::mask_path::flatten(&points),
+            ("path", _) => {}
+            (_, v) => pack_value(p, v, &mut values),
+        }
+    }
+    PackedMask { values, polygon }
+}
+
+/// Masken → Shader-Werte: Kopf (Anzahl, Art), je Maske `MASK_STRIDE` Werte, danach die Polygone
+/// der Stift-Masken (je Anzahl der Ecken, dann x, y …). Mehr als `MAX_MASKS` entfallen; ein
+/// Polygon, das nicht mehr in den Speicher passt, entfällt (die Maske wirkt dann nicht).
+pub fn pack_masks(masks: &[PackedMask], kind: MaskKind) -> Vec<f32> {
     let n = masks.len().min(MAX_MASKS);
     let mut out = vec![0.0; MASK_FIRST + n * MASK_STRIDE];
     out[0] = n as f32;
     out[1] = kind as u8 as f32;
     for (i, mask) in masks.iter().take(n).enumerate() {
         let at = MASK_FIRST + i * MASK_STRIDE;
-        for (k, v) in mask.iter().take(MASK_STRIDE).enumerate() {
+        for (k, v) in mask.values.iter().take(MASK_POLYGON).enumerate() {
             out[at + k] = *v;
+        }
+        if !mask.polygon.is_empty() && out.len() + 1 + 2 * mask.polygon.len() <= MAX_UNIFORMS {
+            out[at + MASK_POLYGON] = out.len() as f32;
+            out.push(mask.polygon.len() as f32);
+            out.extend(mask.polygon.iter().flatten());
         }
     }
     out
@@ -326,11 +364,11 @@ pub fn pack_masks(masks: &[Vec<f32>], kind: MaskKind) -> Vec<f32> {
 /// Shader-Werte EINER Effekt-Instanz, wie `resolve()` sie liefert (eine Maske allein = Liste mit
 /// einer Maske). Für Golden-Szenen und die Vorschau-Prüfung per WASM.
 pub fn pack_effect(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue>) -> Vec<f32> {
-    let values = pack_uniforms(m, &value);
     if m.id == MASK_EFFECT {
-        pack_masks(&[values], kind_of(value("target").as_ref()))
+        let kind = kind_of(value("target").as_ref());
+        pack_masks(&[pack_mask(m, &value)], kind)
     } else {
-        values
+        pack_uniforms(m, &value)
     }
 }
 
@@ -463,18 +501,40 @@ mod tests {
     #[test]
     fn masks_are_packed_with_count_and_fixed_stride() {
         let m = manifest(MASK_EFFECT).unwrap();
-        let one = pack_uniforms(m, |name| match name {
+        let one = pack_mask(m, |name| match name {
             "shape" => Some(ParamValue::Text("circle".into())),
             "mode" => Some(ParamValue::Text("subtract".into())),
             _ => None,
         });
         // Form, Kombination, Umkehren, Position (2), Drehen, Größe (2), Weiche Kante, Ecken, Ziel
-        assert_eq!(one.len(), 11);
-        assert_eq!((one[0], one[1]), (2.0, 1.0));
+        assert_eq!(one.values.len(), 11);
+        assert_eq!((one.values[0], one.values[1]), (2.0, 1.0));
+        assert!(one.polygon.is_empty());
         let packed = pack_masks(&[one.clone(), one.clone()], MaskKind::Clip);
         assert_eq!(packed.len(), 4 + 2 * MASK_STRIDE);
         assert_eq!(packed[0], 2.0);
-        assert_eq!(&packed[4 + MASK_STRIDE..4 + MASK_STRIDE + 11], &one[..]);
+        assert_eq!(
+            &packed[4 + MASK_STRIDE..4 + MASK_STRIDE + 11],
+            &one.values[..]
+        );
+        // Stift: Polygon hinter den Masken, die Maske zeigt darauf
+        let pen = pack_mask(m, |name| match name {
+            "shape" => Some(ParamValue::Text("pen".into())),
+            "path" => Some(ParamValue::Points(
+                [[-1.0, -1.0], [1.0, -1.0], [0.0, 1.0]]
+                    .iter()
+                    .flat_map(|p| [*p, *p, *p])
+                    .collect(),
+            )),
+            _ => None,
+        });
+        assert_eq!(pen.values[0], 4.0);
+        assert_eq!(pen.polygon.len(), 3);
+        let packed = pack_masks(&[one.clone(), pen], MaskKind::Clip);
+        let at = packed[4 + MASK_STRIDE + 11] as usize;
+        assert_eq!(at, 4 + 2 * MASK_STRIDE);
+        assert_eq!(&packed[at..], &[3.0, -1.0, -1.0, 1.0, -1.0, 0.0, 1.0]);
+        assert_eq!(packed[4 + 11], 0.0);
         assert_eq!(
             pack_masks(&vec![one; 12], MaskKind::Color)[0],
             MAX_MASKS as f32

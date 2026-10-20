@@ -1317,6 +1317,40 @@ mod tests {
         assert_eq!((at(32, 4), at(32, 32)), (0, 255));
         let at = render(serde_json::json!([{ "shape": t("split"), "rotation": v(90.0) }]));
         assert_eq!((at(60, 18), at(4, 18)), (255, 0));
+        // Stift: Dreieck (Spitze oben) über die ganze Ebene – unten Mitte drin, oben in den Ecken nicht
+        let tri: Vec<[f64; 2]> = [[0.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]
+            .iter()
+            .flat_map(|p| [*p, *p, *p])
+            .collect();
+        let at = render(
+            serde_json::json!([{ "shape": t("pen"), "size": xy(1.0, 1.0),
+            "path": { "value": tri } }]),
+        );
+        assert_eq!(
+            (at(32, 30), at(4, 4), at(60, 4), at(32, 4)),
+            (255, 0, 0, 255)
+        );
+        // gebogener Pfad (Kreis aus 4 Knoten) ohne Lücken in der Mitte
+        let k = 0.5523;
+        let circle: Vec<[f64; 2]> = vec![
+            [0.0, -1.0],
+            [-k, -1.0],
+            [k, -1.0],
+            [1.0, 0.0],
+            [1.0, -k],
+            [1.0, k],
+            [0.0, 1.0],
+            [k, 1.0],
+            [-k, 1.0],
+            [-1.0, 0.0],
+            [-1.0, k],
+            [-1.0, -k],
+        ];
+        let at = render(
+            serde_json::json!([{ "shape": t("pen"), "size": xy(0.5, 0.8),
+            "path": { "value": circle } }]),
+        );
+        assert_eq!((at(32, 18), at(4, 18), at(32, 2)), (255, 0, 0));
         // Weiche Kante: an der Kante ein Zwischenwert
         let at = render(
             serde_json::json!([{ "shape": t("filmstrip"), "size": xy(1.0, 0.5),

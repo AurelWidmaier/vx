@@ -6,6 +6,7 @@ pub mod curves;
 pub mod effects;
 pub mod geometry;
 pub mod lut;
+pub mod mask_path;
 pub mod migrate;
 pub mod model;
 pub mod resolve;
