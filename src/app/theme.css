@@ -678,9 +678,14 @@ button.media-nav__item:hover:not(.is-active) {
 
 .preview__stage {
   position: relative;
-  /* Gezoomt größer als die Bühne: scrollen; „safe“ hält den Anfang erreichbar. */
-  overflow: auto;
+  /* Ungezoomt nie scrollen: was über den Rand ragt (z. B. der Dreh-Griff), wird abgeschnitten. */
+  overflow: hidden;
   place-items: safe center;
+}
+
+/* Gezoomt größer als die Bühne: scrollen; „safe“ hält den Anfang erreichbar. */
+.preview__stage.is-zoomed {
+  overflow: auto;
 }
 
 /* Player-Zoom: Größe = eingepasste Größe × Zoom (Seitenverhältnis über --player-ar = Höhe/Breite) */
@@ -692,6 +697,7 @@ button.media-nav__item:hover:not(.is-active) {
 .preview__frame.is-zoomed .preview__canvas {
   max-width: none;
   max-height: none;
+  width: calc(min(100cqw, 100cqh / var(--player-ar)) * var(--player-zoom));
   height: calc(min(100cqh, 100cqw * var(--player-ar)) * var(--player-zoom));
 }
 
@@ -714,10 +720,11 @@ button.media-nav__item:hover:not(.is-active) {
   background: var(--surface-hover);
 }
 
+/* Eingepasst im Sequenzformat (--player-ar = Höhe/Breite): Breite UND Höhe gerechnet, damit das
+   Bild beim Ändern der Panelgröße nie gestaucht wird. */
 .preview__canvas {
-  max-width: 100cqw;
-  max-height: 100cqh;
-  height: 100cqh;
+  width: min(100cqw, 100cqh / var(--player-ar));
+  height: min(100cqh, 100cqw * var(--player-ar));
   background: var(--letterbox);
 }
 

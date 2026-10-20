@@ -250,12 +250,16 @@ export function TransformOverlay({ seqWidth, seqHeight }: { seqWidth: number; se
     const abs = g.corners.map((c) => toScreen([c[0] + g.position[0], c[1] + g.position[1]]));
     const [tl, bl, tr, br] = abs;
     const center = toScreen(g.position);
-    // Dreh-Griff unter der Unterkante, in Richtung „unten“ der Ebene
-    const bottom: Point = [(bl[0] + br[0]) / 2, (bl[1] + br[1]) / 2];
-    const len = Math.hypot(bottom[0] - center[0], bottom[1] - center[1]) || 1;
+    // Dreh-Griff außen an der langen Seite: hochkant rechts, quer unten – dort ist im Player
+    // meist Platz (ein 9:16-Bild füllt die Höhe, ein 16:9-Bild die Breite), ohne zu scrollen.
+    const portrait =
+      Math.hypot(bl[0] - tl[0], bl[1] - tl[1]) > Math.hypot(tr[0] - tl[0], tr[1] - tl[1]);
+    const [ea, eb] = portrait ? [tr, br] : [bl, br];
+    const edge: Point = [(ea[0] + eb[0]) / 2, (ea[1] + eb[1]) / 2];
+    const len = Math.hypot(edge[0] - center[0], edge[1] - center[1]) || 1;
     const handle: Point = [
-      bottom[0] + ((bottom[0] - center[0]) / len) * ROTATE_HANDLE_PX,
-      bottom[1] + ((bottom[1] - center[1]) / len) * ROTATE_HANDLE_PX,
+      edge[0] + ((edge[0] - center[0]) / len) * ROTATE_HANDLE_PX,
+      edge[1] + ((edge[1] - center[1]) / len) * ROTATE_HANDLE_PX,
     ];
     frame = (
       <>

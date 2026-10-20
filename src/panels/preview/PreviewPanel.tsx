@@ -146,7 +146,7 @@ export function PreviewPanel() {
       <header className="panel-bar">
         <span className="panel-bar__title">{t("preview.title", { name: sequence.name })}</span>
       </header>
-      <div className="preview__stage">
+      <div className={["preview__stage", zoom !== 1 ? "is-zoomed" : ""].join(" ").trim()}>
         {/* Rahmen und Hilfslinien liegen genau über dem Bild (gleiche Größe wie der Canvas). */}
         <div
           className={["preview__frame", zoom !== 1 ? "is-zoomed" : ""].join(" ").trim()}
