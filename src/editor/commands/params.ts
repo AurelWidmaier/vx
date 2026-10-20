@@ -80,6 +80,34 @@ export function setClipParams(
 }
 
 /**
+ * Werte eines Video-Effekts auf mehreren Clips setzen (legt ihn bei Bedarf an), ein Undo-Schritt –
+ * z. B. derselbe Eingangsfarbraum für alle gewählten Clips einer Kamera.
+ */
+export function setClipsParams(
+  sequenceId: string,
+  clipIds: string[],
+  effectId: string,
+  values: Record<string, ParamValue>,
+): EditCommand {
+  return {
+    labelKey: "commands.setParam",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      for (const id of clipIds) {
+        if (seq.tracks.some((t) => t.locked && t.clips.some((c) => c.id === id))) continue;
+        const effect = findEffect(seq, id, effectId);
+        if (!effect) continue;
+        for (const [name, value] of Object.entries(values)) {
+          if (isAnimated(effect, name)) continue;
+          effect.params[name] = { ...effect.params[name], value };
+        }
+      }
+    },
+  };
+}
+
+/**
  * LUT auf mehrere Clips legen (Asset-Browser → Filter): legt `core.lut` bei Bedarf an, schaltet ihn
  * ein und setzt die Datei; die Intensität bleibt. Ein Undo-Schritt.
  */

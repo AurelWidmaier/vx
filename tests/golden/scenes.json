@@ -333,6 +333,41 @@
           }
         }
       ]
+    },
+    {
+      "name": "log-grade",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1,
+          "effects": [
+            {
+              "effectId": "core.colorspace",
+              "params": {
+                "profile": "slog3-sgamut3cine",
+                "exposure": 0.5,
+                "highlights": "soft"
+              }
+            },
+            {
+              "effectId": "core.wheels",
+              "params": {
+                "mode": "log",
+                "shadows": [0.2, 0, -0.2, 0],
+                "highlights": [-0.1, 0, 0.2, 0.1],
+                "lowRange": 0.5,
+                "highRange": 0.8
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -245,7 +245,8 @@
     "applyColorPreset": "Apply color preset",
     "insertAdjustment": "Insert adjustment clip",
     "frameBlend": "Set in-between frames",
-    "applyLut": "Apply LUT"
+    "applyLut": "Apply LUT",
+    "colorManagement": "Toggle color management"
   },
   "file": {
     "menu": "File",
@@ -440,7 +441,8 @@
     "color": {
       "pipette": "Eyedropper (pick color range)",
       "importLut": "Import LUT …",
-      "savePreset": "Save color preset"
+      "savePreset": "Save color preset",
+      "toggleManagement": "Color management (pro) on/off"
     }
   },
   "shortcuts": {
@@ -578,5 +580,12 @@
     "imported": "Imported",
     "empty": "No LUTs found. Add your own .cube files with “Import LUT …”.",
     "remove": "Remove from list"
+  },
+  "color": {
+    "management": "Color management",
+    "managementOn": "On (pro)",
+    "managementOff": "Off",
+    "managementHint": "Turn on for log footage (S-Log, V-Log, C-Log, Apple Log …): pick the input color space per clip, use the log mode of the color wheels and run LUTs as a conversion before grading. Off = everything as before.",
+    "inputSpace": "Input color space"
   }
 }

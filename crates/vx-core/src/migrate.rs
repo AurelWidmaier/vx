@@ -35,7 +35,7 @@ type Migration = fn(&mut Map<String, Value>) -> Result<(), String>;
 
 /// `MIGRATIONS[n]` hebt eine Datei von Schema n auf n + 1.
 const MIGRATIONS: [Migration; PROJECT_SCHEMA_VERSION as usize] = [
-    v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7,
+    v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8,
 ];
 
 /// Lädt, migriert und validiert eine Projektdatei.
@@ -313,6 +313,12 @@ fn v6_to_v7(_obj: &mut Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// Schema 7 → 8: Projektschalter `colorManagement` (fehlt = aus). Keine Datenänderung; die Version
+/// verhindert, dass ältere VX-Versionen Log-Material ohne Umrechnung zeigen.
+fn v7_to_v8(_obj: &mut Map<String, Value>) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -320,6 +326,14 @@ mod tests {
 
     const EXAMPLE: &str = include_str!("../fixtures/example-project.json");
     const EXAMPLE_V2: &str = include_str!("../fixtures/example-project-v2.json");
+    const EXAMPLE_V7: &str = include_str!("../fixtures/example-project-v7.json");
+
+    #[test]
+    fn loads_v7_with_color_management_off() {
+        let p = load_project(EXAMPLE_V7).unwrap();
+        assert_eq!(p.schema_version, PROJECT_SCHEMA_VERSION);
+        assert!(!p.color_management);
+    }
     const EXAMPLE_V1: &str = include_str!("../fixtures/example-project-v1.json");
     const EXAMPLE_V0: &str = include_str!("../fixtures/example-project-v0.json");
 
@@ -468,7 +482,7 @@ mod tests {
 
     #[test]
     fn rejects_newer_schema() {
-        let newer = EXAMPLE.replacen(r#""schemaVersion": 7"#, r#""schemaVersion": 99"#, 1);
+        let newer = EXAMPLE.replacen(r#""schemaVersion": 8"#, r#""schemaVersion": 99"#, 1);
         assert!(matches!(
             load_project(&newer),
             Err(LoadError::TooNew { found: 99, .. })

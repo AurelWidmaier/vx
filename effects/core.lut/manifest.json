@@ -1,6 +1,6 @@
 {
   "id": "core.lut",
-  "version": 1,
+  "version": 2,
   "kind": "video-effect",
   "label": {
     "de": "LUT",
@@ -34,6 +34,32 @@
       },
       "type": "text",
       "default": "",
+      "keyframable": false
+    },
+    {
+      "name": "stage",
+      "label": {
+        "de": "Anwenden als",
+        "en": "Apply as"
+      },
+      "type": "text",
+      "default": "look",
+      "options": [
+        {
+          "value": "look",
+          "label": {
+            "de": "Look (nach der Korrektur)",
+            "en": "Look (after grading)"
+          }
+        },
+        {
+          "value": "input",
+          "label": {
+            "de": "Umrechnung (vor der Korrektur)",
+            "en": "Conversion (before grading)"
+          }
+        }
+      ],
       "keyframable": false
     }
   ]

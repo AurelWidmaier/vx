@@ -245,7 +245,8 @@
     "applyColorPreset": "Farb-Voreinstellung anwenden",
     "insertAdjustment": "Anpassungsclip einfügen",
     "frameBlend": "Zwischenbilder einstellen",
-    "applyLut": "LUT anwenden"
+    "applyLut": "LUT anwenden",
+    "colorManagement": "Farbmanagement umschalten"
   },
   "file": {
     "menu": "Datei",
@@ -440,7 +441,8 @@
     "color": {
       "pipette": "Pipette (Farbbereich wählen)",
       "importLut": "LUT importieren …",
-      "savePreset": "Farb-Voreinstellung speichern"
+      "savePreset": "Farb-Voreinstellung speichern",
+      "toggleManagement": "Farbmanagement (Profi) an/aus"
     }
   },
   "shortcuts": {
@@ -578,5 +580,12 @@
     "imported": "Importiert",
     "empty": "Keine LUTs gefunden. Über „LUT importieren …“ eigene .cube-Dateien hinzufügen.",
     "remove": "Aus der Liste entfernen"
+  },
+  "color": {
+    "management": "Farbmanagement",
+    "managementOn": "An (Profi)",
+    "managementOff": "Aus",
+    "managementHint": "Für Log-Material (S-Log, V-Log, C-Log, Apple Log …) einschalten: dann lässt sich je Clip der Eingangsfarbraum wählen, die Farbräder bekommen einen Log-Modus und LUTs können als Umrechnung vor der Korrektur laufen. Aus = alles wie bisher.",
+    "inputSpace": "Eingangsfarbraum"
   }
 }

@@ -389,6 +389,25 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Anpassen, 5 s am Kopf, oberste freie Videospur außer der Hauptspur, sonst neue), Timeline violett mit
   Ebenen-Symbol, eigener Inspector (Mischung + Anpassen). Golden „adjustment“: max. 1 Stufe.
   Test-Hinweis: eigener Vite für UI-Tests auf Port 1431 (nicht 1420), damit `tauri dev` des Nutzers frei bleibt.
+  Anpassungsclip-Spur schmal (2026-10-20, Vorlage `anpassungsclips und abstände.png`): Spur nur mit Anpassungsclips
+  = `track-row--compact` 24 px, Clip 23 px nur mit Namenszeile.
+  LUT-Bibliothek (2026-10-20): `presets/LUTs/*.cube` (vom Nutzer geliefert) sind Tauri-Ressource `luts/` (Dev: Ordner im
+  Repo), werden beim ersten Auflisten unter ihrem BLAKE3 in die Bibliothek kopiert (`bundled`, nicht entfernbar,
+  Anzeigename ohne Quellen-Kürzel). Asset-Browser-Kategorie „Filter“ (`FilterBrowser.tsx`): quadratische Kacheln wie
+  `luts preview ui.png`, Vorschau mit derselben WebGPU-Effekt-Laufzeit gerendert (`engine/lut-thumbs.ts`) auf festem
+  Motiv – eigenes Motiv = Bild (jpg/png/webp) in `presets/LUTs/`, sonst `src/assets/lut-preview-default.jpg`. Klick =
+  `setClipsLut` auf alle gewählten Clips (ein Undo-Schritt).
+  Farbmanagement (2026-10-20, Profi, **Schema 8** `ProjectFile.colorManagement`, Standard aus): Befehl
+  `color.toggleManagement` (Projektdetails, Inspector Anpassen). Aus = alles wie Rec.709, LUT als Look. An =
+  Effekt `core.colorspace` (Reihenfolge 0, „Eingangsfarbraum“: S-Log3/S-Gamut3.Cine bzw. S-Gamut3, S-Log2, V-Log,
+  C-Log3, Apple Log, F-Log2 → lineares Rec.709, Belichtung, Lichter weich abrollen oder für spätere Korrektur
+  behalten; Formeln/Matrizen gegen colour-science 0.4.7 geprüft, Rendertest auf 1 %), Farbräder Modus Log
+  (`core.wheels` v2: Verschiebung im Log-Raum je Tonbereich, Grenzen Schatten/Lichter), LUT „Anwenden als“
+  Umrechnung vor der Korrektur (`core.lut` v2 `stage`). Steuerung EINMAL in `resolve::layer_effects(…, managed)`:
+  ohne Farbmanagement entfallen Eingangsfarbraum, Log-Modus und LUT-Stelle (bleiben aber gespeichert).
+  Auswahl-Parameter: Manifest `options` (Typ text, Shader bekommt den Index). Profil gilt für alle gewählten Clips
+  (`setClipsParams`); Farb-Voreinstellungen enthalten den Eingangsfarbraum nie. Golden „log-grade“: max. 1 Stufe.
+  Offen: Profil automatisch aus Sonys XML-Begleitdatei; Vorschau zeigt 10-bit-Log evtl. nur mit 8 bit (Export 16 bit).
   M6.9 erledigt (Zwischenbilder „Mischen“ bei Speed Ramps): `resolve()` setzt bei Kurve + `frameBlend: blend` +
   Tempo < 1 (vorwärts) `VideoLayer.blend {nextTime, weight}` und rastet `sourceTime` auf Bild i (Raster ab
   `sourceIn` mit der Quellrate, wie der Export-Decoder). Beide Renderer: beide Bilder durch den Eingangs-Pass, dann

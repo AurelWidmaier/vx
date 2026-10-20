@@ -1379,6 +1379,137 @@ mod tests {
     }
 
     #[test]
+    fn input_color_spaces_match_the_reference_curves() {
+        // Referenz: colour-science 0.4.7 (Codewert → szenisch linear, 18 % Grau = 0,18). Graue Felder
+        // bleiben grau (Matrixzeilen summieren sich zu 1), daher ist die Kurve direkt messbar.
+        #[rustfmt::skip]
+        // Profil, Kurve im Videobereich, (Codewert, erwartet linear)
+        type Case = (&'static str, bool, [(f64, f64); 5]);
+        let cases: [Case; 6] = [
+            (
+                "slog3-sgamut3cine",
+                true,
+                [
+                    (0.1, 0.0010776103),
+                    (0.2, 0.018513087),
+                    (0.35, 0.10011617),
+                    (0.41, 0.17904878),
+                    (0.5, 0.41526339),
+                ],
+            ),
+            (
+                "slog2-sgamut",
+                true,
+                [
+                    (0.1, 0.0036199293),
+                    (0.2, 0.047917347),
+                    (0.35, 0.19531032),
+                    (0.41, 0.30516584),
+                    (0.5, 0.56968864),
+                ],
+            ),
+            (
+                "vlog-vgamut",
+                true,
+                [
+                    (0.1, -0.0044642857),
+                    (0.2, 0.013719644),
+                    (0.35, 0.085089143),
+                    (0.41, 0.15750569),
+                    (0.5, 0.3833489),
+                ],
+            ),
+            (
+                "clog3-cinemagamut",
+                true,
+                [
+                    (0.1, -0.011445306),
+                    (0.2, 0.037636724),
+                    (0.35, 0.1901587),
+                    (0.41, 0.30443524),
+                    (0.5, 0.5807774),
+                ],
+            ),
+            (
+                "applelog-rec2020",
+                false,
+                [
+                    (0.1, -0.010424566),
+                    (0.2, 0.0086235893),
+                    (0.35, 0.052179075),
+                    (0.41, 0.090905166),
+                    (0.5, 0.19891389),
+                ],
+            ),
+            (
+                "flog2-fgamut",
+                true,
+                [
+                    (0.1, 0.00081095876),
+                    (0.2, 0.020233238),
+                    (0.35, 0.11875782),
+                    (0.41, 0.21740965),
+                    (0.5, 0.52155654),
+                ],
+            ),
+        ];
+        let Some(r) = renderer(5, 4) else { return };
+        let m = vx_core::effects::manifest("core.colorspace").unwrap();
+        for (profile, legal, points) in cases {
+            // Codewert → Bildpunkt (voller Bereich nach YUV → RGB); Videobereich-Kurven: (cv − 64) / 876
+            let img: Vec<u8> = (0..20)
+                .flat_map(|i| {
+                    let (x, _) = points[i % 5];
+                    let v = if legal {
+                        (x * 1023.0 - 64.0) / 876.0
+                    } else {
+                        x
+                    };
+                    let q = (v * 65535.0).round() as u16;
+                    [q, q, q, 65535].into_iter().flat_map(u16::to_le_bytes)
+                })
+                .collect();
+            let mut l = layer(1.0, 1.0);
+            l.effects = vec![vx_core::resolve::LayerEffect {
+                effect_id: "core.colorspace".into(),
+                resource: None,
+                uniforms: vx_core::effects::pack_uniforms(m, |n| match n {
+                    "profile" => Some(vx_core::model::ParamValue::Text(profile.into())),
+                    "highlights" => Some(vx_core::model::ParamValue::Text("none".into())),
+                    _ => None,
+                }),
+            }];
+            let out = r
+                .render(
+                    [0.0, 0.0, 0.0, 1.0],
+                    &[LayerImage {
+                        layer: &l,
+                        rgba: &img,
+                        width: 5,
+                        height: 4,
+                        deep: true,
+                        next: None,
+                    }],
+                    &[],
+                )
+                .unwrap();
+            for (i, (x, want)) in points.iter().enumerate() {
+                let e = f64::from(px16(&out, 5, i as u32, 1)[0]) / 65535.0;
+                let got = if e < 0.081 {
+                    e / 4.5
+                } else {
+                    ((e + 0.099) / 1.099).powf(1.0 / 0.45)
+                };
+                let want = want.max(0.0);
+                assert!(
+                    (got - want).abs() < 0.002 + 0.01 * want,
+                    "{profile} bei {x}: {got} statt {want}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn adjustment_layers_change_only_what_is_below() {
         let Some(r) = renderer(90, 160) else { return };
         let grey = solid(160, 90, [100, 100, 100, 255]);

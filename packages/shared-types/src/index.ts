@@ -28,6 +28,7 @@ export type { MediaInfo } from "./generated/MediaInfo";
 export type { MediaKind } from "./generated/MediaKind";
 export type { Param } from "./generated/Param";
 export type { ParamControl } from "./generated/ParamControl";
+export type { ParamOption } from "./generated/ParamOption";
 export type { ParamSpec } from "./generated/ParamSpec";
 export type { ParamType } from "./generated/ParamType";
 export type { ParamValue } from "./generated/ParamValue";

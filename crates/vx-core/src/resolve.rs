@@ -126,22 +126,51 @@ pub struct LayerEffect {
 
 /// Aktive Video-Effekte eines Clips in fester Reihenfolge (Manifest `order`, sonst wie im Clip),
 /// zur Quellzeit `t`.
-pub fn layer_effects(effects: &[EffectInstance], t: Flicks) -> Vec<LayerEffect> {
+/// Effekt des Farbmanagements (Eingangsfarbraum).
+pub const COLORSPACE_EFFECT: &str = "core.colorspace";
+
+/// Werte, die nur mit eingeschaltetem Farbmanagement wirken: ohne gilt der Standard (kein
+/// Eingangsfarbraum, Farbräder primär, LUT als Look). So bleibt ein Projekt beim Ausschalten
+/// unverändert bearbeitbar, die Einstellungen gehen nicht verloren.
+fn managed_only(effect_id: &str, param: &str) -> bool {
+    matches!(
+        (effect_id, param),
+        ("core.wheels", "mode") | ("core.lut", "stage")
+    )
+}
+
+/// Reihenfolge in der Kette: Manifest `order`; eine LUT als Umrechnung läuft direkt nach dem
+/// Eingangsfarbraum, vor allen Korrekturen.
+fn effect_order(e: &EffectInstance, managed: bool, t: Flicks) -> u32 {
+    if managed
+        && e.effect_id == "core.lut"
+        && e.params.get("stage").map(|p| evaluate(p, t))
+            == Some(crate::model::ParamValue::Text("input".into()))
+    {
+        return 5;
+    }
+    crate::effects::manifest(&e.effect_id)
+        .and_then(|m| m.order)
+        .unwrap_or(u32::MAX)
+}
+
+pub fn layer_effects(effects: &[EffectInstance], t: Flicks, managed: bool) -> Vec<LayerEffect> {
     let mut sorted: Vec<&EffectInstance> = effects.iter().collect();
-    sorted.sort_by_key(|e| {
-        crate::effects::manifest(&e.effect_id)
-            .and_then(|m| m.order)
-            .unwrap_or(u32::MAX)
-    });
+    sorted.sort_by_key(|e| effect_order(e, managed, t));
     sorted
         .into_iter()
-        .filter(|e| e.enabled)
+        .filter(|e| e.enabled && (managed || e.effect_id != COLORSPACE_EFFECT))
         .filter_map(|e| {
             let m = crate::effects::manifest(&e.effect_id)?;
             if m.kind != crate::effects::EffectKind::VideoEffect || m.shader.is_none() {
                 return None;
             }
-            let value = |name: &str| e.params.get(name).map(|p| evaluate(p, t));
+            let value = |name: &str| {
+                if !managed && managed_only(&e.effect_id, name) {
+                    return None; // Standard
+                }
+                e.params.get(name).map(|p| evaluate(p, t))
+            };
             if crate::effects::is_neutral(m, value) {
                 return None;
             }
@@ -217,6 +246,7 @@ pub fn resolve(project: &ProjectFile, sequence_id: &str, t: Flicks) -> Option<Re
 }
 
 fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderGraph {
+    let managed = project.color_management;
     let mut layers = Vec::new();
     let mut adjustments = Vec::new();
     let mut audio = Vec::new();
@@ -239,7 +269,7 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
                     && track.kind == TrackKind::Video
                 {
                     let local = t - g.base.start;
-                    let effects = layer_effects(&g.base.effects, local);
+                    let effects = layer_effects(&g.base.effects, local, managed);
                     let opacity =
                         number(find(&g.base.effects, "core.opacity"), "opacity", local, 1.0);
                     if !effects.is_empty() && opacity > 0.0 {
@@ -311,7 +341,7 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
                         }
                     },
                     opacity: opacity.clamp(0.0, 1.0),
-                    effects: layer_effects(effects, source_time),
+                    effects: layer_effects(effects, source_time, managed),
                     blend,
                 });
             }
@@ -469,6 +499,34 @@ mod tests {
 
     fn project() -> ProjectFile {
         serde_json::from_str(EXAMPLE).unwrap()
+    }
+
+    #[test]
+    fn color_management_switch_controls_the_chain() {
+        let effects: Vec<EffectInstance> = serde_json::from_value(serde_json::json!([
+            { "id": "a", "effectId": "core.adjust", "effectVersion": 1, "enabled": true,
+              "params": { "exposure": { "value": 0.5 } } },
+            { "id": "w", "effectId": "core.wheels", "effectVersion": 2, "enabled": true,
+              "params": { "mode": { "value": "log" }, "intensity": { "value": 0.5 } } },
+            { "id": "l", "effectId": "core.lut", "effectVersion": 2, "enabled": true,
+              "params": { "lut": { "value": "abc" }, "stage": { "value": "input" } } },
+            { "id": "c", "effectId": "core.colorspace", "effectVersion": 1, "enabled": true,
+              "params": { "profile": { "value": "slog3-sgamut3cine" } } }
+        ]))
+        .unwrap();
+        let ids = |v: &[LayerEffect]| v.iter().map(|e| e.effect_id.clone()).collect::<Vec<_>>();
+        // aus: kein Eingangsfarbraum, LUT als Look am Ende, Farbräder primär (Modus-Wert 0)
+        let off = layer_effects(&effects, Flicks::ZERO, false);
+        assert_eq!(ids(&off), ["core.adjust", "core.wheels", "core.lut"]);
+        assert_eq!(off[1].uniforms[17], 0.0);
+        // an: Eingangsfarbraum zuerst, LUT als Umrechnung direkt danach, Farbräder im Log-Modus
+        let on = layer_effects(&effects, Flicks::ZERO, true);
+        assert_eq!(
+            ids(&on),
+            ["core.colorspace", "core.lut", "core.adjust", "core.wheels"]
+        );
+        assert_eq!(on[0].uniforms[0], 1.0); // Index von S-Log3 / S-Gamut3.Cine
+        assert_eq!(on[3].uniforms[17], 1.0);
     }
 
     #[test]

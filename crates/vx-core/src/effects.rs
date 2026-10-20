@@ -56,6 +56,15 @@ pub struct Localized {
     pub en: String,
 }
 
+/// Ein Eintrag einer Auswahl (`ParamSpec::options`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ParamOption {
+    pub value: String,
+    pub label: Localized,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -126,6 +135,10 @@ pub struct ParamSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub group: Option<Localized>,
+    /// Auswahl (nur `text`): erlaubte Werte; im Shader steht der Index der Auswahl.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub options: Option<Vec<ParamOption>>,
     /// Schieber-Spur mit Farbverlauf (Name eines Design-Tokens-Satzes, z. B. „temperature“).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -193,6 +206,16 @@ pub fn check_manifest(m: &EffectManifest) -> Result<(), String> {
                 p.name
             ));
         }
+        if let Some(options) = &p.options {
+            let ok =
+                matches!(&p.default, ParamValue::Text(t) if options.iter().any(|o| &o.value == t));
+            if p.kind != ParamType::Text || !ok {
+                return Err(format!(
+                    "Auswahl \"{}\": Standard fehlt in den Optionen",
+                    p.name
+                ));
+            }
+        }
     }
     Ok(())
 }
@@ -239,7 +262,13 @@ pub fn pack_uniforms(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamVal
             ParamValue::Vec2(v) => out.extend(v.map(|x| x as f32)),
             ParamValue::Color(c) => out.extend(c.map(|x| x as f32)),
             ParamValue::Points(p) => out.extend(crate::curves::sample(&p)),
-            ParamValue::Text(_) => {}
+            // Auswahl: Index des Werts (unbekannt → erster Eintrag); freier Text entfällt.
+            ParamValue::Text(t) => {
+                if let Some(options) = &p.options {
+                    let i = options.iter().position(|o| o.value == t).unwrap_or(0);
+                    out.push(i as f32);
+                }
+            }
         }
     }
     out.truncate(MAX_UNIFORMS);
@@ -309,6 +338,7 @@ mod tests {
             [
                 "core.adjust",
                 "core.adjustment",
+                "core.colorspace",
                 "core.curves",
                 "core.hsl",
                 "core.lut",

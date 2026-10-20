@@ -1,6 +1,6 @@
 {
   "format": "vx-project",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "p_7f3a",
   "name": "Mein TikTok",
   "createdAt": "2026-10-16T10:00:00Z",
@@ -46,6 +46,7 @@
     }
   },
   "rootSequenceId": "s_main",
+  "colorManagement": false,
   "sequences": {
     "s_main": {
       "id": "s_main",

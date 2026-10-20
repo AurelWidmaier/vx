@@ -1,6 +1,6 @@
 {
   "id": "core.wheels",
-  "version": 1,
+  "version": 2,
   "kind": "video-effect",
   "label": {
     "de": "Farbrad",
@@ -71,6 +71,62 @@
       "default": [0, 0, 0, 0],
       "min": -1,
       "max": 1,
+      "keyframable": true
+    },
+    {
+      "name": "mode",
+      "label": {
+        "de": "Modus",
+        "en": "Mode"
+      },
+      "type": "text",
+      "default": "primary",
+      "options": [
+        {
+          "value": "primary",
+          "label": {
+            "de": "Primär",
+            "en": "Primary"
+          }
+        },
+        {
+          "value": "log",
+          "label": {
+            "de": "Log",
+            "en": "Log"
+          }
+        }
+      ],
+      "keyframable": false
+    },
+    {
+      "name": "lowRange",
+      "label": {
+        "de": "Grenze Schatten",
+        "en": "Low range"
+      },
+      "type": "number",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "displayScale": 100,
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "highRange",
+      "label": {
+        "de": "Grenze Lichter",
+        "en": "High range"
+      },
+      "type": "number",
+      "default": 0.85,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "displayScale": 100,
+      "control": "slider",
       "keyframable": true
     }
   ]

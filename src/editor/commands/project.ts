@@ -15,6 +15,19 @@ export function renameProject(name: string): EditCommand {
   };
 }
 
+/**
+ * Farbmanagement (Profi) für das Projekt an/aus. Eingestellte Eingangsfarbräume, Log-Farbräder und
+ * LUT-Stellen bleiben beim Ausschalten erhalten und wirken nur nicht (`vx_core::resolve`).
+ */
+export function setColorManagement(on: boolean): EditCommand {
+  return {
+    labelKey: "commands.colorManagement",
+    apply(draft) {
+      draft.colorManagement = on;
+    },
+  };
+}
+
 export function setSequenceSize(sequenceId: string, width: number, height: number): EditCommand {
   return {
     labelKey: "commands.setFormat",

@@ -8,6 +8,8 @@ import { useUi, type PipetteTarget } from "../app/ui-store";
 import { liveSelection } from "./clip-actions";
 import { setClipParams } from "./commands/params";
 import { rangeOfColor } from "./hsl";
+import { setClipsParams } from "./commands/params";
+import { setColorManagement } from "./commands/project";
 import { insertAdjustmentClip, isAdjustmentClip } from "./commands/timeline";
 import { newId } from "./new-project";
 import { selectRootSequence, useEditor } from "./store";
@@ -33,6 +35,37 @@ function colorTarget(): Clip | null {
           ids.has(c.id) && ((c.type === "media" && c.stream === "video") || isAdjustmentClip(c)),
       ) ?? null
   );
+}
+
+/** Gewählte Clips mit Farbkorrektur (Video- und Anpassungsclips). */
+export function selectedColorClipIds(): string[] {
+  const ids = new Set(liveSelection());
+  return selectRootSequence(useEditor.getState())
+    .tracks.flatMap((t) => t.clips)
+    .filter(
+      (c) => ids.has(c.id) && ((c.type === "media" && c.stream === "video") || isAdjustmentClip(c)),
+    )
+    .map((c) => c.id);
+}
+
+/** Eingangsfarbraum (Kameraprofil) für alle gewählten Clips – ein Undo-Schritt. */
+export function setInputProfile(profile: string): void {
+  const ids = selectedColorClipIds();
+  if (ids.length === 0) return;
+  const { dispatch } = useEditor.getState();
+  dispatch(
+    setClipsParams(selectRootSequence(useEditor.getState()).id, ids, "core.colorspace", {
+      profile,
+    }),
+  );
+}
+
+export const isColorManaged = (): boolean => useEditor.getState().project.colorManagement;
+
+/** Farbmanagement des Projekts umschalten (Befehl `color.toggleManagement`). */
+export function toggleColorManagement(): void {
+  const { dispatch } = useEditor.getState();
+  dispatch(setColorManagement(!isColorManaged()));
 }
 
 /** Länge eines neuen Anpassungsclips. */

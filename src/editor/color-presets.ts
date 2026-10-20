@@ -23,8 +23,10 @@ export interface ColorPreset {
 export const COLOR_PRESET_FILE_VERSION = 1;
 
 /** Farbeffekte = Video-Effekte aus den Manifesten (Anpassen, HSL, Kurven, Farbräder, LUT …). */
+// Ohne Eingangsfarbraum: der gehört zur Kamera des Clips, nicht zum Look – eine Voreinstellung
+// speichert ihn nicht und lässt ihn beim Anwenden stehen.
 export const isColorEffect = (effectId: string) =>
-  EFFECT_MANIFESTS[effectId]?.kind === "video-effect";
+  EFFECT_MANIFESTS[effectId]?.kind === "video-effect" && effectId !== "core.colorspace";
 
 /**
  * Voreinstellung aus einem Clip: Werte zum Zeitpunkt `at` ausgewertet (`value` liefert sie, damit

@@ -8,6 +8,7 @@ import { useTransport } from "../../editor/transport";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { formatFrameRate } from "../../ui/format";
+import { CommandSwitch } from "./CommandSwitch";
 
 const CUSTOM = "custom";
 const rateKey = (r: { num: number; den: number }) => `${r.num}/${r.den}`;
@@ -21,6 +22,7 @@ export function ProjectDetails() {
   const name = useEditor((s) => s.project.name);
   const filePath = useEditor((s) => s.filePath);
   const { width, height, frameRate } = useEditor(selectRootSequence).format;
+  const managed = useEditor((s) => s.project.colorManagement);
   const [editing, setEditing] = useState(false);
   const preset = presetForSize(width, height);
   const dropFrame = frameRate.den === 1001 && frameRate.num !== 24000;
@@ -43,6 +45,10 @@ export function ProjectDetails() {
               formatFrameRate(frameRate, i18n.language) +
               (dropFrame ? ` (${t("inspector.dropFrame")})` : "")
             }
+          />
+          <DetailRow
+            label={t("color.management")}
+            value={t(managed ? "color.managementOn" : "color.managementOff")}
           />
         </dl>
       </div>
@@ -100,6 +106,8 @@ function ProjectSettingsDialog({ onClose }: { onClose(): void }) {
       }
     >
       <div className="details-form">
+        <span>{t("color.management")}</span>
+        <CommandSwitch id="color.toggleManagement" />
         <label htmlFor="inspector-format">{t("inspector.aspect")}</label>
         <select
           id="inspector-format"

@@ -512,7 +512,7 @@ fn frame_blend_mixes_neighbouring_frames_in_slow_motion() {
     };
     let export = |blend: &str, name: &str| {
         let project: ProjectFile = vx_core::migrate::migrate_to_current(serde_json::json!({
-            "format": "vx-project", "schemaVersion": 7, "id": "p", "name": "T", "createdAt": "", "modifiedAt": "",
+            "format": "vx-project", "schemaVersion": 8, "id": "p", "name": "T", "createdAt": "", "modifiedAt": "",
             "media": { "m": { "id": "m", "kind": "video", "name": "rb", "path": d.join("rb.mp4").to_string_lossy(),
                 "fingerprint": { "size": 1, "mtime": "", "partialHash": "rb" }, "info": serde_json::to_value(&info.info).unwrap() } },
             "rootSequenceId": "s",

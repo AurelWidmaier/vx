@@ -2,7 +2,13 @@ import { isAdjustmentClip } from "../../editor/commands/timeline";
 import { refreshLutLibrary, useLuts } from "../../engine/luts";
 import { Select } from "../../ui/Select";
 import { ColorWheel, type WheelValue } from "./ColorWheel";
-import { CURVE_CHANNELS, curvePoints, type CurveChannel } from "../../editor/color-actions";
+import {
+  CURVE_CHANNELS,
+  curvePoints,
+  setInputProfile,
+  type CurveChannel,
+} from "../../editor/color-actions";
+import { CommandSwitch } from "./CommandSwitch";
 import { IDENTITY_CURVE, isIdentityCurve } from "../../editor/tone-curve";
 import { ToneCurveEditor } from "./ToneCurveEditor";
 import { HSL_ALL, HSL_RANGES, hslParams } from "../../editor/hsl";
@@ -455,6 +461,7 @@ function AdjustTab({ clip }: { clip: Clip }) {
           { value: "mask", label: t("inspector.segMask"), disabled: true },
         ]}
       />
+      {segment === "basic" && <ColorManagementSection clip={clip} />}
       {segment === "basic" && <LutSection clip={clip} />}
       {segment === "basic" &&
         paramGroups("core.adjust", i18n.language).map((group) => (
@@ -651,6 +658,8 @@ function WheelsSegment({ clip }: { clip: Clip }) {
   const fx = effectOf(clip, "core.wheels");
   const at = useClipTime(clip);
   const wheels = useParamEditor(clip, "core.wheels", at);
+  const managed = useEditor((st) => st.project.colorManagement);
+  const logMode = managed && fx?.params.mode?.value === "log";
   const core = useCore();
   const valueOf = (name: string): WheelValue => {
     const v = evaluateParam(core, fx?.params[name], paramSpec("core.wheels", name).default, at);
@@ -684,6 +693,31 @@ function WheelsSegment({ clip }: { clip: Clip }) {
           <KeyframeControl clip={clip} effectId="core.wheels" names={["intensity"]} at={at} />
         }
       />
+      {managed && (
+        <Tabs
+          className="inspector__segment"
+          ariaLabel={paramLabel(paramSpec("core.wheels", "mode"), i18n.language)}
+          value={logMode ? "log" : ("primary" as string)}
+          onChange={(v) => wheels.set({ mode: v })}
+          items={(paramSpec("core.wheels", "mode").options ?? []).map((o) => ({
+            value: o.value,
+            label: i18n.language.startsWith("de") ? o.label.de : o.label.en,
+          }))}
+        />
+      )}
+      {logMode &&
+        (["lowRange", "highRange"] as const).map((name) => (
+          <ParamRow
+            key={name}
+            effectId="core.wheels"
+            name={name}
+            effect={fx}
+            at={at}
+            onChange={(v, g) => wheels.set({ [name]: v }, g)}
+            onEnd={wheels.end}
+            trailing={<KeyframeControl clip={clip} effectId="core.wheels" names={[name]} at={at} />}
+          />
+        ))}
       <div className="wheels-grid">
         {WHEELS.map((name) => (
           <ColorWheel
@@ -699,6 +733,96 @@ function WheelsSegment({ clip }: { clip: Clip }) {
   );
 }
 
+/** Auswahl-Parameter (Manifest `options`) als Klappliste. */
+function ChoiceRow({
+  effectId,
+  name,
+  value,
+  onChange,
+}: {
+  effectId: string;
+  name: string;
+  value: ParamValue | undefined;
+  onChange(v: string): void;
+}) {
+  const { i18n } = useTranslation();
+  const spec = paramSpec(effectId, name);
+  const options = (spec.options ?? []).map((o) => ({
+    value: o.value,
+    label: i18n.language.startsWith("de") ? o.label.de : o.label.en,
+  }));
+  const current = typeof value === "string" ? value : String(spec.default);
+  const label = paramLabel(spec, i18n.language);
+  return (
+    <PropertyRow label={label} layout="stacked">
+      <Select value={current} options={options} ariaLabel={label} onChange={onChange} />
+    </PropertyRow>
+  );
+}
+
+/**
+ * Farbmanagement (Profi, Schalter im Projekt): aus = nur ein Hinweis mit Schalter; an = Eingangsfarbraum
+ * (`core.colorspace`) des Clips – Kameraprofil (gilt für alle gewählten Clips), Belichtung, Lichter.
+ */
+function ColorManagementSection({ clip }: { clip: Clip }) {
+  const { t } = useTranslation();
+  const managed = useEditor((s) => s.project.colorManagement);
+  const fx = effectOf(clip, "core.colorspace");
+  const at = useClipTime(clip);
+  const cs = useParamEditor(clip, "core.colorspace", at);
+  if (!managed) {
+    return (
+      <Section
+        title={t("color.management")}
+        actions={<CommandSwitch id="color.toggleManagement" />}
+      >
+        <p className="inspector__hint">{t("color.managementHint")}</p>
+      </Section>
+    );
+  }
+  const names = ["profile", "exposure", "highlights"];
+  return (
+    <Section
+      title={t("color.inputSpace")}
+      enabled={fx?.enabled ?? true}
+      onEnabledChange={cs.setEnabled}
+      actions={
+        <>
+          <ResetButton
+            isDefault={isAtDefault("core.colorspace", fx, names)}
+            onReset={() => cs.set(defaultsOf("core.colorspace", names))}
+          />
+          <CommandSwitch id="color.toggleManagement" />
+        </>
+      }
+    >
+      <ChoiceRow
+        effectId="core.colorspace"
+        name="profile"
+        value={fx?.params.profile?.value}
+        onChange={setInputProfile}
+      />
+      <ParamRow
+        effectId="core.colorspace"
+        name="exposure"
+        effect={fx}
+        at={at}
+        onChange={(v, g) => cs.set({ exposure: v }, g)}
+        onEnd={cs.end}
+        trailing={
+          <KeyframeControl clip={clip} effectId="core.colorspace" names={["exposure"]} at={at} />
+        }
+      />
+      <ChoiceRow
+        effectId="core.colorspace"
+        name="highlights"
+        value={fx?.params.highlights?.value}
+        onChange={(v) => cs.set({ highlights: v })}
+      />
+    </Section>
+  );
+}
+
 /**
  * LUT (Effekt `core.lut`): Auswahl aus der App-Bibliothek (eigene `.cube`-Dateien, nichts
  * mitgeliefert), Import und Intensität. Eine fehlende Datei bleibt sichtbar („fehlt“).
@@ -708,6 +832,7 @@ function LutSection({ clip }: { clip: Clip }) {
   const fx = effectOf(clip, "core.lut");
   const at = useClipTime(clip);
   const lut = useParamEditor(clip, "core.lut", at);
+  const managed = useEditor((st) => st.project.colorManagement);
   const library = useLuts((s) => s.library);
   useEffect(() => void refreshLutLibrary(), []);
   const current = typeof fx?.params.lut?.value === "string" ? fx.params.lut.value : "";
@@ -732,6 +857,14 @@ function LutSection({ clip }: { clip: Clip }) {
           onChange={(id) => lut.set({ lut: id })}
         />
       </PropertyRow>
+      {current !== "" && managed && (
+        <ChoiceRow
+          effectId="core.lut"
+          name="stage"
+          value={fx?.params.stage?.value}
+          onChange={(v) => lut.set({ stage: v })}
+        />
+      )}
       {current !== "" && (
         <ParamRow
           effectId="core.lut"

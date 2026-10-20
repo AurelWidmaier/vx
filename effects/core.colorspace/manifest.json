@@ -1,0 +1,124 @@
+{
+  "id": "core.colorspace",
+  "version": 1,
+  "kind": "video-effect",
+  "label": {
+    "de": "Eingangsfarbraum",
+    "en": "Input color space"
+  },
+  "shader": "colorspace.wgsl",
+  "passes": ["fs_effect"],
+  "order": 0,
+  "params": [
+    {
+      "name": "profile",
+      "label": {
+        "de": "Profil",
+        "en": "Profile"
+      },
+      "type": "text",
+      "default": "rec709",
+      "options": [
+        {
+          "value": "rec709",
+          "label": {
+            "de": "Rec.709 (keine Umrechnung)",
+            "en": "Rec.709 (no conversion)"
+          }
+        },
+        {
+          "value": "slog3-sgamut3cine",
+          "label": {
+            "de": "Sony S-Log3 / S-Gamut3.Cine",
+            "en": "Sony S-Log3 / S-Gamut3.Cine"
+          }
+        },
+        {
+          "value": "slog3-sgamut3",
+          "label": {
+            "de": "Sony S-Log3 / S-Gamut3",
+            "en": "Sony S-Log3 / S-Gamut3"
+          }
+        },
+        {
+          "value": "slog2-sgamut",
+          "label": {
+            "de": "Sony S-Log2 / S-Gamut",
+            "en": "Sony S-Log2 / S-Gamut"
+          }
+        },
+        {
+          "value": "vlog-vgamut",
+          "label": {
+            "de": "Panasonic V-Log / V-Gamut",
+            "en": "Panasonic V-Log / V-Gamut"
+          }
+        },
+        {
+          "value": "clog3-cinemagamut",
+          "label": {
+            "de": "Canon C-Log3 / Cinema Gamut",
+            "en": "Canon C-Log3 / Cinema Gamut"
+          }
+        },
+        {
+          "value": "applelog-rec2020",
+          "label": {
+            "de": "Apple Log / Rec.2020",
+            "en": "Apple Log / Rec.2020"
+          }
+        },
+        {
+          "value": "flog2-fgamut",
+          "label": {
+            "de": "Fujifilm F-Log2 / F-Gamut",
+            "en": "Fujifilm F-Log2 / F-Gamut"
+          }
+        }
+      ],
+      "keyframable": false
+    },
+    {
+      "name": "exposure",
+      "label": {
+        "de": "Belichtung",
+        "en": "Exposure"
+      },
+      "type": "number",
+      "default": 0,
+      "min": -4,
+      "max": 4,
+      "step": 0.05,
+      "unit": "EV",
+      "origin": 0,
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "highlights",
+      "label": {
+        "de": "Lichter",
+        "en": "Highlights"
+      },
+      "type": "text",
+      "default": "soft",
+      "options": [
+        {
+          "value": "soft",
+          "label": {
+            "de": "Weich abrollen",
+            "en": "Soft roll-off"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "de": "Aus (für spätere Korrektur)",
+            "en": "Off (keep for grading)"
+          }
+        }
+      ],
+      "keyframable": false
+    }
+  ]
+}

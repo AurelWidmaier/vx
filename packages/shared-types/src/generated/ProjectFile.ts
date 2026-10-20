@@ -14,4 +14,9 @@ createdAt: string, modifiedAt: string, media: { [key in string]: MediaAsset },
 /**
  * Mehrere Sequenzen von Anfang an → später verschachtelte Sequenzen.
  */
-sequences: { [key in string]: Sequence }, rootSequenceId: string, };
+sequences: { [key in string]: Sequence }, rootSequenceId: string, 
+/**
+ * Farbmanagement (Profi): Eingangsfarbraum je Clip, Log-Farbräder, LUT als Umrechnung.
+ * Aus = alles wie Rec.709, LUTs wirken als Look.
+ */
+colorManagement: boolean, };

@@ -35,6 +35,10 @@ pub struct ProjectFile {
     /// Mehrere Sequenzen von Anfang an → später verschachtelte Sequenzen.
     pub sequences: BTreeMap<Id, Sequence>,
     pub root_sequence_id: Id,
+    /// Farbmanagement (Profi): Eingangsfarbraum je Clip, Log-Farbräder, LUT als Umrechnung.
+    /// Aus = alles wie Rec.709, LUTs wirken als Look.
+    #[serde(default)]
+    pub color_management: bool,
 }
 
 // ---------------------------------------------------------------------------
