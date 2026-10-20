@@ -13,7 +13,7 @@ Farbmanagement, ProRes/DNxHR, exakte Timecodes, Projektsicherheit, 4K-Performanc
 - Material: Handyvideos (HEVC, VFR, Rotation, ggf. HDR) bis 4K.
 - Name: **VX Studio** (seit 2026-10-20, vorher Arbeitstitel „VX“), Projektdatei `.vxproj`, Identifier `dev.vx.editor`
   (bewusst unverändert: App-Daten, Backups, LUTs und Tastenprofile bleiben am selben Ort). Logo: eigenes Motiv
-  `src-tauri/icons/source/vx-studio-logo.svg` (V aus zwei Strichen + Abspieldreieck); Icons mit
+  `src-tauri/icons/source/vx-studio-logo.svg` (V aus zwei Strichen); Icons mit
   `npx tauri icon src-tauri/icons/source/vx-studio-logo-1024.png -o src-tauri/icons` (Android/iOS-Ordner danach löschen).
 - UI-Sprache: Deutsch + Englisch über i18n.
 - Akzentfarbe: eigenes **Blau** (`--accent`, seit UI-Redesign 2026-10-17; vorher Orange). Genau ein Akzent, nur an

@@ -23,6 +23,4 @@
   <!-- V: linker Strich blau, rechter hell; treffen sich unten -->
   <path d="M292 268 L512 760" stroke="url(#left)" stroke-width="128" stroke-linecap="round" fill="none"/>
   <path d="M732 268 L512 760" stroke="url(#right)" stroke-width="128" stroke-linecap="round" fill="none"/>
-  <!-- Abspieldreieck in der Öffnung -->
-  <path d="M470 300 L586 368 L470 436 Z" fill="#3d8bfd" stroke="#3d8bfd" stroke-width="24" stroke-linejoin="round"/>
 </svg>
