@@ -550,6 +550,22 @@ button {
   color: var(--accent);
 }
 
+/* Navigation als Knöpfe (z. B. LUTs: VX Studio | Deine) */
+button.media-nav__item {
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-11);
+  text-align: left;
+  cursor: pointer;
+}
+
+button.media-nav__item:hover:not(.is-active) {
+  color: var(--text-1);
+  background: var(--surface-hover);
+  border-radius: var(--r-sm);
+}
+
 .media-pool__content {
   flex: 1;
   min-width: 0;
@@ -3452,7 +3468,14 @@ button {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding-bottom: 12px;
+  padding: 12px 0;
+}
+
+.lut-browser__controls {
+  flex: none;
+  max-height: 50%;
+  overflow: auto;
+  border-top: 1px solid var(--media-nav-line);
 }
 
 .lut-grid {

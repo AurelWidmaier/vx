@@ -104,14 +104,7 @@ export function MediaPoolPanel() {
         ))}
       </nav>
 
-      {category === "filters" && (
-        <div className="media-pool__main">
-          <nav className="media-nav" aria-label={t("mediaPool.categories.filters")}>
-            <span className="media-nav__item is-active">{t("filters.luts")}</span>
-          </nav>
-          <FilterBrowser />
-        </div>
-      )}
+      {category === "filters" && <FilterBrowser />}
       {category === "adjust" && (
         <div className="media-pool__main">
           <nav className="media-nav" aria-label={t("mediaPool.categories.adjust")}>

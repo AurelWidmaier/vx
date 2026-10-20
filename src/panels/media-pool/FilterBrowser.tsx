@@ -1,4 +1,6 @@
-import { useEffect } from "react";
+import type { Clip } from "@vx/shared-types";
+import { useEffect, useState } from "react";
+import { LutControls } from "../inspector/ClipInspector";
 import { useTranslation } from "react-i18next";
 import { FileInput } from "lucide-react";
 import { useCommand } from "../../app/commands/useCommand";
@@ -12,28 +14,67 @@ import { lutsIpc } from "../../ipc/luts";
 import { openContextMenu } from "../../ui/menu-store";
 
 /**
- * Asset-Browser → Filter: LUTs als Kacheln mit Vorschau (mitgelieferte aus `presets/LUTs`, eigene
- * importierte). Klick legt die LUT auf die gewählten Clips (ein Undo-Schritt), Intensität und
- * Abschalten im Inspector unter Anpassen → LUT.
+ * Asset-Browser → LUTs: Kacheln mit Vorschau, links „VX Studio“ (mitgeliefert aus `presets/LUTs`)
+ * und „Deine“ (importiert, nur dort der Import). Klick legt die LUT auf die gewählten Clips (ein
+ * Undo-Schritt); unten das Bedienteil der angewendeten LUT (Intensität usw.) – LUTs gibt es nur hier.
  */
 export function FilterBrowser() {
   const { t } = useTranslation();
+  const [page, setPage] = useState<"vx" | "yours">("vx");
   const library = useLuts((s) => s.library);
   useEffect(() => void refreshLutLibrary(), []);
-  const bundled = library.filter((l) => l.bundled);
-  const imported = library.filter((l) => !l.bundled);
+  const entries = library.filter((l) => l.bundled === (page === "vx"));
+  const target = useLutTarget();
   return (
-    <div className="media-pool__content">
-      <div className="media-pool__toolbar">
-        <ImportLutButton />
-      </div>
-      <div className="lut-browser">
-        <LutGroup title={t("filters.bundled")} entries={bundled} />
-        {imported.length > 0 && <LutGroup title={t("filters.imported")} entries={imported} />}
-        {library.length === 0 && <p className="media-pool__no-results">{t("filters.empty")}</p>}
+    <div className="media-pool__main">
+      <nav className="media-nav" aria-label={t("mediaPool.categories.filters")}>
+        {(["vx", "yours"] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={["media-nav__item", page === id ? "is-active" : ""].join(" ").trim()}
+            onClick={() => setPage(id)}
+          >
+            {t(id === "vx" ? "filters.vx" : "filters.yours")}
+          </button>
+        ))}
+      </nav>
+      <div className="media-pool__content">
+        {page === "yours" && (
+          <div className="media-pool__toolbar">
+            <ImportLutButton />
+          </div>
+        )}
+        <div className="lut-browser">
+          {entries.length > 0 ? (
+            <LutGroup title={t(page === "vx" ? "filters.vx" : "filters.yours")} entries={entries} />
+          ) : (
+            <p className="media-pool__no-results">
+              {t(page === "vx" ? "filters.emptyVx" : "filters.emptyYours")}
+            </p>
+          )}
+        </div>
+        {target && (
+          <div className="lut-browser__controls">
+            <LutControls clip={target} />
+          </div>
+        )}
       </div>
     </div>
   );
+}
+
+/** Erster gewählter Clip mit angewendeter LUT (für das Bedienteil unten). */
+function useLutTarget(): Clip | undefined {
+  const selected = useUi((s) => s.selectedClips);
+  const seq = useEditor(selectRootSequence);
+  return seq.tracks
+    .flatMap((tr) => tr.clips)
+    .find((c) => {
+      if (!selected.includes(c.id)) return false;
+      const v = c.effects.find((e) => e.effectId === "core.lut")?.params.lut?.value;
+      return typeof v === "string" && v !== "";
+    });
 }
 
 function LutGroup({ title, entries }: { title: string; entries: LutEntry[] }) {

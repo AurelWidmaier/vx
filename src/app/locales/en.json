@@ -23,7 +23,7 @@
       "text": "Text",
       "effects": "Effects",
       "transitions": "Transitions",
-      "filters": "Filters",
+      "filters": "LUTs",
       "adjust": "Adjust"
     },
     "import": "Import",
@@ -575,11 +575,12 @@
     "selectFirst": "Select a clip in the timeline first"
   },
   "filters": {
-    "luts": "LUTs",
-    "bundled": "Included",
-    "imported": "Imported",
-    "empty": "No LUTs found. Add your own .cube files with “Import LUT …”.",
-    "remove": "Remove from list"
+    "remove": "Remove from list",
+    "vx": "VX Studio",
+    "yours": "Yours",
+    "emptyVx": "No included LUTs found.",
+    "emptyYours": "No own LUTs yet. Add .cube files with “Import LUT …”.",
+    "removeFromClip": "Remove"
   },
   "color": {
     "management": "Color management",
