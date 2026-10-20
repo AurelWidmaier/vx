@@ -35,6 +35,14 @@ const PLAY_CATCHUP_BUDGET_MS = 30;
 /** Bilder, die mehr als das (µs) hinter dem Ziel liegen, gelten als veraltet. */
 const PLAY_STALE_US = 100_000;
 /**
+ * Wiedergabe: so viele Samples ab der Decoder-Position sollen schon geladen sein (≈ 2 s bei 60 fps).
+ * Ohne Vorausladen wartete der Decoder bei jedem neuen Block auf die Datei – bei 60-fps-Material
+ * ruckelte die Wiedergabe dann alle 0,5 s.
+ */
+const PREFETCH_SAMPLES = 120;
+/** Vorausladen in Blöcken dieser Größe (ein Range-Request je Block, höchstens 8 MB). */
+const PREFETCH_CHUNK = 30;
+/**
  * Rückwärts-Wiedergabe: GOP-Bilder werden verkleinert vorgehalten (längere Kante höchstens so
  * groß). Die Vorschau ist kleiner; so bleiben zwei GOPs auch bei 4K-Material im Rahmen.
  */
@@ -96,6 +104,10 @@ export class VideoSource {
   private result: VideoFrame | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private play: PlayState | null = null;
+  /** Ladeaufträge nacheinander (Vorausladen und Bedarf teilen sich die Reihenfolge). */
+  private loading: Promise<void> = Promise.resolve();
+  /** Bis zu diesem Sample ist Laden schon angefordert (Wiedergabe). */
+  private requestedUntil = -1;
   /** Rückwärts-Wiedergabe: decodierte GOPs (Schlüssel = Index des Keyframes). */
   private readonly gops = new Map<number, Promise<VideoFrame[]>>();
   private closed = false;
@@ -414,6 +426,7 @@ export class VideoSource {
     };
     state.decoder.configure(this.config);
     this.play = state;
+    this.requestedUntil = gopStart - 1;
     return state;
   }
 
@@ -446,7 +459,13 @@ export class VideoSource {
         (!hasTarget() || state.fedUntil < targetTs + PLAY_AHEAD_US) &&
         state.decoder.decodeQueueSize < 8
       ) {
-        await this.loadBytes(state.next, Math.min(state.next + 30, this.samples.length - 1));
+        this.prefetch(state.next);
+        if (!this.bytes.has(state.next)) {
+          await this.requestBytes(
+            state.next,
+            Math.min(state.next + PREFETCH_CHUNK - 1, this.samples.length - 1),
+          );
+        }
         if (this.play !== state) return false;
         const s = this.samples[state.next];
         const data = this.bytes.get(state.next);
@@ -533,6 +552,28 @@ export class VideoSource {
     this.decoder = null;
     this.result?.close();
     this.result = null;
+  }
+
+  /**
+   * Wiedergabe: Daten der nächsten `PREFETCH_SAMPLES` Samples im Hintergrund anfordern, damit der
+   * Decoder nie auf die Datei warten muss.
+   */
+  private prefetch(from: number): void {
+    const last = this.samples.length - 1;
+    while (this.requestedUntil < Math.min(from + PREFETCH_SAMPLES, last)) {
+      const start = Math.max(from, this.requestedUntil + 1);
+      const end = Math.min(start + PREFETCH_CHUNK - 1, last);
+      this.requestedUntil = end;
+      // Fehler zeigt der Bedarfs-Aufruf (er lädt dann selbst noch einmal).
+      this.requestBytes(start, end).catch(() => undefined);
+    }
+  }
+
+  /** Laden einreihen: läuft nach den vorher angeforderten Bereichen (bereits Geladenes entfällt). */
+  private requestBytes(from: number, to: number): Promise<void> {
+    const job = this.loading.then(() => this.loadBytes(from, to));
+    this.loading = job.catch(() => undefined);
+    return job;
   }
 
   /** Lädt fehlende Sample-Daten; aufeinanderfolgende Samples in einem Request (max. 8 MB). */

@@ -180,6 +180,10 @@ Terminal neu öffnen oder `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
   blockierend; veraltete Bilder werden nicht gezeigt (Engine lässt vorheriges Bild stehen). Vorwärmen der Clips
   der nächsten Sekunde. Tasten: Leertaste, K, L, ←/→ (Umschalt = 1 s), Pos1/Ende. Jede Bearbeitung pausiert.
   `PanelErrorBoundary` um jedes Panel: ein Fehler legt nicht mehr die ganze App lahm.)
+- Wiedergabe-Ruckeln alle 0,5 s behoben (2026-10-20): Der Wiedergabe-Decoder lud Sample-Daten erst bei Bedarf in
+  30er-Blöcken und wartete darauf – bei 60-fps-Material (Kamera, 50 Mbit/s, Datei im OneDrive-Ordner) hing jedes
+  Laden 130–170 ms. Jetzt lädt `VideoSource.prefetch` 120 Samples (≈ 2 s) im Hintergrund voraus, Ladeaufträge laufen
+  der Reihe nach (`requestBytes`). Gemessen mit dem Originalclip: vorher p95 144 ms, nachher 30 fps, p95 35 ms.
 - Offen (Vorschau-Tempo): Scrub/Start ~0,2 s → Decoder wiederverwenden, Byte-Vorabruf, Worker; für Profi-Scrubbing
   Proxys mit kurzem GOP (Aufgabe 14).
   Aufgabe 14 (Proxys: `vx-media::proxy` – H.264 MP4, ≤1920 px, GOP 15, keine B-Frames, ohne Ton, Drehung und
