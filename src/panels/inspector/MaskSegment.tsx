@@ -1,6 +1,7 @@
 import type { Clip, ParamValue } from "@vx/shared-types";
 import { Contrast, Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useUi } from "../../app/ui-store";
 import { useTranslation } from "react-i18next";
 import {
   MASK_EFFECT,
@@ -80,6 +81,12 @@ export function MaskSegment({ clip }: { clip: Clip }) {
   const shape = mask ? maskShape(mask) : null;
   const ref = mask ? effectRef(MASK_EFFECT, mask.id) : MASK_EFFECT;
   const lang = i18n.language;
+  // Die gewählte Maske bekommt Griffe im Player, solange dieses Segment offen ist.
+  const maskId = mask?.id;
+  useEffect(() => {
+    useUi.getState().setMaskEdit(maskId ? { clipId: clip.id, maskId } : null);
+  }, [clip.id, maskId]);
+  useEffect(() => () => useUi.getState().setMaskEdit(null), []);
   const option = (name: string, value: string) => {
     const o = paramSpec(MASK_EFFECT, name).options?.find((x) => x.value === value);
     return o ? (lang.startsWith("de") ? o.label.de : o.label.en) : value;

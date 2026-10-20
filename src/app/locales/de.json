@@ -64,7 +64,9 @@
     "rotateHandle": "Drehen (Umschalt: 15°-Schritte, Strg: frei)",
     "cropHint": "Zuschneiden: Kanten und Ecken ziehen · Esc oder Zuschneiden beendet",
     "zoomMenu": "Zoom",
-    "pipetteHint": "In das Bild klicken, um den Farbbereich zu wählen (Esc bricht ab)"
+    "pipetteHint": "In das Bild klicken, um den Farbbereich zu wählen (Esc bricht ab)",
+    "maskSize": "Größe der Maske",
+    "maskFeather": "Weiche Kante ziehen"
   },
   "inspector": {
     "project": "Projekt",

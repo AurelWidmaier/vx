@@ -440,5 +440,9 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   `findEffectByRef`), den `setClipParams`/`KeyframeControl`/`ParamRow` verstehen. UI Video → Maske
   (`MaskSegment.tsx`: Chips mit „+“/×/Kontextmenü, Formkacheln, Text/Pinsel/Stift und Spurmaske deaktiviert),
   Befehle `commands/masks.ts`. Farb-Voreinstellungen lassen Masken stehen. Tests: Renderer (wgpu), Golden „mask“ max. 0.
-  Offen: Griffe im Player (M7.2), Anpassen → Maske (Effekt-Begrenzung, M7.3), Stift/Pinsel/Text, Tracking (Phase 4).
+  M7.2 erledigt: Griffe im Player (`MaskOverlay.tsx`, Rechnung `mask-math.ts` in Inhaltseinheiten x ∈ [0, aspect],
+  y ∈ [0, 1] – folgt Größe, Drehung und Spiegeln der Ebene). Solange Video → Maske offen ist (`useUi.maskEdit`),
+  ersetzt es den Ebenen-Rahmen: Ziehen im Bild verschiebt, Seiten-/Eckgriffe skalieren, runder Griff dreht
+  (Umschalt 15°), Kreis-Griff zieht die weiche Kante; Linien (Teilen/Filmstreifen) enden am Bildrand.
+  Offen: Anpassen → Maske (Effekt-Begrenzung, M7.3), Stift/Pinsel/Text, Tracking (Phase 4).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

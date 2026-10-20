@@ -37,6 +37,9 @@ interface UiState {
   /** Clip, dessen Zuschnitt gerade im Player bearbeitet wird (Zuschneiden-Modus). */
   cropClip: string | null;
   setCropClip(id: string | null): void;
+  /** Maske, die gerade im Player bearbeitet wird (Inspector Video → Maske ist offen). */
+  maskEdit: { clipId: string; maskId: string } | null;
+  setMaskEdit(edit: { clipId: string; maskId: string } | null): void;
   /** Gewählter HSL-Farbbereich (Index in `HSL_RANGES`). */
   hslRange: number;
   setHslRange(index: number): void;
@@ -103,6 +106,13 @@ export const useUi = create<UiState>()((set) => ({
   toggleWaveformLog: () => set((s) => ({ waveformLog: !s.waveformLog })),
   cropClip: null,
   setCropClip: (cropClip) => set({ cropClip }),
+  maskEdit: null,
+  setMaskEdit: (maskEdit) =>
+    set((s) =>
+      s.maskEdit?.clipId === maskEdit?.clipId && s.maskEdit?.maskId === maskEdit?.maskId
+        ? s
+        : { maskEdit },
+    ),
   hslRange: 0,
   setHslRange: (hslRange) => set({ hslRange }),
   pipette: null,

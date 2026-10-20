@@ -93,6 +93,7 @@ export interface LayerGeometry {
   /** Zuschnitt [links, oben, rechts, unten] und die Ecken der ungeschnittenen Ebene (Zuschneiden). */
   crop: [number, number, number, number];
   fullCorners: [number, number][];
+  flip: [boolean, boolean];
 }
 
 /**
@@ -167,6 +168,7 @@ export function layerGeometry(clipId: string): LayerGeometry | null {
     rotation,
     crop,
     fullCorners,
+    flip: layer.transform.flip as [boolean, boolean],
   };
 }
 

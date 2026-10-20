@@ -11,6 +11,7 @@ import { layerGeometry, type LayerGeometry } from "../../editor/transform-action
 import { useTransport } from "../../editor/transport";
 import { usePlayback } from "../../engine/playback";
 import { useCore } from "../../engine/useCore";
+import { MaskOverlay } from "./MaskOverlay";
 import {
   cropFromPointer,
   insideQuad,
@@ -56,6 +57,7 @@ export function TransformOverlay({ seqWidth, seqHeight }: { seqWidth: number; se
   useTransport((s) => s.playhead);
   const selected = useUi((s) => s.selectedClips);
   const cropClip = useUi((s) => s.cropClip);
+  const maskEdit = useUi((s) => s.maskEdit);
   const playing = usePlayback((s) => s.playing);
   const core = useCore();
 
@@ -206,7 +208,20 @@ export function TransformOverlay({ seqWidth, seqHeight }: { seqWidth: number; se
   };
 
   let frame: React.ReactNode = null;
-  if (geometry && k > 0 && cropClip === geometry.clip.id) {
+  if (geometry && k > 0 && maskEdit?.clipId === geometry.clip.id && cropClip !== geometry.clip.id) {
+    // Maske bearbeiten: statt des Ebenen-Rahmens die Griffe der Maske
+    frame = (
+      <MaskOverlay
+        geometry={geometry}
+        maskId={maskEdit.maskId}
+        toScreen={toScreen}
+        toSeq={toSequence}
+        scale={k}
+        width={size.w}
+        height={size.h}
+      />
+    );
+  } else if (geometry && k > 0 && cropClip === geometry.clip.id) {
     const g = geometry;
     const at = (c: Point) => toScreen([c[0] + g.position[0], c[1] + g.position[1]]);
     const full = g.fullCorners.map(at);

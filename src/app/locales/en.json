@@ -64,7 +64,9 @@
     "rotateHandle": "Rotate (Shift: 15° steps, Ctrl: free)",
     "cropHint": "Crop: drag edges and corners · Esc or Crop ends",
     "zoomMenu": "Zoom",
-    "pipetteHint": "Click into the picture to pick the color range (Esc cancels)"
+    "pipetteHint": "Click into the picture to pick the color range (Esc cancels)",
+    "maskSize": "Mask size",
+    "maskFeather": "Drag feather"
   },
   "inspector": {
     "project": "Project",

@@ -3764,3 +3764,36 @@ button.media-nav__item:hover:not(.is-active) {
   justify-content: flex-end;
   padding-top: var(--sp-1);
 }
+
+/* Masken-Griffe im Player: Umriss in Weiß mit dunklem Saum (auf hellem und dunklem Bild sichtbar) */
+.player-overlay__mask {
+  pointer-events: auto;
+  cursor: move;
+}
+
+.player-overlay__mask-area {
+  fill: transparent;
+}
+
+.player-overlay__mask-line {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 1px var(--surface-0));
+}
+
+.player-overlay__mask-center {
+  fill: var(--text-1);
+}
+
+.player-overlay__feather {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 1.5px solid var(--text-1);
+  border-radius: 50%;
+  background: var(--overlay);
+  cursor: ns-resize;
+  pointer-events: auto;
+}
