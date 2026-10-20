@@ -40,7 +40,7 @@ export async function confirmDiscardChanges(): Promise<boolean> {
   };
   const answer = await message(
     i18n.t("file.unsavedQuestion", { name: useEditor.getState().project.name }),
-    { title: "VX", kind: "warning", buttons },
+    { title: "VX Studio", kind: "warning", buttons },
   );
   // Je nach Plattform kommt der Button-Text oder der Standardname zurück.
   if (answer === buttons.yes || answer === "Yes") return saveProject();

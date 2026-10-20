@@ -309,10 +309,19 @@ button {
 }
 
 .title-bar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--text-1);
   font-size: var(--fs-12);
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.title-bar__logo {
+  width: 18px;
+  height: 18px;
 }
 
 .title-bar__project {

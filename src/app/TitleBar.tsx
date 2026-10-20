@@ -1,3 +1,4 @@
+import logoUrl from "../assets/vx-studio-logo.svg";
 import { Download, LayoutPanelLeft, LoaderCircle, Share2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useEditor } from "../editor/store";
@@ -23,7 +24,10 @@ export function TitleBar() {
   return (
     <header className="title-bar">
       <span className="title-bar__left">
-        <span className="title-bar__brand">VX</span>
+        <span className="title-bar__brand">
+          <img src={logoUrl} alt="" className="title-bar__logo" draggable={false} />
+          VX Studio
+        </span>
         <AppMenu />
         <SaveStatus />
       </span>

@@ -50,7 +50,7 @@ function ToastView({ item }: { item: ToastItem }) {
       onPointerLeave={start}
     >
       <div className="toast__head">
-        <span className="toast__app">VX</span>
+        <span className="toast__app">VX Studio</span>
         <button
           type="button"
           className="toast__close"

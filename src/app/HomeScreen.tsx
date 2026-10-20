@@ -1,3 +1,4 @@
+import logoUrl from "../assets/vx-studio-logo.svg";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   Clapperboard,
@@ -81,7 +82,10 @@ export function HomeScreen() {
   return (
     <main className="home">
       <aside className="home__nav">
-        <span className="title-bar__brand home__brand">VX</span>
+        <span className="title-bar__brand home__brand">
+          <img src={logoUrl} alt="" className="title-bar__logo" draggable={false} />
+          VX Studio
+        </span>
         <span className="home__nav-item is-active">
           <House size={14} strokeWidth={2} aria-hidden />
           {t("home.start")}

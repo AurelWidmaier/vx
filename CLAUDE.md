@@ -1,4 +1,4 @@
-# VX – Videoeditor (Arbeitstitel)
+# VX Studio – Videoeditor
 
 Desktop-Videoeditor für Windows (Mac später). Bedienung einfach wie CapCut, Architektur
 erweiterbar bis Profi-Niveau (Premiere/Resolve). Fokus anfangs: 9:16, außerdem 16:9 und 1:1.
@@ -11,7 +11,10 @@ Farbmanagement, ProRes/DNxHR, exakte Timecodes, Projektsicherheit, 4K-Performanc
 - Nutzung: zunächst nur für den Eigentümer (auch beruflich). FFmpeg ist ein GPL-Build (gyan full);
   vor einer Weitergabe der Software Lizenz neu prüfen (LGPL-Build, Code-Signing).
 - Material: Handyvideos (HEVC, VFR, Rotation, ggf. HDR) bis 4K.
-- Name: Arbeitstitel „VX“, Projektdatei `.vxproj`, Identifier `dev.vx.editor`.
+- Name: **VX Studio** (seit 2026-10-20, vorher Arbeitstitel „VX“), Projektdatei `.vxproj`, Identifier `dev.vx.editor`
+  (bewusst unverändert: App-Daten, Backups, LUTs und Tastenprofile bleiben am selben Ort). Logo: eigenes Motiv
+  `src-tauri/icons/source/vx-studio-logo.svg` (V aus zwei Strichen + Abspieldreieck); Icons mit
+  `npx tauri icon src-tauri/icons/source/vx-studio-logo-1024.png -o src-tauri/icons` (Android/iOS-Ordner danach löschen).
 - UI-Sprache: Deutsch + Englisch über i18n.
 - Akzentfarbe: eigenes **Blau** (`--accent`, seit UI-Redesign 2026-10-17; vorher Orange). Genau ein Akzent, nur an
   Zustandsstellen (aktiver Tab, Schalter, Primärbutton, Fokus), nie auf Clip-Auswahl oder großen Flächen.
@@ -62,7 +65,7 @@ Farbmanagement, ProRes/DNxHR, exakte Timecodes, Projektsicherheit, 4K-Performanc
 - `npm run check` – tsc, eslint, prettier, vitest, cargo fmt, clippy, cargo test (vor jedem Commit)
 - `npm test` – nur Frontend-Tests (vitest)
 - `npm run format` – Prettier über alles (`cargo fmt --all` für Rust)
-- `npm run release` – Release-Build mit FFmpeg (Installer `target/release/bundle/nsis/VX_<version>_x64-setup.exe`).
+- `npm run release` – Release-Build mit FFmpeg (Installer `target/release/bundle/nsis/VX Studio_<version>_x64-setup.exe`).
   `scripts/prepare-ffmpeg.mjs` verlinkt ffmpeg/ffprobe aus `VX_FFMPEG_DIR`/PATH nach `src-tauri/binaries/`
   (nicht im Git); `src-tauri/tauri.release.conf.json` fügt sie als `externalBin` hinzu (nur Release, Dev bleibt schnell).
 - `npm run gen:types` – TS-Typen aus vx-core erzeugen (ts-rs → `packages/shared-types`, Import `@vx/shared-types`)
@@ -408,6 +411,13 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Auswahl-Parameter: Manifest `options` (Typ text, Shader bekommt den Index). Profil gilt für alle gewählten Clips
   (`setClipsParams`); Farb-Voreinstellungen enthalten den Eingangsfarbraum nie. Golden „log-grade“: max. 1 Stufe.
   Offen: Profil automatisch aus Sonys XML-Begleitdatei; Vorschau zeigt 10-bit-Log evtl. nur mit 8 bit (Export 16 bit).
+  Nutzer-Rückmeldungen (2026-10-20): Trimm-Greifzonen 12 px (höchstens ein Drittel des Clips), eigener Zeiger
+  `--cursor-trim` (⟨|⟩); Clips ohne Quelle (Anpassung, Text) wachsen in beide Richtungen; Anpassungsclips überdecken
+  Nachbarn (die weichen aus), nie auf die Hauptspur, Griffstriche an Anfang/Ende. LUTs nur noch im Asset-Browser
+  „LUTs“ (Seiten „VX Studio“ = mitgeliefert, „Deine“ = importiert, Import nur dort), Bedienteil der angewendeten LUT
+  unten im LUT-Browser (`LutControls`), nicht mehr im Inspector. Player: Canvas-Breite und -Höhe aus `--player-ar`
+  gerechnet (nie gestaucht), ungezoomt kein Scrollen; Dreh-Griff außen an der langen Seite (hochkant rechts, quer
+  unten).
   M6.9 erledigt (Zwischenbilder „Mischen“ bei Speed Ramps): `resolve()` setzt bei Kurve + `frameBlend: blend` +
   Tempo < 1 (vorwärts) `VideoLayer.blend {nextTime, weight}` und rastet `sourceTime` auf Bild i (Raster ab
   `sourceIn` mit der Quellrate, wie der Export-Decoder). Beide Renderer: beide Bilder durch den Eingangs-Pass, dann
