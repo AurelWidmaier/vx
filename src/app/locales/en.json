@@ -567,21 +567,22 @@
   },
   "colorPresets": {
     "yours": "Yours",
-    "empty": "No presets yet. Adjust a clip in the inspector and choose “Save as preset”.",
+    "empty": "Set up a grade in the inspector under “Adjust” and choose “Save as preset”.",
     "saveTitle": "Save color preset",
     "renameTitle": "Rename preset",
     "newName": "My look",
     "saved": "Preset “{{name}}” saved",
     "saveFailed": "Presets could not be saved",
-    "selectFirst": "Select a clip in the timeline first"
+    "selectFirst": "Select a clip in the timeline first",
+    "emptyShort": "None yet"
   },
   "filters": {
     "remove": "Remove from list",
     "vx": "VX Studio",
     "yours": "Yours",
-    "emptyVx": "No included LUTs found.",
-    "emptyYours": "No own LUTs yet. Add .cube files with “Import LUT …”.",
-    "removeFromClip": "Remove"
+    "emptyYours": "Add your own .cube files with “Import LUT …”.",
+    "removeFromClip": "Remove",
+    "empty": "No LUTs"
   },
   "color": {
     "management": "Color management",

@@ -327,6 +327,46 @@ export function TimelinePanel() {
     rulerScroll.current = null;
   };
 
+  /**
+   * Klicken/Ziehen auf freie Spurfläche (nicht auf Clips, Spurköpfe, Knöpfe) setzt den Abspielkopf
+   * wie das Lineal – überall in der Timeline, nicht nur oben.
+   */
+  const onLanePointer = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    if (target.closest(".clip, .track-head, button, input, [role=button]")) return;
+    const rows = e.currentTarget;
+    const origin = () => rows.getBoundingClientRect().left + LEFT;
+    if (e.clientX < origin()) return; // linke Spalte (Spurköpfe, Cover)
+    const seek = () =>
+      useTransport
+        .getState()
+        .setPlayhead(
+          snapToFrame(
+            Math.max(0, (rulerX.current - origin()) / pxPerSecond) * FLICKS_PER_SECOND,
+            sequence.format.frameRate,
+          ),
+        );
+    const el = scrollRef.current;
+    const auto = el ? startEdgeAutoScroll(el, LEFT, seek) : null;
+    rulerX.current = e.clientX;
+    seek();
+    const move = (ev: PointerEvent) => {
+      rulerX.current = ev.clientX;
+      seek();
+      auto?.update(ev.clientX, ev.clientY);
+    };
+    const up = () => {
+      auto?.stop();
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
+
   /** Hand: mit gedrückter Mitteltaste die Ansicht verschieben (waagerecht und senkrecht). */
   const onPanStart = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 1) return;
@@ -401,10 +441,11 @@ export function TimelinePanel() {
               openContextMenu(e, timelineMenu(t));
             }}
             onPointerDown={(e) => {
-              // Klick ins Leere hebt die Auswahl auf.
+              // Klick ins Leere hebt die Auswahl auf und setzt den Abspielkopf.
               if ((e.target as HTMLElement).closest(".clip") === null) {
                 useUi.getState().setSelectedClips([]);
               }
+              onLanePointer(e);
             }}
           >
             <NewTrackZone className="timeline__space timeline__space--top" width={contentWidth} />

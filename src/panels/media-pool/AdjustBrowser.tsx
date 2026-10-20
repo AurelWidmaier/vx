@@ -1,3 +1,4 @@
+import { InfoTip } from "../../ui/InfoTip";
 import { Layers, SlidersHorizontal } from "lucide-react";
 import { useCommand } from "../../app/commands/useCommand";
 import { useEffect } from "react";
@@ -24,11 +25,10 @@ export function AdjustBrowser() {
       <div className="media-pool__toolbar">
         <AddAdjustmentButton />
       </div>
-      <span className="media-pool__heading">
-        {t("colorPresets.yours")} · {t("mediaPool.count", { count: presets.length })}
-      </span>
       {presets.length === 0 ? (
-        <p className="media-pool__no-results">{t("colorPresets.empty")}</p>
+        <p className="media-pool__no-results media-pool__empty-short">
+          {t("colorPresets.emptyShort")} <InfoTip text={t("colorPresets.empty")} />
+        </p>
       ) : (
         <div className="media-grid">
           {presets.map((p) => (

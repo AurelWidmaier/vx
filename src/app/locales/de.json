@@ -567,21 +567,22 @@
   },
   "colorPresets": {
     "yours": "Deine",
-    "empty": "Noch keine eigenen Voreinstellungen. Im Inspector unter „Anpassen“ einstellen und „Als Voreinstellung speichern“ wählen.",
+    "empty": "Im Inspector unter „Anpassen“ einstellen und „Als Voreinstellung speichern“ wählen.",
     "saveTitle": "Farb-Voreinstellung speichern",
     "renameTitle": "Voreinstellung umbenennen",
     "newName": "Mein Look",
     "saved": "Voreinstellung „{{name}}“ gespeichert",
     "saveFailed": "Voreinstellungen konnten nicht gespeichert werden",
-    "selectFirst": "Erst einen Clip in der Timeline auswählen"
+    "selectFirst": "Erst einen Clip in der Timeline auswählen",
+    "emptyShort": "Noch keine"
   },
   "filters": {
     "remove": "Aus der Liste entfernen",
     "vx": "VX Studio",
     "yours": "Deine",
-    "emptyVx": "Keine mitgelieferten LUTs gefunden.",
-    "emptyYours": "Noch keine eigenen LUTs. Über „LUT importieren …“ .cube-Dateien hinzufügen.",
-    "removeFromClip": "Entfernen"
+    "emptyYours": "Über „LUT importieren …“ eigene .cube-Dateien hinzufügen.",
+    "removeFromClip": "Entfernen",
+    "empty": "Keine LUTs"
   },
   "color": {
     "management": "Farbmanagement",

@@ -1,3 +1,4 @@
+import { InfoTip } from "../../ui/InfoTip";
 import type { Clip } from "@vx/shared-types";
 import { useEffect, useState } from "react";
 import { LutControls } from "../inspector/ClipInspector";
@@ -47,10 +48,11 @@ export function FilterBrowser() {
         )}
         <div className="lut-browser">
           {entries.length > 0 ? (
-            <LutGroup title={t(page === "vx" ? "filters.vx" : "filters.yours")} entries={entries} />
+            <LutGroup entries={entries} />
           ) : (
-            <p className="media-pool__no-results">
-              {t(page === "vx" ? "filters.emptyVx" : "filters.emptyYours")}
+            <p className="media-pool__no-results media-pool__empty-short">
+              {t("filters.empty")}
+              {page === "yours" && <InfoTip text={t("filters.emptyYours")} />}
             </p>
           )}
         </div>
@@ -77,14 +79,10 @@ function useLutTarget(): Clip | undefined {
     });
 }
 
-function LutGroup({ title, entries }: { title: string; entries: LutEntry[] }) {
-  const { t } = useTranslation();
+function LutGroup({ entries }: { entries: LutEntry[] }) {
   if (entries.length === 0) return null;
   return (
     <section>
-      <span className="media-pool__heading">
-        {title} · {t("mediaPool.count", { count: entries.length })}
-      </span>
       <div className="lut-grid">
         {entries.map((l) => (
           <LutTile key={l.id} entry={l} />
