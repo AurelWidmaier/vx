@@ -29,6 +29,8 @@ interface SceneLayer {
   blend?: { pattern: string; weight: number };
   /** Effekte wie am Clip: Kette über `resolve::layer_effects` (WASM). */
   chain?: boolean;
+  /** Drehung der Quelle (Grad im Uhrzeigersinn). */
+  sourceRotation?: number;
   /** Text-Ebene: statt des Musters gerasterter Text (vx-text per WASM). */
   text?: TextSpec;
 }
@@ -139,7 +141,7 @@ export async function runGolden(): Promise<GoldenResult[]> {
         kind: l.text ? "text" : "video",
         ...(l.text ? { text: l.text } : {}),
         sourceTime: 0,
-        sourceRotation: 0,
+        sourceRotation: l.sourceRotation ?? 0,
         transform: {
           position: [t.position?.[0] ?? 0, t.position?.[1] ?? 0],
           scale: [t.scale?.[0] ?? 1, t.scale?.[1] ?? 1],
@@ -173,7 +175,8 @@ export async function runGolden(): Promise<GoldenResult[]> {
             })),
         ...(l.blend ? { blend: { nextTime: 0, weight: l.blend.weight } } : {}),
       };
-      return { layer, frame: frames[i], next: nexts[i], preRotated: true };
+      // Gedrehte Quelle: Renderer dreht selbst (wie bei Originalen ohne Proxy).
+      return { layer, frame: frames[i], next: nexts[i], preRotated: !l.sourceRotation };
     });
     const pack = (e: SceneEffect) => ({
       effectId: e.effectId,

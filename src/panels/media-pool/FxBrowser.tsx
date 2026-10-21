@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
 import { fxEffectOf, isFxClip } from "../../editor/commands/timeline";
-import { applyImageEffect } from "../../editor/fx-actions";
+import { beginFxDrag, useFxDrag } from "../../editor/fx-drag";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { EFFECT_MANIFESTS } from "../../engine/effects";
 import {
@@ -62,6 +62,7 @@ export function FxBrowser() {
             />
           </label>
         </div>
+        <FxDragGhost />
         <div className="transition-grid">
           {shown.map((m) => (
             <FxTile key={m.id} id={m.id} label={de ? m.label.de : m.label.en} />
@@ -69,6 +70,20 @@ export function FxBrowser() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Beim Ziehen: Name am Zeiger, hervorgehoben über einem passenden Clip. */
+function FxDragGhost() {
+  const drag = useFxDrag();
+  if (!drag.effectId) return null;
+  return (
+    <span
+      className={["transition-ghost", drag.clipId ? "is-over-cut" : ""].join(" ").trim()}
+      style={{ left: drag.x + 12, top: drag.y + 12 }}
+    >
+      {drag.label}
+    </span>
   );
 }
 
@@ -106,7 +121,7 @@ function FxTile({ id, label }: { id: string; label: string }) {
         setHover(false);
         setFrame(0);
       }}
-      onClick={() => applyImageEffect(id)}
+      onPointerDown={(e) => beginFxDrag(id, label, e.nativeEvent)}
     >
       <span className="lut-card__thumb transition-card__thumb">
         {url && <img src={url} alt="" draggable={false} />}

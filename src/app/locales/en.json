@@ -187,7 +187,10 @@
     "animCombo": "Combo",
     "animNone": "None",
     "globalEdits": "Global edits",
-    "loudnessAll": "Normalize all clips"
+    "loudnessAll": "Normalize all clips",
+    "segFx": "Effects",
+    "noFx": "No effects",
+    "removeFx": "Remove effect"
   },
   "timeline": {
     "select": "Select",
@@ -305,7 +308,9 @@
     "updateTransition": "Change transition",
     "insertText": "Insert text",
     "insertEffect": "Insert effect",
-    "replaceEffect": "Replace effect"
+    "replaceEffect": "Replace effect",
+    "addClipEffect": "Effect on clip",
+    "removeClipEffect": "Remove effect"
   },
   "file": {
     "menu": "File",

@@ -4186,3 +4186,11 @@ button.media-nav__item:hover:not(.is-active) {
   padding: var(--sp-3);
   color: var(--text-3);
 }
+
+/* Inspector: leerer Abschnitt (z. B. keine Effekte auf dem Clip) */
+.inspector__empty {
+  margin: 0;
+  padding: var(--sp-4) var(--sp-3);
+  color: var(--text-3);
+  font-size: var(--fs-12);
+}

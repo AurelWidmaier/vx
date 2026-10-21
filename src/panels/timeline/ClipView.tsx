@@ -270,7 +270,9 @@ export function ClipView({
             <span className="clip__chip">{formatClipDuration(duration, rate)}</span>
             {adjustment && <Layers size={11} strokeWidth={2} aria-hidden className="clip__icon" />}
             {text && <Type size={11} strokeWidth={2} aria-hidden className="clip__icon" />}
-            {fx && <Sparkles size={11} strokeWidth={2} aria-hidden className="clip__icon" />}
+            {(fx || clip.effects.some((e) => e.effectId.startsWith("fx."))) && (
+              <Sparkles size={11} strokeWidth={2} aria-hidden className="clip__icon" />
+            )}
             {selected && !isFreeze && !adjustment && !text && !fx && (
               <span className="clip__chip clip__speed">
                 {isCurve ? t("inspector.speedCurve") : `${speed.toFixed(2)}x`}

@@ -100,6 +100,10 @@ struct SceneLayer {
     /// Effekte wie am Clip: Kette über `resolve::layer_effects` (Reihenfolge, Masken, Zwischenbild).
     #[serde(default)]
     chain: bool,
+    /// Drehung der Quelle (Grad im Uhrzeigersinn, wie Handyvideos).
+    #[serde(default)]
+    #[serde(rename = "sourceRotation")]
+    source_rotation: u16,
     /// Text-Ebene: statt des Musters gerasterter Text (vx-text).
     #[serde(default)]
     text: Option<vx_core::text::TextSpec>,
@@ -196,6 +200,25 @@ fn chain(effects: &[SceneEffect]) -> Vec<LayerEffect> {
     vx_core::resolve::layer_effects(&instances, Flicks::ZERO, false)
 }
 
+/// RGBA-Bild um `degrees` (Vielfaches von 90) im Uhrzeigersinn drehen.
+fn rotate_cw(rgba: Vec<u8>, w: u32, h: u32, degrees: u16) -> (Vec<u8>, u32, u32) {
+    let mut img = (rgba, w, h);
+    for _ in 0..(degrees / 90) % 4 {
+        let (src, w, h) = img;
+        let mut dst = vec![0u8; src.len()];
+        for y in 0..h {
+            for x in 0..w {
+                // (x, y) → (h - 1 - y, x) in einem Bild der Breite h
+                let s = ((y * w + x) * 4) as usize;
+                let d = ((x * h + (h - 1 - y)) * 4) as usize;
+                dst[d..d + 4].copy_from_slice(&src[s..s + 4]);
+            }
+        }
+        img = (dst, h, w);
+    }
+    img
+}
+
 /// Ebene, Quellbild, ggf. nächstes Bild (Mischen), Szenenangaben, Bildgröße.
 type PreparedLayer<'a> = (
     VideoLayer,
@@ -241,7 +264,7 @@ fn main() {
                     media_id: "m".into(),
                     kind: MediaKind::Video,
                     source_time: Flicks::ZERO,
-                    source_rotation: 0,
+                    source_rotation: l.source_rotation,
                     transform: Transform {
                         position: t.position.unwrap_or([0.0, 0.0]),
                         scale: t.scale.unwrap_or([1.0, 1.0]),
@@ -272,13 +295,14 @@ fn main() {
                     layer.text = Some(spec.clone());
                     return (layer, img.rgba, None, l, (img.width, img.height));
                 }
-                (
-                    layer,
+                // Gedrehte Quelle: wie der Export-Decoder (autorotate) vorab drehen.
+                let (rgba, w, h) = rotate_cw(
                     pattern(&l.pattern, l.width, l.height),
-                    next,
-                    l,
-                    (l.width, l.height),
-                )
+                    l.width,
+                    l.height,
+                    l.source_rotation,
+                );
+                (layer, rgba, next, l, (w, h))
             })
             .collect();
         let images: Vec<LayerImage> = layers

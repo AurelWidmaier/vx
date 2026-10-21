@@ -187,7 +187,10 @@
     "animCombo": "Kombi",
     "animNone": "Keine",
     "globalEdits": "Globale Bearbeitungen",
-    "loudnessAll": "Lautstärke aller Clips anpassen"
+    "loudnessAll": "Lautstärke aller Clips anpassen",
+    "segFx": "Effekte",
+    "noFx": "Keine Effekte",
+    "removeFx": "Effekt entfernen"
   },
   "timeline": {
     "select": "Auswahl",
@@ -305,7 +308,9 @@
     "updateTransition": "Übergang ändern",
     "insertText": "Text einfügen",
     "insertEffect": "Effekt einfügen",
-    "replaceEffect": "Effekt ersetzen"
+    "replaceEffect": "Effekt ersetzen",
+    "addClipEffect": "Effekt auf Clip",
+    "removeClipEffect": "Effekt entfernen"
   },
   "file": {
     "menu": "Datei",

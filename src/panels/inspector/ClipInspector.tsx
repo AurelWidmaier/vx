@@ -1,6 +1,7 @@
 import { InfoTip } from "../../ui/InfoTip";
 import { isAdjustmentClip, isFxClip, isTextClip } from "../../editor/commands/timeline";
-import { FxInspector } from "./FxInspector";
+import { ClipEffects, FxInspector } from "./FxInspector";
+import { canHoldImageEffect } from "../../editor/commands/fx";
 import { TextInspector } from "./TextInspector";
 import { LOUDNESS_TARGETS, loudnessClips, setLoudnessTarget } from "../../editor/commands/loudness";
 import { useLuts } from "../../engine/luts";
@@ -271,7 +272,7 @@ const ALIGN: { mode: Alignment; icon: LucideIcon; key: string }[] = [
 /** Reiter Video: Segmente Einfach und Maske. */
 export function VideoTab({ clip }: { clip: Clip }) {
   const { t } = useTranslation();
-  const [segment, setSegment] = useState<"basic" | "mask">("basic");
+  const [segment, setSegment] = useState<"basic" | "mask" | "fx">("basic");
   return (
     <>
       <Tabs
@@ -282,9 +283,18 @@ export function VideoTab({ clip }: { clip: Clip }) {
         items={[
           { value: "basic", label: t("inspector.segBasic") },
           { value: "mask", label: t("inspector.segMask") },
+          ...(canHoldImageEffect(clip)
+            ? [{ value: "fx" as const, label: t("inspector.segFx") }]
+            : []),
         ]}
       />
-      {segment === "mask" ? <MaskSegment clip={clip} /> : <VideoBasic clip={clip} />}
+      {segment === "mask" ? (
+        <MaskSegment clip={clip} />
+      ) : segment === "fx" ? (
+        <ClipEffects clip={clip} />
+      ) : (
+        <VideoBasic clip={clip} />
+      )}
     </>
   );
 }

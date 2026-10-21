@@ -1143,6 +1143,38 @@
           ]
         }
       ]
+    },
+    {
+      "name": "fx-clip-rotated",
+      "width": 180,
+      "height": 320,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1,
+          "sourceRotation": 90,
+          "chain": true,
+          "effects": [
+            {
+              "effectId": "fx.glitch",
+              "params": {
+                "amount": 0.9,
+                "speed": 8
+              }
+            },
+            {
+              "effectId": "fx.vhs",
+              "params": {
+                "amount": 0.6
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -547,5 +547,11 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
     Asset-Browser „Effekte“ (`FxBrowser.tsx`, Vorschau `engine/fx-thumbs.ts`, beim Überfahren 12 Bilder animiert):
     Klick = Effekt-Clip am Kopf bzw. Effekt der gewählten Effekt-Clips ersetzen (`fx-actions.ts`). Inspector
     `FxInspector.tsx`. Golden je Effekt (`fx-*`, Szenen mit `time`): max. 1 Stufe (Kaleidoskop 1 Bildpunkt 3).
-    Offen: Effekte direkt auf einen Clip legen (statt Effekt-Clip).
+    F2 erledigt: Effekte direkt auf Clips – Kachel auf einen Video-/Bildclip ziehen (`fx-drag.ts`, Klick bleibt
+    Effekt-Clip), Befehle `addClipEffect`/`removeClipEffect` (`commands/fx.ts`, je Clip eigene Instanz, mehrere
+    möglich, Bezug `effectRef`), Inspector Video → Segment „Effekte“ (`ClipEffects`), Sternsymbol am Clip. Shader
+    rechnen in Anzeigerichtung (`duv`/`fx_sample`/`dsize` im Vorspann des Generators): Vorschau bekommt Originale
+    ungedreht (`info.w` = Drehung), der Export schon gedreht (ffmpeg, `info.w` = 0). Golden `fx-clip-rotated`
+    (Quelle 90° gedreht; Rust-Harness dreht das Muster vorab wie der Decoder): max. 1 Stufe. Zellgrößen mit
+    „krummen“ Faktoren, damit Zellgrenzen nie genau auf Bildpunkt-Mitten fallen.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

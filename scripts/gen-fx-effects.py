@@ -1,5 +1,6 @@
 # Erzeugt effects/fx.*/manifest.json + WGSL (eigene Bildeffekte, F1). Aufruf: python scripts/gen-fx-effects.py
 import json
+import re
 import os
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "effects")
@@ -58,6 +59,70 @@ def fx(id, de, en, category, params, wgsl, passes=None):
 HEAD = """// {title} – eigener Effekt (VX Studio). Vertrag: shaders/effect.wgsl. Größen in Anteilen der
 // Bildhöhe, Zufall nur per Ganzzahl-Hash (`hash_cell`): gleich in Vorschau und Export.
 """
+
+# Gemeinsamer Vorspann (in jede Datei geschrieben, damit jeder Shader für sich lesbar bleibt).
+PRELUDE = """
+// Anzeigerichtung: Clip-Effekte sehen das Quellbild vor der Drehung (`info.w`, Grad im
+// Uhrzeigersinn). Gerechnet wird in Anzeige-Koordinaten, damit „waagerecht“ auch bei gedrehten
+// Handyvideos waagerecht ist. Effekt-Clips haben Drehung 0.
+fn turned() -> bool {
+  return (info.w > 45.0 && info.w < 135.0) || (info.w >= 225.0 && info.w < 315.0);
+}
+
+/// Bildgröße in Anzeigerichtung (Bildpunkte).
+fn dsize() -> vec2f {
+  return select(info.xy, info.yx, turned());
+}
+
+/// Anteil der Bildhöhe (Anzeigerichtung) in Bildpunkten.
+fn dheight_px(fraction: f32) -> f32 {
+  return fraction * dsize().y;
+}
+
+/// Anzeige-Koordinate (0..1) dieses Bildpunkts.
+fn duv(pos: vec4f) -> vec2f {
+  let u = uv_of(pos);
+  if (info.w > 45.0 && info.w < 135.0) {
+    return vec2f(1.0 - u.y, u.x);
+  }
+  if (info.w >= 135.0 && info.w < 225.0) {
+    return 1.0 - u;
+  }
+  if (info.w >= 225.0 && info.w < 315.0) {
+    return vec2f(u.y, 1.0 - u.x);
+  }
+  return u;
+}
+
+/// Bild an einer Anzeige-Koordinate abtasten.
+fn fx_sample(d: vec2f) -> vec4f {
+  var u = d;
+  if (info.w > 45.0 && info.w < 135.0) {
+    u = vec2f(d.y, 1.0 - d.x);
+  } else if (info.w >= 135.0 && info.w < 225.0) {
+    u = 1.0 - d;
+  } else if (info.w >= 225.0 && info.w < 315.0) {
+    u = vec2f(1.0 - d.y, d.x);
+  }
+  return textureSampleLevel(src, samp, u, 0.0);
+}
+"""
+
+
+def to_display(id, wgsl):
+    """Shader-Text auf Anzeige-Koordinaten umstellen (siehe PRELUDE)."""
+    wgsl = wgsl.replace("height_px(", "dheight_px(")
+    if id == "fx.blur":
+        # Trennbarer Weichzeichner: die Richtung im Texturraum ist gleichwertig.
+        return wgsl
+    wgsl = re.sub(r"textureSampleLevel\(src, samp, (.+?), 0\.0\)", r"fx_sample(\1)", wgsl)
+    wgsl = wgsl.replace("pos.xy", "(duv(pos) * dsize())")
+    wgsl = wgsl.replace("uv_of(pos)", "duv(pos)")
+    wgsl = wgsl.replace("info.x / info.y", "dsize().x / dsize().y")
+    wgsl = wgsl.replace("info.xy", "dsize()")
+    wgsl = wgsl.replace("* info.x /", "* dsize().x /")
+    return wgsl
+
 
 fx("fx.blur", "Weichzeichnen", "Blur", "basic", [num("radius", "Radius", "Radius", 0.3)], """
 const RADIUS = 0u;
@@ -161,7 +226,8 @@ const AMOUNT = 0u;
   // Zeilenstruktur, Rauschen, wärmer und flauer.
   let s = abs(fract(uv.y * 270.0) - 0.5) * 2.0;
   c *= 1.0 - 0.18 * k * s;
-  c += vec3f((hash_cell(vec2f(floor(uv.x * 400.0), line), seed) - 0.5) * 0.06 * k);
+  // Krummer Maßstab: Zellgrenzen fallen nie genau auf Bildpunkt-Mitten (sonst entscheidet Rundung).
+  c += vec3f((hash_cell(vec2f(floor(uv.x * 397.3), line), seed) - 0.5) * 0.06 * k);
   c = mix(c, c * vec3f(1.05, 1.0, 0.9) + vec3f(0.015), k);
   return vec4f(max(c, vec3f(0.0)), c0.a);
 }
@@ -390,7 +456,7 @@ for order, (id, de, en, cat, params, wgsl, passes) in enumerate(FX):
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
     )
     open(os.path.join(d, name), "w", encoding="utf-8", newline="\n").write(
-        HEAD.format(title=de) + wgsl.lstrip("\n")
+        HEAD.format(title=de) + PRELUDE + "\n" + to_display(id, wgsl.lstrip("\n"))
     )
 print(len(FX), "Effekte")
 

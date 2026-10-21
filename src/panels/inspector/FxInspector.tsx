@@ -1,7 +1,11 @@
 import type { Clip, ParamValue } from "@vx/shared-types";
 import { useTranslation } from "react-i18next";
 import { setClipParams } from "../../editor/commands/params";
+import { Trash2 } from "lucide-react";
+import { imageEffectsOf, removeClipEffect } from "../../editor/commands/fx";
 import { fxEffectOf } from "../../editor/commands/timeline";
+import { effectRef } from "../../engine/effects";
+import { IconButton } from "../../ui/IconButton";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { effectManifest } from "../../engine/effects";
 import { Section } from "../../ui/Section";
@@ -80,5 +84,61 @@ export function FxInspector({ clip }: { clip: Clip }) {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Video → Effekte: Bildeffekte, die direkt auf dem Clip liegen (aus dem Browser auf den Clip
+ * gezogen), je Effekt seine Werte und Entfernen.
+ */
+export function ClipEffects({ clip }: { clip: Clip }) {
+  const { t, i18n } = useTranslation();
+  const seq = useEditor(selectRootSequence);
+  const dispatch = useEditor((s) => s.dispatch);
+  const endGesture = useEditor((s) => s.endGesture);
+  const at = useClipTime(clip);
+  const de = i18n.language.startsWith("de");
+  const effects = imageEffectsOf(clip);
+  if (effects.length === 0) return <p className="inspector__empty">{t("inspector.noFx")}</p>;
+  return (
+    <>
+      {effects.map((effect) => {
+        const manifest = effectManifest(effect.effectId);
+        const ref = effectRef(effect.effectId, effect.id);
+        return (
+          <Section
+            key={effect.id}
+            title={de ? manifest.label.de : manifest.label.en}
+            actions={
+              <IconButton
+                icon={Trash2}
+                size="sm"
+                label={t("inspector.removeFx")}
+                onClick={() => dispatch(removeClipEffect(seq.id, clip.id, effect.id))}
+              />
+            }
+          >
+            {manifest.params.map((p) => (
+              <ParamRow
+                key={p.name}
+                effectId={effect.effectId}
+                name={p.name}
+                effect={effect}
+                at={at}
+                onChange={(v, g) =>
+                  dispatch(setClipParams(seq.id, clip.id, ref, { [p.name]: v }, g, at ?? undefined))
+                }
+                onEnd={endGesture}
+                trailing={
+                  p.keyframable ? (
+                    <KeyframeControl clip={clip} effectId={ref} names={[p.name]} at={at} />
+                  ) : undefined
+                }
+              />
+            ))}
+          </Section>
+        );
+      })}
+    </>
   );
 }
