@@ -485,6 +485,18 @@ pub fn export_project_with(
         Ok(())
     })();
 
+    // Titelbild: gerendert wie ein Exportbild, ohne Neukodierung in die MP4 gelegt.
+    let tmp_cover = out.with_extension("vx-export.cover.tmp.jpg");
+    let tmp_with_cover = out.with_extension("vx-export.cover.tmp.mp4");
+    let result = result.and_then(|()| {
+        if crate::cover::write_cover_jpeg(project, &tmp_cover, resources)? {
+            crate::cover::embed_cover(&tmp_video, &tmp_cover, &tmp_with_cover)?;
+            std::fs::rename(&tmp_with_cover, &tmp_video)?;
+        }
+        Ok(())
+    });
+    let _ = std::fs::remove_file(&tmp_cover);
+    let _ = std::fs::remove_file(&tmp_with_cover);
     match result {
         Ok(()) => {
             // Atomar ersetzen: ein vorhandenes Ziel wird erst überschrieben, wenn alles fertig ist.

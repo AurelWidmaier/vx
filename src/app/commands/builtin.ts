@@ -42,6 +42,7 @@ import {
   FileInput,
   Layers,
   Aperture,
+  Image as ImageIcon,
 } from "lucide-react";
 import {
   canFreezeAtPlayhead,
@@ -62,6 +63,13 @@ import { sequenceDuration } from "../../editor/commands/timeline";
 import { deleteSelectedMedia, selectAllMedia } from "../../editor/media-actions";
 import { importDialog } from "../../editor/media-import";
 import { allNormalized, canNormalize, toggleLoudness } from "../../editor/loudness-actions";
+import {
+  canRemoveCover,
+  canSetCover,
+  coverFromFile,
+  coverFromPlayhead,
+  removeCover,
+} from "../../editor/cover-actions";
 import {
   canCrop,
   exitCropMode,
@@ -466,6 +474,33 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     defaultBindings: key("Mod+Shift+S"),
     enabled: hasClipSelection,
     run: () => void toggleAudioExtraction(),
+  },
+  {
+    id: "cover.fromPlayhead",
+    titleKey: "cmd.cover.fromPlayhead",
+    category: "other",
+    context: "global",
+    icon: ImageIcon,
+    enabled: canSetCover,
+    run: coverFromPlayhead,
+  },
+  {
+    id: "cover.fromFile",
+    titleKey: "cmd.cover.fromFile",
+    category: "other",
+    context: "global",
+    icon: ImageIcon,
+    enabled: inEditor,
+    run: () => void coverFromFile(),
+  },
+  {
+    id: "cover.remove",
+    titleKey: "cmd.cover.remove",
+    category: "other",
+    context: "global",
+    icon: ImageIcon,
+    enabled: canRemoveCover,
+    run: removeCover,
   },
   {
     id: "audio.normalizeLoudness",

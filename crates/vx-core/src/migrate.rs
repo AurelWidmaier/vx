@@ -35,7 +35,7 @@ type Migration = fn(&mut Map<String, Value>) -> Result<(), String>;
 
 /// `MIGRATIONS[n]` hebt eine Datei von Schema n auf n + 1.
 const MIGRATIONS: [Migration; PROJECT_SCHEMA_VERSION as usize] = [
-    v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8,
+    v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
 ];
 
 /// Lädt, migriert und validiert eine Projektdatei.
@@ -319,6 +319,12 @@ fn v7_to_v8(_obj: &mut Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// Schema 8 → 9: Titelbild `cover` an Sequenzen (fehlt = keins). Keine Datenänderung; die Version
+/// verhindert, dass ältere VX-Versionen das Cover beim Speichern stillschweigend verlieren.
+fn v8_to_v9(_obj: &mut Map<String, Value>) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -327,6 +333,14 @@ mod tests {
     const EXAMPLE: &str = include_str!("../fixtures/example-project.json");
     const EXAMPLE_V2: &str = include_str!("../fixtures/example-project-v2.json");
     const EXAMPLE_V7: &str = include_str!("../fixtures/example-project-v7.json");
+    const EXAMPLE_V8: &str = include_str!("../fixtures/example-project-v8.json");
+
+    #[test]
+    fn loads_v8_without_cover() {
+        let p = load_project(EXAMPLE_V8).unwrap();
+        assert_eq!(p.schema_version, PROJECT_SCHEMA_VERSION);
+        assert!(p.sequences.values().all(|s| s.cover.is_none()));
+    }
 
     #[test]
     fn loads_v7_with_color_management_off() {
@@ -441,7 +455,11 @@ mod tests {
         let p = load_project(&v4.to_string()).unwrap();
         assert_eq!(p.schema_version, PROJECT_SCHEMA_VERSION);
         // Gleich nach dem Laden (Effekt-Migration ergänzt neue Parameter wie im aktuellen Beispiel)
-        let current = load_project(include_str!("../fixtures/example-project.json")).unwrap();
+        let mut current = load_project(include_str!("../fixtures/example-project.json")).unwrap();
+        // Das Cover kam erst mit Schema 9 ins Beispiel.
+        for seq in current.sequences.values_mut() {
+            seq.cover = None;
+        }
         assert_eq!(p.sequences, current.sequences);
     }
 
@@ -482,7 +500,11 @@ mod tests {
 
     #[test]
     fn rejects_newer_schema() {
-        let newer = EXAMPLE.replacen(r#""schemaVersion": 8"#, r#""schemaVersion": 99"#, 1);
+        let newer = EXAMPLE.replacen(
+            &format!(r#""schemaVersion": {PROJECT_SCHEMA_VERSION}"#),
+            r#""schemaVersion": 99"#,
+            1,
+        );
         assert!(matches!(
             load_project(&newer),
             Err(LoadError::TooNew { found: 99, .. })

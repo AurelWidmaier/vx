@@ -1,6 +1,6 @@
 {
   "format": "vx-project",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "id": "p_7f3a",
   "name": "Mein TikTok",
   "createdAt": "2026-10-16T10:00:00Z",
@@ -70,6 +70,10 @@
           "note": "Hier beginnt der Hook"
         }
       ],
+      "cover": {
+        "kind": "frame",
+        "t": 1411200000
+      },
       "tracks": [
         {
           "id": "t_v1",

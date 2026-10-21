@@ -480,4 +480,11 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   (`geometry::fit_size` für die Ebenengröße). Reiter „Animation“ (`AnimationTab.tsx`): Ein/Aus/Kombi, Kacheln mit
   Vorschau beim Darüberfahren (Web Animations aus denselben Daten), Dauer; Kombi und Ein/Aus schließen sich aus,
   gilt für alle gewählten Videoclips. Offen: Anzeige der Animationsdauer auf dem Clip in der Timeline.
+  M8.3 erledigt (Cover): **Schema 9** `Sequence.cover` = `{kind: frame, t}` (Bild der Sequenz, mit allen Effekten) |
+  `{kind: image, mediaId}` (Bilddatei, eingepasst); Validierung `InvalidCover`, Cover-Bild gilt im Pool als benutzt.
+  EIN Renderweg `vx_export::cover` (`render_frame`: je Ebene nur das eine Quellbild decodieren, gleicher Renderer;
+  `write_cover_jpeg`; `embed_cover` = ohne Neukodierung als `attached_pic` in die MP4). Export bettet es ein (Test
+  prüft Strom + Bildinhalt). Tauri `render_cover` → `covers/<projektId>.jpg`; Frontend `cover-actions.ts`
+  (`watchCover`: 800 ms nach Änderungen neu rendern, `useCoverImage`), Befehle `cover.fromPlayhead|fromFile|remove`,
+  Cover-Feld vor der Hauptspur (`CoverField.tsx`, Menü + Bild), Projektkachel nutzt das Cover.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

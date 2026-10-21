@@ -9,7 +9,6 @@ import {
   Lock,
   LockOpen,
   Music2,
-  Pencil,
   Type,
   Volume2,
   VolumeX,
@@ -42,6 +41,7 @@ import { startEdgeAutoScroll, type EdgeAutoScroll } from "../../ui/edge-auto-scr
 import { IconButton } from "../../ui/IconButton";
 import { useClipPreview } from "./clip-drag";
 import { ClipView } from "./ClipView";
+import { CoverField } from "./CoverField";
 import { TimelineToolbar } from "./TimelineToolbar";
 import {
   MAX_ZOOM,
@@ -615,7 +615,6 @@ function TrackRow({
       : track.clips.some((c) => c.type === "generator")
         ? Type
         : Film;
-  const later = t("app.comingSoon");
   return (
     <div
       className={[
@@ -667,19 +666,7 @@ function TrackRow({
         </div>
         {renaming && <TrackNameField track={track} />}
         <div className="track-head__divider" />
-        <div className="track-head__lead">
-          {isMain && (
-            <button
-              type="button"
-              className="cover-field"
-              disabled
-              title={`${t("timeline.cover")} – ${later}`}
-            >
-              <Pencil size={12} strokeWidth={1.5} />
-              {t("timeline.cover")}
-            </button>
-          )}
-        </div>
+        <div className="track-head__lead">{isMain && <CoverField />}</div>
       </div>
       <div
         className={[

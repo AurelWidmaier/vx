@@ -115,7 +115,11 @@ fn exports_video_image_and_audio() {
         } }
     });
     // Schema 2 von Hand geschrieben: Laden über die Migration (prüft sie gleich mit).
-    let project: ProjectFile = vx_core::migrate::migrate_to_current(project).unwrap();
+    let mut project: ProjectFile = vx_core::migrate::migrate_to_current(project).unwrap();
+    // Titelbild: Bild bei 2,5 s (blau) – muss als Cover in der MP4 landen.
+    project.sequences.get_mut("s").unwrap().cover = Some(vx_core::model::Cover::Frame {
+        t: vx_core::time::Flicks(5 * sec / 2),
+    });
     vx_core::validate::validate(&project).unwrap();
 
     let out = d.join("export.mp4");
@@ -158,6 +162,41 @@ fn exports_video_image_and_audio() {
         "Mitte bei 2,5 s: {:?}",
         pixel(&out, 2.5, 536, 956)
     );
+    // Cover: zweiter Videostrom als Titelbild, Inhalt = Bild bei 2,5 s (blau)
+    let streams = Command::new(locate(Tool::Ffprobe).unwrap())
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_name:stream_disposition=attached_pic",
+            "-of",
+            "csv=p=0",
+        ])
+        .arg(&out)
+        .output()
+        .unwrap();
+    let streams = String::from_utf8_lossy(&streams.stdout).to_string();
+    assert!(streams.contains("mjpeg,1"), "Ströme: {streams}");
+    let cover = Command::new(locate(Tool::Ffmpeg).unwrap())
+        .args(["-hide_banner", "-loglevel", "error", "-i"])
+        .arg(&out)
+        .args([
+            "-map",
+            "0:v:1",
+            "-frames:v",
+            "1",
+            "-vf",
+            "crop=8:8:536:956,scale=1:1:flags=area",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-",
+        ])
+        .output()
+        .unwrap();
+    let c = [cover.stdout[0], cover.stdout[1], cover.stdout[2]];
+    assert!(near(c, [0, 0, 255]), "Cover-Mitte: {c:?}");
 }
 
 #[test]

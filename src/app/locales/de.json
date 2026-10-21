@@ -290,7 +290,8 @@
     "maskShape": "Maskenform ändern",
     "normalizeLoudness": "Lautstärke anpassen",
     "loudnessTarget": "Ziel-Lautheit ändern",
-    "setAnimation": "Animation ändern"
+    "setAnimation": "Animation ändern",
+    "setCover": "Cover ändern"
   },
   "file": {
     "menu": "Datei",
@@ -491,6 +492,11 @@
     "audio": {
       "normalizeLoudness": "Lautstärke anpassen (EBU R128)",
       "remeasureLoudness": "Lautheit neu messen"
+    },
+    "cover": {
+      "fromPlayhead": "Cover: Bild am Abspielkopf",
+      "fromFile": "Cover aus Datei …",
+      "remove": "Cover entfernen"
     }
   },
   "shortcuts": {
@@ -641,5 +647,9 @@
   "loudness": {
     "noAudio": "Clip hat keinen Ton",
     "failed": "Lautheit von {{count}} Clip(s) konnte nicht gemessen werden"
+  },
+  "cover": {
+    "filterImages": "Bilder",
+    "notAnImage": "Die Datei ist kein Bild"
   }
 }

@@ -13,10 +13,12 @@ export function importMedia(assets: MediaAsset[]): EditCommand {
   };
 }
 
-/** IDs der Medien, die irgendwo in einer Sequenz als Clip verwendet werden. */
+/** IDs der Medien, die irgendwo in einer Sequenz als Clip oder als Titelbild verwendet werden. */
 export function usedMediaIds(project: ProjectFile): Set<string> {
   const used = new Set<string>();
   for (const seq of Object.values(project.sequences)) {
+    // Titelbild aus eigener Datei: darf nicht aus dem Pool verschwinden (Cover wäre ungültig).
+    if (seq.cover?.kind === "image") used.add(seq.cover.mediaId);
     for (const track of seq.tracks) {
       for (const clip of track.clips as Clip[]) {
         if (clip.type === "media") used.add(clip.mediaId);

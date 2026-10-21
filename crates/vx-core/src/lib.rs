@@ -16,4 +16,4 @@ pub mod timemap;
 pub mod validate;
 
 /// Schema-Version des Projektformats. Erhöhen nur zusammen mit Migration + Test.
-pub const PROJECT_SCHEMA_VERSION: u32 = 8;
+pub const PROJECT_SCHEMA_VERSION: u32 = 9;

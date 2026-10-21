@@ -20,6 +20,7 @@ import { useUi } from "./ui-store";
 import { useCloseGuard } from "./useCloseGuard";
 import { useFileDrop } from "./useFileDrop";
 import { useMediaAccess } from "./useMediaAccess";
+import { useCover } from "./useCover";
 import { useShortcuts } from "./useShortcuts";
 
 export function App() {
@@ -30,6 +31,7 @@ export function App() {
   useFileDrop();
   useJobEvents();
   useMediaAccess();
+  useCover();
   const view = useUi((s) => s.view);
   const shortcutsOpen = useUi((s) => s.shortcutsOpen);
   const markerDialog = useUi((s) => s.markerDialog);

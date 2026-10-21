@@ -335,6 +335,53 @@ pub async fn measure_loudness(
         .map_err(|_| "abgebrochen".to_owned())?
 }
 
+/// Titelbild des Projekts rendern (wie der Export) → JPEG im Cache (`covers/<projektId>.jpg`).
+/// Leerer String: das Projekt hat kein Cover.
+#[tauri::command]
+pub async fn render_cover(
+    app: AppHandle,
+    jobs: State<'_, Jobs>,
+    json: String,
+) -> Result<String, String> {
+    let project: vx_core::model::ProjectFile =
+        serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    let key = sanitize_key(&project.id);
+    if key.is_empty() {
+        return Err("ungültige Projektkennung".into());
+    }
+    let out = cache_dir(&app, "covers")?.join(format!("{key}.jpg"));
+    let resources = vx_export::Resources {
+        lut_dir: crate::luts::lut_dir(&app).ok(),
+    };
+    let (tx, rx) = mpsc::channel();
+    let target = out.clone();
+    let label = project.name.clone();
+    jobs.0.submit_tagged(
+        "cover",
+        &label,
+        "cover",
+        Priority::High,
+        Box::new(move |ctx| {
+            if ctx.is_cancelled() {
+                return Ok(());
+            }
+            let result = vx_export::cover::write_cover_jpeg(&project, &target, &resources)
+                .map_err(|e| e.to_string());
+            let _ = tx.send(result.clone());
+            result.map(|_| ())
+        }),
+    );
+    let written = tauri::async_runtime::spawn_blocking(move || rx.recv())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "abgebrochen".to_owned())??;
+    Ok(if written {
+        out.to_string_lossy().into_owned()
+    } else {
+        String::new()
+    })
+}
+
 #[tauri::command]
 pub async fn request_proxy(
     app: AppHandle,

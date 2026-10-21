@@ -56,6 +56,8 @@ export const mediaIpc = {
     invoke<string>("request_curve_audio", { asset, clip }),
   requestPreviewAudio: (path: string, key: string, tempo = 1) =>
     invoke<string>("request_preview_audio", { path, key, tempo }),
+  /** Titelbild rendern wie der Export → Pfad im Cache ("" = kein Cover). */
+  renderCover: (json: string) => invoke<string>("render_cover", { json }),
   /** Lautheit (EBU R128) eines Quellbereichs in Sekunden (`vx_media::loudness`). */
   measureLoudness: (path: string, start: number, duration: number, channels: number) =>
     invoke<{ integratedLufs: number; truePeakDb: number }>("measure_loudness", {

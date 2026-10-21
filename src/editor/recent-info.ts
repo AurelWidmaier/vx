@@ -34,6 +34,14 @@ export function recentBasics(project: ProjectFile): Omit<RecentInfo, "thumbnail"
  */
 export async function recentInfo(project: ProjectFile): Promise<RecentInfo> {
   const basics = recentBasics(project);
+  // Eigenes Titelbild: dasselbe gerenderte Bild wie im Export (höchstens 4 s warten).
+  if (project.sequences[project.rootSequenceId]?.cover) {
+    const cover = await Promise.race([
+      mediaIpc.renderCover(JSON.stringify(project)).catch(() => ""),
+      new Promise<string>((resolve) => setTimeout(() => resolve(""), 4000)),
+    ]);
+    if (cover) return { ...basics, thumbnail: cover };
+  }
   const asset = coverMedia(project);
   if (!asset) return basics;
   const thumbnail = await Promise.race([

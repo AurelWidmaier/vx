@@ -290,7 +290,8 @@
     "maskShape": "Change mask shape",
     "normalizeLoudness": "Normalize loudness",
     "loudnessTarget": "Change target loudness",
-    "setAnimation": "Change animation"
+    "setAnimation": "Change animation",
+    "setCover": "Change cover"
   },
   "file": {
     "menu": "File",
@@ -491,6 +492,11 @@
     "audio": {
       "normalizeLoudness": "Normalize loudness (EBU R128)",
       "remeasureLoudness": "Measure loudness again"
+    },
+    "cover": {
+      "fromPlayhead": "Cover: frame at playhead",
+      "fromFile": "Cover from file …",
+      "remove": "Remove cover"
     }
   },
   "shortcuts": {
@@ -641,5 +647,9 @@
   "loudness": {
     "noAudio": "Clip has no audio",
     "failed": "Could not measure loudness of {{count}} clip(s)"
+  },
+  "cover": {
+    "filterImages": "Images",
+    "notAnImage": "The file is not an image"
   }
 }

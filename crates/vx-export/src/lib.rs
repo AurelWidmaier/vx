@@ -2,6 +2,7 @@
 //! werden auf der GPU mit derselben Geometrie wie die Vorschau zusammengesetzt, Ton wird in Rust
 //! gemischt, ffmpeg kodiert. Der Export verwendet immer die Originale, nie Proxys.
 
+pub mod cover;
 pub mod decode;
 pub mod export;
 pub mod renderer;

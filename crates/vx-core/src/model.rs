@@ -160,6 +160,26 @@ pub struct Sequence {
     /// Index 0 = unterste Ebene. Video- und Audiospuren gemischt; die UI gruppiert.
     pub tracks: Vec<Track>,
     pub markers: Vec<Marker>,
+    /// Titelbild (Projektkachel, im Export als Cover eingebettet). Seit Schema 9; fehlt = keins
+    /// (dann zeigt die Kachel das erste Bild).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cover: Option<Cover>,
+}
+
+/// Titelbild einer Sequenz.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[ts(export)]
+pub enum Cover {
+    /// Bild der Sequenz zur Zeit `t` – gerendert wie der Export (mit allen Effekten).
+    Frame { t: Flicks },
+    /// Eigenes Bild (Medium der Art Bild), ins Format eingepasst.
+    Image {
+        #[serde(rename = "mediaId")]
+        #[ts(rename = "mediaId")]
+        media_id: Id,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

@@ -46,6 +46,8 @@ pub enum IssueKind {
     TransitionClipsNotAdjacent,
     /// Eingebetteter Ton ohne deckungsgleichen, verknüpften Videoclip.
     EmbeddedAudioNotAligned,
+    /// Titelbild: Zeit negativ bzw. Medium fehlt oder ist kein Bild.
+    InvalidCover,
 }
 
 impl fmt::Display for ValidationIssue {
@@ -156,6 +158,16 @@ impl Validator {
         }
         for m in &seq.markers {
             self.unique_id(&format!("{path}.markers.{}", m.id), &m.id);
+        }
+        let cover_ok = match &seq.cover {
+            None => true,
+            Some(crate::model::Cover::Frame { t }) => t.0 >= 0,
+            Some(crate::model::Cover::Image { media_id }) => media
+                .get(media_id)
+                .is_some_and(|m| m.kind == crate::model::MediaKind::Image),
+        };
+        if !cover_ok {
+            self.issue(format!("{path}.cover"), IssueKind::InvalidCover);
         }
         for track in &seq.tracks {
             self.track(&format!("{path}.tracks.{}", track.id), track, media);

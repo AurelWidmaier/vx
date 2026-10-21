@@ -11,6 +11,7 @@ export type { Clip } from "./generated/Clip";
 export type { ClipBase } from "./generated/ClipBase";
 export type { ColorInfo } from "./generated/ColorInfo";
 export type { ColorRange } from "./generated/ColorRange";
+export type { Cover } from "./generated/Cover";
 export type { CurveMode } from "./generated/CurveMode";
 export type { EffectInstance } from "./generated/EffectInstance";
 export type { EffectKind } from "./generated/EffectKind";
