@@ -14,12 +14,12 @@ use cosmic_text::{
     Align, Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, Style, SwashCache, Weight,
     fontdb,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use vx_core::text::{TextAlign, TextSpec};
 
 /// Schrift, die immer da ist (auch ohne Internet) und als Ersatz dient.
 pub const DEFAULT_FONT: &str = "inter";
-const DEFAULT_FAMILY: &str = "Inter";
 
 const BUNDLED: [&[u8]; 4] = [
     include_bytes!("../fonts/inter-latin-400-normal.ttf"),
@@ -37,11 +37,44 @@ pub struct TextImage {
     pub rgba: Vec<u8>,
 }
 
+/// Ein Zeichensatz-Teil einer Schrift (Fontsource liefert latin, latin-ext … als eigene Dateien).
+/// Jeder Teil bekommt eine eigene interne Familie; welche Zeichen er abdeckt, steht in `chars`.
+/// Dateien mit (fast) gleicher Abdeckung – derselbe Teil in anderen Stärken – bilden einen Teil.
+struct FaceGroup {
+    family: String,
+    chars: HashSet<u32>,
+}
+
+/// Gleicher Zeichensatz-Teil, wenn sich die Abdeckungen zu mindestens 80 % decken (Jaccard).
+fn same_subset(a: &HashSet<u32>, b: &HashSet<u32>) -> bool {
+    let common = a.intersection(b).count();
+    let all = a.len() + b.len() - common;
+    all > 0 && common * 5 >= all * 4
+}
+
 pub struct TextRenderer {
     fonts: FontSystem,
     cache: SwashCache,
-    /// Schrift-Kennung (Fontsource-ID) → Familienname in der Font-Datenbank.
-    families: HashMap<String, String>,
+    /// Schrift-Kennung (Fontsource-ID) → ihre Zeichensatz-Teile.
+    groups: HashMap<String, Vec<FaceGroup>>,
+}
+
+/// Unicode-Zeichen, die eine Schriftdatei enthält (cmap).
+fn coverage(data: &[u8], index: u32) -> HashSet<u32> {
+    let mut set = HashSet::new();
+    if let Some(cmap) = ttf_parser::Face::parse(data, index)
+        .ok()
+        .and_then(|f| f.tables().cmap)
+    {
+        for sub in cmap.subtables {
+            if sub.is_unicode() {
+                sub.codepoints(|c| {
+                    set.insert(c);
+                });
+            }
+        }
+    }
+    set
 }
 
 impl Default for TextRenderer {
@@ -52,49 +85,101 @@ impl Default for TextRenderer {
 
 impl TextRenderer {
     pub fn new() -> Self {
-        let mut db = fontdb::Database::new();
-        for data in BUNDLED {
-            db.load_font_data(data.to_vec());
-        }
-        let mut families = HashMap::new();
-        families.insert(DEFAULT_FONT.to_owned(), DEFAULT_FAMILY.to_owned());
-        TextRenderer {
-            fonts: FontSystem::new_with_locale_and_db("en-US".into(), db),
+        let mut r = TextRenderer {
+            fonts: FontSystem::new_with_locale_and_db("en-US".into(), fontdb::Database::new()),
             cache: SwashCache::new(),
-            families,
+            groups: HashMap::new(),
+        };
+        for data in BUNDLED {
+            r.add_font(DEFAULT_FONT, data.to_vec());
         }
+        r
     }
 
     /// Schriftdatei (TTF/OTF) unter der Kennung `id` hinzufügen (mehrere Dateien je Kennung:
     /// Stärken, Kursiv, Zeichensatz-Teile).
+    ///
+    /// Warum eigene Familien je Teil: cosmic-text sucht ein fehlendes Zeichen in irgendeiner
+    /// Schrift der Datenbank (z. B. „ő“ in Inter statt im latin-ext-Teil der gewählten Schrift).
+    /// Mit eigenen Familien wählt `rasterize` den Teil je Zeichen selbst.
     pub fn add_font(&mut self, id: &str, data: Vec<u8>) {
         let db = self.fonts.db_mut();
-        let before: Vec<fontdb::ID> = db.faces().map(|f| f.id).collect();
-        db.load_font_data(data);
-        let family = db
-            .faces()
-            .find(|f| !before.contains(&f.id))
-            .and_then(|f| f.families.first().map(|(name, _)| name.clone()));
-        if let Some(family) = family {
-            self.families.insert(id.to_owned(), family);
+        let ids = db.load_font_source(fontdb::Source::Binary(Arc::new(data)));
+        for fid in ids {
+            let Some(mut info) = db.face(fid).cloned() else {
+                continue;
+            };
+            let chars = db.with_face_data(fid, coverage).unwrap_or_default();
+            db.remove_face(fid);
+            if chars.is_empty() {
+                continue;
+            }
+            let groups = self.groups.entry(id.to_owned()).or_default();
+            let family = match groups.iter_mut().find(|g| same_subset(&g.chars, &chars)) {
+                Some(g) => {
+                    g.chars.extend(chars);
+                    g.family.clone()
+                }
+                None => {
+                    let family = format!("vx:{id}:{}", groups.len());
+                    groups.push(FaceGroup {
+                        family: family.clone(),
+                        chars,
+                    });
+                    family
+                }
+            };
+            // Größter Teil zuerst: er deckt meist den ganzen Text (latin-ext enthält auch ASCII),
+            // dann bleibt der Text ein Stück und die Unterschneidung durchgehend.
+            groups.sort_by_key(|g| std::cmp::Reverse(g.chars.len()));
+            info.families = vec![(family, fontdb::Language::English_UnitedStates)];
+            db.push_face_info(info);
         }
     }
 
     pub fn has_font(&self, id: &str) -> bool {
-        self.families.contains_key(id)
+        self.groups.contains_key(id)
+    }
+
+    /// Text in Stücke je Zeichensatz-Teil zerlegen (Leerzeichen bleiben beim laufenden Teil).
+    /// Fehlt die Schrift, gilt Inter.
+    fn spans<'t>(&self, font: &str, text: &'t str) -> Vec<(&'t str, String)> {
+        let Some(groups) = self
+            .groups
+            .get(font)
+            .or_else(|| self.groups.get(DEFAULT_FONT))
+            .filter(|g| !g.is_empty())
+        else {
+            return vec![(text, String::new())];
+        };
+        let mut out = Vec::new();
+        let mut start = 0;
+        let mut current = 0;
+        for (i, ch) in text.char_indices() {
+            let next = if ch.is_whitespace() {
+                current
+            } else {
+                groups
+                    .iter()
+                    .position(|g| g.chars.contains(&u32::from(ch)))
+                    .unwrap_or(current)
+            };
+            if next != current && i > start {
+                out.push((&text[start..i], groups[current].family.clone()));
+                start = i;
+            }
+            current = next;
+        }
+        out.push((&text[start..], groups[current].family.clone()));
+        out
     }
 
     /// Text setzen und rastern. Fehlt die Schrift, wird mit Inter gesetzt.
     pub fn rasterize(&mut self, spec: &TextSpec) -> TextImage {
-        let family = self
-            .families
-            .get(&spec.font)
-            .cloned()
-            .unwrap_or_else(|| DEFAULT_FAMILY.to_owned());
+        let spans = self.spans(&spec.font, &spec.text);
         let size = spec.size.max(1.0) as f32;
         let metrics = Metrics::new(size, size * spec.line_height.max(0.1) as f32);
         let attrs = Attrs::new()
-            .family(Family::Name(&family))
             .weight(Weight(spec.weight))
             .style(if spec.italic {
                 Style::Italic
@@ -110,7 +195,14 @@ impl TextRenderer {
         // Erst ohne Breite messen (keine Umbrüche), dann mit der breitesten Zeile ausrichten.
         let mut buffer = Buffer::new(&mut self.fonts, metrics);
         buffer.set_size(None, None);
-        buffer.set_text(&spec.text, &attrs, Shaping::Advanced, Some(align));
+        buffer.set_rich_text(
+            spans
+                .iter()
+                .map(|(s, family)| (*s, attrs.clone().family(Family::Name(family)))),
+            &attrs,
+            Shaping::Advanced,
+            Some(align),
+        );
         buffer.shape_until_scroll(&mut self.fonts, false);
         let mut text_w = 0f32;
         let mut text_h = 0f32;
@@ -391,6 +483,25 @@ fn edt_1d(f: &[f32], d: &mut [f32]) {
 mod tests {
     use super::*;
     use vx_core::text::{TextAlign, TextSpec};
+
+    #[test]
+    fn characters_use_the_subset_of_the_chosen_font() {
+        let r = TextRenderer::new();
+        let groups = &r.groups[DEFAULT_FONT];
+        assert_eq!(groups.len(), 2, "latin und latin-ext");
+        let text = "Gruß Łódź ok €";
+        let spans = r.spans(DEFAULT_FONT, text);
+        // Jedes Zeichen kommt aus einem Teil, der es enthält.
+        for (s, family) in &spans {
+            let g = groups.iter().find(|g| &g.family == family).unwrap();
+            for ch in s.chars().filter(|c| !c.is_whitespace()) {
+                assert!(g.chars.contains(&u32::from(ch)), "{ch} in {family}");
+            }
+        }
+        assert_eq!(spans.iter().map(|(s, _)| *s).collect::<String>(), text);
+        // Unbekannte Schrift → Inter
+        assert_eq!(r.spans("gibt-es-nicht", "A")[0].1, groups[0].family);
+    }
 
     fn spec(text: &str) -> TextSpec {
         TextSpec {

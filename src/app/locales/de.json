@@ -704,6 +704,18 @@
       "700": "Bold",
       "800": "Extra Bold",
       "900": "Black"
+    },
+    "searchFont": "Schrift suchen",
+    "fontsLoading": "Schriftliste wird geladen …",
+    "noFonts": "Keine Schrift gefunden",
+    "fontSource": "Schrift: {{family}} · {{license}} (Fontsource)",
+    "category": {
+      "sans-serif": "Serifenlos",
+      "serif": "Serif",
+      "display": "Display",
+      "handwriting": "Handschrift",
+      "monospace": "Mono",
+      "other": "Andere"
     }
   }
 }

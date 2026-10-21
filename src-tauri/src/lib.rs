@@ -1,3 +1,4 @@
+mod fonts;
 mod luts;
 mod media_jobs;
 mod media_protocol;
@@ -210,6 +211,9 @@ pub fn run() {
             luts::list_luts,
             luts::remove_lut,
             luts::read_lut,
+            fonts::font_catalog,
+            fonts::ensure_font,
+            fonts::read_font,
             write_speed_presets,
             read_json_file,
             write_json_file,

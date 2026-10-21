@@ -530,4 +530,13 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
     Schatten, Hintergrund) über `setGeneratorParams` (Keyframes wie Effekte); Farbfeld `ui/ColorField.tsx` für
     `color`-Parameter in `ParamRow`. Player-Rahmen für Text: `layerGeometry` nimmt die Rastergröße (WASM `textSpec`
   - `textSize`). Schriftliste `engine/fonts.ts` (bisher nur Inter; Fontsource folgt in T2).
+    T2 erledigt (Schriften-Datenbank): `src-tauri/src/fonts.rs` – Fontsource-Katalog (~2100 Schriften, nur freie
+    Lizenzen + latin) als `%APPDATA%/dev.vx.editor/fonts/catalog.json` (eine Woche gültig, offline letzte Kopie);
+    Schnitte bei Bedarf (latin + latin-ext TTF, nächste Stärke wie CSS) von jsDelivr, Version über `meta.json`
+    (`npmVersion`) festgehalten; HTTP mit `ureq` + native-tls (Windows-Zertifikate). Vorschau: `engine/fonts.ts`
+    (`ensureFontVariant` → `read_font` → WASM `textAddFont`, danach neu rastern); Export/Standbild/Titelbild laden
+    alle benutzten Schnitte vorher (`fonts::prepare`, Fehler → Ersatzschnitt) und lesen `Resources.font_dir`.
+    vx-text gibt jedem Zeichensatz-Teil eine eigene interne Familie und wählt den Teil je Zeichen selbst (sonst nimmt
+    cosmic-text fehlende Zeichen aus irgendeiner Schrift, z. B. Inter). Schriftauswahl `FontPicker.tsx` mit Suche,
+    Projekt-Schriften oben. Netz-Test: `cargo test -p vx fonts -- --ignored`.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

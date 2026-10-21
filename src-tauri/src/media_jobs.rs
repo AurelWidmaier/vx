@@ -348,6 +348,7 @@ pub async fn export_still(
         serde_json::from_str(&json).map_err(|e| e.to_string())?;
     let resources = vx_export::Resources {
         lut_dir: crate::luts::lut_dir(&app).ok(),
+        font_dir: crate::fonts::font_dir(&app).ok(),
     };
     let out = std::path::PathBuf::from(&path);
     let label = out
@@ -360,6 +361,9 @@ pub async fn export_still(
         &label,
         Priority::High,
         Box::new(move |_ctx| {
+            if let Some(dir) = &resources.font_dir {
+                crate::fonts::prepare(dir, &project);
+            }
             let result = vx_export::cover::write_still_png(
                 &project,
                 vx_core::time::Flicks(t as i64),
@@ -394,6 +398,7 @@ pub async fn render_cover(
     let out = cache_dir(&app, "covers")?.join(format!("{key}.jpg"));
     let resources = vx_export::Resources {
         lut_dir: crate::luts::lut_dir(&app).ok(),
+        font_dir: crate::fonts::font_dir(&app).ok(),
     };
     let (tx, rx) = mpsc::channel();
     let target = out.clone();
@@ -404,6 +409,9 @@ pub async fn render_cover(
         "cover",
         Priority::High,
         Box::new(move |ctx| {
+            if let Some(dir) = &resources.font_dir {
+                crate::fonts::prepare(dir, &project);
+            }
             if ctx.is_cancelled() {
                 return Ok(());
             }
@@ -555,6 +563,7 @@ pub async fn export_project(
     let target = out.clone();
     let resources = vx_export::Resources {
         lut_dir: crate::luts::lut_dir(&app).ok(),
+        font_dir: crate::fonts::font_dir(&app).ok(),
     };
     jobs.0.submit_tagged(
         "export",
@@ -562,6 +571,9 @@ pub async fn export_project(
         "export",
         Priority::High,
         Box::new(move |ctx| {
+            if let Some(dir) = &resources.font_dir {
+                crate::fonts::prepare(dir, &project);
+            }
             let cancel = ctx.cancel_flag();
             let result = vx_export::export_project_with(
                 &project,

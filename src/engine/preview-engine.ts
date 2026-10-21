@@ -3,6 +3,7 @@ import { mediaUrl } from "../ipc/media";
 import { forceProxy, needsProxy, proxyPath } from "./proxies";
 import { Compositor, type LayerFrame } from "./compositor";
 import { coreIfLoaded, loadCore } from "./core";
+import { ensureFontVariant, useFonts } from "./fonts";
 import type { RasterImage } from "./compositor";
 import type { Timeline } from "./core-wasm/vx_core_wasm";
 import { VideoSource } from "./video-source";
@@ -105,6 +106,12 @@ export class PreviewEngine {
     const compositor = await Compositor.create(canvas, core);
     const engine = new PreviewEngine(compositor);
     engine.timeline = new core.Timeline();
+    // Neue Schrift registriert: alte Raster (mit Ersatzschrift) verwerfen, Bild neu zeichnen.
+    engine.stopFonts = useFonts.subscribe((s, prev) => {
+      if (s.loaded === prev.loaded) return;
+      textImages.clear();
+      if (engine.stats.lastTime >= 0) engine.show(engine.stats.lastTime);
+    });
     return engine;
   }
 
@@ -151,7 +158,10 @@ export class PreviewEngine {
     if (!this.rendering) void this.loop();
   }
 
+  private stopFonts: () => void = () => undefined;
+
   destroy(): void {
+    this.stopFonts();
     for (const s of this.sources.values())
       void s.then(
         (x) => x.close(),
@@ -190,6 +200,8 @@ export class PreviewEngine {
         graph.layers.map(async (layer, index) => {
           // Text: gerastert von vx-text (WASM, gleicher Code wie der Export), wie ein Bild.
           if (layer.text) {
+            // Schnitt bei Bedarf laden; fertig → `useFonts.loaded` → neu zeichnen (siehe create).
+            void ensureFontVariant(layer.text.font, layer.text.weight, layer.text.italic);
             const frame = textFrame(layer.text);
             return frame ? { layer, preRotated: true, frame } : null;
           }

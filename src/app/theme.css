@@ -4119,3 +4119,60 @@ button.media-nav__item:hover:not(.is-active) {
   display: flex;
   gap: 2px;
 }
+
+/* Schriftauswahl: Suchfeld + Liste (wie .select-list, aber breiter und mit Suche) */
+.font-list {
+  position: fixed;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  max-height: 380px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  animation: tooltip-in var(--dur) var(--ease-out);
+}
+
+.font-list__search {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 34px;
+  padding: 0 var(--sp-3);
+  border-bottom: 1px solid var(--line);
+  color: var(--text-3);
+}
+
+.font-list__search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  outline: none;
+}
+
+.font-list__items {
+  margin: 0;
+  padding: var(--sp-1);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.font-list__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.font-list__meta {
+  color: var(--text-3);
+  font-size: var(--fs-11);
+}
+
+.font-list__empty {
+  padding: var(--sp-3);
+  color: var(--text-3);
+}

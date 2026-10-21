@@ -214,6 +214,8 @@ fn encoder_args(encoder: &str, quality: Quality, fps: &str) -> Vec<String> {
 pub struct Resources {
     /// Ordner mit `<kennung>.cube`.
     pub lut_dir: Option<std::path::PathBuf>,
+    /// Schriftordner mit `<schrift>/*.ttf` (Fontsource-Kennung).
+    pub font_dir: Option<std::path::PathBuf>,
 }
 
 pub fn export_project(
@@ -388,7 +390,7 @@ pub fn export_project_with(
                 handles.entry(tr.to_clip_id.as_str()).or_default().0 = (cut - w0).max(Flicks::ZERO);
             }
         }
-        let mut texts = crate::text::TextCache::default();
+        let mut texts = crate::text::TextCache::with_font_dir(resources.font_dir.clone());
         // Zeitpunkt (Sequenz), ab dem der Decoder eines Clips Bilder liefert.
         let mut origins: HashMap<String, Flicks> = HashMap::new();
         let frame_result = (|| -> Result<(), ExportError> {

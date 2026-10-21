@@ -14,6 +14,7 @@ import { Tabs } from "../../ui/Tabs";
 import { AnimationTab } from "./AnimationTab";
 import { useClipTime } from "./clip-time";
 import { VideoTab } from "./ClipInspector";
+import { FontPicker } from "./FontPicker";
 import { ParamRow } from "./ParamRow";
 
 type GeneratorClip = Extract<Clip, { type: "generator" }>;
@@ -61,7 +62,7 @@ export function TextInspector({ clip }: { clip: GeneratorClip }) {
 }
 
 function TextTab({ clip }: { clip: GeneratorClip }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const seq = useEditor(selectRootSequence);
   const dispatch = useEditor((s) => s.dispatch);
   const endGesture = useEditor((s) => s.endGesture);
@@ -94,10 +95,17 @@ function TextTab({ clip }: { clip: GeneratorClip }) {
   const weight = typeof value("weight") === "number" ? (value("weight") as number) : 700;
   const italic = value("italic") === true;
   const align = typeof value("align") === "string" ? (value("align") as string) : "center";
-  const fontOptions = fonts.some((f) => f.id === font)
-    ? fonts
-    : [...fonts, { id: font, family: font, weights: WEIGHTS }];
-  const family = fontOptions.find((f) => f.id === font);
+  const family = fonts.find((f) => f.id === font);
+  // Schriften des Projekts (oben in der Auswahl).
+  const used = [
+    ...new Set(
+      seq.tracks
+        .flatMap((tr) => tr.clips)
+        .filter((c) => c.type === "generator" && c.generatorId === TEXT_GENERATOR)
+        .map((c) => (c.type === "generator" ? c.params.font?.value : undefined))
+        .filter((v): v is string => typeof v === "string"),
+    ),
+  ];
   return (
     <>
       <Section title={t("text.content")}>
@@ -110,12 +118,7 @@ function TextTab({ clip }: { clip: GeneratorClip }) {
           onBlur={endGesture}
         />
         <PropertyRow label={t("text.font")}>
-          <Select
-            value={font}
-            ariaLabel={t("text.font")}
-            options={fontOptions.map((f) => ({ value: f.id, label: f.family }))}
-            onChange={(v) => set({ font: v })}
-          />
+          <FontPicker value={font} used={used} onChange={(v) => set({ font: v })} />
         </PropertyRow>
         <PropertyRow label={t("text.weight")}>
           <Select
@@ -132,6 +135,7 @@ function TextTab({ clip }: { clip: GeneratorClip }) {
             size="sm"
             label={t("text.italic")}
             active={italic}
+            disabled={family ? !family.italic : false}
             onClick={() => set({ italic: !italic })}
           />
         </PropertyRow>
@@ -161,8 +165,7 @@ function TextTab({ clip }: { clip: GeneratorClip }) {
         {["background", "backgroundColor", "backgroundRadius"].map(row)}
       </Section>
       <p className="transition-source">
-        {i18n.language.startsWith("de") ? "Schrift: " : "Font: "}
-        {family?.family ?? font} · OFL
+        {t("text.fontSource", { family: family?.family ?? font, license: family?.license ?? "" })}
       </p>
     </>
   );

@@ -9,6 +9,8 @@ license.workspace = true
 # Nur eigene Schriften (keine Systemschriften): Vorschau und Export setzen identisch.
 cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
 serde = { version = "1", features = ["derive"] }
+# Zeichenabdeckung der Schriftdateien (gleiche Version wie in fontdb/cosmic-text).
+ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
 thiserror = "2"
 ts-rs = "12"
 vx-core = { path = "../vx-core" }

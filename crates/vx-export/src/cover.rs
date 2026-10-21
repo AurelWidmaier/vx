@@ -37,7 +37,7 @@ pub fn render_frame(
         l.blend = None;
     }
     let constant = TimeMap::Constant { speed: 1.0 };
-    let mut texts = crate::text::TextCache::default();
+    let mut texts = crate::text::TextCache::with_font_dir(resources.font_dir.clone());
     texts.prepare(&graph.layers);
     let mut decoded = Vec::new();
     for layer in graph.layers.iter().filter(|l| l.text.is_none()) {
