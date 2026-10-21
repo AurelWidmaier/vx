@@ -12,10 +12,21 @@ import {
 } from "./commands/loudness";
 import { selectRootSequence, useEditor } from "./store";
 
-/** Clips, auf die „Lautstärke anpassen“ gerade wirken würde. */
-function targets() {
-  return loudnessClips(selectRootSequence(useEditor.getState()), liveSelection());
+/** Clips, auf die „Lautstärke anpassen“ gerade wirken würde (`all`: alle Clips der Sequenz). */
+function targets(all = false) {
+  const seq = selectRootSequence(useEditor.getState());
+  const ids = all ? seq.tracks.flatMap((t) => t.clips.map((c) => c.id)) : liveSelection();
+  return loudnessClips(seq, ids);
 }
+
+/** Globale Bearbeitung: gibt es überhaupt Ton? */
+export const canNormalizeAll = () => targets(true).length > 0;
+
+/** Häkchen der globalen Bearbeitung: alle Tonclips der Sequenz sind angeglichen. */
+export const allClipsNormalized = () => {
+  const clips = targets(true);
+  return clips.length > 0 && clips.every(isNormalized);
+};
 
 export const canNormalize = () => targets().length > 0;
 
@@ -32,9 +43,9 @@ let running = false;
  * Quellbereich, als Job) und übernimmt alle Messwerte in EINEM Undo-Schritt; Ausschalten lässt die
  * Messwerte stehen. `remeasure`: auch angeglichene Clips neu messen (nach Trimmen).
  */
-export async function toggleLoudness(remeasure = false): Promise<void> {
+export async function toggleLoudness(remeasure = false, all = false): Promise<void> {
   if (running) return;
-  const clips = targets();
+  const clips = targets(all);
   if (clips.length === 0) return;
   const { project, dispatch } = useEditor.getState();
   const sequenceId = project.rootSequenceId;

@@ -62,7 +62,13 @@ import {
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { deleteSelectedMedia, selectAllMedia } from "../../editor/media-actions";
 import { importDialog } from "../../editor/media-import";
-import { allNormalized, canNormalize, toggleLoudness } from "../../editor/loudness-actions";
+import {
+  allClipsNormalized,
+  allNormalized,
+  canNormalize,
+  canNormalizeAll,
+  toggleLoudness,
+} from "../../editor/loudness-actions";
 import { canExportStill, exportStill } from "../../editor/still-actions";
 import {
   canRemoveCover,
@@ -522,6 +528,16 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     enabled: canNormalize,
     checked: allNormalized,
     run: () => void toggleLoudness(),
+  },
+  {
+    id: "audio.normalizeAll",
+    titleKey: "cmd.audio.normalizeAll",
+    category: "other",
+    context: "global",
+    icon: AudioLines,
+    enabled: canNormalizeAll,
+    checked: allClipsNormalized,
+    run: () => void toggleLoudness(false, true),
   },
   {
     id: "audio.remeasureLoudness",

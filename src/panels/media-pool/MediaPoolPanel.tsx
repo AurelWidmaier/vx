@@ -4,15 +4,18 @@ import type { MediaAsset } from "@vx/shared-types";
 import {
   AudioLines,
   Blend,
+  Captions,
   ChevronUp,
   CirclePlus,
   Film,
   Image,
+  LayoutTemplate,
   LoaderCircle,
   Plus,
   Palette,
   Search,
   SlidersHorizontal,
+  Smile,
   Sparkles,
   Type,
   type LucideIcon,
@@ -38,6 +41,10 @@ const CATEGORIES: { id: string; icon: LucideIcon; enabled: boolean }[] = [
   { id: "transitions", icon: Blend, enabled: false },
   { id: "filters", icon: Palette, enabled: true },
   { id: "adjust", icon: SlidersHorizontal, enabled: true },
+  // Platzhalter (später): Sticker, Untertitel, Vorlagen
+  { id: "stickers", icon: Smile, enabled: false },
+  { id: "subtitles", icon: Captions, enabled: false },
+  { id: "templates", icon: LayoutTemplate, enabled: false },
 ];
 
 const KIND_ICON = { video: Film, audio: AudioLines, image: Image } as const;

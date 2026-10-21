@@ -51,6 +51,13 @@ export function ProjectDetails() {
             value={t(managed ? "color.managementOn" : "color.managementOff")}
           />
         </dl>
+        <section className="global-edits" aria-label={t("inspector.globalEdits")}>
+          <h3 className="global-edits__title">{t("inspector.globalEdits")}</h3>
+          <div className="global-edits__row">
+            <span>{t("inspector.loudnessAll")}</span>
+            <CommandSwitch id="audio.normalizeAll" />
+          </div>
+        </section>
       </div>
       <footer className="inspector__footer">
         <button type="button" className="inspector__footer-button" onClick={() => setEditing(true)}>

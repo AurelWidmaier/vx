@@ -3918,3 +3918,26 @@ button.media-nav__item:hover:not(.is-active) {
   right: 0;
   background: repeating-linear-gradient(135deg, var(--clip-anim) 0 6px, transparent 6px 12px);
 }
+
+/* Einzelheiten → Globale Bearbeitungen (gelten für das ganze Projekt) */
+.global-edits {
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--inspector-divider);
+}
+
+.global-edits__title {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-13);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.global-edits__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}

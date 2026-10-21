@@ -489,4 +489,6 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Cover-Feld vor der Hauptspur (`CoverField.tsx`, Menü + Bild), Projektkachel nutzt das Cover.
   Standbild exportieren (2026-10-21): Befehl `file.exportStill` (Strg+Umschalt+E, Menü) → PNG in Sequenzgröße über
   `vx_export::cover::write_still_png` (gleicher Renderweg wie Export/Cover), Tauri `export_still`.
+  Globale Bearbeitungen (Einzelheiten ohne Auswahl): „Lautstärke aller Clips anpassen“ = Befehl `audio.normalizeAll`
+  (misst alle Tonclips der Sequenz, ein Undo-Schritt). Asset-Leiste: Platzhalter Sticker, Untertitel, Vorlagen.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

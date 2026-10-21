@@ -24,7 +24,10 @@
       "effects": "Effekte",
       "transitions": "Übergänge",
       "filters": "LUTs",
-      "adjust": "Anpassen"
+      "adjust": "Anpassen",
+      "stickers": "Sticker",
+      "subtitles": "Untertitel",
+      "templates": "Vorlagen"
     },
     "import": "Importieren",
     "dropHint": "Videos, Fotos und Audiodateien hierher ziehen",
@@ -182,7 +185,9 @@
     "animIn": "Ein",
     "animOut": "Aus",
     "animCombo": "Kombi",
-    "animNone": "Keine"
+    "animNone": "Keine",
+    "globalEdits": "Globale Bearbeitungen",
+    "loudnessAll": "Lautstärke aller Clips anpassen"
   },
   "timeline": {
     "select": "Auswahl",
@@ -492,7 +497,8 @@
     },
     "audio": {
       "normalizeLoudness": "Lautstärke anpassen (EBU R128)",
-      "remeasureLoudness": "Lautheit neu messen"
+      "remeasureLoudness": "Lautheit neu messen",
+      "normalizeAll": "Lautstärke aller Clips anpassen"
     },
     "cover": {
       "fromPlayhead": "Cover: Bild am Abspielkopf",
