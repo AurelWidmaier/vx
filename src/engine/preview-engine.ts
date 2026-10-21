@@ -263,20 +263,30 @@ export class PreviewEngine {
     const json = this.timeline.resolve(project.rootSequenceId, t + PREWARM_FLICKS);
     if (!json) return;
     const upcoming = JSON.parse(json) as RenderGraph;
-    const busy = new Set(current.layers.map((l) => l.mediaId));
-    for (const layer of upcoming.layers) {
-      if (this.prewarmed.has(layer.clipId) || busy.has(layer.mediaId)) continue;
+    // Quelle = Datei + Vorkommen im Bild (wie in `renderAt`): die zweite Quelle derselben Datei für
+    // einen Übergang wird so schon vor dem Fenster geöffnet.
+    const keyOf = (g: RenderGraph, i: number) =>
+      `${g.layers[i].mediaId}#${g.layers.slice(0, i).filter((l) => l.mediaId === g.layers[i].mediaId).length}`;
+    const busy = new Set(current.layers.map((_, i) => keyOf(current, i)));
+    for (const [index, layer] of upcoming.layers.entries()) {
+      const slot = upcoming.layers
+        .slice(0, index)
+        .filter((l) => l.mediaId === layer.mediaId).length;
+      if (this.prewarmed.has(`${layer.clipId}#${slot}`) || busy.has(keyOf(upcoming, index)))
+        continue;
       if (current.layers.some((l) => l.clipId === layer.clipId)) continue;
       const asset = project.media[layer.mediaId] as MediaAsset | undefined;
       if (!asset) continue;
-      this.prewarmed.add(layer.clipId);
+      this.prewarmed.add(`${layer.clipId}#${slot}`);
       // Erstes Bild des kommenden Clips: Startpunkt = Quellzeit eine Sekunde später minus Vorlauf.
       const clip = project.sequences[project.rootSequenceId].tracks
         .flatMap((tr) => tr.clips)
         .find((c) => c.id === layer.clipId);
       const startSource = clip && clip.type === "media" ? clip.sourceIn : layer.sourceTime;
-      void this.source(asset)
-        .then((s) => s.playFrame(startSource / FLICKS_PER_SECOND))
+      // Übergang: Vorlauf beginnt vor dem Clip – das Bild zur dann gültigen Quellzeit vorwärmen.
+      const at = slot > 0 ? layer.sourceTime : startSource;
+      void this.source(asset, slot)
+        .then((s) => s.playFrame(at / FLICKS_PER_SECOND))
         .then((f) => f?.close())
         .catch(() => undefined);
     }

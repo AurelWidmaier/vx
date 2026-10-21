@@ -510,4 +510,7 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Timeline: Block auf dem Schnitt (`TransitionMarks.tsx`), Auswahl `useUi.selectedTransition` (schließt Clip-Auswahl
   aus), Entf entfernt. Inspector `TransitionInspector.tsx`: Dauer, Parameter aus dem Manifest, Quelle/Lizenz, Auf alle
   anwenden, Entfernen. Offen: Kachel auf einen Schnitt ziehen, Dauer am Block ziehen, deutsche Parameternamen.
+  In der App gemessen (720p, Übergang zwischen zwei Stücken derselben Datei): 29/30 Übergangsbilder beim Abspielen,
+  größter Hänger 81 ms; Vorwärmen öffnet die zweite Quelle derselben Datei schon vor dem Fenster. Offen: 4K60-HEVC
+  zweimal gleichzeitig ist für die Wiedergabe zu schwer (Übergangsbilder fehlen) → Proxy mit kurzem GOP nutzen.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
