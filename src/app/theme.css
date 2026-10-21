@@ -3506,7 +3506,8 @@ button.media-nav__item:hover:not(.is-active) {
 /* Anpassungs- und Text-Clips in der Timeline */
 /* Schmal wie in „anpassungsclips und abstände.png“: nur die Namenszeile, 23 px, bündig oben. */
 .clip.clip--adjustment,
-.clip.clip--text {
+.clip.clip--text,
+.clip.clip--fx {
   --clip-fill: var(--clip-adjustment);
   top: 0;
   bottom: 1px;
@@ -3517,21 +3518,28 @@ button.media-nav__item:hover:not(.is-active) {
   --clip-fill: var(--clip-text);
 }
 
+.clip.clip--fx {
+  --clip-fill: var(--clip-effect);
+}
+
 .clip--adjustment .clip__head,
-.clip--text .clip__head {
+.clip--text .clip__head,
+.clip--fx .clip__head {
   height: 100%;
   padding: 0 12px; /* Platz für die Griffstriche */
   background: var(--clip-fill);
 }
 
 .clip--adjustment .clip__thumbs,
-.clip--text .clip__thumbs {
+.clip--text .clip__thumbs,
+.clip--fx .clip__thumbs {
   display: none;
 }
 
 /* Griffstriche an Anfang und Ende: hier wird gezogen */
 .clip--adjustment .clip__handle::after,
-.clip--text .clip__handle::after {
+.clip--text .clip__handle::after,
+.clip--fx .clip__handle::after {
   content: "";
   position: absolute;
   top: 5px;
@@ -3542,12 +3550,14 @@ button.media-nav__item:hover:not(.is-active) {
 }
 
 .clip--adjustment .clip__handle--start::after,
-.clip--text .clip__handle--start::after {
+.clip--text .clip__handle--start::after,
+.clip--fx .clip__handle--start::after {
   left: 3px;
 }
 
 .clip--adjustment .clip__handle--end::after,
-.clip--text .clip__handle--end::after {
+.clip--text .clip__handle--end::after,
+.clip--fx .clip__handle--end::after {
   right: 3px;
 }
 

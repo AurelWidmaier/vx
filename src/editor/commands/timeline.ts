@@ -7,7 +7,7 @@ import type {
   Track,
   TrackKind,
 } from "@vx/shared-types";
-import { defaultParams } from "../../engine/effects";
+import { defaultParams, newEffectInstance } from "../../engine/effects";
 import { current, isDraft } from "immer";
 import type { EditCommand } from "../command";
 import { opacityEffect, transformEffect, volumeEffect } from "../default-effects";
@@ -301,6 +301,77 @@ export const ADJUSTMENT_GENERATOR = "core.adjustment";
 /** Ist der Clip ein Anpassungsclip? */
 export const isAdjustmentClip = (c: Clip) =>
   c.type === "generator" && c.generatorId === ADJUSTMENT_GENERATOR;
+
+/** Generator eines Effekt-Clips (`vx_core::resolve::FX_GENERATOR`): ein Bildeffekt auf alles darunter. */
+export const FX_GENERATOR = "core.fx";
+export const isFxClip = (c: Clip) => c.type === "generator" && c.generatorId === FX_GENERATOR;
+/** Der Bildeffekt eines Effekt-Clips (`effects/fx.*`). */
+export const fxEffectOf = (c: Clip) => c.effects.find((e) => e.effectId.startsWith("fx."));
+
+/**
+ * Effekt-Clip am Kopf einfügen (wie ein Anpassungsclip: oberste freie Videospur außer der
+ * Hauptspur, sonst neue Spur).
+ */
+export function insertEffectClip(
+  sequenceId: string,
+  at: number,
+  duration: number,
+  clipId: string,
+  effectId: string,
+): EditCommand {
+  return {
+    labelKey: "commands.insertEffect",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const start = Math.max(0, snapToFrame(at, seq.format.frameRate));
+      const end = start + duration;
+      const main = mainTrack(seq);
+      const top = seq.tracks.filter((t) => t.kind === "video").at(-1);
+      const track =
+        top && top !== main && !top.locked && isFree(top, start, end)
+          ? top
+          : addTrack(seq, "video");
+      track.clips.push({
+        type: "generator",
+        id: clipId,
+        start,
+        duration,
+        enabled: true,
+        effects: [opacityEffect(), newEffectInstance(effectId)],
+        markers: [],
+        generatorId: FX_GENERATOR,
+        params: {},
+      });
+      sortClips(track);
+    },
+  };
+}
+
+/** Bildeffekt der Effekt-Clips ersetzen (Werte des neuen Effekts: Standard). */
+export function replaceClipEffect(
+  sequenceId: string,
+  clipIds: string[],
+  effectId: string,
+): EditCommand {
+  return {
+    labelKey: "commands.replaceEffect",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      for (const track of seq?.tracks ?? []) {
+        if (track.locked) continue;
+        for (const clip of track.clips) {
+          if (!clipIds.includes(clip.id) || !isFxClip(clip)) continue;
+          const i = clip.effects.findIndex((e) => e.effectId.startsWith("fx."));
+          if (i >= 0 && clip.effects[i].effectId === effectId) continue;
+          const next = newEffectInstance(effectId);
+          if (i >= 0) clip.effects[i] = next;
+          else clip.effects.push(next);
+        }
+      }
+    },
+  };
+}
 
 /** Generator eines Text-Clips (`vx_core::text::TEXT_GENERATOR`). */
 export const TEXT_GENERATOR = "core.text";

@@ -1,5 +1,6 @@
 import { InfoTip } from "../../ui/InfoTip";
-import { isAdjustmentClip, isTextClip } from "../../editor/commands/timeline";
+import { isAdjustmentClip, isFxClip, isTextClip } from "../../editor/commands/timeline";
+import { FxInspector } from "./FxInspector";
 import { TextInspector } from "./TextInspector";
 import { LOUDNESS_TARGETS, loudnessClips, setLoudnessTarget } from "../../editor/commands/loudness";
 import { useLuts } from "../../engine/luts";
@@ -89,6 +90,8 @@ export function ClipInspector({ selected }: { selected: string[] }) {
     .flatMap((t) => t.clips)
     .find((c) => selected.includes(c.id) && isTextClip(c));
   if (text && text.type === "generator") return <TextInspector clip={text} />;
+  const fx = seq.tracks.flatMap((t) => t.clips).find((c) => selected.includes(c.id) && isFxClip(c));
+  if (fx) return <FxInspector clip={fx} />;
   return adjustment ? (
     <AdjustmentInspector clip={adjustment} />
   ) : (

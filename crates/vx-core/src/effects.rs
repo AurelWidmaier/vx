@@ -43,6 +43,14 @@ pub struct EffectManifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub source: Option<ContentSource>,
+    /// Gruppe im Effekt-Browser (Schlüssel, z. B. „retro“; Text über i18n).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub category: Option<String>,
+    /// Wirkt schon mit Standardwerten (Bildeffekte); sonst gilt „alles Standard = neutral“.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub defaults_active: bool,
 }
 
 /// Uniform-Puffer eines fertigen Shaders: Felder mit Typ (GLSL-Name) und Byte-Offset.
@@ -471,9 +479,10 @@ pub fn pack_transition(
 
 /// Alle Werte auf Standard? Dann wirkt der Effekt nicht und wird gar nicht gerendert.
 pub fn is_neutral(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue>) -> bool {
-    m.params
-        .iter()
-        .all(|p| value(&p.name).is_none_or(|v| v == p.default))
+    !m.defaults_active
+        && m.params
+            .iter()
+            .all(|p| value(&p.name).is_none_or(|v| v == p.default))
 }
 
 /// Standardwerte eines Effekts als Parameter (statisch, ohne Keyframes).
@@ -540,6 +549,7 @@ mod tests {
                 "core.animation",
                 "core.colorspace",
                 "core.curves",
+                "core.fx",
                 "core.hsl",
                 "core.lut",
                 "core.mask",
@@ -554,6 +564,19 @@ mod tests {
         for m in all.iter().filter(|m| m.kind == EffectKind::VideoEffect) {
             assert!(shader_source(&m.id).is_some(), "{}: Shader fehlt", m.id);
             assert!(m.params.len() <= MAX_UNIFORMS);
+        }
+    }
+
+    #[test]
+    fn image_effects_are_complete_and_active_with_defaults() {
+        let all = builtin_manifests().unwrap();
+        let fx: Vec<&EffectManifest> = all.iter().filter(|m| m.id.starts_with("fx.")).collect();
+        assert!(fx.len() >= 14);
+        for m in fx {
+            assert_eq!(m.kind, EffectKind::VideoEffect, "{}", m.id);
+            assert!(m.defaults_active && m.category.is_some(), "{}", m.id);
+            assert!(!is_neutral(m, |_| None), "{}", m.id);
+            assert!(shader_source(&m.id).is_some(), "{}", m.id);
         }
     }
 

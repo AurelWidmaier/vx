@@ -571,6 +571,578 @@
           }
         }
       ]
+    },
+    {
+      "name": "fx-blur",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.6, 0.6],
+            "position": [40, 10]
+          },
+          "opacity": 1
+        }
+      ],
+      "adjustments": [
+        {
+          "below": 2,
+          "opacity": 1,
+          "time": 0,
+          "effects": [
+            {
+              "effectId": "fx.blur",
+              "params": {
+                "radius": 0.5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fx-rgbsplit",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.6, 0.6],
+            "position": [40, 10]
+          },
+          "opacity": 1
+        }
+      ],
+      "adjustments": [
+        {
+          "below": 2,
+          "opacity": 1,
+          "time": 0,
+          "effects": [
+            {
+              "effectId": "fx.rgbsplit",
+              "params": {
+                "amount": 0.6,
+                "angle": 30
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fx-glitch",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.6, 0.6],
+            "position": [40, 10]
+          },
+          "opacity": 1
+        }
+      ],
+      "adjustments": [
+        {
+          "below": 2,
+          "opacity": 1,
+          "time": 0.37,
+          "effects": [
+            {
+              "effectId": "fx.glitch",
+              "params": {
+                "amount": 0.8,
+                "speed": 8
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fx-vhs",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.6, 0.6],
+            "position": [40, 10]
+          },
+          "opacity": 1
+        }
+      ],
+      "adjustments": [
+        {
+          "below": 2,
+          "opacity": 1,
+          "time": 0.53,
+          "effects": [
+            {
+              "effectId": "fx.vhs",
+              "params": {
+                "amount": 0.8
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fx-oldfilm",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.6, 0.6],
+            "position": [40, 10]
+          },
+          "opacity": 1
+        }
+      ],
+      "adjustments": [
+        {
+          "below": 2,
+          "opacity": 1,
+          "time": 0.41,
+          "effects": [
+            {
+              "effectId": "fx.oldfilm",
+              "params": {
+                "sepia": 0.8,
+                "grain": 0.6,
+                "flicker": 0.5,
+                "scratches": 1,
+                "vignette": 0.6
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fx-shake",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.6, 0.6],
+            "position": [40, 10]
+          },
+          "opacity": 1
+        }
+      ],
+      "adjustments": [
+        {
+          "below": 2,
+          "opacity": 1,
+          "time": 0.63,
+          "effects": [
+            {
+              "effectId": "fx.shake",
+              "params": {
+                "amount": 0.7,
+                "speed": 8
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fx-zoompulse",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.6, 0.6],
+            "position": [40, 10]
+          },
+          "opacity": 1
+        }
+      ],
+      "adjustments": [
+        {
+          "below": 2,
+          "opacity": 1,
+          "time": 0.1,
+          "effects": [
+            {
+              "effectId": "fx.zoompulse",
+              "params": {
+                "amount": 0.8,
+                "speed": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fx-pixelate",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.6, 0.6],
+            "position": [40, 10]
+          },
+          "opacity": 1
+        }
+      ],
+      "adjustments": [
+        {
+          "below": 2,
+          "opacity": 1,
+          "time": 0,
+          "effects": [
+            {
+              "effectId": "fx.pixelate",
+              "params": {
+                "size": 0.4
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fx-mirror",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.6, 0.6],
+            "position": [40, 10]
+          },
+          "opacity": 1
+        }
+      ],
+      "adjustments": [
+        {
+          "below": 2,
+          "opacity": 1,
+          "time": 0,
+          "effects": [
+            {
+              "effectId": "fx.mirror",
+              "params": {
+                "mode": "quad"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fx-kaleido",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.6, 0.6],
+            "position": [40, 10]
+          },
+          "opacity": 1
+        }
+      ],
+      "adjustments": [
+        {
+          "below": 2,
+          "opacity": 1,
+          "time": 0,
+          "effects": [
+            {
+              "effectId": "fx.kaleido",
+              "params": {
+                "segments": 6,
+                "rotation": 20
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fx-flash",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.6, 0.6],
+            "position": [40, 10]
+          },
+          "opacity": 1
+        }
+      ],
+      "adjustments": [
+        {
+          "below": 2,
+          "opacity": 1,
+          "time": 0.05,
+          "effects": [
+            {
+              "effectId": "fx.flash",
+              "params": {
+                "amount": 0.8,
+                "speed": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fx-halftone",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.6, 0.6],
+            "position": [40, 10]
+          },
+          "opacity": 1
+        }
+      ],
+      "adjustments": [
+        {
+          "below": 2,
+          "opacity": 1,
+          "time": 0,
+          "effects": [
+            {
+              "effectId": "fx.halftone",
+              "params": {
+                "size": 0.5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fx-lightleak",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.6, 0.6],
+            "position": [40, 10]
+          },
+          "opacity": 1
+        }
+      ],
+      "adjustments": [
+        {
+          "below": 2,
+          "opacity": 1,
+          "time": 1.3,
+          "effects": [
+            {
+              "effectId": "fx.lightleak",
+              "params": {
+                "amount": 0.8,
+                "speed": 0.5,
+                "color": [1, 0.55, 0.2, 1]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fx-radialblur",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "checker",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.6, 0.6],
+            "position": [40, 10]
+          },
+          "opacity": 1
+        }
+      ],
+      "adjustments": [
+        {
+          "below": 2,
+          "opacity": 1,
+          "time": 0,
+          "effects": [
+            {
+              "effectId": "fx.radialblur",
+              "params": {
+                "amount": 0.6
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

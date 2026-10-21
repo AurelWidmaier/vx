@@ -1,4 +1,4 @@
-import { isAdjustmentClip, isSourceless } from "../../editor/commands/timeline";
+import { isAdjustmentClip, isFxClip, isSourceless } from "../../editor/commands/timeline";
 import type { Clip, Marker, Track } from "@vx/shared-types";
 import {
   Ellipsis,
@@ -12,6 +12,7 @@ import {
   Type,
   Volume2,
   VolumeX,
+  Sparkles,
 } from "lucide-react";
 import {
   useEffect,
@@ -614,9 +615,11 @@ function TrackRow({
     ? Music2
     : track.clips.some(isAdjustmentClip)
       ? Layers
-      : track.clips.some((c) => c.type === "generator")
-        ? Type
-        : Film;
+      : track.clips.some(isFxClip)
+        ? Sparkles
+        : track.clips.some((c) => c.type === "generator")
+          ? Type
+          : Film;
   return (
     <div
       className={[

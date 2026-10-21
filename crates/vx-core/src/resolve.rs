@@ -35,6 +35,8 @@ pub struct RenderGraph {
 
 /// Generator-Kennung des Anpassungsclips.
 pub const ADJUSTMENT_GENERATOR: &str = "core.adjustment";
+/// Effekt-Clip: ein Bildeffekt (`effects/fx.*`) auf alles darunter – gerechnet wie ein Anpassungsclip.
+pub const FX_GENERATOR: &str = "core.fx";
 
 /// Ein aktiver Anpassungsclip: seine Farbeffekte auf alles darunter, mit Deckkraft gemischt.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -385,7 +387,7 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
                     continue;
                 }
                 // Anpassungsclip: Zeit der Effekte = ab Clipanfang (keine Quelle).
-                if g.generator_id == ADJUSTMENT_GENERATOR
+                if (g.generator_id == ADJUSTMENT_GENERATOR || g.generator_id == FX_GENERATOR)
                     && g.base.enabled
                     && track.kind == TrackKind::Video
                 {
@@ -1143,6 +1145,29 @@ mod tests {
         let g = resolve(&p, &sid, start + rate.frame_to_flicks(8)).unwrap();
         let l = g.layers.iter().find(|l| l.clip_id == clip_id).unwrap();
         assert!(l.blend.is_none());
+    }
+
+    #[test]
+    fn effect_clips_work_with_default_values() {
+        let mut p = project();
+        let seq = p.sequences.values_mut().next().unwrap();
+        let start = seq.tracks[0].clips[0].base().start;
+        let clip: crate::model::Clip = serde_json::from_value(serde_json::json!({
+            "type": "generator", "id": "fx", "start": start.0, "duration": 705_600_000,
+            "enabled": true, "markers": [], "generatorId": FX_GENERATOR, "params": {},
+            "effects": [{ "id": "e_fx", "effectId": "fx.glitch", "effectVersion": 1, "enabled": true,
+                "params": {} }]
+        }))
+        .unwrap();
+        let mut track = seq.tracks[0].clone();
+        track.id = "v_fx".into();
+        track.clips = vec![clip];
+        seq.tracks.push(track);
+        let sid = seq.id.clone();
+        let g = resolve(&p, &sid, start + Flicks(352_800_000)).unwrap();
+        assert_eq!(g.adjustments.len(), 1);
+        assert_eq!(g.adjustments[0].effects[0].effect_id, "fx.glitch");
+        assert_eq!(g.adjustments[0].time, Flicks(352_800_000));
     }
 
     #[test]

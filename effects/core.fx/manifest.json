@@ -1,0 +1,10 @@
+{
+  "id": "core.fx",
+  "version": 1,
+  "kind": "generator",
+  "label": {
+    "de": "Effekt",
+    "en": "Effect"
+  },
+  "params": []
+}

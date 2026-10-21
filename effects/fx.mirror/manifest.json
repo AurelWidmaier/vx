@@ -1,0 +1,49 @@
+{
+  "id": "fx.mirror",
+  "version": 1,
+  "kind": "video-effect",
+  "label": {
+    "de": "Spiegeln",
+    "en": "Mirror"
+  },
+  "shader": "mirror.wgsl",
+  "passes": ["fs_effect"],
+  "order": 100,
+  "category": "distort",
+  "defaultsActive": true,
+  "params": [
+    {
+      "name": "mode",
+      "label": {
+        "de": "Art",
+        "en": "Mode"
+      },
+      "type": "text",
+      "default": "left",
+      "options": [
+        {
+          "value": "left",
+          "label": {
+            "de": "Links → rechts",
+            "en": "Left → right"
+          }
+        },
+        {
+          "value": "top",
+          "label": {
+            "de": "Oben → unten",
+            "en": "Top → bottom"
+          }
+        },
+        {
+          "value": "quad",
+          "label": {
+            "de": "Vier Viertel",
+            "en": "Four quarters"
+          }
+        }
+      ],
+      "keyframable": false
+    }
+  ]
+}

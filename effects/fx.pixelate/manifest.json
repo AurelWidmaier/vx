@@ -1,0 +1,31 @@
+{
+  "id": "fx.pixelate",
+  "version": 1,
+  "kind": "video-effect",
+  "label": {
+    "de": "Verpixeln",
+    "en": "Pixelate"
+  },
+  "shader": "pixelate.wgsl",
+  "passes": ["fs_effect"],
+  "order": 100,
+  "category": "distort",
+  "defaultsActive": true,
+  "params": [
+    {
+      "name": "size",
+      "label": {
+        "de": "Größe",
+        "en": "Size"
+      },
+      "type": "number",
+      "default": 0.3,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "control": "slider",
+      "keyframable": true,
+      "displayScale": 100
+    }
+  ]
+}

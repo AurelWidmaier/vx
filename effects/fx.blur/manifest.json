@@ -1,0 +1,31 @@
+{
+  "id": "fx.blur",
+  "version": 1,
+  "kind": "video-effect",
+  "label": {
+    "de": "Weichzeichnen",
+    "en": "Blur"
+  },
+  "shader": "blur.wgsl",
+  "passes": ["fs_blur_h", "fs_blur_v"],
+  "order": 100,
+  "category": "basic",
+  "defaultsActive": true,
+  "params": [
+    {
+      "name": "radius",
+      "label": {
+        "de": "Radius",
+        "en": "Radius"
+      },
+      "type": "number",
+      "default": 0.3,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "control": "slider",
+      "keyframable": true,
+      "displayScale": 100
+    }
+  ]
+}

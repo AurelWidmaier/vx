@@ -1,0 +1,31 @@
+{
+  "id": "fx.vhs",
+  "version": 1,
+  "kind": "video-effect",
+  "label": {
+    "de": "VHS",
+    "en": "VHS"
+  },
+  "shader": "vhs.wgsl",
+  "passes": ["fs_effect"],
+  "order": 100,
+  "category": "retro",
+  "defaultsActive": true,
+  "params": [
+    {
+      "name": "amount",
+      "label": {
+        "de": "Stärke",
+        "en": "Amount"
+      },
+      "type": "number",
+      "default": 0.7,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "control": "slider",
+      "keyframable": true,
+      "displayScale": 100
+    }
+  ]
+}

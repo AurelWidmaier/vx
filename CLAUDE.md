@@ -539,4 +539,13 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
     vx-text gibt jedem Zeichensatz-Teil eine eigene interne Familie und wählt den Teil je Zeichen selbst (sonst nimmt
     cosmic-text fehlende Zeichen aus irgendeiner Schrift, z. B. Inter). Schriftauswahl `FontPicker.tsx` mit Suche,
     Projekt-Schriften oben. Netz-Test: `cargo test -p vx fonts -- --ignored`.
+    F1 erledigt (Bildeffekte, eigene Shader): 14 Effekte `effects/fx.*` (Weichzeichnen, Farbversatz, Glitch, VHS,
+    Alter Film, Wackeln, Zoom-Puls, Verpixeln, Spiegeln, Kaleidoskop, Blitz, Raster, Lichteinfall, Zoom-Unschärfe),
+    erzeugt von `scripts/gen-fx-effects.py` (Quelle der Wahrheit – dort ändern, dann neu erzeugen). Manifest neu:
+    `category` (Browser-Gruppe), `defaultsActive` (wirkt schon mit Standardwerten). Effekt-Clip = Generator `core.fx`
+    (kein neues Schema), gerechnet wie ein Anpassungsclip (`RenderGraph.adjustments`, Zeit ab Clipanfang = `info.z`).
+    Asset-Browser „Effekte“ (`FxBrowser.tsx`, Vorschau `engine/fx-thumbs.ts`, beim Überfahren 12 Bilder animiert):
+    Klick = Effekt-Clip am Kopf bzw. Effekt der gewählten Effekt-Clips ersetzen (`fx-actions.ts`). Inspector
+    `FxInspector.tsx`. Golden je Effekt (`fx-*`, Szenen mit `time`): max. 1 Stufe (Kaleidoskop 1 Bildpunkt 3).
+    Offen: Effekte direkt auf einen Clip legen (statt Effekt-Clip).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

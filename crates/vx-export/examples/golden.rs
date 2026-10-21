@@ -70,6 +70,9 @@ struct SceneAdjustment {
     below: usize,
     opacity: f64,
     effects: Vec<SceneEffect>,
+    /// Zeit ab Clipanfang in Sekunden (zeitabhängige Effekte).
+    #[serde(default)]
+    time: f64,
 }
 
 #[derive(Deserialize, Default)]
@@ -296,7 +299,7 @@ fn main() {
                 below: a.below,
                 opacity: a.opacity,
                 effects: a.effects.iter().map(layer_effect).collect(),
-                time: Flicks::ZERO,
+                time: Flicks((a.time * 705_600_000.0).round() as i64),
             })
             .collect();
         let mut renderer =

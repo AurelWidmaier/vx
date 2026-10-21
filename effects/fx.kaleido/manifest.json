@@ -1,0 +1,45 @@
+{
+  "id": "fx.kaleido",
+  "version": 1,
+  "kind": "video-effect",
+  "label": {
+    "de": "Kaleidoskop",
+    "en": "Kaleidoscope"
+  },
+  "shader": "kaleido.wgsl",
+  "passes": ["fs_effect"],
+  "order": 100,
+  "category": "distort",
+  "defaultsActive": true,
+  "params": [
+    {
+      "name": "segments",
+      "label": {
+        "de": "Segmente",
+        "en": "Segments"
+      },
+      "type": "number",
+      "default": 6.0,
+      "min": 2.0,
+      "max": 16.0,
+      "step": 1.0,
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "rotation",
+      "label": {
+        "de": "Drehen",
+        "en": "Rotation"
+      },
+      "type": "number",
+      "default": 0.0,
+      "min": -180.0,
+      "max": 180.0,
+      "step": 1.0,
+      "control": "slider",
+      "keyframable": true,
+      "unit": "°"
+    }
+  ]
+}

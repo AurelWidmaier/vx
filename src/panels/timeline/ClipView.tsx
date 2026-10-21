@@ -1,7 +1,8 @@
-import { isAdjustmentClip, isTextClip } from "../../editor/commands/timeline";
+import { fxEffectOf, isAdjustmentClip, isFxClip, isTextClip } from "../../editor/commands/timeline";
+import { effectManifest } from "../../engine/effects";
 import { clipText } from "../../editor/text-actions";
 import type { Clip, MediaAsset } from "@vx/shared-types";
-import { ChevronRight, Layers, Rewind, Snowflake, Type } from "lucide-react";
+import { ChevronRight, Layers, Rewind, Snowflake, Type, Sparkles } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { commandEntry } from "../../app/commands/menu";
@@ -33,6 +34,12 @@ type MediaClip = Extract<Clip, { type: "media" }>;
  * Kopf 17 px mit Name/Dauer · Bilder 40 px · Tonstreifen 15 px mit dem eingebetteten Ton.
  * Reine bzw. extrahierte Audioclips: Wellenform über die ganze Höhe.
  */
+/** Angezeigter Name eines Effekts (Manifest, Sprache der Oberfläche). */
+const effectLabel = (effectId: string, language: string) => {
+  const { label } = effectManifest(effectId);
+  return language.startsWith("de") ? label.de : label.en;
+};
+
 export function ClipView({
   clip,
   trackKind,
@@ -45,7 +52,7 @@ export function ClipView({
   /** Im Videoclip angezeigter, verknüpfter Ton (Schema 2 `embedded`). */
   embeddedAudio?: MediaClip;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const asset = useEditor((s) =>
     clip.type === "media" ? (s.project.media[clip.mediaId] as MediaAsset | undefined) : undefined,
   );
@@ -185,11 +192,17 @@ export function ClipView({
 
   const adjustment = isAdjustmentClip(clip);
   const text = isTextClip(clip);
+  const fxEffect = isFxClip(clip) ? fxEffectOf(clip) : undefined;
+  const fx = isFxClip(clip);
   const name = adjustment
     ? t("timeline.adjustmentClip")
-    : text
-      ? clipText(clip).replace(/\s+/g, " ") || t("timeline.textClip")
-      : (asset?.name ?? "?");
+    : fx
+      ? fxEffect
+        ? effectLabel(fxEffect.effectId, i18n.language)
+        : t("timeline.effectClip")
+      : text
+        ? clipText(clip).replace(/\s+/g, " ") || t("timeline.textClip")
+        : (asset?.name ?? "?");
   return (
     <div
       ref={rootRef}
@@ -198,6 +211,7 @@ export function ClipView({
         isAudio ? "clip--audio" : "clip--video",
         adjustment ? "clip--adjustment" : "",
         text ? "clip--text" : "",
+        fx ? "clip--fx" : "",
         !isAudio && embeddedAudio ? "has-audio" : "",
         selected ? "is-selected" : "",
         preview ? "is-dragging" : "",
@@ -256,7 +270,8 @@ export function ClipView({
             <span className="clip__chip">{formatClipDuration(duration, rate)}</span>
             {adjustment && <Layers size={11} strokeWidth={2} aria-hidden className="clip__icon" />}
             {text && <Type size={11} strokeWidth={2} aria-hidden className="clip__icon" />}
-            {selected && !isFreeze && !adjustment && !text && (
+            {fx && <Sparkles size={11} strokeWidth={2} aria-hidden className="clip__icon" />}
+            {selected && !isFreeze && !adjustment && !text && !fx && (
               <span className="clip__chip clip__speed">
                 {isCurve ? t("inspector.speedCurve") : `${speed.toFixed(2)}x`}
                 <ChevronRight size={10} strokeWidth={2} />

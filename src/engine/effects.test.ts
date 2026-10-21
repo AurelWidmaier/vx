@@ -15,6 +15,7 @@ describe("effect manifests", () => {
       "core.animation",
       "core.colorspace",
       "core.curves",
+      "core.fx",
       "core.hsl",
       "core.lut",
       "core.mask",

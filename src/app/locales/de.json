@@ -244,7 +244,8 @@
     "freezeBadge": "Standbild",
     "reversedBadge": "Umgekehrt",
     "adjustmentClip": "Anpassung",
-    "textClip": "Text"
+    "textClip": "Text",
+    "effectClip": "Effekt"
   },
   "commands": {
     "renameProject": "Projekt umbenennen",
@@ -302,7 +303,9 @@
     "applyTransitionAll": "Übergang auf alle anwenden",
     "removeTransition": "Übergang entfernen",
     "updateTransition": "Übergang ändern",
-    "insertText": "Text einfügen"
+    "insertText": "Text einfügen",
+    "insertEffect": "Effekt einfügen",
+    "replaceEffect": "Effekt ersetzen"
   },
   "file": {
     "menu": "Datei",
@@ -715,6 +718,19 @@
       "display": "Display",
       "handwriting": "Handschrift",
       "monospace": "Mono",
+      "other": "Andere"
+    }
+  },
+  "fx": {
+    "search": "Effekte suchen",
+    "effect": "Effekt",
+    "category": {
+      "all": "Alle",
+      "basic": "Einfach",
+      "distort": "Verzerren",
+      "retro": "Retro",
+      "motion": "Bewegung",
+      "light": "Licht",
       "other": "Andere"
     }
   }

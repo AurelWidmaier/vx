@@ -31,4 +31,12 @@ uniformLayout?: UniformLayout,
 /**
  * Herkunft (Autor, Lizenz) übernommener Inhalte.
  */
-source?: ContentSource, };
+source?: ContentSource, 
+/**
+ * Gruppe im Effekt-Browser (Schlüssel, z. B. „retro“; Text über i18n).
+ */
+category?: string, 
+/**
+ * Wirkt schon mit Standardwerten (Bildeffekte); sonst gilt „alles Standard = neutral“.
+ */
+defaultsActive?: boolean, };

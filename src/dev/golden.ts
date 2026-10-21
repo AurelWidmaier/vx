@@ -44,7 +44,7 @@ interface Scene {
   height: number;
   background: number[];
   layers: SceneLayer[];
-  adjustments?: { below: number; opacity: number; effects: SceneEffect[] }[];
+  adjustments?: { below: number; opacity: number; effects: SceneEffect[]; time?: number }[];
   transition?: { effectId?: string; progress: number; params?: Record<string, unknown> };
   /** Für JEDEN Übergang rendern (Name `tr-<id>`). */
   transitionAll?: boolean;
@@ -184,7 +184,7 @@ export async function runGolden(): Promise<GoldenResult[]> {
       below: a.below,
       opacity: a.opacity,
       effects: a.effects.map(pack),
-      time: 0,
+      time: Math.round((a.time ?? 0) * 705_600_000),
     }));
     const tr = scene.transition;
     const transitions =

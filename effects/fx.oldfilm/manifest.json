@@ -1,0 +1,91 @@
+{
+  "id": "fx.oldfilm",
+  "version": 1,
+  "kind": "video-effect",
+  "label": {
+    "de": "Alter Film",
+    "en": "Old film"
+  },
+  "shader": "oldfilm.wgsl",
+  "passes": ["fs_effect"],
+  "order": 100,
+  "category": "retro",
+  "defaultsActive": true,
+  "params": [
+    {
+      "name": "sepia",
+      "label": {
+        "de": "Sepia",
+        "en": "Sepia"
+      },
+      "type": "number",
+      "default": 0.8,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "control": "slider",
+      "keyframable": true,
+      "displayScale": 100
+    },
+    {
+      "name": "grain",
+      "label": {
+        "de": "Körnung",
+        "en": "Grain"
+      },
+      "type": "number",
+      "default": 0.5,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "control": "slider",
+      "keyframable": true,
+      "displayScale": 100
+    },
+    {
+      "name": "flicker",
+      "label": {
+        "de": "Flackern",
+        "en": "Flicker"
+      },
+      "type": "number",
+      "default": 0.5,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "control": "slider",
+      "keyframable": true,
+      "displayScale": 100
+    },
+    {
+      "name": "scratches",
+      "label": {
+        "de": "Kratzer",
+        "en": "Scratches"
+      },
+      "type": "number",
+      "default": 0.5,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "control": "slider",
+      "keyframable": true,
+      "displayScale": 100
+    },
+    {
+      "name": "vignette",
+      "label": {
+        "de": "Vignette",
+        "en": "Vignette"
+      },
+      "type": "number",
+      "default": 0.5,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.01,
+      "control": "slider",
+      "keyframable": true,
+      "displayScale": 100
+    }
+  ]
+}
