@@ -47,6 +47,8 @@ pub enum EffectKind {
     AudioEffect,
     Transition,
     Generator,
+    /// Bewegungsvorlagen (Ein/Aus/Kombi): wirken auf Transform und Deckkraft, kein Shader.
+    Animation,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -435,6 +437,7 @@ mod tests {
             [
                 "core.adjust",
                 "core.adjustment",
+                "core.animation",
                 "core.colorspace",
                 "core.curves",
                 "core.hsl",

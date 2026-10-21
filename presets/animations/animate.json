@@ -1,0 +1,3192 @@
+{
+  "source": "Animate.css 4.1.1 (https://animate.style), MIT – umgerechnet mit scripts/convert-animate-css.mjs",
+  "pixelReference": 1080,
+  "presets": [
+    {
+      "id": "fadeIn",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0
+        },
+        {
+          "t": 1,
+          "opacity": 1
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeInBottomLeft",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [-1, 1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeInBottomRight",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [1, 1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeInDown",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [0, -1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeInDownBig",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -2000],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeInLeft",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [-1, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeInLeftBig",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-2000, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeInRight",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [1, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeInRightBig",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [2000, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeInTopLeft",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [-1, -1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeInTopRight",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [1, -1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeInUp",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeInUpBig",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 2000],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeOut",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeOutBottomLeft",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [-1, 1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeOutBottomRight",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [1, 1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeOutDown",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeOutDownBig",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 2000],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeOutLeft",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [-1, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeOutLeftBig",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-2000, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeOutRight",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [1, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeOutRightBig",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [2000, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeOutTopLeft",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [-1, -1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeOutTopRight",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [1, -1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeOutUp",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, -1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "fadeOutUpBig",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -2000],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "fading"
+    },
+    {
+      "id": "backInDown",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -1200],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.8,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "back"
+    },
+    {
+      "id": "backInLeft",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-2000, 0],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.8,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "back"
+    },
+    {
+      "id": "backInRight",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [2000, 0],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.8,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "back"
+    },
+    {
+      "id": "backInUp",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 1200],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.8,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "back"
+    },
+    {
+      "id": "backOutDown",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.2,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 700],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "back"
+    },
+    {
+      "id": "backOutLeft",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.2,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-2000, 0],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "back"
+    },
+    {
+      "id": "backOutRight",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.2,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [2000, 0],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "back"
+    },
+    {
+      "id": "backOutUp",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.2,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -700],
+            "scale": [0.7, 0.7],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "back"
+    },
+    {
+      "id": "bounceIn",
+      "kind": "in",
+      "duration": 0.75,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.3, 0.3],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.2,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.1, 1.1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.4,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.9, 0.9],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.6,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.03, 1.03],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.8,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.97, 0.97],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "bouncing"
+    },
+    {
+      "id": "bounceInDown",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -3000],
+            "scale": [1, 3],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.6,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 25],
+            "scale": [1, 0.9],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.75,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -10],
+            "scale": [1, 0.95],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.9,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 5],
+            "scale": [1, 0.985],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "bouncing"
+    },
+    {
+      "id": "bounceInLeft",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-3000, 0],
+            "scale": [3, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.6,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [25, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.75,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-10, 0],
+            "scale": [0.98, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.9,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [5, 0],
+            "scale": [0.995, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "bouncing"
+    },
+    {
+      "id": "bounceInRight",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [3000, 0],
+            "scale": [3, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.6,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-25, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.75,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [10, 0],
+            "scale": [0.98, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.9,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-5, 0],
+            "scale": [0.995, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "bouncing"
+    },
+    {
+      "id": "bounceInUp",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 3000],
+            "scale": [1, 5],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.6,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -20],
+            "scale": [1, 0.9],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.75,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 10],
+            "scale": [1, 0.95],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.9,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -5],
+            "scale": [1, 0.985],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "bouncing"
+    },
+    {
+      "id": "bounceOut",
+      "kind": "out",
+      "duration": 0.75,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0.2,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.9, 0.9],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.5,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.1, 1.1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.55,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.1, 1.1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.3, 0.3],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "bouncing"
+    },
+    {
+      "id": "bounceOutDown",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0.2,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 10],
+            "scale": [1, 0.985],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.4,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -20],
+            "scale": [1, 0.9],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.45,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -20],
+            "scale": [1, 0.9],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 2000],
+            "scale": [1, 3],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "bouncing"
+    },
+    {
+      "id": "bounceOutLeft",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0.2,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [20, 0],
+            "scale": [0.9, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-2000, 0],
+            "scale": [2, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "bouncing"
+    },
+    {
+      "id": "bounceOutRight",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0.2,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-20, 0],
+            "scale": [0.9, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [2000, 0],
+            "scale": [2, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "bouncing"
+    },
+    {
+      "id": "bounceOutUp",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0.2,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -10],
+            "scale": [1, 0.985],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.4,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 20],
+            "scale": [1, 0.9],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.45,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 20],
+            "scale": [1, 0.9],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -2000],
+            "scale": [1, 3],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "bouncing"
+    },
+    {
+      "id": "rotateIn",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 160
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "rotating"
+    },
+    {
+      "id": "rotateInDownLeft",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0, 1],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": -45
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "rotating"
+    },
+    {
+      "id": "rotateInDownRight",
+      "kind": "in",
+      "duration": 1,
+      "origin": [1, 1],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 45
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "rotating"
+    },
+    {
+      "id": "rotateInUpLeft",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0, 1],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 45
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "rotating"
+    },
+    {
+      "id": "rotateInUpRight",
+      "kind": "in",
+      "duration": 1,
+      "origin": [1, 1],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": -90
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "rotating"
+    },
+    {
+      "id": "rotateOut",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": -160
+          }
+        }
+      ],
+      "group": "rotating"
+    },
+    {
+      "id": "rotateOutDownLeft",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0, 1],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 45
+          }
+        }
+      ],
+      "group": "rotating"
+    },
+    {
+      "id": "rotateOutDownRight",
+      "kind": "out",
+      "duration": 1,
+      "origin": [1, 1],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": -45
+          }
+        }
+      ],
+      "group": "rotating"
+    },
+    {
+      "id": "rotateOutUpLeft",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0, 1],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": -45
+          }
+        }
+      ],
+      "group": "rotating"
+    },
+    {
+      "id": "rotateOutUpRight",
+      "kind": "out",
+      "duration": 1,
+      "origin": [1, 1],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 90
+          }
+        }
+      ],
+      "group": "rotating"
+    },
+    {
+      "id": "slideInDown",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [0, -1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "sliding"
+    },
+    {
+      "id": "slideInLeft",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [-1, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "sliding"
+    },
+    {
+      "id": "slideInRight",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [1, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "sliding"
+    },
+    {
+      "id": "slideInUp",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [0, 1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "sliding"
+    },
+    {
+      "id": "slideOutDown",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [0, 1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "sliding"
+    },
+    {
+      "id": "slideOutLeft",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [-1, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "sliding"
+    },
+    {
+      "id": "slideOutRight",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [1, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "sliding"
+    },
+    {
+      "id": "slideOutUp",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [0, -1],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "sliding"
+    },
+    {
+      "id": "zoomIn",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.3, 0.3],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.5,
+          "opacity": 1
+        }
+      ],
+      "group": "zooming"
+    },
+    {
+      "id": "zoomInDown",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "ease": [0.55, 0.055, 0.675, 0.19],
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -100],
+            "scale": [0.1, 0.1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.6,
+          "ease": [0.175, 0.885, 0.32, 1],
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 28.5],
+            "scale": [0.475, 0.475],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "zooming"
+    },
+    {
+      "id": "zoomInLeft",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "ease": [0.55, 0.055, 0.675, 0.19],
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-100, 0],
+            "scale": [0.1, 0.1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.6,
+          "ease": [0.175, 0.885, 0.32, 1],
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [4.75, 0],
+            "scale": [0.475, 0.475],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "zooming"
+    },
+    {
+      "id": "zoomInRight",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "ease": [0.55, 0.055, 0.675, 0.19],
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [100, 0],
+            "scale": [0.1, 0.1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.6,
+          "ease": [0.175, 0.885, 0.32, 1],
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-4.75, 0],
+            "scale": [0.475, 0.475],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "zooming"
+    },
+    {
+      "id": "zoomInUp",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "ease": [0.55, 0.055, 0.675, 0.19],
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 100],
+            "scale": [0.1, 0.1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.6,
+          "ease": [0.175, 0.885, 0.32, 1],
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -28.5],
+            "scale": [0.475, 0.475],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "zooming"
+    },
+    {
+      "id": "zoomOut",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 0.5,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.3, 0.3],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0
+        }
+      ],
+      "group": "zooming"
+    },
+    {
+      "id": "zoomOutDown",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 1],
+      "keyframes": [
+        {
+          "t": 0.4,
+          "ease": [0.55, 0.055, 0.675, 0.19],
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -28.5],
+            "scale": [0.475, 0.475],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "ease": [0.175, 0.885, 0.32, 1],
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 200],
+            "scale": [0.1, 0.1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "zooming"
+    },
+    {
+      "id": "zoomOutLeft",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0, 0.5],
+      "keyframes": [
+        {
+          "t": 0.4,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [19.95, 0],
+            "scale": [0.475, 0.475],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-200, 0],
+            "scale": [0.1, 0.1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "zooming"
+    },
+    {
+      "id": "zoomOutRight",
+      "kind": "out",
+      "duration": 1,
+      "origin": [1, 0.5],
+      "keyframes": [
+        {
+          "t": 0.4,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-19.95, 0],
+            "scale": [0.475, 0.475],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [200, 0],
+            "scale": [0.1, 0.1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "zooming"
+    },
+    {
+      "id": "zoomOutUp",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 1],
+      "keyframes": [
+        {
+          "t": 0.4,
+          "ease": [0.55, 0.055, 0.675, 0.19],
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 28.5],
+            "scale": [0.475, 0.475],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "ease": [0.175, 0.885, 0.32, 1],
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -200],
+            "scale": [0.1, 0.1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "zooming"
+    },
+    {
+      "id": "hinge",
+      "kind": "out",
+      "duration": 2,
+      "origin": [0, 0],
+      "keyframes": [
+        {
+          "t": 0,
+          "ease": [0.42, 0, 0.58, 1]
+        },
+        {
+          "t": 0.2,
+          "ease": [0.42, 0, 0.58, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 80
+          }
+        },
+        {
+          "t": 0.4,
+          "ease": [0.42, 0, 0.58, 1],
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 60
+          }
+        },
+        {
+          "t": 0.6,
+          "ease": [0.42, 0, 0.58, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 80
+          }
+        },
+        {
+          "t": 0.8,
+          "ease": [0.42, 0, 0.58, 1],
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 60
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 700],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "specials"
+    },
+    {
+      "id": "jackInTheBox",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.1, 0.1],
+            "rotate": 30
+          }
+        },
+        {
+          "t": 0.5,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": -10
+          }
+        },
+        {
+          "t": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 3
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "specials"
+    },
+    {
+      "id": "rollIn",
+      "kind": "in",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 0,
+          "transform": {
+            "move": [-1, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": -120
+          }
+        },
+        {
+          "t": 1,
+          "opacity": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "specials"
+    },
+    {
+      "id": "rollOut",
+      "kind": "out",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 1,
+          "opacity": 0,
+          "transform": {
+            "move": [1, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 120
+          }
+        }
+      ],
+      "group": "specials"
+    },
+    {
+      "id": "bounce",
+      "kind": "combo",
+      "duration": 1,
+      "origin": [0.5, 1],
+      "keyframes": [
+        {
+          "t": 0,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.2,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.4,
+          "ease": [0.755, 0.05, 0.855, 0.06],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -30],
+            "scale": [1, 1.1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.43,
+          "ease": [0.755, 0.05, 0.855, 0.06],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -30],
+            "scale": [1, 1.1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.53,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.7,
+          "ease": [0.755, 0.05, 0.855, 0.06],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -15],
+            "scale": [1, 1.05],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.8,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 0.95],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.9,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -4],
+            "scale": [1, 1.02],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "ease": [0.215, 0.61, 0.355, 1],
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "attention"
+    },
+    {
+      "id": "flash",
+      "kind": "combo",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "opacity": 1
+        },
+        {
+          "t": 0.25,
+          "opacity": 0
+        },
+        {
+          "t": 0.5,
+          "opacity": 1
+        },
+        {
+          "t": 0.75,
+          "opacity": 0
+        },
+        {
+          "t": 1,
+          "opacity": 1
+        }
+      ],
+      "group": "attention"
+    },
+    {
+      "id": "heartBeat",
+      "kind": "combo",
+      "duration": 1.3,
+      "origin": [0.5, 0.5],
+      "ease": [0.42, 0, 0.58, 1],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.14,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.3, 1.3],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.28,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.42,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.3, 1.3],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "attention"
+    },
+    {
+      "id": "pulse",
+      "kind": "combo",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "ease": [0.42, 0, 0.58, 1],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.5,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.05, 1.05],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "attention"
+    },
+    {
+      "id": "rubberBand",
+      "kind": "combo",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.3,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.25, 0.75],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.4,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.75, 1.25],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.5,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.15, 0.85],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.65,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.95, 1.05],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.75,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.05, 0.95],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "attention"
+    },
+    {
+      "id": "shakeX",
+      "kind": "combo",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-10, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.2,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [10, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.3,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-10, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.4,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [10, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.5,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-10, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.6,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [10, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-10, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.8,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [10, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.9,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [-10, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "attention"
+    },
+    {
+      "id": "shakeY",
+      "kind": "combo",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -10],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.2,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 10],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.3,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -10],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.4,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 10],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.5,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -10],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.6,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 10],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -10],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.8,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 10],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.9,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, -10],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "attention"
+    },
+    {
+      "id": "swing",
+      "kind": "combo",
+      "duration": 1,
+      "origin": [0.5, 0],
+      "keyframes": [
+        {
+          "t": 0.2,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 15
+          }
+        },
+        {
+          "t": 0.4,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": -10
+          }
+        },
+        {
+          "t": 0.6,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 5
+          }
+        },
+        {
+          "t": 0.8,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": -5
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "attention"
+    },
+    {
+      "id": "tada",
+      "kind": "combo",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.9, 0.9],
+            "rotate": -3
+          }
+        },
+        {
+          "t": 0.2,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [0.9, 0.9],
+            "rotate": -3
+          }
+        },
+        {
+          "t": 0.3,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.1, 1.1],
+            "rotate": 3
+          }
+        },
+        {
+          "t": 0.4,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.1, 1.1],
+            "rotate": -3
+          }
+        },
+        {
+          "t": 0.5,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.1, 1.1],
+            "rotate": 3
+          }
+        },
+        {
+          "t": 0.6,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.1, 1.1],
+            "rotate": -3
+          }
+        },
+        {
+          "t": 0.7,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.1, 1.1],
+            "rotate": 3
+          }
+        },
+        {
+          "t": 0.8,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.1, 1.1],
+            "rotate": -3
+          }
+        },
+        {
+          "t": 0.9,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1.1, 1.1],
+            "rotate": 3
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "attention"
+    },
+    {
+      "id": "wobble",
+      "kind": "combo",
+      "duration": 1,
+      "origin": [0.5, 0.5],
+      "keyframes": [
+        {
+          "t": 0,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        },
+        {
+          "t": 0.15,
+          "transform": {
+            "move": [-0.25, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": -5
+          }
+        },
+        {
+          "t": 0.3,
+          "transform": {
+            "move": [0.2, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 3
+          }
+        },
+        {
+          "t": 0.45,
+          "transform": {
+            "move": [-0.15, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": -3
+          }
+        },
+        {
+          "t": 0.6,
+          "transform": {
+            "move": [0.1, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 2
+          }
+        },
+        {
+          "t": 0.75,
+          "transform": {
+            "move": [-0.05, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": -1
+          }
+        },
+        {
+          "t": 1,
+          "transform": {
+            "move": [0, 0],
+            "movePx": [0, 0],
+            "scale": [1, 1],
+            "rotate": 0
+          }
+        }
+      ],
+      "group": "attention"
+    }
+  ]
+}

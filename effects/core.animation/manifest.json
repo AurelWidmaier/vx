@@ -1,0 +1,65 @@
+{
+  "id": "core.animation",
+  "version": 1,
+  "kind": "animation",
+  "label": { "de": "Animation", "en": "Animation" },
+  "params": [
+    {
+      "name": "in",
+      "label": { "de": "Ein", "en": "In" },
+      "type": "text",
+      "default": "",
+      "keyframable": false
+    },
+    {
+      "name": "inDuration",
+      "label": { "de": "Dauer", "en": "Duration" },
+      "type": "number",
+      "default": 0.5,
+      "min": 0.1,
+      "max": 10,
+      "step": 0.1,
+      "unit": "s",
+      "control": "slider",
+      "keyframable": false
+    },
+    {
+      "name": "out",
+      "label": { "de": "Aus", "en": "Out" },
+      "type": "text",
+      "default": "",
+      "keyframable": false
+    },
+    {
+      "name": "outDuration",
+      "label": { "de": "Dauer", "en": "Duration" },
+      "type": "number",
+      "default": 0.5,
+      "min": 0.1,
+      "max": 10,
+      "step": 0.1,
+      "unit": "s",
+      "control": "slider",
+      "keyframable": false
+    },
+    {
+      "name": "combo",
+      "label": { "de": "Kombi", "en": "Combo" },
+      "type": "text",
+      "default": "",
+      "keyframable": false
+    },
+    {
+      "name": "comboDuration",
+      "label": { "de": "Dauer", "en": "Duration" },
+      "type": "number",
+      "default": 1,
+      "min": 0.1,
+      "max": 10,
+      "step": 0.1,
+      "unit": "s",
+      "control": "slider",
+      "keyframable": false
+    }
+  ]
+}

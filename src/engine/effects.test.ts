@@ -7,6 +7,7 @@ describe("effect manifests", () => {
     expect(Object.keys(EFFECT_MANIFESTS).sort()).toEqual([
       "core.adjust",
       "core.adjustment",
+      "core.animation",
       "core.colorspace",
       "core.curves",
       "core.hsl",

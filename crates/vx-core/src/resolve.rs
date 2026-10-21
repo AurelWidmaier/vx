@@ -403,7 +403,7 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
             StreamKind::Video => {
                 let tf = find(effects, "core.transform");
                 let opacity = number(find(effects, "core.opacity"), "opacity", source_time, 1.0);
-                layers.push(VideoLayer {
+                let mut layer = VideoLayer {
                     clip_id: mc.base.id.clone(),
                     media_id: mc.media_id.clone(),
                     kind: asset.kind,
@@ -438,7 +438,39 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
                     opacity: opacity.clamp(0.0, 1.0),
                     effects: layer_effects(effects, source_time, managed),
                     blend,
-                });
+                };
+                // Animationen (Ein/Aus/Kombi) in Clip-Zeit, obendrauf auf den Transform.
+                let secs = |f: Flicks| f.0 as f64 / crate::time::FLICKS_PER_SECOND as f64;
+                let poses =
+                    crate::animation::clip_poses(effects, secs(local), secs(mc.base.duration));
+                if !poses.is_empty() {
+                    let (w, h) = asset
+                        .info
+                        .video
+                        .as_ref()
+                        .map_or((0.0, 0.0), |v| (f64::from(v.width), f64::from(v.height)));
+                    let fit = crate::geometry::fit_size(
+                        w,
+                        h,
+                        layer.source_rotation,
+                        f64::from(seq.format.width),
+                        f64::from(seq.format.height),
+                    );
+                    let t = &mut layer.transform;
+                    for pose in &poses {
+                        let size = [fit[0] * t.scale[0], fit[1] * t.scale[1]];
+                        crate::animation::apply(
+                            pose,
+                            &mut t.position,
+                            &mut t.scale,
+                            &mut t.rotation,
+                            &mut layer.opacity,
+                            size,
+                            f64::from(seq.format.height),
+                        );
+                    }
+                }
+                layers.push(layer);
             }
             StreamKind::Audio => audio.push(AudioSource {
                 clip_id: mc.base.id.clone(),
@@ -692,6 +724,43 @@ mod tests {
         // ohne Korrektur: die Farbmaske hat nichts zu begrenzen
         let only = layer_effects(&effects[..1], Flicks::ZERO, true);
         assert!(only.is_empty());
+    }
+
+    #[test]
+    fn animations_move_and_fade_the_layer_in_clip_time() {
+        let mut p = project();
+        let sid = p.root_sequence_id.clone();
+        let seq = p.sequences.values_mut().next().unwrap();
+        let clip = seq.tracks[0]
+            .clips
+            .iter_mut()
+            .find_map(|c| match c {
+                Clip::Media(m) if m.stream == StreamKind::Video => Some(m),
+                _ => None,
+            })
+            .unwrap();
+        clip.base.effects.push(
+            serde_json::from_value(serde_json::json!({
+                "id": "anim", "effectId": "core.animation", "effectVersion": 1, "enabled": true,
+                "params": { "in": { "value": "fadeInLeft" }, "inDuration": { "value": 1.0 } }
+            }))
+            .unwrap(),
+        );
+        let (start, id) = (clip.base.start, clip.base.id.clone());
+        let at = |t: Flicks| {
+            let g = resolve(&p, &sid, t).unwrap();
+            g.layers.into_iter().find(|l| l.clip_id == id).unwrap()
+        };
+        let first = at(start);
+        assert_eq!(first.opacity, 0.0);
+        // eine Ebenenbreite nach links: bei „contain“ in 9:16 ist die Ebene so breit wie das Bild
+        assert!(
+            first.transform.position[0] < -100.0,
+            "{:?}",
+            first.transform
+        );
+        let later = at(start + Flicks::from_seconds(2));
+        assert_eq!((later.opacity, later.transform.position), (1.0, [0.0, 0.0]));
     }
 
     #[test]

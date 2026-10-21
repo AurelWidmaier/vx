@@ -11,6 +11,27 @@
 
 use crate::resolve::VideoLayer;
 
+/// Größe der Ebene in Sequenz-Pixeln bei Skalierung 1 („contain“ nach der Quell-Drehung).
+pub fn fit_size(
+    source_width: f64,
+    source_height: f64,
+    rotation: u16,
+    seq_width: f64,
+    seq_height: f64,
+) -> [f64; 2] {
+    let quarter = rotation == 90 || rotation == 270;
+    let (w0, h0) = if quarter {
+        (source_height, source_width)
+    } else {
+        (source_width, source_height)
+    };
+    if w0 <= 0.0 || h0 <= 0.0 {
+        return [seq_width, seq_height];
+    }
+    let fit = (seq_width / w0).min(seq_height / h0);
+    [w0 * fit, h0 * fit]
+}
+
 /// Vier Ecken als Triangle-Strip (oben links, unten links, oben rechts, unten rechts),
 /// je `[x_ndc, y_ndc, u, v]` – NDC mit y nach oben, Texturkoordinaten mit v nach unten.
 pub fn layer_quad(
@@ -27,15 +48,9 @@ pub fn layer_quad(
     } else {
         layer.source_rotation
     };
-    let quarter = rotation == 90 || rotation == 270;
-    let (w0, h0) = if quarter {
-        (source_height, source_width)
-    } else {
-        (source_width, source_height)
-    };
-    let fit = (seq_width / w0).min(seq_height / h0);
-    let hw = w0 * fit * layer.transform.scale[0] / 2.0;
-    let hh = h0 * fit * layer.transform.scale[1] / 2.0;
+    let [fw, fh] = fit_size(source_width, source_height, rotation, seq_width, seq_height);
+    let hw = fw * layer.transform.scale[0] / 2.0;
+    let hh = fh * layer.transform.scale[1] / 2.0;
     let [flip_x, flip_y] = layer.transform.flip;
     // Ausschnitt in Anzeige-UV; mindestens 1 % bleibt stehen, auch bei unsinnigen Werten.
     let [cl, ct, cr, cb] = layer.transform.crop.map(|c| c.clamp(0.0, 0.99));

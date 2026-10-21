@@ -178,7 +178,11 @@
     },
     "loudnessMeasured": "Measured",
     "loudnessPeak": "peak",
-    "loudnessUnmeasured": "not measured yet"
+    "loudnessUnmeasured": "not measured yet",
+    "animIn": "In",
+    "animOut": "Out",
+    "animCombo": "Combo",
+    "animNone": "None"
   },
   "timeline": {
     "select": "Select",
@@ -285,7 +289,8 @@
     "removeMask": "Delete mask",
     "maskShape": "Change mask shape",
     "normalizeLoudness": "Normalize loudness",
-    "loudnessTarget": "Change target loudness"
+    "loudnessTarget": "Change target loudness",
+    "setAnimation": "Change animation"
   },
   "file": {
     "menu": "File",

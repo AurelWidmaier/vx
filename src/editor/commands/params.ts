@@ -17,7 +17,8 @@ function findEffect(
     const clip = track.clips.find((c) => c.id === clipId);
     if (!clip) continue;
     const found = findEffectByRef(clip.effects, effectId);
-    if (found || !create || EFFECT_MANIFESTS[effectId]?.kind !== "video-effect") return found;
+    const kind = EFFECT_MANIFESTS[effectId]?.kind;
+    if (found || !create || (kind !== "video-effect" && kind !== "animation")) return found;
     clip.effects.push(newEffectInstance(effectId));
     return clip.effects[clip.effects.length - 1];
   }

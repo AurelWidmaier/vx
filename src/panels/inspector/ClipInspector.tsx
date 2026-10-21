@@ -49,6 +49,7 @@ import { Tabs } from "../../ui/Tabs";
 import { useClipTime } from "./clip-time";
 import { KeyframeControl } from "./KeyframeControl";
 import { ParamRow } from "./ParamRow";
+import { AnimationTab } from "./AnimationTab";
 import { MaskSegment } from "./MaskSegment";
 import { SpeedTab } from "./SpeedTab";
 import { defaultsOf, isAtDefault, paramLabel } from "./param-utils";
@@ -147,7 +148,7 @@ function MediaInspector({ selected }: { selected: string[] }) {
     video: "",
     audio: "",
     speed: "",
-    animation: "M8",
+    animation: "",
     adjust: "",
   };
 
@@ -169,6 +170,7 @@ function MediaInspector({ selected }: { selected: string[] }) {
           <SpeedTab clip={(video ?? audio) as MediaClip} audio={audio} />
         )}
         {tab === "adjust" && video && <AdjustTab clip={video} />}
+        {tab === "animation" && video && <AnimationTab clip={video} />}
         {later[tab] && (
           <p className="inspector__later">{t("inspector.comingWith", { milestone: later[tab] })}</p>
         )}

@@ -1,5 +1,9 @@
 // GENERIERT von scripts/gen-types-index.mjs – nicht von Hand bearbeiten.
 export type { AdjustmentLayer } from "./generated/AdjustmentLayer";
+export type { AnimKeyframe } from "./generated/AnimKeyframe";
+export type { AnimTransform } from "./generated/AnimTransform";
+export type { AnimationKind } from "./generated/AnimationKind";
+export type { AnimationPreset } from "./generated/AnimationPreset";
 export type { AudioInfo } from "./generated/AudioInfo";
 export type { AudioSource } from "./generated/AudioSource";
 export type { BlendNext } from "./generated/BlendNext";

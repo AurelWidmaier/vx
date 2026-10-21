@@ -470,5 +470,14 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   (misst alle gewählten Tonclips bzw. den Ton gewählter Videos, ein Undo-Schritt) und `audio.remeasureLoudness`;
   Abschnitt im Audio-Reiter mit Zielwert (−14/−16/−23/−24 LUFS) und Messwert. Offen: nach Trimmen nicht
   automatisch neu gemessen („neu messen“-Knopf); Globale Bearbeitungen (alle Clips).
-  Animationen (M8) erst nach Rücksprache über Quellen/Vorlagen.
+  Inhalte-Plan `docs/PLAN-content.md` (2026-10-21): kleine Rechen-Inhalte in die App, große (Schriften = ganze
+  Fontsource-DB über jsDelivr, SFX/Sticker = eigenes Repo `vx-content` über jsDelivr) bei Bedarf in den Cache.
+  M8.2 erledigt (Animationen): 86 Vorlagen aus Animate.css (MIT) per `scripts/convert-animate-css.mjs` →
+  `presets/animations/animate.json` (+ SOURCE.md, LICENSE); 3D/Skew ausgelassen. Effekt `core.animation`
+  (neue Effekt-Art `animation`, kein Shader): `in`/`out`/`combo` + Dauer. Rechnung EINMAL in `vx_core::animation`
+  (Spuren Deckkraft/Transform wie CSS, Easing, Drehpunkt über Verschiebung, Verschiebung in Ebenen-Anteilen bzw.
+  Referenz-Pixeln einer 1080 px hohen Fläche), `resolve()` wendet sie in Clip-Zeit auf Transform/Deckkraft an
+  (`geometry::fit_size` für die Ebenengröße). Reiter „Animation“ (`AnimationTab.tsx`): Ein/Aus/Kombi, Kacheln mit
+  Vorschau beim Darüberfahren (Web Animations aus denselben Daten), Dauer; Kombi und Ein/Aus schließen sich aus,
+  gilt für alle gewählten Videoclips. Offen: Anzeige der Animationsdauer auf dem Clip in der Timeline.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

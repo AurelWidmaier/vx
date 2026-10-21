@@ -1,6 +1,7 @@
 //! Gemeinsamer Kern von VX. Wird nativ (Export) und als WASM (Vorschau) gebaut,
 //! deshalb hier kein IO, keine Threads, keine Plattform-APIs.
 
+pub mod animation;
 pub mod audio;
 pub mod curves;
 pub mod effects;
