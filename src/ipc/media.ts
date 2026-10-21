@@ -56,6 +56,9 @@ export const mediaIpc = {
     invoke<string>("request_curve_audio", { asset, clip }),
   requestPreviewAudio: (path: string, key: string, tempo = 1) =>
     invoke<string>("request_preview_audio", { path, key, tempo }),
+  /** Standbild zur Zeit `t` (Flicks) als PNG nach `path` (wie der Export gerendert). */
+  exportStill: (json: string, t: number, path: string) =>
+    invoke<null>("export_still", { json, t, path }),
   /** Titelbild rendern wie der Export → Pfad im Cache ("" = kein Cover). */
   renderCover: (json: string) => invoke<string>("render_cover", { json }),
   /** Lautheit (EBU R128) eines Quellbereichs in Sekunden (`vx_media::loudness`). */

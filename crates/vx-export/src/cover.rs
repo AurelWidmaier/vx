@@ -154,6 +154,49 @@ pub fn write_cover_jpeg(
     }
 }
 
+/// Standbild der Sequenz zur Zeit `t` als PNG (verlustfrei, 8 bit) – gleiche Rechnung wie Export.
+pub fn write_still_png(
+    project: &ProjectFile,
+    t: Flicks,
+    out: &Path,
+    resources: &Resources,
+) -> Result<(), ExportError> {
+    let seq = &project.sequences[&project.root_sequence_id];
+    let (w, h) = (seq.format.width, seq.format.height);
+    let raw = out.with_extension("vx-still.tmp.rgba");
+    let tmp = out.with_extension("vx-still.tmp.png");
+    std::fs::write(&raw, render_frame(project, t, resources)?)?;
+    let mut args: Vec<OsString> = [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgba",
+        "-s",
+    ]
+    .map(OsString::from)
+    .to_vec();
+    args.push(format!("{w}x{h}").into());
+    args.push("-i".into());
+    args.push(raw.as_os_str().to_owned());
+    // Deckend speichern: der Hintergrund ist Teil des Bilds.
+    args.extend(["-frames:v", "1", "-pix_fmt", "rgb24", "-f", "image2"].map(OsString::from));
+    args.push(tmp.as_os_str().to_owned());
+    let refs: Vec<&std::ffi::OsStr> = args.iter().map(OsString::as_os_str).collect();
+    let result = run(Tool::Ffmpeg, &refs);
+    let _ = std::fs::remove_file(&raw);
+    match result {
+        Ok(_) => Ok(std::fs::rename(&tmp, out)?),
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(e.into())
+        }
+    }
+}
+
 /// Cover als Titelbild in die MP4 legen (ohne neu zu kodieren): `video` + `cover` → `out`.
 pub fn embed_cover(video: &Path, cover: &Path, out: &Path) -> Result<(), ExportError> {
     let mut args: Vec<OsString> = ["-hide_banner", "-loglevel", "error", "-y", "-i"]

@@ -487,4 +487,6 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   prüft Strom + Bildinhalt). Tauri `render_cover` → `covers/<projektId>.jpg`; Frontend `cover-actions.ts`
   (`watchCover`: 800 ms nach Änderungen neu rendern, `useCoverImage`), Befehle `cover.fromPlayhead|fromFile|remove`,
   Cover-Feld vor der Hauptspur (`CoverField.tsx`, Menü + Bild), Projektkachel nutzt das Cover.
+  Standbild exportieren (2026-10-21): Befehl `file.exportStill` (Strg+Umschalt+E, Menü) → PNG in Sequenzgröße über
+  `vx_export::cover::write_still_png` (gleicher Renderweg wie Export/Cover), Tauri `export_still`.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

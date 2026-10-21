@@ -335,6 +335,48 @@ pub async fn measure_loudness(
         .map_err(|_| "abgebrochen".to_owned())?
 }
 
+/// Standbild am Abspielkopf als PNG speichern (wie der Export gerendert).
+#[tauri::command]
+pub async fn export_still(
+    app: AppHandle,
+    jobs: State<'_, Jobs>,
+    json: String,
+    t: f64,
+    path: String,
+) -> Result<(), String> {
+    let project: vx_core::model::ProjectFile =
+        serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    let resources = vx_export::Resources {
+        lut_dir: crate::luts::lut_dir(&app).ok(),
+    };
+    let out = std::path::PathBuf::from(&path);
+    let label = out
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let (tx, rx) = mpsc::channel();
+    jobs.0.submit(
+        "still",
+        &label,
+        Priority::High,
+        Box::new(move |_ctx| {
+            let result = vx_export::cover::write_still_png(
+                &project,
+                vx_core::time::Flicks(t as i64),
+                &out,
+                &resources,
+            )
+            .map_err(|e| e.to_string());
+            let _ = tx.send(result.clone());
+            result
+        }),
+    );
+    tauri::async_runtime::spawn_blocking(move || rx.recv())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "abgebrochen".to_owned())?
+}
+
 /// Titelbild des Projekts rendern (wie der Export) → JPEG im Cache (`covers/<projektId>.jpg`).
 /// Leerer String: das Projekt hat kein Cover.
 #[tauri::command]

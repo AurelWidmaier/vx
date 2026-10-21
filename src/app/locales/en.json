@@ -378,7 +378,8 @@
       "open": "Open …",
       "save": "Save",
       "saveAs": "Save as …",
-      "export": "Export …"
+      "export": "Export …",
+      "exportStill": "Export still frame …"
     },
     "media": {
       "import": "Import media",
@@ -651,5 +652,10 @@
   "cover": {
     "filterImages": "Images",
     "notAnImage": "The file is not an image"
+  },
+  "still": {
+    "saved": "Still frame saved",
+    "reveal": "Show in Explorer",
+    "failed": "Could not save still frame"
   }
 }

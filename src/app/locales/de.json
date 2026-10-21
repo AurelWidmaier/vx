@@ -378,7 +378,8 @@
       "open": "Öffnen …",
       "save": "Speichern",
       "saveAs": "Speichern unter …",
-      "export": "Exportieren …"
+      "export": "Exportieren …",
+      "exportStill": "Standbild exportieren …"
     },
     "media": {
       "import": "Medien importieren",
@@ -651,5 +652,10 @@
   "cover": {
     "filterImages": "Bilder",
     "notAnImage": "Die Datei ist kein Bild"
+  },
+  "still": {
+    "saved": "Standbild gespeichert",
+    "reveal": "Im Explorer zeigen",
+    "failed": "Standbild konnte nicht gespeichert werden"
   }
 }

@@ -197,6 +197,20 @@ fn exports_video_image_and_audio() {
         .unwrap();
     let c = [cover.stdout[0], cover.stdout[1], cover.stdout[2]];
     assert!(near(c, [0, 0, 255]), "Cover-Mitte: {c:?}");
+
+    // Standbild bei 1 s als PNG: Sequenzgröße, Mitte rot, oben schwarz (wie das Exportbild)
+    let still = d.join("still.png");
+    vx_export::cover::write_still_png(
+        &project,
+        vx_core::time::Flicks(sec),
+        &still,
+        &vx_export::Resources::default(),
+    )
+    .unwrap();
+    let s = probe(&still).unwrap().info.video.unwrap();
+    assert_eq!((s.width, s.height), (1080, 1920));
+    assert!(near(pixel(&still, 0.0, 536, 956), [255, 0, 0]));
+    assert!(near(pixel(&still, 0.0, 536, 100), [0, 0, 0]));
 }
 
 #[test]

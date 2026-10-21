@@ -20,6 +20,7 @@ export function AppMenu() {
           commandEntry("file.save", t),
           commandEntry("file.saveAs", t),
           commandEntry("file.export", t),
+          commandEntry("file.exportStill", t),
           { kind: "separator" },
           { kind: "submenu", label: t("view.menu"), items: viewMenuEntries(t) },
           { kind: "separator" },

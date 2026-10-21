@@ -63,6 +63,7 @@ import { sequenceDuration } from "../../editor/commands/timeline";
 import { deleteSelectedMedia, selectAllMedia } from "../../editor/media-actions";
 import { importDialog } from "../../editor/media-import";
 import { allNormalized, canNormalize, toggleLoudness } from "../../editor/loudness-actions";
+import { canExportStill, exportStill } from "../../editor/still-actions";
 import {
   canRemoveCover,
   canSetCover,
@@ -205,6 +206,16 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     defaultBindings: key("Mod+E"),
     enabled: hasContent,
     run: () => useUi.getState().setExportOpen(true),
+  },
+  {
+    id: "file.exportStill",
+    titleKey: "cmd.file.exportStill",
+    category: "basic",
+    context: "global",
+    icon: ImageIcon,
+    defaultBindings: key("Mod+Shift+E"),
+    enabled: canExportStill,
+    run: () => void exportStill(),
   },
   {
     id: "app.shortcuts",
