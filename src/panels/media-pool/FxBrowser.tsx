@@ -2,7 +2,6 @@ import { Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
-import { fxEffectOf, isFxClip } from "../../editor/commands/timeline";
 import { beginFxDrag, useFxDrag } from "../../editor/fx-drag";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { EFFECT_MANIFESTS } from "../../engine/effects";
@@ -19,8 +18,8 @@ const CATEGORIES = ["all", ...new Set(EFFECTS.map((m) => m.category ?? "other"))
 
 /**
  * Asset-Browser → Effekte: eigene Bildeffekte mit gerenderter Vorschau (beim Überfahren
- * animiert), Gruppen und Suche. Klick: neuer Effekt-Clip am Abspielkopf bzw. Effekt der
- * gewählten Effekt-Clips ersetzen.
+ * animiert), Gruppen und Suche. Klick: auf die gewählten Clips legen bzw. Effekt gewählter
+ * Effekt-Clips ersetzen, ohne Auswahl neuer Effekt-Clip am Abspielkopf (`applyImageEffect`).
  */
 export function FxBrowser() {
   const { t, i18n } = useTranslation();
@@ -96,9 +95,7 @@ function FxTile({ id, label }: { id: string; label: string }) {
   const selected = useUi((s) => s.selectedClips);
   const active = useEditor((s) =>
     selectRootSequence(s).tracks.some((tr) =>
-      tr.clips.some(
-        (c) => selected.includes(c.id) && isFxClip(c) && fxEffectOf(c)?.effectId === id,
-      ),
+      tr.clips.some((c) => selected.includes(c.id) && c.effects.some((e) => e.effectId === id)),
     ),
   );
   useEffect(() => requestFxStill(id), [id]);

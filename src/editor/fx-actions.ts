@@ -1,4 +1,5 @@
 import { useUi } from "../app/ui-store";
+import { addClipEffect, canHoldImageEffect } from "./commands/fx";
 import { insertEffectClip, isFxClip, replaceClipEffect } from "./commands/timeline";
 import { newId } from "./new-project";
 import { selectRootSequence, useEditor } from "./store";
@@ -9,17 +10,28 @@ import { useTransport } from "./transport";
 const EFFECT_SECONDS = 3;
 
 /**
- * Effekt aus dem Browser anwenden: Sind Effekt-Clips ausgewählt, bekommen sie diesen Effekt
- * (ersetzen); sonst entsteht ein neuer Effekt-Clip am Abspielkopf, der ausgewählt wird.
+ * Effekt aus dem Browser anwenden, je nach Auswahl:
+ * - Video-/Bildclips gewählt → der Effekt liegt nur auf diesen Clips (wirkt nur auf ihr Bild,
+ *   nicht auf das ganze Format); Clips, die ihn schon haben, bekommen ihn nicht doppelt.
+ * - Effekt-Clips gewählt → ihr Effekt wird ersetzt.
+ * - nichts gewählt → neuer Effekt-Clip am Abspielkopf (wirkt auf alles darunter).
  */
 export function applyImageEffect(effectId: string): void {
   const { dispatch } = useEditor.getState();
   const seq = selectRootSequence(useEditor.getState());
   const selected = useUi.getState().selectedClips;
-  const fxClips = seq.tracks
+  const clips = seq.tracks
+    .filter((t) => !t.locked)
     .flatMap((t) => t.clips)
-    .filter((c) => selected.includes(c.id) && isFxClip(c))
+    .filter((c) => selected.includes(c.id));
+  const media = clips
+    .filter((c) => canHoldImageEffect(c) && !c.effects.some((e) => e.effectId === effectId))
     .map((c) => c.id);
+  if (clips.some(canHoldImageEffect)) {
+    if (media.length > 0) dispatch(addClipEffect(seq.id, media, effectId));
+    return;
+  }
+  const fxClips = clips.filter(isFxClip).map((c) => c.id);
   if (fxClips.length > 0) {
     dispatch(replaceClipEffect(seq.id, fxClips, effectId));
     return;

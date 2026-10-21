@@ -478,6 +478,47 @@ button {
 }
 
 /* Kategorieleiste wie die Vorlage (174745.png): 41 px #303030, Symbol 16 px über 10-px-Text */
+/* Waagerechte Leiste mit Pfeilen, wenn sie nicht ganz passt (ui/ScrollRow.tsx) */
+.scroll-row {
+  position: relative;
+  flex: none;
+  display: flex;
+  min-width: 0;
+}
+
+.scroll-row > :not(.scroll-row__arrow) {
+  flex: 1;
+  min-width: 0;
+}
+
+.scroll-row__arrow {
+  position: absolute;
+  top: 0;
+  bottom: 1px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  padding: 0;
+  border: none;
+  color: var(--text-1);
+  cursor: pointer;
+}
+
+.scroll-row__arrow--left {
+  left: 0;
+  background: linear-gradient(to right, var(--inspector-bar) 60%, transparent);
+}
+
+.scroll-row__arrow--right {
+  right: 0;
+  background: linear-gradient(to left, var(--inspector-bar) 60%, transparent);
+}
+
+.scroll-row__arrow:hover {
+  color: var(--accent);
+}
+
 .category-bar {
   flex: none;
   display: flex;
@@ -4242,4 +4283,14 @@ button.media-nav__item:hover:not(.is-active) {
   font-size: 48px;
   line-height: 1;
   text-align: center;
+}
+
+/* Raster in den Asset-Browsern (Übergänge, Effekte, Text, Sticker): eigener Scrollbereich */
+.media-pool__content > .transition-grid,
+.media-pool__content > .sticker-grid,
+.media-pool__content > .text-style-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
 }

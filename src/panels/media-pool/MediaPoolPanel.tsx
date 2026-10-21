@@ -35,6 +35,7 @@ import { ensureProxies, needsProxy, useProxies } from "../../engine/proxies";
 import { cacheKey, ensureThumbnails, useThumbnailUrl } from "../../engine/thumbnails";
 import { ensureWaveforms } from "../../engine/waveforms";
 import { formatDuration } from "../../ui/format";
+import { ScrollRow } from "../../ui/ScrollRow";
 
 // Vorläufig fest verdrahtet. Effekte/Übergänge/Filter kommen später aus den Effekt-Manifesten.
 const CATEGORIES: { id: string; icon: LucideIcon; enabled: boolean }[] = [
@@ -105,7 +106,7 @@ export function MediaPoolPanel() {
 
   return (
     <div className={["media-pool", dragActive ? "is-drop-target" : ""].join(" ")}>
-      <nav className="category-bar">
+      <ScrollRow className="category-bar">
         {CATEGORIES.map(({ id, icon: Icon, enabled }) => (
           <button
             key={id}
@@ -119,7 +120,7 @@ export function MediaPoolPanel() {
             <span>{t(`mediaPool.categories.${id}`)}</span>
           </button>
         ))}
-      </nav>
+      </ScrollRow>
 
       {category === "filters" && <FilterBrowser />}
       {category === "transitions" && <TransitionBrowser />}

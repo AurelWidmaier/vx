@@ -8,7 +8,9 @@
     "panelCrashed": "This panel ran into an error. Your project is not affected.",
     "retry": "Try again",
     "menu": "Menu",
-    "share": "Share"
+    "share": "Share",
+    "scrollLeft": "Scroll left",
+    "scrollRight": "Scroll right"
   },
   "panels": {
     "mediaPool": "Media",

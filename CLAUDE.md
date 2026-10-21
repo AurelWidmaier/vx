@@ -564,4 +564,8 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
     `stickers::prepare`). Browser `StickerBrowser.tsx` (Gruppen, Suche, Kacheln direkt vom CDN), Klick = Sticker-Clip
     am Kopf bzw. Motiv des gewählten Stickers tauschen; `StickerInspector.tsx`. Golden „sticker“ (eigene
     `tests/golden/stickers/test.svg`): max. 1 Stufe. Netz-Test: `cargo test -p vx stickers -- --ignored`.
+    Nutzer-Rückmeldungen (2026-10-21): Effekt-Klick mit gewählten Video-/Bildclips legt den Effekt auf diese Clips
+    (nur ihr Bild, nicht das ganze Format; nicht doppelt), ohne Auswahl = Effekt-Clip (`fx-actions.ts`). Raster in
+    den Asset-Browsern scrollen selbst. Kategorieleiste = `ui/ScrollRow.tsx` (Pfeile links/rechts nur bei
+    verborgenem Inhalt, Mausrad waagerecht).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
