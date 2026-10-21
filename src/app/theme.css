@@ -147,6 +147,7 @@
   --clip-anim: rgb(255 255 255 / 0.22); /* Animationsdauer auf dem Clip */
   --clip-anim-edge: rgb(255 255 255 / 0.55);
   --transition-mark: rgb(20 20 20 / 0.82); /* Übergangs-Block auf dem Schnitt */
+  --text-style-bg: #4a4a4a; /* Kachel der Text-Vorlagen (mittelgrau: helle und dunkle Texte lesbar) */
   --speed-curve: #f5c518; /* Amber: Kurve in den Vorlagen */
   --speed-guide: rgb(255 255 255 / 0.18);
   --speed-guide-dashed: rgb(255 255 255 / 0.14);
@@ -3502,26 +3503,35 @@ button.media-nav__item:hover:not(.is-active) {
   background: var(--wheel-b);
 }
 
-/* Anpassungsclip in der Timeline */
+/* Anpassungs- und Text-Clips in der Timeline */
 /* Schmal wie in „anpassungsclips und abstände.png“: nur die Namenszeile, 23 px, bündig oben. */
-.clip.clip--adjustment {
+.clip.clip--adjustment,
+.clip.clip--text {
+  --clip-fill: var(--clip-adjustment);
   top: 0;
   bottom: 1px;
-  background: var(--clip-adjustment);
+  background: var(--clip-fill);
 }
 
-.clip--adjustment .clip__head {
+.clip.clip--text {
+  --clip-fill: var(--clip-text);
+}
+
+.clip--adjustment .clip__head,
+.clip--text .clip__head {
   height: 100%;
   padding: 0 12px; /* Platz für die Griffstriche */
-  background: var(--clip-adjustment);
+  background: var(--clip-fill);
 }
 
-.clip--adjustment .clip__thumbs {
+.clip--adjustment .clip__thumbs,
+.clip--text .clip__thumbs {
   display: none;
 }
 
 /* Griffstriche an Anfang und Ende: hier wird gezogen */
-.clip--adjustment .clip__handle::after {
+.clip--adjustment .clip__handle::after,
+.clip--text .clip__handle::after {
   content: "";
   position: absolute;
   top: 5px;
@@ -3531,11 +3541,13 @@ button.media-nav__item:hover:not(.is-active) {
   background: var(--clip-grip);
 }
 
-.clip--adjustment .clip__handle--start::after {
+.clip--adjustment .clip__handle--start::after,
+.clip--text .clip__handle--start::after {
   left: 3px;
 }
 
-.clip--adjustment .clip__handle--end::after {
+.clip--adjustment .clip__handle--end::after,
+.clip--text .clip__handle--end::after {
   right: 3px;
 }
 
@@ -4035,4 +4047,75 @@ button.media-nav__item:hover:not(.is-active) {
 .transition-ghost.is-over-cut {
   color: var(--text-1);
   box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* Asset-Browser → Text: Vorlagen-Kacheln mit gerenderter Vorschau */
+.text-style-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 112px);
+  gap: 10px;
+  padding: 12px;
+}
+
+.text-style {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-11);
+  cursor: pointer;
+}
+
+.text-style__preview {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 63px;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--text-style-bg);
+}
+
+.text-style__preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.text-style:hover .text-style__preview {
+  border-color: var(--line-strong);
+}
+
+.text-style:hover .text-style__name {
+  color: var(--text-1);
+}
+
+/* Text-Inspector: Eingabefeld für den Inhalt */
+.text-input {
+  width: 100%;
+  min-height: 64px;
+  margin-bottom: var(--sp-2);
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-0);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-13);
+  resize: vertical;
+}
+
+.text-input:focus {
+  outline: none;
+  border-color: var(--line-focus);
+}
+
+.text-align {
+  display: flex;
+  gap: 2px;
 }

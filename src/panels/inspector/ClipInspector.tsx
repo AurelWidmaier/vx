@@ -1,5 +1,6 @@
 import { InfoTip } from "../../ui/InfoTip";
-import { isAdjustmentClip } from "../../editor/commands/timeline";
+import { isAdjustmentClip, isTextClip } from "../../editor/commands/timeline";
+import { TextInspector } from "./TextInspector";
 import { LOUDNESS_TARGETS, loudnessClips, setLoudnessTarget } from "../../editor/commands/loudness";
 import { useLuts } from "../../engine/luts";
 import { Button } from "../../ui/Button";
@@ -84,6 +85,10 @@ export function ClipInspector({ selected }: { selected: string[] }) {
   const adjustment = seq.tracks
     .flatMap((t) => t.clips)
     .find((c) => selected.includes(c.id) && isAdjustmentClip(c));
+  const text = seq.tracks
+    .flatMap((t) => t.clips)
+    .find((c) => selected.includes(c.id) && isTextClip(c));
+  if (text && text.type === "generator") return <TextInspector clip={text} />;
   return adjustment ? (
     <AdjustmentInspector clip={adjustment} />
   ) : (
@@ -261,7 +266,7 @@ const ALIGN: { mode: Alignment; icon: LucideIcon; key: string }[] = [
 ];
 
 /** Reiter Video: Segmente Einfach und Maske. */
-function VideoTab({ clip }: { clip: MediaClip }) {
+export function VideoTab({ clip }: { clip: Clip }) {
   const { t } = useTranslation();
   const [segment, setSegment] = useState<"basic" | "mask">("basic");
   return (
@@ -282,7 +287,7 @@ function VideoTab({ clip }: { clip: MediaClip }) {
 }
 
 /** Video → Einfach: Verwandeln, Zuschneiden, Mischung. */
-function VideoBasic({ clip }: { clip: MediaClip }) {
+function VideoBasic({ clip }: { clip: Clip }) {
   const { t, i18n } = useTranslation();
   const tf = effectOf(clip, "core.transform");
   const op = effectOf(clip, "core.opacity");

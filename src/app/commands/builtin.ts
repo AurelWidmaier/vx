@@ -43,6 +43,7 @@ import {
   Layers,
   Aperture,
   Image as ImageIcon,
+  Type,
 } from "lucide-react";
 import {
   canFreezeAtPlayhead,
@@ -70,6 +71,7 @@ import {
   toggleLoudness,
 } from "../../editor/loudness-actions";
 import { canExportStill, exportStill } from "../../editor/still-actions";
+import { addTextClip } from "../../editor/text-actions";
 import { removeSelectedTransition } from "../../editor/transition-actions";
 import {
   canRemoveCover,
@@ -831,6 +833,15 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     icon: Layers,
     enabled: inEditor,
     run: addAdjustmentClip,
+  },
+  {
+    id: "timeline.addText",
+    titleKey: "cmd.timeline.addText",
+    category: "timeline",
+    context: "global",
+    icon: Type,
+    enabled: inEditor,
+    run: () => addTextClip(),
   },
   {
     id: "color.savePreset",

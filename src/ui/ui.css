@@ -1318,3 +1318,37 @@
 .empty-state .button {
   margin-top: var(--sp-2);
 }
+
+/* Farbfeld: Fläche + Hex-Wert; der echte Farbwähler liegt unsichtbar darüber */
+.color-field {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 26px;
+  padding: 0 8px 0 3px;
+  border-radius: var(--r-sm);
+  background: var(--surface-active);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.color-field::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  border-radius: calc(var(--r-sm) - 1px);
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.color-field input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}

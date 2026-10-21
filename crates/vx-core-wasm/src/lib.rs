@@ -205,11 +205,35 @@ impl TextImage {
     }
 }
 
+/// Werte eines Text-Clips (Clip-JSON) zur Clip-Zeit `t` als `TextSpec`-JSON – wie `resolve()`.
+#[wasm_bindgen(js_name = textSpec)]
+pub fn text_spec(clip_json: &str, t: f64, seq_height: f64) -> Result<String, JsError> {
+    let clip: vx_core::model::GeneratorClip =
+        serde_json::from_str(clip_json).map_err(|e| JsError::new(&e.to_string()))?;
+    let spec = vx_core::text::text_spec(&clip, vx_core::time::Flicks(t as i64), seq_height);
+    serde_json::to_string(&spec).map_err(|e| JsError::new(&e.to_string()))
+}
+
 /// Text rastern (`TextSpec`-JSON aus `resolve()`), wie der Export.
 #[wasm_bindgen(js_name = textRasterize)]
 pub fn text_rasterize(spec_json: &str) -> Result<TextImage, JsError> {
     let spec: vx_core::text::TextSpec =
         serde_json::from_str(spec_json).map_err(|e| JsError::new(&e.to_string()))?;
+    let img = TEXT.with(|t| t.borrow_mut().rasterize(&spec));
+    Ok(TextImage {
+        width: img.width,
+        height: img.height,
+        rgba: img.rgba,
+    })
+}
+
+/// Text aus Parametern (Name → ParamValue-JSON, fehlend = Standard) rastern – Vorschaubilder der
+/// Text-Vorlagen; `seq_height` wie die Sequenz (Größen relativ zu 1080 px).
+#[wasm_bindgen(js_name = textRasterizeParams)]
+pub fn text_rasterize_params(params_json: &str, seq_height: f64) -> Result<TextImage, JsError> {
+    let values: std::collections::BTreeMap<String, vx_core::model::ParamValue> =
+        serde_json::from_str(params_json).map_err(|e| JsError::new(&e.to_string()))?;
+    let spec = vx_core::text::text_spec_from_values(&values, seq_height);
     let img = TEXT.with(|t| t.borrow_mut().rasterize(&spec));
     Ok(TextImage {
         width: img.width,

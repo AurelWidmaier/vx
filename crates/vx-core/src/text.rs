@@ -58,6 +58,39 @@ fn value(clip: &GeneratorClip, name: &str, t: Flicks) -> Option<ParamValue> {
     clip.params.get(name).map(|p| evaluate(p, t))
 }
 
+/// Werte aus festen Parametern (Name → Wert, fehlend = Manifest-Standard), z. B. für Vorschaubilder
+/// von Vorlagen – dieselbe Rechnung wie für Clips.
+pub fn text_spec_from_values(
+    values: &std::collections::BTreeMap<String, ParamValue>,
+    seq_height: f64,
+) -> TextSpec {
+    let clip = GeneratorClip {
+        base: crate::model::ClipBase {
+            id: String::new(),
+            start: Flicks::ZERO,
+            duration: Flicks(1),
+            enabled: true,
+            link_group: None,
+            effects: Vec::new(),
+            markers: Vec::new(),
+        },
+        generator_id: TEXT_GENERATOR.into(),
+        params: values
+            .iter()
+            .map(|(k, v)| {
+                (
+                    k.clone(),
+                    crate::model::Param {
+                        value: v.clone(),
+                        keyframes: None,
+                    },
+                )
+            })
+            .collect(),
+    };
+    text_spec(&clip, Flicks::ZERO, seq_height)
+}
+
 /// Werte eines Text-Clips zur Clip-Zeit `t`; `seq_height` rechnet die Größen aufs Format.
 pub fn text_spec(clip: &GeneratorClip, t: Flicks, seq_height: f64) -> TextSpec {
     let m = crate::effects::manifest(TEXT_GENERATOR);

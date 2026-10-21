@@ -24,7 +24,7 @@ import {
   splitCurve,
   withSourceSpan,
 } from "../timemap";
-import { clipEnd, isAdjustmentClip, mainTrack, rippleAll } from "./timeline";
+import { clipEnd, isSourceless, mainTrack, rippleAll } from "./timeline";
 
 // Bearbeitungsbefehle für vorhandene Clips: verschieben, trimmen, teilen, löschen.
 //
@@ -198,7 +198,7 @@ export function moveClips(p: MoveParams): EditCommand {
 
       // Angefassten Clip ggf. auf eine andere Spur legen.
       // Anpassungsclips wirken auf alles darunter und gehören nie auf die Hauptspur.
-      const allowed = target && !(target === main && isAdjustmentClip(primary.clip));
+      const allowed = target && !(target === main && isSourceless(primary.clip));
       const destination = allowed && !target.locked ? target : primary.track;
       if (destination !== primary.track) {
         primary.track.clips.splice(primary.track.clips.indexOf(primary.clip), 1);
@@ -293,7 +293,7 @@ export function clampTrim(
     const limit = sourceDurationLimit(project, clip);
     // Eingebetteter Ton: Nachbarn auf seiner (unsichtbaren) Spur begrenzen nicht, er weicht aus.
     // Anpassungsclips lassen sich frei verlängern; ein überdeckter Nachbar weicht auf eine andere Spur.
-    const free = isAdjustmentClip(clip);
+    const free = isSourceless(clip);
     const rippling = groupRipples || isEmbedded(clip) || free;
     const index = track.clips.indexOf(clip);
     // Wie weit der Clip höchstens wachsen darf: bis zum Quellende bzw. bis Quelle 0. Welche
@@ -374,7 +374,7 @@ export function trimClip(p: TrimParams): EditCommand {
       }
       // Ein verlängerter Anpassungsclip bleibt liegen; was er überdeckt, weicht aus („bewegt“ =
       // die anderen Clips seiner Spur, die bei Überlappung den Platz räumen).
-      const others = isAdjustmentClip(found.clip)
+      const others = isSourceless(found.clip)
         ? new Set(found.track.clips.filter((c) => c !== found.clip).map((c) => c.id))
         : new Set<string>();
       normalize(seq, p.magnetic, others);

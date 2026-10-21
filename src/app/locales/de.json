@@ -243,7 +243,8 @@
     "trackName": "Spurname",
     "freezeBadge": "Standbild",
     "reversedBadge": "Umgekehrt",
-    "adjustmentClip": "Anpassung"
+    "adjustmentClip": "Anpassung",
+    "textClip": "Text"
   },
   "commands": {
     "renameProject": "Projekt umbenennen",
@@ -300,7 +301,8 @@
     "setTransition": "Übergang setzen",
     "applyTransitionAll": "Übergang auf alle anwenden",
     "removeTransition": "Übergang entfernen",
-    "updateTransition": "Übergang ändern"
+    "updateTransition": "Übergang ändern",
+    "insertText": "Text einfügen"
   },
   "file": {
     "menu": "Datei",
@@ -443,7 +445,8 @@
       "markerList": "Marker-Liste …",
       "addKeyframe": "Keyframe hinzufügen",
       "toggleKeyframes": "Keyframes auf Clips zeigen",
-      "addAdjustment": "Anpassungsclip hinzufügen"
+      "addAdjustment": "Anpassungsclip hinzufügen",
+      "addText": "Text hinzufügen"
     },
     "view": {
       "toggleMediaPool": "Medien",
@@ -676,5 +679,31 @@
     "duration": "Dauer",
     "applyAll": "Auf alle anwenden",
     "remove": "Entfernen"
+  },
+  "text": {
+    "styles": "Vorlagen",
+    "tab": "Text",
+    "content": "Text",
+    "font": "Schrift",
+    "weight": "Stärke",
+    "italic": "Kursiv",
+    "align": "Ausrichtung",
+    "alignLeft": "Links",
+    "alignCenter": "Mitte",
+    "alignRight": "Rechts",
+    "stroke": "Kontur",
+    "shadow": "Schatten",
+    "background": "Hintergrund",
+    "weights": {
+      "100": "Thin",
+      "200": "Extra Light",
+      "300": "Light",
+      "400": "Regular",
+      "500": "Medium",
+      "600": "Semibold",
+      "700": "Bold",
+      "800": "Extra Bold",
+      "900": "Black"
+    }
   }
 }

@@ -1,5 +1,6 @@
 import { AdjustBrowser } from "./AdjustBrowser";
 import { FilterBrowser } from "./FilterBrowser";
+import { TextBrowser } from "./TextBrowser";
 import { TransitionBrowser } from "./TransitionBrowser";
 import type { MediaAsset } from "@vx/shared-types";
 import {
@@ -37,7 +38,7 @@ import { formatDuration } from "../../ui/format";
 const CATEGORIES: { id: string; icon: LucideIcon; enabled: boolean }[] = [
   { id: "media", icon: Film, enabled: true },
   { id: "audio", icon: AudioLines, enabled: false },
-  { id: "text", icon: Type, enabled: false },
+  { id: "text", icon: Type, enabled: true },
   { id: "effects", icon: Sparkles, enabled: false },
   { id: "transitions", icon: Blend, enabled: true },
   { id: "filters", icon: Palette, enabled: true },
@@ -114,6 +115,7 @@ export function MediaPoolPanel() {
 
       {category === "filters" && <FilterBrowser />}
       {category === "transitions" && <TransitionBrowser />}
+      {category === "text" && <TextBrowser />}
       {category === "adjust" && (
         <div className="media-pool__main">
           <nav className="media-nav" aria-label={t("mediaPool.categories.adjust")}>

@@ -360,6 +360,12 @@ function textFrame(spec: TextSpec): RasterImage | null {
   return { displayWidth: img.width, displayHeight: img.height, rgba: img.rgba, close() {} };
 }
 
+/** Größe des gerasterten Texts in Sequenz-Pixeln (Rahmen im Player); `null`, solange der Kern lädt. */
+export function textSize(spec: TextSpec): { width: number; height: number } | null {
+  const img = textFrame(spec);
+  return img ? { width: img.displayWidth, height: img.displayHeight } : null;
+}
+
 /** Nach dem Laden einer Schrift: gerasterte Texte verwerfen (sie könnten die Ersatzschrift zeigen). */
 export function clearTextImages(): void {
   textImages.clear();

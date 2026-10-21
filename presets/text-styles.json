@@ -1,0 +1,49 @@
+{
+  "_comment": "Text-Vorlagen (eigenes Design): Werte, die vom Manifest effects/core.text abweichen. Größen in px einer 1080 px hohen Fläche.",
+  "styles": [
+    { "id": "default", "label": { "de": "Standardtext", "en": "Default text" }, "params": {} },
+    {
+      "id": "outline",
+      "label": { "de": "Kontur", "en": "Outline" },
+      "params": { "weight": 800, "strokeWidth": 7, "strokeColor": [0, 0, 0, 1] }
+    },
+    {
+      "id": "box",
+      "label": { "de": "Kasten", "en": "Box" },
+      "params": {
+        "size": 60,
+        "weight": 600,
+        "background": 0.85,
+        "backgroundColor": [0, 0, 0, 1],
+        "backgroundRadius": 14
+      }
+    },
+    {
+      "id": "shadow",
+      "label": { "de": "Schatten", "en": "Shadow" },
+      "params": { "shadowOpacity": 0.75, "shadowOffset": [5, 6], "shadowBlur": 10 }
+    },
+    {
+      "id": "subtitle",
+      "label": { "de": "Untertitel", "en": "Subtitle" },
+      "params": {
+        "size": 46,
+        "weight": 600,
+        "text": "Untertitel",
+        "strokeWidth": 4,
+        "strokeColor": [0, 0, 0, 1]
+      }
+    },
+    {
+      "id": "highlight",
+      "label": { "de": "Markiert", "en": "Highlight" },
+      "params": {
+        "weight": 800,
+        "color": [0.07, 0.07, 0.07, 1],
+        "background": 1,
+        "backgroundColor": [1, 0.86, 0.18, 1],
+        "backgroundRadius": 8
+      }
+    }
+  ]
+}

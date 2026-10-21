@@ -1,4 +1,4 @@
-import { isAdjustmentClip } from "../../editor/commands/timeline";
+import { isAdjustmentClip, isSourceless } from "../../editor/commands/timeline";
 import type { Clip, Marker, Track } from "@vx/shared-types";
 import {
   Ellipsis,
@@ -623,7 +623,7 @@ function TrackRow({
         "track-row",
         isMain ? "track-row--main" : isAudio ? "track-row--audio" : "track-row--overlay",
         // Spur nur mit Anpassungsclips: schmal (24 px), wie Text-/Effektspuren.
-        !isMain && !isAudio && track.clips.length > 0 && track.clips.every(isAdjustmentClip)
+        !isMain && !isAudio && track.clips.length > 0 && track.clips.every(isSourceless)
           ? "track-row--compact"
           : "",
       ]

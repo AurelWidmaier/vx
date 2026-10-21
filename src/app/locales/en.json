@@ -243,7 +243,8 @@
     "trackName": "Track name",
     "freezeBadge": "Freeze",
     "reversedBadge": "Reversed",
-    "adjustmentClip": "Adjustment"
+    "adjustmentClip": "Adjustment",
+    "textClip": "Text"
   },
   "commands": {
     "renameProject": "Rename project",
@@ -300,7 +301,8 @@
     "setTransition": "Set transition",
     "applyTransitionAll": "Apply transition to all",
     "removeTransition": "Remove transition",
-    "updateTransition": "Change transition"
+    "updateTransition": "Change transition",
+    "insertText": "Insert text"
   },
   "file": {
     "menu": "File",
@@ -443,7 +445,8 @@
       "markerList": "Marker list …",
       "addKeyframe": "Add keyframe",
       "toggleKeyframes": "Show keyframes on clips",
-      "addAdjustment": "Add adjustment clip"
+      "addAdjustment": "Add adjustment clip",
+      "addText": "Add text"
     },
     "view": {
       "toggleMediaPool": "Media",
@@ -676,5 +679,31 @@
     "duration": "Duration",
     "applyAll": "Apply to all",
     "remove": "Remove"
+  },
+  "text": {
+    "styles": "Styles",
+    "tab": "Text",
+    "content": "Text",
+    "font": "Font",
+    "weight": "Weight",
+    "italic": "Italic",
+    "align": "Alignment",
+    "alignLeft": "Left",
+    "alignCenter": "Center",
+    "alignRight": "Right",
+    "stroke": "Stroke",
+    "shadow": "Shadow",
+    "background": "Background",
+    "weights": {
+      "100": "Thin",
+      "200": "Extra Light",
+      "300": "Light",
+      "400": "Regular",
+      "500": "Medium",
+      "600": "Semibold",
+      "700": "Bold",
+      "800": "Extra Bold",
+      "900": "Black"
+    }
   }
 }

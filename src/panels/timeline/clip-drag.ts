@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { useUi } from "../../app/ui-store";
 import { clampTrim, moveClips, trimClip, withLinked, type Edge } from "../../editor/commands/clips";
 import { allMarkerTimes } from "../../editor/commands/markers";
-import { clipEnd, isAdjustmentClip, mainTrack } from "../../editor/commands/timeline";
+import { clipEnd, isSourceless, mainTrack } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, frameToFlicks } from "../../editor/time";
 import { usePlayerPreview, useTransport } from "../../editor/transport";
@@ -173,7 +173,7 @@ export function beginClipPointer(
         : snapDelta(raw, [clip.start, clipEnd(clip)], targets, pxPerSecond);
       const over = trackKindAt(x, y);
       // Anpassungsclips nie auf die Hauptspur (sie bleiben dann auf ihrer Spur).
-      const toMain = over !== null && over.id === mainTrack(seq)?.id && isAdjustmentClip(clip);
+      const toMain = over !== null && over.id === mainTrack(seq)?.id && isSourceless(clip);
       const targetTrackId = over && over.kind === trackKind && !toMain ? over.id : null;
       useClipPreview.setState({
         preview: {

@@ -1,15 +1,17 @@
-import type { Clip, MediaAsset, ParamValue } from "@vx/shared-types";
+import type { Clip, MediaAsset, MediaKind, ParamValue, TextSpec } from "@vx/shared-types";
+import { textSize } from "../engine/preview-engine";
 import { coreIfLoaded } from "../engine/core";
 import { paramSpec } from "../engine/effects";
 import { evaluateParam } from "../engine/params";
 import { liveSelection } from "./clip-actions";
 import { sequenceToClipMarker } from "./commands/markers";
 import { setClipParams } from "./commands/params";
-import { clipEnd } from "./commands/timeline";
+import { clipEnd, isTextClip } from "./commands/timeline";
 import { selectRootSequence, useEditor } from "./store";
 import { useTransport } from "./transport";
 
 type MediaClip = Extract<Clip, { type: "media" }>;
+type GeneratorClip = Extract<Clip, { type: "generator" }>;
 
 /** Ausgewählte, sichtbare Videoclips (ohne Ton). */
 function selectedVideoClips(): MediaClip[] {
@@ -77,7 +79,7 @@ export type Alignment = "left" | "hcenter" | "right" | "top" | "vcenter" | "bott
 
 /** Ebene eines Clips am Kopf: sichtbare Ecken und die aktuellen Transform-Werte. */
 export interface LayerGeometry {
-  clip: MediaClip;
+  clip: MediaClip | GeneratorClip;
   /** Clip-Inhaltszeit des Kopfs (`undefined` = außerhalb; dann gelten die Werte am Clipanfang). */
   at: number | undefined;
   /**
@@ -104,15 +106,31 @@ export function layerGeometry(clipId: string): LayerGeometry | null {
   const core = coreIfLoaded();
   const { project } = useEditor.getState();
   // Frisch aus dem Store: mehrere Aktionen hintereinander bauen aufeinander auf.
-  const clip = selectRootSequence(useEditor.getState())
+  const found = selectRootSequence(useEditor.getState())
     .tracks.flatMap((t) => t.clips)
-    .find((c): c is MediaClip => c.id === clipId && c.type === "media");
-  if (!clip || !core) return null;
-  const asset = project.media[clip.mediaId] as MediaAsset | undefined;
-  const video = asset?.kind === "image" || asset?.info.video ? asset.info.video : undefined;
-  if (!asset || !video) return null;
+    .find((c) => c.id === clipId);
+  if (!found || !core) return null;
   const { width, height } = selectRootSequence(useEditor.getState()).format;
-  const at = clipTimeAtPlayhead(clip);
+  const at = clipTimeAtPlayhead(found);
+  let clip: MediaClip | GeneratorClip;
+  let kind: MediaKind;
+  let video: { width: number; height: number; rotation: number };
+  if (found.type === "media") {
+    const asset = project.media[found.mediaId] as MediaAsset | undefined;
+    const info = asset?.kind === "image" || asset?.info.video ? asset.info.video : undefined;
+    if (!asset || !info) return null;
+    clip = found;
+    kind = asset.kind;
+    video = info;
+  } else if (isTextClip(found) && found.type === "generator") {
+    // Text: Größe des gerasterten Bilds (1:1 in Sequenz-Pixeln, wie `layer_quad`).
+    const spec = JSON.parse(core.textSpec(JSON.stringify(found), at ?? 0, height)) as TextSpec;
+    const size = textSize(spec);
+    if (!size) return null;
+    clip = found;
+    kind = "text";
+    video = { ...size, rotation: 0 };
+  } else return null;
   const scale = Number(transformValue(clip, "scale", at));
   const scaleY = Number(transformValue(clip, "scaleY", at));
   const uniform = transformValue(clip, "uniformScale", at) !== false;
@@ -125,8 +143,8 @@ export function layerGeometry(clipId: string): LayerGeometry | null {
   ];
   const layer = {
     clipId: clip.id,
-    mediaId: clip.mediaId,
-    kind: asset.kind,
+    mediaId: clip.type === "media" ? clip.mediaId : "",
+    kind,
     sourceTime: 0,
     sourceRotation: video.rotation,
     transform: {

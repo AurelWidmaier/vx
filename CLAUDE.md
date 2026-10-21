@@ -522,4 +522,12 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   (nicht eingepasst). Export: `vx_export::text::TextCache`; Vorschau: WASM `textRasterize` (Cache) als `RasterImage`
   über eigenen Eingangs-Pass (`rgba8unorm` + `textureLoad`) – NICHT als VideoFrame (Browser behandelt Alpha anders).
   WASM wächst auf 3,3 MB. Golden „text“ max. 0, echter Export-Test.
+  T3 erledigt (Text-Bedienung): Asset-Browser „Text“ (`TextBrowser.tsx`) mit Vorlagen `presets/text-styles.json`
+  (eigenes Design, Vorschau per WASM `textRasterizeParams` = derselbe Rasterer); Befehl `timeline.addText` (3 s am
+  Kopf, oberste freie Videospur außer der Hauptspur). Regeln für quelllose Clips gemeinsam: `isSourceless` (Anpassung
+  - Text: frei trimmbar, nie Hauptspur, überdecken Nachbarn, schmale Spur). Text-Inspector (`TextInspector.tsx`:
+    Reiter Text/Video/Animation; Inhalt, Schrift, Stärke, Kursiv, Ausrichtung, Größe, Farbe, Abstände, Kontur,
+    Schatten, Hintergrund) über `setGeneratorParams` (Keyframes wie Effekte); Farbfeld `ui/ColorField.tsx` für
+    `color`-Parameter in `ParamRow`. Player-Rahmen für Text: `layerGeometry` nimmt die Rastergröße (WASM `textSpec`
+  - `textSize`). Schriftliste `engine/fonts.ts` (bisher nur Inter; Fontsource folgt in T2).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

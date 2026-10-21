@@ -82,6 +82,40 @@ export function setClipParams(
 }
 
 /**
+ * Parameter eines Generator-Clips (z. B. Text) setzen; animierte bekommen einen Keyframe bei `at`.
+ * `gesture`: Tippen/Ziehen = ein Undo-Schritt (wie `setClipParams`).
+ */
+export function setGeneratorParams(
+  sequenceId: string,
+  clipId: string,
+  values: Record<string, ParamValue>,
+  gesture?: string,
+  at?: number,
+): EditCommand {
+  return {
+    labelKey: "commands.setParam",
+    mergeKey: gesture === undefined ? undefined : `gen:${clipId}:${gesture}`,
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      for (const track of seq?.tracks ?? []) {
+        if (track.locked) continue;
+        const clip = track.clips.find((c) => c.id === clipId);
+        if (!clip || clip.type !== "generator") continue;
+        for (const [name, value] of Object.entries(values)) {
+          const current = clip.params[name] as Param | undefined;
+          if ((current?.keyframes?.length ?? 0) > 0) {
+            if (current && at !== undefined) upsertKeyframe(current, at, value);
+            continue;
+          }
+          if (current && same(current.value, value)) continue;
+          clip.params[name] = { ...current, value };
+        }
+      }
+    },
+  };
+}
+
+/**
  * Werte eines Video-Effekts auf mehreren Clips setzen (legt ihn bei Bedarf an), ein Undo-Schritt –
  * z. B. derselbe Eingangsfarbraum für alle gewählten Clips einer Kamera.
  */

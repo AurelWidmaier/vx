@@ -6,6 +6,7 @@ import { paramSpec } from "../../engine/effects";
 import { evaluateParam } from "../../engine/params";
 import { useCore } from "../../engine/useCore";
 import { paramLabel } from "./param-utils";
+import { ColorField } from "../../ui/ColorField";
 import { Dial } from "../../ui/Dial";
 import { NumberField } from "../../ui/NumberField";
 import { PropertyRow } from "../../ui/PropertyRow";
@@ -70,6 +71,21 @@ export function ParamRow({
   // Animiert: Ändern setzt einen Keyframe am Kopf – geht nur, wenn er im Clip steht.
   const disabled = isAnimated(effect, name) && at === null;
   const set = (v: ParamValue) => onChange(v, name);
+
+  if (spec.type === "color") {
+    const c = Array.isArray(value) && value.length >= 3 ? (value as number[]) : [1, 1, 1, 1];
+    return (
+      <PropertyRow label={label} trailing={trailing}>
+        <ColorField
+          value={c}
+          ariaLabel={label}
+          disabled={disabled}
+          onChange={(v) => set(v)}
+          onChangeEnd={onEnd}
+        />
+      </PropertyRow>
+    );
+  }
 
   if (spec.control === "vec2") {
     const [x, y] = asVec2(value);

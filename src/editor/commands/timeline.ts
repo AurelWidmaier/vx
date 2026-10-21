@@ -1,4 +1,13 @@
-import type { Clip, MediaAsset, MediaClip, Sequence, Track, TrackKind } from "@vx/shared-types";
+import type {
+  Clip,
+  MediaAsset,
+  MediaClip,
+  ParamValue,
+  Sequence,
+  Track,
+  TrackKind,
+} from "@vx/shared-types";
+import { defaultParams } from "../../engine/effects";
 import { current, isDraft } from "immer";
 import type { EditCommand } from "../command";
 import { opacityEffect, transformEffect, volumeEffect } from "../default-effects";
@@ -292,6 +301,58 @@ export const ADJUSTMENT_GENERATOR = "core.adjustment";
 /** Ist der Clip ein Anpassungsclip? */
 export const isAdjustmentClip = (c: Clip) =>
   c.type === "generator" && c.generatorId === ADJUSTMENT_GENERATOR;
+
+/** Generator eines Text-Clips (`vx_core::text::TEXT_GENERATOR`). */
+export const TEXT_GENERATOR = "core.text";
+export const isTextClip = (c: Clip) => c.type === "generator" && c.generatorId === TEXT_GENERATOR;
+
+/**
+ * Clip ohne Quelle (Anpassung, Text): frei in beide Richtungen trimmbar, nie auf der Hauptspur,
+ * überdeckt beim Verlängern Nachbarn (die weichen aus).
+ */
+export const isSourceless = (c: Clip) => c.type === "generator";
+
+/**
+ * Text-Clip am Kopf einfügen: auf der obersten Videospur, wenn sie dort frei ist und nicht die
+ * Hauptspur ist, sonst auf einer neuen Spur darüber. `params`: Werte, die vom Manifest abweichen.
+ */
+export function insertTextClip(
+  sequenceId: string,
+  at: number,
+  duration: number,
+  clipId: string,
+  params: Record<string, ParamValue> = {},
+): EditCommand {
+  return {
+    labelKey: "commands.insertText",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const start = Math.max(0, snapToFrame(at, seq.format.frameRate));
+      const end = start + duration;
+      const main = mainTrack(seq);
+      const top = seq.tracks.filter((t) => t.kind === "video").at(-1);
+      const track =
+        top && top !== main && !top.locked && isFree(top, start, end)
+          ? top
+          : addTrack(seq, "video");
+      const values = { ...defaultParams(TEXT_GENERATOR) };
+      for (const [k, v] of Object.entries(params)) values[k] = { value: v };
+      track.clips.push({
+        type: "generator",
+        id: clipId,
+        start,
+        duration,
+        enabled: true,
+        effects: [transformEffect(), opacityEffect()],
+        markers: [],
+        generatorId: TEXT_GENERATOR,
+        params: values,
+      });
+      sortClips(track);
+    },
+  };
+}
 
 /**
  * Anpassungsclip einfügen (wirkt mit seinen Farbeffekten auf alle Spuren darunter): auf der
