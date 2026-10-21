@@ -24,7 +24,7 @@
     {
       "name": "speed",
       "label": {
-        "de": "Speed",
+        "de": "Tempo",
         "en": "Speed"
       },
       "type": "number",

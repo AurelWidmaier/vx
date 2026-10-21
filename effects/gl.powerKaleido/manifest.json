@@ -12,7 +12,7 @@
     {
       "name": "scale",
       "label": {
-        "de": "Scale",
+        "de": "Größe",
         "en": "Scale"
       },
       "type": "number",
@@ -36,7 +36,7 @@
     {
       "name": "speed",
       "label": {
-        "de": "Speed",
+        "de": "Tempo",
         "en": "Speed"
       },
       "type": "number",

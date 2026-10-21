@@ -12,7 +12,7 @@
     {
       "name": "mosaicNum",
       "label": {
-        "de": "Mosaic Num",
+        "de": "Mosaik Anzahl",
         "en": "Mosaic Num"
       },
       "type": "number",

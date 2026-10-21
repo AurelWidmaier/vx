@@ -12,7 +12,7 @@
     {
       "name": "uLineWidth",
       "label": {
-        "de": "U Line Width",
+        "de": "U Linie Breite",
         "en": "U Line Width"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "uSpreadClr",
       "label": {
-        "de": "U Spread Clr",
+        "de": "U Streuung Farbe",
         "en": "U Spread Clr"
       },
       "type": "color",
@@ -34,7 +34,7 @@
     {
       "name": "uHotClr",
       "label": {
-        "de": "U Hot Clr",
+        "de": "U Heiß Farbe",
         "en": "U Hot Clr"
       },
       "type": "color",
@@ -44,7 +44,7 @@
     {
       "name": "uPow",
       "label": {
-        "de": "U Pow",
+        "de": "U Stärke",
         "en": "U Pow"
       },
       "type": "number",
@@ -56,7 +56,7 @@
     {
       "name": "uIntensity",
       "label": {
-        "de": "U Intensity",
+        "de": "U Intensität",
         "en": "U Intensity"
       },
       "type": "number",

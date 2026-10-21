@@ -12,7 +12,7 @@
     {
       "name": "persp",
       "label": {
-        "de": "Persp",
+        "de": "Perspektive",
         "en": "Persp"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "unzoom",
       "label": {
-        "de": "Unzoom",
+        "de": "Herauszoomen",
         "en": "Unzoom"
       },
       "type": "number",
@@ -36,7 +36,7 @@
     {
       "name": "reflection",
       "label": {
-        "de": "Reflection",
+        "de": "Spiegelung",
         "en": "Reflection"
       },
       "type": "number",
@@ -48,7 +48,7 @@
     {
       "name": "floating",
       "label": {
-        "de": "Floating",
+        "de": "Schweben",
         "en": "Floating"
       },
       "type": "number",

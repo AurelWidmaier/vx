@@ -12,7 +12,7 @@
     {
       "name": "reflection",
       "label": {
-        "de": "Reflection",
+        "de": "Spiegelung",
         "en": "Reflection"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "perspective",
       "label": {
-        "de": "Perspective",
+        "de": "Perspektive",
         "en": "Perspective"
       },
       "type": "number",
@@ -36,7 +36,7 @@
     {
       "name": "depth",
       "label": {
-        "de": "Depth",
+        "de": "Tiefe",
         "en": "Depth"
       },
       "type": "number",

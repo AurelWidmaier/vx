@@ -12,7 +12,7 @@
     {
       "name": "startingAngle",
       "label": {
-        "de": "Starting Angle",
+        "de": "Start Winkel",
         "en": "Starting Angle"
       },
       "type": "number",

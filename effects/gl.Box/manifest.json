@@ -12,7 +12,7 @@
     {
       "name": "rectIn",
       "label": {
-        "de": "Rect In",
+        "de": "Rect Ein",
         "en": "Rect In"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "location",
       "label": {
-        "de": "Location",
+        "de": "Position",
         "en": "Location"
       },
       "type": "number",

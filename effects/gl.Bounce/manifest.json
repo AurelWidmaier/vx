@@ -12,7 +12,7 @@
     {
       "name": "shadow_colour",
       "label": {
-        "de": "Shadow Colour",
+        "de": "Schatten Farbe",
         "en": "Shadow Colour"
       },
       "type": "color",
@@ -22,7 +22,7 @@
     {
       "name": "shadow_height",
       "label": {
-        "de": "Shadow Height",
+        "de": "Schatten Höhe",
         "en": "Shadow Height"
       },
       "type": "number",
@@ -34,7 +34,7 @@
     {
       "name": "bounces",
       "label": {
-        "de": "Bounces",
+        "de": "Sprünge",
         "en": "Bounces"
       },
       "type": "number",

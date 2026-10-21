@@ -12,7 +12,7 @@
     {
       "name": "blurSize",
       "label": {
-        "de": "Blur Size",
+        "de": "Unschärfe Größe",
         "en": "Blur Size"
       },
       "type": "number",

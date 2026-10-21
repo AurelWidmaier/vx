@@ -12,7 +12,7 @@
     {
       "name": "tileCount",
       "label": {
-        "de": "Tile Count",
+        "de": "Kachel Anzahl",
         "en": "Tile Count"
       },
       "type": "vec2",
@@ -24,7 +24,7 @@
     {
       "name": "flipX",
       "label": {
-        "de": "Flip X",
+        "de": "Spiegeln X",
         "en": "Flip X"
       },
       "type": "bool",
@@ -34,7 +34,7 @@
     {
       "name": "flipY",
       "label": {
-        "de": "Flip Y",
+        "de": "Spiegeln Y",
         "en": "Flip Y"
       },
       "type": "bool",

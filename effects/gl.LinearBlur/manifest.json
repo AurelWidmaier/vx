@@ -12,7 +12,7 @@
     {
       "name": "intensity",
       "label": {
-        "de": "Intensity",
+        "de": "Intensität",
         "en": "Intensity"
       },
       "type": "number",

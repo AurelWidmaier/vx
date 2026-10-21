@@ -12,7 +12,7 @@
     {
       "name": "color",
       "label": {
-        "de": "Color",
+        "de": "Farbe",
         "en": "Color"
       },
       "type": "color",

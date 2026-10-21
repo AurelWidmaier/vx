@@ -12,7 +12,7 @@
     {
       "name": "speed",
       "label": {
-        "de": "Speed",
+        "de": "Tempo",
         "en": "Speed"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "angle",
       "label": {
-        "de": "Angle",
+        "de": "Winkel",
         "en": "Angle"
       },
       "type": "number",
@@ -36,7 +36,7 @@
     {
       "name": "power",
       "label": {
-        "de": "Power",
+        "de": "Stärke",
         "en": "Power"
       },
       "type": "number",

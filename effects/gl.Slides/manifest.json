@@ -12,7 +12,7 @@
     {
       "name": "type",
       "label": {
-        "de": "Type",
+        "de": "Art",
         "en": "Type"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "In",
       "label": {
-        "de": "In",
+        "de": "Ein",
         "en": "In"
       },
       "type": "bool",

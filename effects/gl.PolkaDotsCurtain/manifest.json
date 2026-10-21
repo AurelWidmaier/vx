@@ -12,7 +12,7 @@
     {
       "name": "dots",
       "label": {
-        "de": "Dots",
+        "de": "Punkte",
         "en": "Dots"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "center",
       "label": {
-        "de": "Center",
+        "de": "Mitte",
         "en": "Center"
       },
       "type": "vec2",

@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
 import { selectRootSequence, useEditor } from "../../editor/store";
-import { applyTransition, hasCuts } from "../../editor/transition-actions";
+import { hasCuts } from "../../editor/transition-actions";
+import { beginTransitionDrag, useTransitionDrag } from "../../editor/transition-drag";
 import { EFFECT_MANIFESTS } from "../../engine/effects";
 import { requestTransitionThumb, useTransitionThumbs } from "../../engine/transition-thumbs";
 
@@ -45,6 +46,7 @@ export function TransitionBrowser() {
           </label>
         </div>
         {!enabled && <p className="media-pool__no-results">{t("transitions.noCuts")}</p>}
+        <TransitionDragGhost />
         <div className="transition-grid">
           {shown.map((m) => (
             <TransitionTile key={m.id} id={m.id} label={m.label.en} disabled={!enabled} />
@@ -52,6 +54,20 @@ export function TransitionBrowser() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Beim Ziehen: Name am Zeiger (fest positioniert, über allem). */
+function TransitionDragGhost() {
+  const drag = useTransitionDrag();
+  if (!drag.effectId) return null;
+  return (
+    <span
+      className={["transition-ghost", drag.cut ? "is-over-cut" : ""].join(" ").trim()}
+      style={{ left: drag.x + 12, top: drag.y + 12 }}
+    >
+      {drag.label}
+    </span>
   );
 }
 
@@ -70,7 +86,7 @@ function TransitionTile({ id, label, disabled }: { id: string; label: string; di
       className={["lut-card", "transition-card", active ? "is-selected" : ""].join(" ").trim()}
       title={label}
       disabled={disabled}
-      onClick={() => applyTransition(id)}
+      onPointerDown={(e) => beginTransitionDrag(id, label, e.nativeEvent)}
     >
       <span className="lut-card__thumb transition-card__thumb">
         {url && <img src={url} alt="" draggable={false} />}

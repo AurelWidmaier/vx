@@ -12,7 +12,7 @@
     {
       "name": "size",
       "label": {
-        "de": "Size",
+        "de": "Größe",
         "en": "Size"
       },
       "type": "number",
@@ -36,7 +36,7 @@
     {
       "name": "colorSeparation",
       "label": {
-        "de": "Color Separation",
+        "de": "Farbe Abstand",
         "en": "Color Separation"
       },
       "type": "number",

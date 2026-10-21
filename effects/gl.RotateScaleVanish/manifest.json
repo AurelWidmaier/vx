@@ -12,7 +12,7 @@
     {
       "name": "FadeInSecond",
       "label": {
-        "de": "Fade In Second",
+        "de": "Blende Ein Zweite",
         "en": "Fade In Second"
       },
       "type": "bool",
@@ -22,7 +22,7 @@
     {
       "name": "ReverseEffect",
       "label": {
-        "de": "Reverse Effect",
+        "de": "Umkehren Effekt",
         "en": "Reverse Effect"
       },
       "type": "bool",
@@ -32,7 +32,7 @@
     {
       "name": "ReverseRotation",
       "label": {
-        "de": "Reverse Rotation",
+        "de": "Umkehren Drehung",
         "en": "Reverse Rotation"
       },
       "type": "bool",

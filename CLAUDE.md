@@ -509,7 +509,8 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   `engine/transition-thumbs.ts` mit derselben Laufzeit bei 45 %), Klick → Schnitt am gewählten Clip bzw. am Kopf.
   Timeline: Block auf dem Schnitt (`TransitionMarks.tsx`), Auswahl `useUi.selectedTransition` (schließt Clip-Auswahl
   aus), Entf entfernt. Inspector `TransitionInspector.tsx`: Dauer, Parameter aus dem Manifest, Quelle/Lizenz, Auf alle
-  anwenden, Entfernen. Offen: Kachel auf einen Schnitt ziehen, Dauer am Block ziehen, deutsche Parameternamen.
+  anwenden, Entfernen. Kachel auf einen Schnitt ziehen (`transition-drag.ts`, 40 px Fangbereich), Dauer am Rand des
+  Blocks ziehen (mittig: 1 px = 2 px Dauer); Parameternamen deutsch über ein Wörterbuch im Importer.
   In der App gemessen (720p, Übergang zwischen zwei Stücken derselben Datei): 29/30 Übergangsbilder beim Abspielen,
   größter Hänger 81 ms; Vorwärmen öffnet die zweite Quelle derselben Datei schon vor dem Fenster. Offen: 4K60-HEVC
   zweimal gleichzeitig ist für die Wiedergabe zu schwer (Übergangsbilder fehlen) → Proxy mit kurzem GOP nutzen.

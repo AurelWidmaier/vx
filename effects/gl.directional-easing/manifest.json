@@ -12,7 +12,7 @@
     {
       "name": "direction",
       "label": {
-        "de": "Direction",
+        "de": "Richtung",
         "en": "Direction"
       },
       "type": "vec2",

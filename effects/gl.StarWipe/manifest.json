@@ -12,7 +12,7 @@
     {
       "name": "border_thickness",
       "label": {
-        "de": "Border Thickness",
+        "de": "Rand Dicke",
         "en": "Border Thickness"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "star_rotation",
       "label": {
-        "de": "Star Rotation",
+        "de": "Stern Drehung",
         "en": "Star Rotation"
       },
       "type": "number",
@@ -36,7 +36,7 @@
     {
       "name": "border_color",
       "label": {
-        "de": "Border Color",
+        "de": "Rand Farbe",
         "en": "Border Color"
       },
       "type": "color",
@@ -46,7 +46,7 @@
     {
       "name": "star_center",
       "label": {
-        "de": "Star Center",
+        "de": "Stern Mitte",
         "en": "Star Center"
       },
       "type": "vec2",

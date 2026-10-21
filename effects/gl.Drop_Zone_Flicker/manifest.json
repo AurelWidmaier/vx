@@ -12,7 +12,7 @@
     {
       "name": "frameRate",
       "label": {
-        "de": "Frame Rate",
+        "de": "Bild Rate",
         "en": "Frame Rate"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "rgbOffset",
       "label": {
-        "de": "Rgb Offset",
+        "de": "Rgb Versatz",
         "en": "Rgb Offset"
       },
       "type": "number",
@@ -36,7 +36,7 @@
     {
       "name": "blockAmount",
       "label": {
-        "de": "Block Amount",
+        "de": "Block Menge",
         "en": "Block Amount"
       },
       "type": "number",
@@ -48,7 +48,7 @@
     {
       "name": "ghostAmount",
       "label": {
-        "de": "Ghost Amount",
+        "de": "Geist Menge",
         "en": "Ghost Amount"
       },
       "type": "number",
@@ -60,7 +60,7 @@
     {
       "name": "redCyan",
       "label": {
-        "de": "Red Cyan",
+        "de": "Rot Cyan",
         "en": "Red Cyan"
       },
       "type": "number",
@@ -72,7 +72,7 @@
     {
       "name": "scanline",
       "label": {
-        "de": "Scanline",
+        "de": "Zeilen",
         "en": "Scanline"
       },
       "type": "number",

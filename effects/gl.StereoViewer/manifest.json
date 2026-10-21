@@ -24,7 +24,7 @@
     {
       "name": "corner_radius",
       "label": {
-        "de": "Corner Radius",
+        "de": "Ecke Radius",
         "en": "Corner Radius"
       },
       "type": "number",

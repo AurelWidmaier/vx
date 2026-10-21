@@ -12,7 +12,7 @@
     {
       "name": "center",
       "label": {
-        "de": "Center",
+        "de": "Mitte",
         "en": "Center"
       },
       "type": "vec2",
@@ -24,7 +24,7 @@
     {
       "name": "rotations",
       "label": {
-        "de": "Rotations",
+        "de": "Drehungen",
         "en": "Rotations"
       },
       "type": "number",
@@ -36,7 +36,7 @@
     {
       "name": "scale",
       "label": {
-        "de": "Scale",
+        "de": "Größe",
         "en": "Scale"
       },
       "type": "number",
@@ -48,7 +48,7 @@
     {
       "name": "backColor",
       "label": {
-        "de": "Back Color",
+        "de": "Zurück Farbe",
         "en": "Back Color"
       },
       "type": "color",

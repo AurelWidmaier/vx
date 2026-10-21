@@ -12,7 +12,7 @@
     {
       "name": "bars",
       "label": {
-        "de": "Bars",
+        "de": "Balken",
         "en": "Bars"
       },
       "type": "number",
@@ -36,7 +36,7 @@
     {
       "name": "noise",
       "label": {
-        "de": "Noise",
+        "de": "Rauschen",
         "en": "Noise"
       },
       "type": "number",
@@ -48,7 +48,7 @@
     {
       "name": "frequency",
       "label": {
-        "de": "Frequency",
+        "de": "Frequenz",
         "en": "Frequency"
       },
       "type": "number",
@@ -60,7 +60,7 @@
     {
       "name": "dripScale",
       "label": {
-        "de": "Drip Scale",
+        "de": "Tropfen Größe",
         "en": "Drip Scale"
       },
       "type": "number",

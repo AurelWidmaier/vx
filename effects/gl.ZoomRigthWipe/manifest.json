@@ -12,7 +12,7 @@
     {
       "name": "zoom_quickness",
       "label": {
-        "de": "Zoom Quickness",
+        "de": "Zoom Schnelligkeit",
         "en": "Zoom Quickness"
       },
       "type": "number",

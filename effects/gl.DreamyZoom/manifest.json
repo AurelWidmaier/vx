@@ -12,7 +12,7 @@
     {
       "name": "rotation",
       "label": {
-        "de": "Rotation",
+        "de": "Drehung",
         "en": "Rotation"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "scale",
       "label": {
-        "de": "Scale",
+        "de": "Größe",
         "en": "Scale"
       },
       "type": "number",

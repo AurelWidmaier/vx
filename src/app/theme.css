@@ -3991,3 +3991,48 @@ button.media-nav__item:hover:not(.is-active) {
   color: var(--text-3);
   font-size: var(--fs-11);
 }
+
+/* Rand des Übergangs-Blocks: Dauer ziehen */
+.transition-mark__edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  cursor: ew-resize;
+}
+
+.transition-mark__edge--start {
+  left: -2px;
+}
+
+.transition-mark__edge--end {
+  right: -2px;
+}
+
+/* Ziehen aus dem Asset-Browser: Ziel-Schnitt und Name am Zeiger */
+.transition-drop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.transition-ghost {
+  position: fixed;
+  z-index: 1000;
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  background: var(--surface-active);
+  color: var(--text-2);
+  font-size: var(--fs-11);
+  pointer-events: none;
+}
+
+.transition-ghost.is-over-cut {
+  color: var(--text-1);
+  box-shadow: 0 0 0 1px var(--accent);
+}

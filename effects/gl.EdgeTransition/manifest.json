@@ -12,7 +12,7 @@
     {
       "name": "edge_thickness",
       "label": {
-        "de": "Edge Thickness",
+        "de": "Kante Dicke",
         "en": "Edge Thickness"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "edge_brightness",
       "label": {
-        "de": "Edge Brightness",
+        "de": "Kante Helligkeit",
         "en": "Edge Brightness"
       },
       "type": "number",

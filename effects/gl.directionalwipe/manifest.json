@@ -12,7 +12,7 @@
     {
       "name": "direction",
       "label": {
-        "de": "Direction",
+        "de": "Richtung",
         "en": "Direction"
       },
       "type": "vec2",
@@ -24,7 +24,7 @@
     {
       "name": "smoothness",
       "label": {
-        "de": "Smoothness",
+        "de": "Weichheit",
         "en": "Smoothness"
       },
       "type": "number",

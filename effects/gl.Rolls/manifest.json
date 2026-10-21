@@ -12,7 +12,7 @@
     {
       "name": "type",
       "label": {
-        "de": "Type",
+        "de": "Art",
         "en": "Type"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "RotDown",
       "label": {
-        "de": "Rot Down",
+        "de": "Drehung Runter",
         "en": "Rot Down"
       },
       "type": "bool",

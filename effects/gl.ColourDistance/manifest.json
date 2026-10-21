@@ -12,7 +12,7 @@
     {
       "name": "power",
       "label": {
-        "de": "Power",
+        "de": "Stärke",
         "en": "Power"
       },
       "type": "number",

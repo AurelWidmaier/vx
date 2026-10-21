@@ -12,7 +12,7 @@
     {
       "name": "grid_num",
       "label": {
-        "de": "Grid Num",
+        "de": "Raster Anzahl",
         "en": "Grid Num"
       },
       "type": "number",

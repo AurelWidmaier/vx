@@ -12,7 +12,7 @@
     {
       "name": "segments",
       "label": {
-        "de": "Segments",
+        "de": "Segmente",
         "en": "Segments"
       },
       "type": "number",

@@ -12,7 +12,7 @@
     {
       "name": "steps",
       "label": {
-        "de": "Steps",
+        "de": "Schritte",
         "en": "Steps"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "horizontalHexagons",
       "label": {
-        "de": "Horizontal Hexagons",
+        "de": "Waagerecht Sechsecke",
         "en": "Horizontal Hexagons"
       },
       "type": "number",

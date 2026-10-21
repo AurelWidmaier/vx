@@ -12,7 +12,7 @@
     {
       "name": "bgcolor",
       "label": {
-        "de": "Bgcolor",
+        "de": "Hintergrundfarbe",
         "en": "Bgcolor"
       },
       "type": "color",

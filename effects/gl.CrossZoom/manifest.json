@@ -12,7 +12,7 @@
     {
       "name": "strength",
       "label": {
-        "de": "Strength",
+        "de": "Stärke",
         "en": "Strength"
       },
       "type": "number",

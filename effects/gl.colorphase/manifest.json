@@ -12,7 +12,7 @@
     {
       "name": "fromStep",
       "label": {
-        "de": "From Step",
+        "de": "Von Schritt",
         "en": "From Step"
       },
       "type": "color",
@@ -22,7 +22,7 @@
     {
       "name": "toStep",
       "label": {
-        "de": "To Step",
+        "de": "Nach Schritt",
         "en": "To Step"
       },
       "type": "color",

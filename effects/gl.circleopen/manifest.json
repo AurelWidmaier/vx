@@ -12,7 +12,7 @@
     {
       "name": "smoothness",
       "label": {
-        "de": "Smoothness",
+        "de": "Weichheit",
         "en": "Smoothness"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "opening",
       "label": {
-        "de": "Opening",
+        "de": "Öffnung",
         "en": "Opening"
       },
       "type": "bool",

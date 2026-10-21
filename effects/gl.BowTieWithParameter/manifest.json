@@ -12,7 +12,7 @@
     {
       "name": "adjust",
       "label": {
-        "de": "Adjust",
+        "de": "Anpassung",
         "en": "Adjust"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "reverse",
       "label": {
-        "de": "Reverse",
+        "de": "Umkehren",
         "en": "Reverse"
       },
       "type": "bool",

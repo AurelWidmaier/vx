@@ -12,7 +12,7 @@
     {
       "name": "center",
       "label": {
-        "de": "Center",
+        "de": "Mitte",
         "en": "Center"
       },
       "type": "vec2",
@@ -24,7 +24,7 @@
     {
       "name": "backColor",
       "label": {
-        "de": "Back Color",
+        "de": "Zurück Farbe",
         "en": "Back Color"
       },
       "type": "color",

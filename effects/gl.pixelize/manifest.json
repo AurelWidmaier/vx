@@ -12,7 +12,7 @@
     {
       "name": "squaresMin",
       "label": {
-        "de": "Squares Min",
+        "de": "Quadrate Min",
         "en": "Squares Min"
       },
       "type": "vec2",
@@ -24,7 +24,7 @@
     {
       "name": "steps",
       "label": {
-        "de": "Steps",
+        "de": "Schritte",
         "en": "Steps"
       },
       "type": "number",

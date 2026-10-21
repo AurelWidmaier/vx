@@ -12,7 +12,7 @@
     {
       "name": "count",
       "label": {
-        "de": "Count",
+        "de": "Anzahl",
         "en": "Count"
       },
       "type": "number",
@@ -24,7 +24,7 @@
     {
       "name": "smoothness",
       "label": {
-        "de": "Smoothness",
+        "de": "Weichheit",
         "en": "Smoothness"
       },
       "type": "number",
