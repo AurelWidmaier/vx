@@ -19,6 +19,9 @@ interface UiState {
   /** Ausgewählte Clips in der Timeline (inkl. verknüpfter Partner). */
   selectedClips: string[];
   setSelectedClips(ids: string[]): void;
+  /** Ausgewählter Übergang (schließt die Clip-Auswahl aus). */
+  selectedTransition: string | null;
+  setSelectedTransition(id: string | null): void;
   /** Magnetische Hauptspur (Einfügen schiebt, keine Lücken). Bearbeitungs-Einstellung. */
   magnetic: boolean;
   toggleMagnetic(): void;
@@ -93,7 +96,14 @@ export const useUi = create<UiState>()((set) => ({
   selectedMedia: [],
   setSelectedMedia: (selectedMedia) => set({ selectedMedia }),
   selectedClips: [],
-  setSelectedClips: (selectedClips) => set({ selectedClips }),
+  // Clip-Auswahl (auch „nichts“ per Klick ins Leere) hebt die Auswahl eines Übergangs auf.
+  setSelectedClips: (selectedClips) => set({ selectedClips, selectedTransition: null }),
+  selectedTransition: null,
+  setSelectedTransition: (selectedTransition) =>
+    set((s) => ({
+      selectedTransition,
+      selectedClips: selectedTransition ? [] : s.selectedClips,
+    })),
   magnetic: true,
   toggleMagnetic: () => set((s) => ({ magnetic: !s.magnetic })),
   linked: true,

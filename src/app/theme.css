@@ -146,6 +146,7 @@
   --anim-preview: #d9d9d9; /* Kästchen in den Animations-Kacheln */
   --clip-anim: rgb(255 255 255 / 0.22); /* Animationsdauer auf dem Clip */
   --clip-anim-edge: rgb(255 255 255 / 0.55);
+  --transition-mark: rgb(20 20 20 / 0.82); /* Übergangs-Block auf dem Schnitt */
   --speed-curve: #f5c518; /* Amber: Kurve in den Vorlagen */
   --speed-guide: rgb(255 255 255 / 0.18);
   --speed-guide-dashed: rgb(255 255 255 / 0.14);
@@ -3940,4 +3941,53 @@ button.media-nav__item:hover:not(.is-active) {
   min-height: 32px;
   color: var(--text-2);
   font-size: var(--fs-12);
+}
+
+/* Asset-Browser → Übergänge: Kacheln 16:9 mit gerenderter Vorschau (wie LUT-Kacheln) */
+.transition-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 112px);
+  gap: 10px 10px;
+  padding: 2px 12px 12px;
+}
+
+.transition-card .transition-card__thumb {
+  width: 112px;
+  height: 63px;
+}
+
+.transition-card:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Übergang auf dem Schnitt: dunkler Block über beiden Clips (Bildzone), Auswahl mit Akzentrand */
+.transition-mark {
+  position: absolute;
+  top: 19px;
+  height: 38px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--clip-anim-edge);
+  border-radius: var(--r-sm);
+  background: var(--transition-mark);
+  color: var(--text-1);
+  cursor: pointer;
+}
+
+.transition-mark:hover {
+  border-color: var(--text-1);
+}
+
+.transition-mark.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.transition-source {
+  margin: var(--sp-2) 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-11);
 }

@@ -4,7 +4,12 @@ import { EFFECT_MANIFESTS, defaultParams, effectPasses, effectShader, paramSpec 
 
 describe("effect manifests", () => {
   it("are found automatically, the same set as in Rust", () => {
-    expect(Object.keys(EFFECT_MANIFESTS).sort()).toEqual([
+    const ids = Object.keys(EFFECT_MANIFESTS);
+    // Übergänge (gl-transitions) je mit fertigem Shader
+    const transitions = ids.filter((id) => EFFECT_MANIFESTS[id].kind === "transition");
+    expect(transitions.length).toBeGreaterThan(100);
+    for (const id of transitions) expect(effectShader(id)).toContain("fn main");
+    expect(ids.filter((id) => id.startsWith("core.")).sort()).toEqual([
       "core.adjust",
       "core.adjustment",
       "core.animation",

@@ -1,6 +1,7 @@
 import type { ProjectFile } from "@vx/shared-types";
 import { applyPatches, enablePatches, produceWithPatches, type Patch } from "immer";
 import type { EditCommand } from "./command";
+import { normalizeTransitions } from "./commands/transitions";
 
 enablePatches();
 
@@ -34,6 +35,9 @@ export function execute(
 ): State | null {
   const [next, patches, inversePatches] = produceWithPatches(project, (draft) => {
     command.apply(draft);
+    // Übergänge gehören zur Schnittkante: nach jeder Änderung gültig halten (Teilen, Verschieben,
+    // Löschen …), ohne dass jeder Befehl daran denken muss.
+    for (const seq of Object.values(draft.sequences)) normalizeTransitions(seq);
   });
   if (patches.length === 0) return null;
 

@@ -70,6 +70,7 @@ import {
   toggleLoudness,
 } from "../../editor/loudness-actions";
 import { canExportStill, exportStill } from "../../editor/still-actions";
+import { removeSelectedTransition } from "../../editor/transition-actions";
 import {
   canRemoveCover,
   canSetCover,
@@ -470,8 +471,10 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     context: "timeline",
     icon: Trash2,
     defaultBindings: key("Delete", "Backspace"),
-    enabled: hasClipSelection,
-    run: () => void deleteSelectedClips(false),
+    // Auch einen ausgewählten Übergang entfernen (Entf wie bei Clips).
+    enabled: () =>
+      hasClipSelection() || (inEditor() && useUi.getState().selectedTransition !== null),
+    run: () => void (removeSelectedTransition() || deleteSelectedClips(false)),
   },
   {
     id: "timeline.rippleDelete",

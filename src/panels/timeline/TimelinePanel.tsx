@@ -42,6 +42,7 @@ import { IconButton } from "../../ui/IconButton";
 import { useClipPreview } from "./clip-drag";
 import { ClipView } from "./ClipView";
 import { CoverField } from "./CoverField";
+import { TransitionMarks } from "./TransitionMarks";
 import { TimelineToolbar } from "./TimelineToolbar";
 import {
   MAX_ZOOM,
@@ -472,6 +473,7 @@ export function TimelinePanel() {
                       }
                     />
                   ))}
+                {track.kind === "video" && <TransitionMarks track={track} toX={toX} />}
                 {track.id === main?.id && isEmpty && (
                   <span className="track-lane__hint">
                     <Film size={14} strokeWidth={1.5} />

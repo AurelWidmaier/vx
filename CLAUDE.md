@@ -502,4 +502,12 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Vollbild, Übergangs-Pipeline (eigene Vertex-Stufe `shaders/transition_vs.wgsl`, UV unten links wie GLSL), Ergebnis
   → linear → über das Bild. Export-Decoder starten für den Vorlauf früher / laufen länger (`handles`). Vorschau:
   dieselbe Datei zweimal im Bild → eigene Quelle je Vorkommen. Echter Export-Test rot→blau (Mitte gemischt).
+  Ü3 erledigt (Bedienung): `commands/transitions.ts` (`cuts`, `nearestCut`, `setTransition` (Standard 0,5 s, mittig),
+  `applyTransitionToTrack`, `removeTransition`, `updateTransition`); `normalizeTransitions` läuft in
+  `history.execute` nach JEDEM Befehl (Übergang gehört zur Schnittkante: wandert beim Teilen an den neuen Clip,
+  entfällt ohne Kante, Dauer ≤ kürzerer Clip). Asset-Reiter „Übergänge“ (`TransitionBrowser.tsx`, Suche, Vorschau
+  `engine/transition-thumbs.ts` mit derselben Laufzeit bei 45 %), Klick → Schnitt am gewählten Clip bzw. am Kopf.
+  Timeline: Block auf dem Schnitt (`TransitionMarks.tsx`), Auswahl `useUi.selectedTransition` (schließt Clip-Auswahl
+  aus), Entf entfernt. Inspector `TransitionInspector.tsx`: Dauer, Parameter aus dem Manifest, Quelle/Lizenz, Auf alle
+  anwenden, Entfernen. Offen: Kachel auf einen Schnitt ziehen, Dauer am Block ziehen, deutsche Parameternamen.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

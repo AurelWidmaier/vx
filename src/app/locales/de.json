@@ -296,7 +296,11 @@
     "normalizeLoudness": "Lautstärke anpassen",
     "loudnessTarget": "Ziel-Lautheit ändern",
     "setAnimation": "Animation ändern",
-    "setCover": "Cover ändern"
+    "setCover": "Cover ändern",
+    "setTransition": "Übergang setzen",
+    "applyTransitionAll": "Übergang auf alle anwenden",
+    "removeTransition": "Übergang entfernen",
+    "updateTransition": "Übergang ändern"
   },
   "file": {
     "menu": "Datei",
@@ -663,5 +667,14 @@
     "saved": "Standbild gespeichert",
     "reveal": "Im Explorer zeigen",
     "failed": "Standbild konnte nicht gespeichert werden"
+  },
+  "transitions": {
+    "all": "Alle",
+    "search": "Übergänge suchen",
+    "noCuts": "Zwei Clips direkt hintereinander legen, dann hier wählen.",
+    "title": "Übergang",
+    "duration": "Dauer",
+    "applyAll": "Auf alle anwenden",
+    "remove": "Entfernen"
   }
 }

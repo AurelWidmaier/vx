@@ -296,7 +296,11 @@
     "normalizeLoudness": "Normalize loudness",
     "loudnessTarget": "Change target loudness",
     "setAnimation": "Change animation",
-    "setCover": "Change cover"
+    "setCover": "Change cover",
+    "setTransition": "Set transition",
+    "applyTransitionAll": "Apply transition to all",
+    "removeTransition": "Remove transition",
+    "updateTransition": "Change transition"
   },
   "file": {
     "menu": "File",
@@ -663,5 +667,14 @@
     "saved": "Still frame saved",
     "reveal": "Show in Explorer",
     "failed": "Could not save still frame"
+  },
+  "transitions": {
+    "all": "All",
+    "search": "Search transitions",
+    "noCuts": "Place two clips back to back, then choose here.",
+    "title": "Transition",
+    "duration": "Duration",
+    "applyAll": "Apply to all",
+    "remove": "Remove"
   }
 }
