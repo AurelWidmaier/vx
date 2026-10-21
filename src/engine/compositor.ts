@@ -4,6 +4,7 @@ import composeWgsl from "../../shaders/compose.wgsl?raw";
 import effectWgsl from "../../shaders/effect.wgsl?raw";
 import frameWgsl from "../../shaders/frame.wgsl?raw";
 import blendWgsl from "../../shaders/input_blend.wgsl?raw";
+import coverageWgsl from "../../shaders/coverage.wgsl?raw";
 import inputWgsl from "../../shaders/input.wgsl?raw";
 import transitionVsWgsl from "../../shaders/transition_vs.wgsl?raw";
 import type { Core } from "./core";
@@ -71,6 +72,8 @@ interface Pipelines {
   output: GPURenderPipeline;
   /** Anpassungsclips: zusammengesetztes Bild zurück in den linearen Raum. */
   frameToLinear: GPURenderPipeline;
+  /** Anpassungsclip nur auf Medien (`shaders/coverage.wgsl`). */
+  coverage: GPURenderPipeline;
   blend: GPURenderPipeline;
 }
 
@@ -162,6 +165,7 @@ export class Compositor {
         primitive: { topology: "triangle-strip" },
       }),
       output: fullscreen(commonWgsl + OUTPUT_PRELUDE, "fs_output", { format }),
+      coverage: fullscreen(commonWgsl + coverageWgsl, "fs_coverage", { format: WORK_FORMAT }),
       frameToLinear: fullscreen(commonWgsl + frameWgsl, "fs_frame_to_linear", {
         format: WORK_FORMAT,
       }),
@@ -405,11 +409,13 @@ export class Compositor {
   ): void {
     const { device, pipelines } = this;
     const { width, height } = frame;
-    for (let k = 0; k < 3; k++)
+    for (let k = 0; k < 5; k++)
       this.adjustTextures[k] = this.texture(this.adjustTextures[k], width, height);
     const base = this.adjustTextures[0];
+    // Bild davor (linear, Alpha = Deckung durch Medien) bleibt für den Deckungs-Pass stehen.
+    const before = this.adjustTextures[3];
     const toLinear = encoder.beginRenderPass({
-      colorAttachments: [{ view: base.createView(), loadOp: "clear", storeOp: "store" }],
+      colorAttachments: [{ view: before.createView(), loadOp: "clear", storeOp: "store" }],
     });
     toLinear.setPipeline(pipelines.frameToLinear);
     toLinear.setBindGroup(
@@ -421,6 +427,7 @@ export class Compositor {
     );
     toLinear.draw(3);
     toLinear.end();
+    encoder.copyTextureToTexture({ texture: before }, { texture: base }, [width, height]);
     const result = this.runEffectChain(
       encoder,
       "adjustment",
@@ -432,7 +439,25 @@ export class Compositor {
       0,
       buffers,
     );
-    this.drawFullFrame(encoder, result, frame, adj.opacity, buffers);
+    // Nur wo darunter Medien liegen: Farbe der Kette, Deckung von davor (wie im Export).
+    const covered = this.adjustTextures[4];
+    const pass = encoder.beginRenderPass({
+      colorAttachments: [{ view: covered.createView(), loadOp: "clear", storeOp: "store" }],
+    });
+    pass.setPipeline(pipelines.coverage);
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: pipelines.coverage.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: result.createView() },
+          { binding: 1, resource: before.createView() },
+        ],
+      }),
+    );
+    pass.draw(3);
+    pass.end();
+    this.drawFullFrame(encoder, covered, frame, adj.opacity, buffers);
   }
 
   /** Lineares Vollbild mit Deckkraft über `frame` (Ecken wie `layer_quad`), wie im Export. */
@@ -722,7 +747,8 @@ export class Compositor {
         colorAttachments: [
           {
             view: frameTexture.createView(),
-            clearValue: { r: background[0], g: background[1], b: background[2], a: 1 },
+            // Alpha 0: Alpha zählt die Deckung durch Medien (wie im Export).
+            clearValue: { r: background[0], g: background[1], b: background[2], a: 0 },
             loadOp: clear ? "clear" : "load",
             storeOp: "store",
           },

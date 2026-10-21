@@ -571,4 +571,8 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
     Auswahlrahmen (2026-10-21): `ui/marquee.ts` (`startMarquee`: Rahmen als Kind des Containers, Treffer über
     Element-Rechtecke, ab 4 px). Timeline: Klick ins Leere setzt den Kopf, Ziehen = Rahmen (Kopf springt zurück,
     Partner über `withLinked`, Auto-Scroll am Rand), Strg/Umschalt erweitert. Medienpool: Ziehen auf freier Fläche.
+    Anpassungs-/Effekt-Clips nur auf Medien (2026-10-21, Nutzerwunsch): Zusammensetzen löscht mit Alpha 0, Alpha =
+    Deckung durch Medien (Ausgabe setzt 1); `frame.wgsl` behält Alpha; nach der Kette `shaders/coverage.wgsl` (Farbe
+    der Kette, Deckung von davor) – leere Formatflächen bleiben unberührt, auch bei verschiebenden Effekten. Golden
+    „adjustment-coverage“ max. 1.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

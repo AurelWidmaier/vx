@@ -17,6 +17,7 @@ const COMPOSE: &str = include_str!("../../../shaders/compose.wgsl");
 const EFFECT: &str = include_str!("../../../shaders/effect.wgsl");
 const FRAME: &str = include_str!("../../../shaders/frame.wgsl");
 const BLEND: &str = include_str!("../../../shaders/input_blend.wgsl");
+const COVERAGE: &str = include_str!("../../../shaders/coverage.wgsl");
 const TRANSITION_VS: &str = include_str!("../../../shaders/transition_vs.wgsl");
 
 /// Vorspann: Quelle = 16-bit-RGBA aus ffmpeg (`rgba64le`, Rec.709-codiert), 1:1 gelesen.
@@ -108,6 +109,8 @@ pub struct Renderer {
     /// Anpassungsclips: zusammengesetztes Bild zurück in den linearen Raum.
     frame_to_linear: wgpu::RenderPipeline,
     blend: wgpu::RenderPipeline,
+    /// Anpassungsclip nur auf Medien: Farbe der Kette, Deckung von davor (`shaders/coverage.wgsl`).
+    coverage: wgpu::RenderPipeline,
     /// Effekt-Pässe: feste Bindungen (siehe `shaders/effect.wgsl`), Pipelines je „id/Einstieg“.
     effect_layout: wgpu::BindGroupLayout,
     effect_pipeline_layout: wgpu::PipelineLayout,
@@ -322,13 +325,29 @@ fn run_fullscreen(
     input: &wgpu::TextureView,
     target: &wgpu::TextureView,
 ) {
+    run_fullscreen_with(device, encoder, pipeline, &[input], target);
+}
+
+/// Wie `run_fullscreen`, mit mehreren Eingängen (Bindung 0, 1, …).
+fn run_fullscreen_with(
+    device: &wgpu::Device,
+    encoder: &mut wgpu::CommandEncoder,
+    pipeline: &wgpu::RenderPipeline,
+    inputs: &[&wgpu::TextureView],
+    target: &wgpu::TextureView,
+) {
+    let entries: Vec<wgpu::BindGroupEntry> = inputs
+        .iter()
+        .enumerate()
+        .map(|(i, view)| wgpu::BindGroupEntry {
+            binding: i as u32,
+            resource: wgpu::BindingResource::TextureView(view),
+        })
+        .collect();
     let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: None,
         layout: &pipeline.get_bind_group_layout(0),
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: wgpu::BindingResource::TextureView(input),
-        }],
+        entries: &entries,
     });
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: None,
@@ -392,6 +411,13 @@ impl Renderer {
             "blend",
             format!("{COMMON}{BLEND}"),
             "fs_blend",
+            WORK_FORMAT,
+        );
+        let coverage = fullscreen_pipeline(
+            &device,
+            "coverage",
+            format!("{COMMON}{COVERAGE}"),
+            "fs_coverage",
             WORK_FORMAT,
         );
         let output = fullscreen_pipeline(
@@ -509,6 +535,7 @@ impl Renderer {
             output,
             frame_to_linear,
             blend,
+            coverage,
             effect_layout,
             effect_pipeline_layout,
             effect_pipelines: RefCell::new(HashMap::new()),
@@ -1129,9 +1156,27 @@ impl Renderer {
         let mut current = linear.create_view(&Default::default());
         run_fullscreen(device, encoder, &self.frame_to_linear, frame_view, &current);
         keep.push(linear);
+        let before = current.clone();
         let seconds = adj.time.0 as f64 / vx_core::time::FLICKS_PER_SECOND as f64;
         current = self.run_chain(encoder, size, seconds, &adj.effects, current, keep);
-        let item = self.full_frame_item(&current, adj.opacity as f32);
+        // Nur wo darunter Medien liegen (Deckung von davor), nicht auf dem leeren Format.
+        let covered = texture(
+            device,
+            "coverage",
+            size,
+            WORK_FORMAT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        );
+        let covered_view = covered.create_view(&Default::default());
+        run_fullscreen_with(
+            device,
+            encoder,
+            &self.coverage,
+            &[&current, &before],
+            &covered_view,
+        );
+        keep.push(covered);
+        let item = self.full_frame_item(&covered_view, adj.opacity as f32);
         self.compose_pass(
             encoder,
             frame_view,
@@ -1224,11 +1269,13 @@ impl Renderer {
         // 2. Zusammensetzen (Hintergrund, dann Ebenen) – abschnittsweise: an jeder Grenze eines
         //    Anpassungsclips wirkt dieser auf das bis dahin zusammengesetzte Bild.
         let frame_view = self.frame.create_view(&Default::default());
+        // Alpha 0: der Alphakanal zählt die Deckung durch Medien (Anpassungsclips wirken nur dort);
+        // die Ausgabe setzt Alpha ohnehin auf 1.
         let clear = wgpu::LoadOp::Clear(wgpu::Color {
             r: background[0],
             g: background[1],
             b: background[2],
-            a: 1.0,
+            a: 0.0,
         });
         // Übergänge: abgehende Ebene → (kommende, Übergang); die kommende zeichnet das Paar mit.
         let index = |clip: &str| layers.iter().position(|l| l.layer.clip_id == clip);
