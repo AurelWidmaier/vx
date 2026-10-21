@@ -1,0 +1,102 @@
+{
+  "id": "gl.CrazyParametricFun",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Crazy Parametric Fun",
+    "en": "Crazy Parametric Fun"
+  },
+  "shader": "CrazyParametricFun.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "a",
+      "label": {
+        "de": "A",
+        "en": "A"
+      },
+      "type": "number",
+      "default": 4,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "b",
+      "label": {
+        "de": "B",
+        "en": "B"
+      },
+      "type": "number",
+      "default": 1,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "amplitude",
+      "label": {
+        "de": "Amplitude",
+        "en": "Amplitude"
+      },
+      "type": "number",
+      "default": 120,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "smoothness",
+      "label": {
+        "de": "Smoothness",
+        "en": "Smoothness"
+      },
+      "type": "number",
+      "default": 0.1,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "a",
+        "type": "float",
+        "offset": 8
+      },
+      {
+        "name": "b",
+        "type": "float",
+        "offset": 12
+      },
+      {
+        "name": "amplitude",
+        "type": "float",
+        "offset": 16
+      },
+      {
+        "name": "smoothness",
+        "type": "float",
+        "offset": 20
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "CrazyParametricFun",
+    "author": "mandubian",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/CrazyParametricFun.glsl"
+  }
+}

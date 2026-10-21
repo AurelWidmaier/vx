@@ -1,0 +1,100 @@
+{
+  "id": "gl.rotate_scale_fade",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Rotate Scale Fade",
+    "en": "Rotate Scale Fade"
+  },
+  "shader": "rotate_scale_fade.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "center",
+      "label": {
+        "de": "Center",
+        "en": "Center"
+      },
+      "type": "vec2",
+      "default": [0.5, 0.5],
+      "step": 0.01,
+      "control": "vec2",
+      "keyframable": false
+    },
+    {
+      "name": "rotations",
+      "label": {
+        "de": "Rotations",
+        "en": "Rotations"
+      },
+      "type": "number",
+      "default": 1,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "scale",
+      "label": {
+        "de": "Scale",
+        "en": "Scale"
+      },
+      "type": "number",
+      "default": 8,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "backColor",
+      "label": {
+        "de": "Back Color",
+        "en": "Back Color"
+      },
+      "type": "color",
+      "default": [0.15, 0.15, 0.15, 1],
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "center",
+        "type": "vec2",
+        "offset": 8
+      },
+      {
+        "name": "rotations",
+        "type": "float",
+        "offset": 16
+      },
+      {
+        "name": "scale",
+        "type": "float",
+        "offset": 20
+      },
+      {
+        "name": "backColor",
+        "type": "vec4",
+        "offset": 32
+      }
+    ],
+    "size": 48
+  },
+  "source": {
+    "name": "rotate_scale_fade",
+    "author": "Fernando Kuteken",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/rotate_scale_fade.glsl"
+  }
+}

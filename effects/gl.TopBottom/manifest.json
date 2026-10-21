@@ -1,0 +1,33 @@
+{
+  "id": "gl.TopBottom",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Top Bottom",
+    "en": "Top Bottom"
+  },
+  "shader": "TopBottom.wgsl",
+  "passes": ["main"],
+  "params": [],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "TopBottom",
+    "author": "zhmy",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/TopBottom.glsl"
+  }
+}

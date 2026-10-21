@@ -1,0 +1,33 @@
+{
+  "id": "gl.crosswarp",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Crosswarp",
+    "en": "Crosswarp"
+  },
+  "shader": "crosswarp.wgsl",
+  "passes": ["main"],
+  "params": [],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "crosswarp",
+    "author": "Eke Péter <peterekepeter@gmail.com>",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/crosswarp.glsl"
+  }
+}

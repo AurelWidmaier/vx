@@ -1,0 +1,49 @@
+{
+  "id": "gl.Rectangle",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Rectangle",
+    "en": "Rectangle"
+  },
+  "shader": "Rectangle.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "bgcolor",
+      "label": {
+        "de": "Bgcolor",
+        "en": "Bgcolor"
+      },
+      "type": "color",
+      "default": [0, 0, 0, 1],
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "bgcolor",
+        "type": "vec4",
+        "offset": 16
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "Rectangle",
+    "author": "martiniti",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/Rectangle.glsl"
+  }
+}

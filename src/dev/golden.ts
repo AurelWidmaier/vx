@@ -1,3 +1,4 @@
+import { EFFECT_MANIFESTS } from "../engine/effects";
 import type { VideoLayer } from "@vx/shared-types";
 import scenesFile from "../../tests/golden/scenes.json";
 import { Compositor } from "../engine/compositor";
@@ -42,6 +43,9 @@ interface Scene {
   background: number[];
   layers: SceneLayer[];
   adjustments?: { below: number; opacity: number; effects: SceneEffect[] }[];
+  transition?: { effectId?: string; progress: number; params?: Record<string, unknown> };
+  /** Für JEDEN Übergang rendern (Name `tr-<id>`). */
+  transitionAll?: boolean;
 }
 
 export interface GoldenResult {
@@ -73,7 +77,24 @@ export async function runGolden(): Promise<GoldenResult[]> {
     const text = await (await fetch(`/tests/golden/luts/${id}.cube`)).text();
     registerLut(id, new Float32Array(core.parseCubeLut(text)));
   }
+  const all: Scene[] = [];
   for (const scene of (scenesFile as { scenes: Scene[] }).scenes) {
+    if (!scene.transitionAll) {
+      all.push(scene);
+      continue;
+    }
+    for (const m of Object.values(EFFECT_MANIFESTS).filter((x) => x.kind === "transition"))
+      all.push({
+        ...scene,
+        name: `tr-${m.id}`,
+        transition: {
+          ...scene.transition,
+          progress: scene.transition?.progress ?? 0.5,
+          effectId: m.id,
+        },
+      });
+  }
+  for (const scene of all) {
     const canvas = document.createElement("canvas");
     canvas.width = scene.width;
     canvas.height = scene.height;
@@ -101,7 +122,7 @@ export async function runGolden(): Promise<GoldenResult[]> {
     const layers = scene.layers.map((l, i) => {
       const t = l.transform;
       const layer: VideoLayer = {
-        clipId: "c",
+        clipId: `c${i}`,
         mediaId: "m",
         kind: "video",
         sourceTime: 0,
@@ -152,7 +173,36 @@ export async function runGolden(): Promise<GoldenResult[]> {
       effects: a.effects.map(pack),
       time: 0,
     }));
-    compositor.render(scene.width, scene.height, scene.background, layers, adjustments);
+    const tr = scene.transition;
+    const transitions =
+      tr?.effectId !== undefined
+        ? [
+            {
+              from: 0,
+              to: 1,
+              fromClip: "c0",
+              toClip: "c1",
+              effectId: tr.effectId,
+              uniforms: [
+                ...core.packTransition(
+                  tr.effectId,
+                  JSON.stringify(tr.params ?? {}),
+                  tr.progress,
+                  scene.width / scene.height,
+                ),
+              ],
+              progress: tr.progress,
+            },
+          ]
+        : [];
+    compositor.render(
+      scene.width,
+      scene.height,
+      scene.background,
+      layers,
+      adjustments,
+      transitions,
+    );
     const preview = await readCanvas(canvas);
     for (const f of frames) f.close();
     for (const f of nexts) f?.close();

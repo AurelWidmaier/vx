@@ -5,7 +5,9 @@
 use serde::Deserialize;
 use std::path::PathBuf;
 use vx_core::model::{MediaKind, ParamValue};
-use vx_core::resolve::{AdjustmentLayer, BlendNext, LayerEffect, Transform, VideoLayer};
+use vx_core::resolve::{
+    AdjustmentLayer, BlendNext, LayerEffect, Transform, TransitionLayer, VideoLayer,
+};
 use vx_core::time::Flicks;
 use vx_export::renderer::{LayerImage, OutputDepth, Renderer};
 
@@ -23,6 +25,43 @@ struct Scene {
     layers: Vec<SceneLayer>,
     #[serde(default)]
     adjustments: Vec<SceneAdjustment>,
+    /// Übergang zwischen Ebene 0 (von) und 1 (nach).
+    #[serde(default)]
+    transition: Option<SceneTransition>,
+    /// Diese Szene für JEDEN Übergang rendern (Name `tr-<id>`), Fortschritt aus `transition`.
+    #[serde(default, rename = "transitionAll")]
+    transition_all: bool,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct SceneTransition {
+    #[serde(default)]
+    effect_id: String,
+    progress: f64,
+    #[serde(default)]
+    params: std::collections::BTreeMap<String, ParamValue>,
+}
+
+/// Übergang der Szene → Shader-Werte wie `resolve()` (Clips c0 → c1).
+fn transition_layer(scene: &Scene, tr: &SceneTransition) -> TransitionLayer {
+    let m = vx_core::effects::manifest(&tr.effect_id).expect("Übergang");
+    let layout = m.uniform_layout.as_ref().expect("Layout");
+    TransitionLayer {
+        from: 0,
+        to: 1,
+        from_clip: "c0".into(),
+        to_clip: "c1".into(),
+        effect_id: tr.effect_id.clone(),
+        uniforms: vx_core::effects::pack_transition(
+            m,
+            layout,
+            tr.progress,
+            f64::from(scene.width) / f64::from(scene.height),
+            |n| tr.params.get(n).cloned(),
+        ),
+        progress: tr.progress,
+    }
 }
 
 /// Anpassungsclip in der Szene: wirkt nach `below` Ebenen auf das ganze Bild.
@@ -160,14 +199,32 @@ fn main() {
     let file: File = serde_json::from_str(&text).expect("scenes.json lesbar");
     let out = root.join("out/rust");
     std::fs::create_dir_all(&out).expect("Ausgabeordner");
+    // „transitionAll“: je Übergang eine eigene Szene `tr-<id>`.
+    let mut scenes: Vec<(String, &Scene, Option<SceneTransition>)> = Vec::new();
     for scene in &file.scenes {
+        if scene.transition_all {
+            let base = scene.transition.clone().expect("transition");
+            for m in vx_core::effects::manifests()
+                .iter()
+                .filter(|m| m.kind == vx_core::effects::EffectKind::Transition)
+            {
+                let mut tr = base.clone();
+                tr.effect_id = m.id.clone();
+                scenes.push((format!("tr-{}", m.id), scene, Some(tr)));
+            }
+        } else {
+            scenes.push((scene.name.clone(), scene, scene.transition.clone()));
+        }
+    }
+    for (name, scene, transition) in &scenes {
         let layers: Vec<PreparedLayer> = scene
             .layers
             .iter()
-            .map(|l| {
+            .enumerate()
+            .map(|(i, l)| {
                 let t = &l.transform;
                 let layer = VideoLayer {
-                    clip_id: "c".into(),
+                    clip_id: format!("c{i}"),
                     media_id: "m".into(),
                     kind: MediaKind::Video,
                     source_time: Flicks::ZERO,
@@ -221,10 +278,14 @@ fn main() {
         let mut renderer =
             Renderer::new(scene.width, scene.height, OutputDepth::Eight).expect("GPU für Golden");
         renderer.set_lut_dir(Some(root.join("luts")));
+        let transitions: Vec<TransitionLayer> = transition
+            .iter()
+            .map(|tr| transition_layer(scene, tr))
+            .collect();
         let rgba = renderer
-            .render(scene.background, &images, &adjustments)
+            .render_with_transitions(scene.background, &images, &adjustments, &transitions)
             .expect("rendern");
-        std::fs::write(out.join(format!("{}.rgba", scene.name)), rgba).expect("schreiben");
-        println!("{}: {}×{}", scene.name, scene.width, scene.height);
+        std::fs::write(out.join(format!("{name}.rgba")), rgba).expect("schreiben");
+        println!("{name}: {}×{}", scene.width, scene.height);
     }
 }

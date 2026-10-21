@@ -607,3 +607,80 @@ fn frame_blend_mixes_neighbouring_frames_in_slow_motion() {
     let t = pixel(&blended, frame(119.0), 156, 86);
     assert!(q[2] < mixed[2] && mixed[2] < t[2], "{q:?} {mixed:?} {t:?}");
 }
+
+#[test]
+fn transition_crossfades_with_handles() {
+    if locate(Tool::Ffmpeg).is_err()
+        || vx_export::renderer::Renderer::new(16, 16, vx_export::renderer::OutputDepth::Eight)
+            .is_err()
+    {
+        eprintln!("ffmpeg oder GPU fehlt – übersprungen");
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    ffmpeg(
+        d,
+        "-f lavfi -i color=c=red:s=320x180:r=30 -t 3 -c:v libx264 -pix_fmt yuv420p red.mp4",
+    );
+    ffmpeg(
+        d,
+        "-f lavfi -i color=c=blue:s=320x180:r=30 -t 3 -c:v libx264 -pix_fmt yuv420p blue.mp4",
+    );
+    let red = probe(&d.join("red.mp4")).unwrap();
+    let blue = probe(&d.join("blue.mp4")).unwrap();
+    let sec = 705_600_000i64;
+    let media = |id: &str, path: &Path, info: &vx_media::ProbeResult| {
+        serde_json::json!({
+            "id": id, "kind": "video", "name": id, "path": path.to_string_lossy(),
+            "fingerprint": { "size": 1, "mtime": "", "partialHash": id },
+            "info": serde_json::to_value(&info.info).unwrap()
+        })
+    };
+    let fx = |n: &str| {
+        serde_json::json!([
+            { "id": format!("{n}t"), "effectId": "core.transform", "effectVersion": 3, "enabled": true, "params": {} },
+            { "id": format!("{n}o"), "effectId": "core.opacity", "effectVersion": 1, "enabled": true, "params": { "opacity": { "value": 1 } } }
+        ])
+    };
+    let project = serde_json::json!({
+        "format": "vx-project", "schemaVersion": 9, "id": "p", "name": "T",
+        "createdAt": "", "modifiedAt": "", "colorManagement": false,
+        "media": { "r": media("r", &d.join("red.mp4"), &red), "b": media("b", &d.join("blue.mp4"), &blue) },
+        "rootSequenceId": "s",
+        "sequences": { "s": {
+            "id": "s", "name": "S",
+            "format": { "width": 320, "height": 180, "frameRate": { "num": 30, "den": 1 }, "sampleRate": 48000, "background": [0, 0, 0, 1] },
+            "markers": [],
+            "tracks": [{ "id": "v", "kind": "video", "name": "V", "muted": false, "locked": false, "hidden": false, "effects": [],
+                "clips": [
+                    { "type": "media", "id": "A", "mediaId": "r", "stream": "video", "start": 0, "duration": 2 * sec, "sourceIn": 0, "enabled": true, "timeMap": { "kind": "constant", "speed": 1 }, "effects": fx("a"), "markers": [] },
+                    { "type": "media", "id": "B", "mediaId": "b", "stream": "video", "start": 2 * sec, "duration": 2 * sec, "sourceIn": sec, "enabled": true, "timeMap": { "kind": "constant", "speed": 1 }, "effects": fx("b"), "markers": [] }
+                ],
+                "transitions": [{ "id": "tr", "fromClipId": "A", "toClipId": "B", "duration": sec, "alignment": "center",
+                    "effect": { "id": "trfx", "effectId": "gl.fade", "effectVersion": 1, "enabled": true, "params": {} } }]
+            }]
+        } }
+    });
+    let project: ProjectFile = vx_core::migrate::migrate_to_current(project).unwrap();
+    vx_core::validate::validate(&project).unwrap();
+    let out = d.join("tr.mp4");
+    export_project(
+        &project,
+        &out,
+        Quality::Standard,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    // vor dem Fenster rot, in der Mitte gemischt, danach blau
+    let before = pixel(&out, 1.2, 156, 86);
+    let mid = pixel(&out, 2.0, 156, 86);
+    let after = pixel(&out, 2.8, 156, 86);
+    assert!(near(before, [255, 0, 0]), "vorher {before:?}");
+    assert!(near(after, [0, 0, 255]), "nachher {after:?}");
+    assert!(
+        mid[0] > 80 && mid[0] < 180 && mid[2] > 80 && mid[2] < 180,
+        "Mitte gemischt: {mid:?}"
+    );
+}

@@ -1,0 +1,68 @@
+{
+  "id": "gl.Mosaic",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Mosaic",
+    "en": "Mosaic"
+  },
+  "shader": "Mosaic.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "endx",
+      "label": {
+        "de": "Endx",
+        "en": "Endx"
+      },
+      "type": "number",
+      "default": 2,
+      "step": 1,
+      "control": "field",
+      "keyframable": false
+    },
+    {
+      "name": "endy",
+      "label": {
+        "de": "Endy",
+        "en": "Endy"
+      },
+      "type": "number",
+      "default": -1,
+      "step": 1,
+      "control": "field",
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "endx",
+        "type": "int",
+        "offset": 8
+      },
+      {
+        "name": "endy",
+        "type": "int",
+        "offset": 12
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "Mosaic",
+    "author": "Xaychru",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/Mosaic.glsl"
+  }
+}

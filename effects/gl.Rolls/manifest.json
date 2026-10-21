@@ -1,0 +1,66 @@
+{
+  "id": "gl.Rolls",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Rolls",
+    "en": "Rolls"
+  },
+  "shader": "Rolls.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "type",
+      "label": {
+        "de": "Type",
+        "en": "Type"
+      },
+      "type": "number",
+      "default": 0,
+      "step": 1,
+      "control": "field",
+      "keyframable": false
+    },
+    {
+      "name": "RotDown",
+      "label": {
+        "de": "Rot Down",
+        "en": "Rot Down"
+      },
+      "type": "bool",
+      "default": false,
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "type",
+        "type": "int",
+        "offset": 8
+      },
+      {
+        "name": "RotDown",
+        "type": "bool",
+        "offset": 12
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "Rolls",
+    "author": "Mark Craig",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/Rolls.glsl"
+  }
+}

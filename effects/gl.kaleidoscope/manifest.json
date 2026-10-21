@@ -1,0 +1,85 @@
+{
+  "id": "gl.kaleidoscope",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Kaleidoscope",
+    "en": "Kaleidoscope"
+  },
+  "shader": "kaleidoscope.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "speed",
+      "label": {
+        "de": "Speed",
+        "en": "Speed"
+      },
+      "type": "number",
+      "default": 1,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "angle",
+      "label": {
+        "de": "Angle",
+        "en": "Angle"
+      },
+      "type": "number",
+      "default": 1,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "power",
+      "label": {
+        "de": "Power",
+        "en": "Power"
+      },
+      "type": "number",
+      "default": 1.5,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "speed",
+        "type": "float",
+        "offset": 8
+      },
+      {
+        "name": "angle",
+        "type": "float",
+        "offset": 12
+      },
+      {
+        "name": "power",
+        "type": "float",
+        "offset": 16
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "kaleidoscope",
+    "author": "nwoeanhinnogaehr",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/kaleidoscope.glsl"
+  }
+}

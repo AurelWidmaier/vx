@@ -1,0 +1,68 @@
+{
+  "id": "gl.pixelize",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Pixelize",
+    "en": "Pixelize"
+  },
+  "shader": "pixelize.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "squaresMin",
+      "label": {
+        "de": "Squares Min",
+        "en": "Squares Min"
+      },
+      "type": "vec2",
+      "default": [20, 20],
+      "step": 1,
+      "control": "vec2",
+      "keyframable": false
+    },
+    {
+      "name": "steps",
+      "label": {
+        "de": "Steps",
+        "en": "Steps"
+      },
+      "type": "number",
+      "default": 50,
+      "step": 1,
+      "control": "field",
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "squaresMin",
+        "type": "ivec2",
+        "offset": 8
+      },
+      {
+        "name": "steps",
+        "type": "int",
+        "offset": 16
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "pixelize",
+    "author": "gre",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/pixelize.glsl"
+  }
+}

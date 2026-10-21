@@ -1,0 +1,81 @@
+{
+  "id": "gl.TilesWave",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Tiles Wave",
+    "en": "Tiles Wave"
+  },
+  "shader": "TilesWave.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "tileCount",
+      "label": {
+        "de": "Tile Count",
+        "en": "Tile Count"
+      },
+      "type": "vec2",
+      "default": [8, 8],
+      "step": 1,
+      "control": "vec2",
+      "keyframable": false
+    },
+    {
+      "name": "flipX",
+      "label": {
+        "de": "Flip X",
+        "en": "Flip X"
+      },
+      "type": "bool",
+      "default": true,
+      "keyframable": false
+    },
+    {
+      "name": "flipY",
+      "label": {
+        "de": "Flip Y",
+        "en": "Flip Y"
+      },
+      "type": "bool",
+      "default": false,
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "tileCount",
+        "type": "ivec2",
+        "offset": 8
+      },
+      {
+        "name": "flipX",
+        "type": "bool",
+        "offset": 16
+      },
+      {
+        "name": "flipY",
+        "type": "bool",
+        "offset": 20
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "TilesWave",
+    "author": "numb3r23",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/TilesWave.glsl"
+  }
+}

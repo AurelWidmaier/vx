@@ -1,0 +1,33 @@
+{
+  "id": "gl.scale-in",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Scale In",
+    "en": "Scale In"
+  },
+  "shader": "scale-in.wgsl",
+  "passes": ["main"],
+  "params": [],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "scale-in",
+    "author": "haiyoucuv",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/scale-in.glsl"
+  }
+}

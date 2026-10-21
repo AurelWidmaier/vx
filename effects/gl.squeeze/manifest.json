@@ -1,0 +1,51 @@
+{
+  "id": "gl.squeeze",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Squeeze",
+    "en": "Squeeze"
+  },
+  "shader": "squeeze.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "colorSeparation",
+      "label": {
+        "de": "Color Separation",
+        "en": "Color Separation"
+      },
+      "type": "number",
+      "default": 0.04,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "colorSeparation",
+        "type": "float",
+        "offset": 8
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "squeeze",
+    "author": "gre",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/squeeze.glsl"
+  }
+}

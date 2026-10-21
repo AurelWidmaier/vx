@@ -1,0 +1,33 @@
+{
+  "id": "gl.HorizontalClose",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Horizontal Close",
+    "en": "Horizontal Close"
+  },
+  "shader": "HorizontalClose.wgsl",
+  "passes": ["main"],
+  "params": [],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "HorizontalClose",
+    "author": "martiniti",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/HorizontalClose.glsl"
+  }
+}

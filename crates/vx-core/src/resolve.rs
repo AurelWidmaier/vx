@@ -7,6 +7,7 @@
 use crate::model::{
     Clip, EffectInstance, FrameBlend, Interpolation, Keyframe, MediaAsset, MediaClip, MediaKind,
     Param, ParamValue, ProjectFile, Sequence, StreamKind, TimeMap, Track, TrackKind,
+    TransitionAlignment,
 };
 use crate::time::Flicks;
 use serde::{Deserialize, Serialize};
@@ -25,6 +26,10 @@ pub struct RenderGraph {
     /// Anpassungsclips: wirken auf das bis dahin zusammengesetzte Bild (nach `below` Ebenen).
     #[serde(default)]
     pub adjustments: Vec<AdjustmentLayer>,
+    /// Übergänge: je zwei Ebenen in `layers`, die statt einzeln über den Übergangs-Shader
+    /// zusammengesetzt werden.
+    #[serde(default)]
+    pub transitions: Vec<TransitionLayer>,
     pub audio: Vec<AudioSource>,
 }
 
@@ -344,12 +349,21 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
     let managed = project.color_management;
     let mut layers = Vec::new();
     let mut adjustments = Vec::new();
+    let mut transitions = Vec::new();
     let mut audio = Vec::new();
     // Spuren in Modellreihenfolge: Index 0 = unterste Ebene.
     for track in &seq.tracks {
         // Stumm wird je Clip geprüft (eingebetteter Ton folgt der Videospur), siehe `audio_muted`.
         let skip = track.kind == TrackKind::Video && track.hidden;
         if skip {
+            continue;
+        }
+        // Übergang aktiv: beide Clips (mit Vor-/Nachlauf über die Schnittkante) + Übergang.
+        if track.kind == TrackKind::Video
+            && let Some(tr) = active_transition(project, seq, track, t, managed, layers.len())
+        {
+            layers.extend(tr.0);
+            transitions.push(tr.1);
             continue;
         }
         let Some(clip) = active_clip(&track.clips, t) else {
@@ -400,78 +414,15 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
             blend_for(mc, asset, &mut source_time, speed)
         };
         match mc.stream {
-            StreamKind::Video => {
-                let tf = find(effects, "core.transform");
-                let opacity = number(find(effects, "core.opacity"), "opacity", source_time, 1.0);
-                let mut layer = VideoLayer {
-                    clip_id: mc.base.id.clone(),
-                    media_id: mc.media_id.clone(),
-                    kind: asset.kind,
-                    source_time,
-                    source_rotation: asset.info.video.as_ref().map_or(0, |v| v.rotation),
-                    transform: {
-                        let scale = number(tf, "scale", source_time, 1.0);
-                        let uniform = flag(tf, "uniformScale", source_time, true);
-                        Transform {
-                            position: vec2(tf, "position", source_time, [0.0, 0.0]),
-                            scale: [
-                                scale,
-                                if uniform {
-                                    scale
-                                } else {
-                                    number(tf, "scaleY", source_time, 1.0)
-                                },
-                            ],
-                            rotation: number(tf, "rotation", source_time, 0.0),
-                            flip: [
-                                flag(tf, "flipX", source_time, false),
-                                flag(tf, "flipY", source_time, false),
-                            ],
-                            crop: [
-                                number(tf, "cropLeft", source_time, 0.0),
-                                number(tf, "cropTop", source_time, 0.0),
-                                number(tf, "cropRight", source_time, 0.0),
-                                number(tf, "cropBottom", source_time, 0.0),
-                            ],
-                        }
-                    },
-                    opacity: opacity.clamp(0.0, 1.0),
-                    effects: layer_effects(effects, source_time, managed),
-                    blend,
-                };
-                // Animationen (Ein/Aus/Kombi) in Clip-Zeit, obendrauf auf den Transform.
-                let secs = |f: Flicks| f.0 as f64 / crate::time::FLICKS_PER_SECOND as f64;
-                let poses =
-                    crate::animation::clip_poses(effects, secs(local), secs(mc.base.duration));
-                if !poses.is_empty() {
-                    let (w, h) = asset
-                        .info
-                        .video
-                        .as_ref()
-                        .map_or((0.0, 0.0), |v| (f64::from(v.width), f64::from(v.height)));
-                    let fit = crate::geometry::fit_size(
-                        w,
-                        h,
-                        layer.source_rotation,
-                        f64::from(seq.format.width),
-                        f64::from(seq.format.height),
-                    );
-                    let t = &mut layer.transform;
-                    for pose in &poses {
-                        let size = [fit[0] * t.scale[0], fit[1] * t.scale[1]];
-                        crate::animation::apply(
-                            pose,
-                            &mut t.position,
-                            &mut t.scale,
-                            &mut t.rotation,
-                            &mut layer.opacity,
-                            size,
-                            f64::from(seq.format.height),
-                        );
-                    }
-                }
-                layers.push(layer);
-            }
+            StreamKind::Video => layers.push(video_layer(
+                seq,
+                mc,
+                asset,
+                local,
+                source_time,
+                blend,
+                managed,
+            )),
             StreamKind::Audio => audio.push(AudioSource {
                 clip_id: mc.base.id.clone(),
                 media_id: mc.media_id.clone(),
@@ -487,8 +438,221 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
         background: seq.format.background,
         layers,
         adjustments,
+        transitions,
         audio,
     }
+}
+
+/// Videoebene eines Medienclips zur Clip-Zeit `local` (Quellzeit schon berechnet).
+fn video_layer(
+    seq: &Sequence,
+    mc: &MediaClip,
+    asset: &MediaAsset,
+    local: Flicks,
+    source_time: Flicks,
+    blend: Option<BlendNext>,
+    managed: bool,
+) -> VideoLayer {
+    let effects = &mc.base.effects;
+    let tf = find(effects, "core.transform");
+    let opacity = number(find(effects, "core.opacity"), "opacity", source_time, 1.0);
+    let mut layer = VideoLayer {
+        clip_id: mc.base.id.clone(),
+        media_id: mc.media_id.clone(),
+        kind: asset.kind,
+        source_time,
+        source_rotation: asset.info.video.as_ref().map_or(0, |v| v.rotation),
+        transform: {
+            let scale = number(tf, "scale", source_time, 1.0);
+            let uniform = flag(tf, "uniformScale", source_time, true);
+            Transform {
+                position: vec2(tf, "position", source_time, [0.0, 0.0]),
+                scale: [
+                    scale,
+                    if uniform {
+                        scale
+                    } else {
+                        number(tf, "scaleY", source_time, 1.0)
+                    },
+                ],
+                rotation: number(tf, "rotation", source_time, 0.0),
+                flip: [
+                    flag(tf, "flipX", source_time, false),
+                    flag(tf, "flipY", source_time, false),
+                ],
+                crop: [
+                    number(tf, "cropLeft", source_time, 0.0),
+                    number(tf, "cropTop", source_time, 0.0),
+                    number(tf, "cropRight", source_time, 0.0),
+                    number(tf, "cropBottom", source_time, 0.0),
+                ],
+            }
+        },
+        opacity: opacity.clamp(0.0, 1.0),
+        effects: layer_effects(effects, source_time, managed),
+        blend,
+    };
+    // Animationen (Ein/Aus/Kombi) in Clip-Zeit, obendrauf auf den Transform.
+    let secs = |f: Flicks| f.0 as f64 / crate::time::FLICKS_PER_SECOND as f64;
+    let poses = crate::animation::clip_poses(effects, secs(local), secs(mc.base.duration));
+    if !poses.is_empty() {
+        let (w, h) = asset
+            .info
+            .video
+            .as_ref()
+            .map_or((0.0, 0.0), |v| (f64::from(v.width), f64::from(v.height)));
+        let fit = crate::geometry::fit_size(
+            w,
+            h,
+            layer.source_rotation,
+            f64::from(seq.format.width),
+            f64::from(seq.format.height),
+        );
+        let t = &mut layer.transform;
+        for pose in &poses {
+            let size = [fit[0] * t.scale[0], fit[1] * t.scale[1]];
+            crate::animation::apply(
+                pose,
+                &mut t.position,
+                &mut t.scale,
+                &mut t.rotation,
+                &mut layer.opacity,
+                size,
+                f64::from(seq.format.height),
+            );
+        }
+    }
+    layer
+}
+
+/// Übergang zwischen zwei Clips einer Videospur, als Shader mit zwei Eingängen (gl-transitions).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TransitionLayer {
+    /// Index der abgehenden bzw. kommenden Ebene in `layers` (direkt hintereinander).
+    pub from: usize,
+    pub to: usize,
+    /// Clips der beiden Ebenen (Renderer ordnen darüber zu, falls einer Ebene ein Bild fehlt).
+    pub from_clip: String,
+    pub to_clip: String,
+    pub effect_id: String,
+    /// Uniform-Puffer des Shaders als 32-bit-Wörter (Fortschritt, Seitenverhältnis, Parameter –
+    /// Lage laut Manifest `uniformLayout`; Ganzzahlen als i32, Kommazahlen als f32-Bits).
+    pub uniforms: Vec<u32>,
+    pub progress: f64,
+}
+
+/// Zeitfenster eines Übergangs auf der Sequenz (Start inklusive, Ende exklusive).
+pub fn transition_window(
+    cut: Flicks,
+    duration: Flicks,
+    alignment: TransitionAlignment,
+) -> (Flicks, Flicks) {
+    match alignment {
+        TransitionAlignment::Center => {
+            let half = Flicks(duration.0 / 2);
+            (cut - half, cut - half + duration)
+        }
+        TransitionAlignment::Start => (cut, cut + duration),
+        TransitionAlignment::End => (cut - duration, cut),
+    }
+}
+
+/// Quellzeit eines Clips auch außerhalb seiner Länge (Vor-/Nachlauf eines Übergangs): bei festem
+/// Tempo weitergerechnet, sonst das erste bzw. letzte Bild gehalten; nie außerhalb der Datei.
+pub fn extended_source(mc: &MediaClip, asset: &MediaAsset, local: Flicks) -> Flicks {
+    if asset.kind == MediaKind::Image {
+        return Flicks::ZERO;
+    }
+    let d = mc.base.duration;
+    let source = if local.0 >= 0 && local < d {
+        crate::timemap::clip_source_at(mc, local)
+    } else {
+        match &mc.time_map {
+            TimeMap::Constant { speed } if !mc.reversed => {
+                mc.source_in + Flicks((local.0 as f64 * speed).round() as i64)
+            }
+            _ => {
+                let edge = if local.0 < 0 {
+                    Flicks::ZERO
+                } else {
+                    d - Flicks(1)
+                };
+                crate::timemap::clip_source_at(mc, edge)
+            }
+        }
+    };
+    let last = asset.info.duration - Flicks(1);
+    Flicks(source.0.clamp(0, last.0.max(0)))
+}
+
+/// Aktiver Übergang einer Spur zur Zeit `t`: beide Ebenen + Übergangsebene. `base` = Anzahl der
+/// Ebenen darunter (Indizes in `layers`).
+fn active_transition(
+    project: &ProjectFile,
+    seq: &Sequence,
+    track: &Track,
+    t: Flicks,
+    managed: bool,
+    base: usize,
+) -> Option<(Vec<VideoLayer>, TransitionLayer)> {
+    let media = |id: &str| -> Option<&MediaClip> {
+        track.clips.iter().find_map(|c| match c {
+            Clip::Media(m) if m.base.id == id && m.base.enabled => Some(m),
+            _ => None,
+        })
+    };
+    for tr in &track.transitions {
+        let (Some(a), Some(b)) = (media(&tr.from_clip_id), media(&tr.to_clip_id)) else {
+            continue;
+        };
+        let cut = a.base.start + a.base.duration;
+        if cut != b.base.start || tr.duration.0 <= 0 || !tr.effect.enabled {
+            continue;
+        }
+        let (w0, w1) = transition_window(cut, tr.duration, tr.alignment);
+        if t < w0 || t >= w1 {
+            continue;
+        }
+        let m = crate::effects::manifest(&tr.effect.effect_id)?;
+        let layout = m.uniform_layout.as_ref()?;
+        let (asset_a, asset_b) = (
+            project.media.get(&a.media_id)?,
+            project.media.get(&b.media_id)?,
+        );
+        let layer = |mc: &MediaClip, asset: &MediaAsset| {
+            let local = t - mc.base.start;
+            video_layer(
+                seq,
+                mc,
+                asset,
+                local,
+                extended_source(mc, asset, local),
+                None,
+                managed,
+            )
+        };
+        let progress = (t - w0).0 as f64 / tr.duration.0 as f64;
+        let local = t - w0;
+        let ratio = f64::from(seq.format.width) / f64::from(seq.format.height.max(1));
+        let uniforms = crate::effects::pack_transition(m, layout, progress, ratio, |name| {
+            tr.effect.params.get(name).map(|p| evaluate(p, local))
+        });
+        return Some((
+            vec![layer(a, asset_a), layer(b, asset_b)],
+            TransitionLayer {
+                from: base,
+                to: base + 1,
+                from_clip: a.base.id.clone(),
+                to_clip: b.base.id.clone(),
+                effect_id: tr.effect.effect_id.clone(),
+                uniforms,
+                progress,
+            },
+        ));
+    }
+    None
 }
 
 /// Clip, der `t` enthält (Start inklusive, Ende exklusive). Clips sind sortiert und überlappungsfrei.
@@ -724,6 +888,86 @@ mod tests {
         // ohne Korrektur: die Farbmaske hat nichts zu begrenzen
         let only = layer_effects(&effects[..1], Flicks::ZERO, true);
         assert!(only.is_empty());
+    }
+
+    /// Zwei Videoclips hintereinander auf der Hauptspur (A: Quelle 0–2 s, B: Quelle 5–7 s) mit
+    /// einer Überblendung von 1 s mittig auf dem Schnitt.
+    fn transition_project() -> (ProjectFile, String) {
+        let mut p = project();
+        let sid = p.root_sequence_id.clone();
+        let seq = p.sequences.get_mut(&sid).unwrap();
+        let track = &mut seq.tracks[0];
+        let Clip::Media(first) = track.clips[0].clone() else {
+            panic!("Medienclip erwartet")
+        };
+        let mut a = first.clone();
+        a.base.id = "A".into();
+        a.base.start = Flicks::ZERO;
+        a.base.duration = Flicks::from_seconds(2);
+        a.source_in = Flicks::ZERO;
+        a.base.link_group = None;
+        a.time_map = TimeMap::Constant { speed: 1.0 };
+        let mut b = a.clone();
+        b.base.id = "B".into();
+        b.base.start = Flicks::from_seconds(2);
+        b.source_in = Flicks::from_seconds(5);
+        for (i, e) in b.base.effects.iter_mut().enumerate() {
+            e.id = format!("b{i}");
+        }
+        track.clips = vec![Clip::Media(a), Clip::Media(b)];
+        track.transitions = vec![serde_json::from_value(serde_json::json!({
+            "id": "tr", "fromClipId": "A", "toClipId": "B", "duration": 705600000,
+            "alignment": "center",
+            "effect": { "id": "trfx", "effectId": "gl.fade", "effectVersion": 1, "enabled": true, "params": {} }
+        }))
+        .unwrap()];
+        // nur die Hauptspur (Audiospuren des Beispiels stören hier nicht, aber leeren)
+        seq.tracks.truncate(1);
+        (p, sid)
+    }
+
+    #[test]
+    fn transitions_show_both_clips_with_handles_around_the_cut() {
+        let (p, sid) = transition_project();
+        let sec = Flicks::from_seconds(1);
+        let half = Flicks(sec.0 / 2);
+        // vor dem Fenster: nur A
+        let g = resolve(&p, &sid, sec).unwrap();
+        assert_eq!((g.layers.len(), g.transitions.len()), (1, 0));
+        // Fenster 1,5 … 2,5 s: A läuft über sein Ende weiter, B beginnt vor seinem Anfang
+        let g = resolve(&p, &sid, Flicks::from_seconds(2) - Flicks(half.0 / 2)).unwrap();
+        assert_eq!(g.transitions.len(), 1);
+        let tr = &g.transitions[0];
+        assert_eq!((tr.from, tr.to), (0, 1));
+        assert!((tr.progress - 0.25).abs() < 1e-9);
+        assert_eq!(f32::from_bits(tr.uniforms[0]), 0.25);
+        let (a, b) = (&g.layers[0], &g.layers[1]);
+        assert_eq!((a.clip_id.as_str(), b.clip_id.as_str()), ("A", "B"));
+        assert_eq!(a.source_time, Flicks::from_seconds(2) - Flicks(half.0 / 2));
+        assert_eq!(b.source_time, Flicks::from_seconds(5) - Flicks(half.0 / 2));
+        // nach dem Schnitt im Fenster: A im Nachlauf (über sein Ende hinaus)
+        let g = resolve(&p, &sid, Flicks::from_seconds(2) + Flicks(half.0 / 2)).unwrap();
+        assert_eq!(
+            g.layers[0].source_time,
+            Flicks::from_seconds(2) + Flicks(half.0 / 2)
+        );
+        // nach dem Fenster: nur B
+        let g = resolve(&p, &sid, Flicks::from_seconds(2) + half).unwrap();
+        assert_eq!((g.layers.len(), g.transitions.len()), (1, 0));
+        assert_eq!(g.layers[0].clip_id, "B");
+    }
+
+    #[test]
+    fn handles_never_leave_the_source_file() {
+        let (mut p, sid) = transition_project();
+        // A beginnt schon bei Quelle 0 → B-Vorlauf ok, aber A als „B“ gedacht: Quelle < 0 wird 0
+        let seq = p.sequences.get_mut(&sid).unwrap();
+        if let Clip::Media(b) = &mut seq.tracks[0].clips[1] {
+            b.source_in = Flicks::ZERO;
+        }
+        let sec = Flicks::from_seconds(1);
+        let g = resolve(&p, &sid, Flicks::from_seconds(2) - Flicks(sec.0 / 4)).unwrap();
+        assert_eq!(g.layers[1].source_time, Flicks::ZERO);
     }
 
     #[test]

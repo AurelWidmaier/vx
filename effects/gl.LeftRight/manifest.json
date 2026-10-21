@@ -1,0 +1,33 @@
+{
+  "id": "gl.LeftRight",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Left Right",
+    "en": "Left Right"
+  },
+  "shader": "LeftRight.wgsl",
+  "passes": ["main"],
+  "params": [],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "LeftRight",
+    "author": "zhmy",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/LeftRight.glsl"
+  }
+}

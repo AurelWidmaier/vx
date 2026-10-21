@@ -1,0 +1,33 @@
+{
+  "id": "gl.windowblinds",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Windowblinds",
+    "en": "Windowblinds"
+  },
+  "shader": "windowblinds.wgsl",
+  "passes": ["main"],
+  "params": [],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "windowblinds",
+    "author": "Fabien Benetou",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/windowblinds.glsl"
+  }
+}

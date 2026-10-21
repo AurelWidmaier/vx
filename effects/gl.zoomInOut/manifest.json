@@ -1,0 +1,33 @@
+{
+  "id": "gl.zoomInOut",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Zoom In Out",
+    "en": "Zoom In Out"
+  },
+  "shader": "zoomInOut.wgsl",
+  "passes": ["main"],
+  "params": [],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "zoomInOut",
+    "author": "OllyOllyOlly",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/zoomInOut.glsl"
+  }
+}

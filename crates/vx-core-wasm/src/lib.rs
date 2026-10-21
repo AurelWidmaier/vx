@@ -148,6 +148,31 @@ pub fn normalize_gain_db(lufs: f64, peak: f64, target: f64) -> f64 {
     vx_core::audio::normalize_gain_db(lufs, peak, target)
 }
 
+/// Uniform-Wörter eines Übergangs (wie `resolve()`), Parameter als Name → ParamValue-JSON.
+#[wasm_bindgen(js_name = packTransition)]
+pub fn pack_transition(
+    effect_id: &str,
+    params_json: &str,
+    progress: f64,
+    ratio: f64,
+) -> Result<Vec<u32>, JsError> {
+    let params: std::collections::BTreeMap<String, vx_core::model::ParamValue> =
+        serde_json::from_str(params_json).map_err(|e| JsError::new(&e.to_string()))?;
+    let m = vx_core::effects::manifest(effect_id)
+        .ok_or_else(|| JsError::new(&format!("unbekannter Übergang {effect_id}")))?;
+    let layout = m
+        .uniform_layout
+        .as_ref()
+        .ok_or_else(|| JsError::new("kein Uniform-Layout"))?;
+    Ok(vx_core::effects::pack_transition(
+        m,
+        layout,
+        progress,
+        ratio,
+        |n| params.get(n).cloned(),
+    ))
+}
+
 /// `.cube`-LUT lesen (gleicher Parser wie der Export); Aufbau siehe `Lut::to_floats`.
 #[wasm_bindgen(js_name = parseCubeLut)]
 pub fn parse_cube_lut(text: &str) -> Result<Vec<f32>, JsError> {

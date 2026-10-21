@@ -17,6 +17,7 @@ const COMPOSE: &str = include_str!("../../../shaders/compose.wgsl");
 const EFFECT: &str = include_str!("../../../shaders/effect.wgsl");
 const FRAME: &str = include_str!("../../../shaders/frame.wgsl");
 const BLEND: &str = include_str!("../../../shaders/input_blend.wgsl");
+const TRANSITION_VS: &str = include_str!("../../../shaders/transition_vs.wgsl");
 
 /// Vorspann: Quelle = 16-bit-RGBA aus ffmpeg (`rgba64le`, Rec.709-codiert), 1:1 gelesen.
 const INPUT_PRELUDE_16: &str = r#"
@@ -111,6 +112,9 @@ pub struct Renderer {
     effect_layout: wgpu::BindGroupLayout,
     effect_pipeline_layout: wgpu::PipelineLayout,
     effect_pipelines: RefCell<HashMap<String, wgpu::RenderPipeline>>,
+    /// Übergänge (gl-transitions): eigene Vertex-Stufe, Pipeline je Übergang (`None` = unbekannt).
+    transition_vs: wgpu::ShaderModule,
+    transition_pipelines: RefCell<HashMap<String, Option<wgpu::RenderPipeline>>>,
     /// LUT-Ordner der App-Bibliothek (`<kennung>.cube`); geladene LUTs als 3D-Textur + Angaben.
     lut_dir: Option<std::path::PathBuf>,
     luts: RefCell<HashMap<String, Option<(wgpu::TextureView, wgpu::Buffer)>>>,
@@ -492,6 +496,10 @@ impl Renderer {
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
+        let transition_vs = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("transition-vs"),
+            source: wgpu::ShaderSource::Wgsl(TRANSITION_VS.into()),
+        });
         Ok(Renderer {
             device,
             queue,
@@ -504,6 +512,8 @@ impl Renderer {
             effect_layout,
             effect_pipeline_layout,
             effect_pipelines: RefCell::new(HashMap::new()),
+            transition_vs,
+            transition_pipelines: RefCell::new(HashMap::new()),
             lut_dir: None,
             luts: RefCell::new(HashMap::new()),
             no_lut,
@@ -868,6 +878,237 @@ impl Renderer {
         }
     }
 
+    /// Pipeline eines Übergangs: unsere Vertex-Stufe + der fertige Fragment-Shader (`main`).
+    fn transition_pipeline(&self, id: &str) -> Option<wgpu::RenderPipeline> {
+        if let Some(p) = self.transition_pipelines.borrow().get(id) {
+            return p.clone();
+        }
+        let pipeline = vx_core::effects::shader_source(id).map(|source| {
+            let module = self
+                .device
+                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some(id),
+                    source: wgpu::ShaderSource::Wgsl(source.into()),
+                });
+            self.device
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(id),
+                    layout: None,
+                    vertex: wgpu::VertexState {
+                        module: &self.transition_vs,
+                        entry_point: Some("vs_transition"),
+                        compilation_options: Default::default(),
+                        buffers: &[],
+                    },
+                    primitive: Default::default(),
+                    depth_stencil: None,
+                    multisample: Default::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &module,
+                        entry_point: Some("main"),
+                        compilation_options: Default::default(),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: WORK_FORMAT,
+                            blend: None,
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                    }),
+                    multiview_mask: None,
+                    cache: None,
+                })
+        });
+        self.transition_pipelines
+            .borrow_mut()
+            .insert(id.to_owned(), pipeline.clone());
+        pipeline
+    }
+
+    /// Volles Bild als Viereck (lineare Textur) mit Deckkraft – zum Zusammensetzen über das Bild.
+    fn full_frame_item(
+        &self,
+        view: &wgpu::TextureView,
+        opacity: f32,
+    ) -> (wgpu::Buffer, wgpu::BindGroup) {
+        let device = &self.device;
+        // Ecken wie `layer_quad`: oben links, unten links, oben rechts, unten rechts.
+        let quad: [f32; 16] = [
+            -1.0, 1.0, 0.0, 0.0, -1.0, -1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, -1.0, 1.0, 1.0,
+        ];
+        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("full-quad"),
+            contents: bytemuck::cast_slice(&quad),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+        let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("full-quad"),
+            contents: bytemuck::cast_slice(&[opacity, 0.0, 0.0, 0.0]),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("full-quad"),
+            layout: &self.compose.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: uniform.as_entire_binding(),
+                },
+            ],
+        });
+        (vertices, bind)
+    }
+
+    /// Übergang: beide Ebenen je für sich als Vollbild (codiert, transparent drumherum), dann der
+    /// Übergangs-Shader, das Ergebnis zurück nach linear und über das Bild.
+    fn draw_transition(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        frame_view: &wgpu::TextureView,
+        from: &(wgpu::Buffer, wgpu::BindGroup),
+        to: &(wgpu::Buffer, wgpu::BindGroup),
+        tr: &vx_core::resolve::TransitionLayer,
+        keep: &mut Vec<wgpu::Texture>,
+    ) {
+        let device = &self.device;
+        let size = (self.width, self.height);
+        let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
+        let side = |item: &(wgpu::Buffer, wgpu::BindGroup),
+                    keep: &mut Vec<wgpu::Texture>,
+                    encoder: &mut wgpu::CommandEncoder| {
+            let tex = texture(device, "transition-side", size, WORK_FORMAT, usage);
+            let view = tex.create_view(&Default::default());
+            self.compose_pass(
+                encoder,
+                &view,
+                std::slice::from_ref(item),
+                wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+            );
+            keep.push(tex);
+            view
+        };
+        let a = side(from, keep, encoder);
+        let b = side(to, keep, encoder);
+        let Some(pipeline) = self.transition_pipeline(&tr.effect_id) else {
+            // Unbekannter Übergang: harter Schnitt in der Mitte
+            let item = if tr.progress < 0.5 { from } else { to };
+            self.compose_pass(
+                encoder,
+                frame_view,
+                std::slice::from_ref(item),
+                wgpu::LoadOp::Load,
+            );
+            return;
+        };
+        let mut words = tr.uniforms.clone();
+        words.resize(words.len().div_ceil(4).max(1) * 4, 0);
+        let uniforms = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("transition"),
+            contents: bytemuck::cast_slice(&words),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        let out = texture(device, "transition-out", size, WORK_FORMAT, usage);
+        let out_view = out.create_view(&Default::default());
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("transition"),
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniforms.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&a),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&b),
+                },
+            ],
+        });
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("transition"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &out_view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(&pipeline);
+            pass.set_bind_group(0, &bind, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        let linear = texture(device, "transition-linear", size, WORK_FORMAT, usage);
+        let linear_view = linear.create_view(&Default::default());
+        run_fullscreen(
+            device,
+            encoder,
+            &self.frame_to_linear,
+            &out_view,
+            &linear_view,
+        );
+        let item = self.full_frame_item(&linear_view, 1.0);
+        self.compose_pass(
+            encoder,
+            frame_view,
+            std::slice::from_ref(&item),
+            wgpu::LoadOp::Load,
+        );
+        keep.push(out);
+        keep.push(linear);
+    }
+
+    /// Ebenen `range` zusammensetzen; Paare eines Übergangs gehen durch `draw_transition`.
+    #[allow(clippy::too_many_arguments)]
+    fn compose_range(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        frame_view: &wgpu::TextureView,
+        prepared: &[(wgpu::Buffer, wgpu::BindGroup)],
+        range: std::ops::Range<usize>,
+        pairs: &HashMap<usize, (usize, &vx_core::resolve::TransitionLayer)>,
+        incoming: &std::collections::HashSet<usize>,
+        keep: &mut Vec<wgpu::Texture>,
+    ) {
+        let mut run = range.start;
+        for i in range.clone() {
+            let special = pairs.contains_key(&i) || incoming.contains(&i);
+            if !special {
+                continue;
+            }
+            self.compose_pass(encoder, frame_view, &prepared[run..i], wgpu::LoadOp::Load);
+            if let Some((to, tr)) = pairs.get(&i) {
+                self.draw_transition(encoder, frame_view, &prepared[i], &prepared[*to], tr, keep);
+            }
+            run = i + 1;
+        }
+        if run < range.end {
+            self.compose_pass(
+                encoder,
+                frame_view,
+                &prepared[run..range.end],
+                wgpu::LoadOp::Load,
+            );
+        }
+    }
+
     /// Anpassungsclip: Bild → linear, Effekte darauf, Ergebnis mit Deckkraft wieder darüber.
     fn apply_adjustment(
         &self,
@@ -890,39 +1131,13 @@ impl Renderer {
         keep.push(linear);
         let seconds = adj.time.0 as f64 / vx_core::time::FLICKS_PER_SECOND as f64;
         current = self.run_chain(encoder, size, seconds, &adj.effects, current, keep);
-        // Volles Bild als Viereck (Ecken wie `layer_quad`: oben links, unten links, oben rechts …).
-        let quad: [f32; 16] = [
-            -1.0, 1.0, 0.0, 0.0, -1.0, -1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, -1.0, 1.0, 1.0,
-        ];
-        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("adjustment-quad"),
-            contents: bytemuck::cast_slice(&quad),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("adjustment"),
-            contents: bytemuck::cast_slice(&[adj.opacity as f32, 0.0, 0.0, 0.0]),
-            usage: wgpu::BufferUsages::UNIFORM,
-        });
-        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("adjustment"),
-            layout: &self.compose.get_bind_group_layout(0),
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&current),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: uniform.as_entire_binding(),
-                },
-            ],
-        });
-        self.compose_pass(encoder, frame_view, &[(vertices, bind)], wgpu::LoadOp::Load);
+        let item = self.full_frame_item(&current, adj.opacity as f32);
+        self.compose_pass(
+            encoder,
+            frame_view,
+            std::slice::from_ref(&item),
+            wgpu::LoadOp::Load,
+        );
     }
 
     /// Setzt ein Bild zusammen und liefert es in der Ausgabe-Bittiefe (dicht gepackt, Zeile für Zeile).
@@ -931,6 +1146,17 @@ impl Renderer {
         background: [f64; 4],
         layers: &[LayerImage],
         adjustments: &[vx_core::resolve::AdjustmentLayer],
+    ) -> Result<Vec<u8>, RenderError> {
+        self.render_with_transitions(background, layers, adjustments, &[])
+    }
+
+    /// Wie `render`, mit Übergängen (Paare von Ebenen, über ihre Clips zugeordnet).
+    pub fn render_with_transitions(
+        &self,
+        background: [f64; 4],
+        layers: &[LayerImage],
+        adjustments: &[vx_core::resolve::AdjustmentLayer],
+        transitions: &[vx_core::resolve::TransitionLayer],
     ) -> Result<Vec<u8>, RenderError> {
         let device = &self.device;
         let mut encoder = device.create_command_encoder(&Default::default());
@@ -1004,17 +1230,43 @@ impl Renderer {
             b: background[2],
             a: 1.0,
         });
-        let mut drawn = 0;
-        let mut load = clear;
+        // Übergänge: abgehende Ebene → (kommende, Übergang); die kommende zeichnet das Paar mit.
+        let index = |clip: &str| layers.iter().position(|l| l.layer.clip_id == clip);
+        let mut pairs = HashMap::new();
+        let mut incoming = std::collections::HashSet::new();
+        for tr in transitions {
+            if let (Some(a), Some(b)) = (index(&tr.from_clip), index(&tr.to_clip)) {
+                pairs.insert(a, (b, tr));
+                incoming.insert(b);
+            }
+        }
         let mut keep_frame: Vec<wgpu::Texture> = Vec::new();
+        // Hintergrund
+        self.compose_pass(&mut encoder, &frame_view, &[], clear);
+        let mut drawn = 0;
         for adj in adjustments {
             let upto = adj.below.min(prepared.len());
-            self.compose_pass(&mut encoder, &frame_view, &prepared[drawn..upto], load);
-            load = wgpu::LoadOp::Load;
+            self.compose_range(
+                &mut encoder,
+                &frame_view,
+                &prepared,
+                drawn..upto,
+                &pairs,
+                &incoming,
+                &mut keep_frame,
+            );
             drawn = upto;
             self.apply_adjustment(&mut encoder, adj, &frame_view, &mut keep_frame);
         }
-        self.compose_pass(&mut encoder, &frame_view, &prepared[drawn..], load);
+        self.compose_range(
+            &mut encoder,
+            &frame_view,
+            &prepared,
+            drawn..prepared.len(),
+            &pairs,
+            &incoming,
+            &mut keep_frame,
+        );
 
         // 3. Ausgabe in der gewählten Bittiefe.
         let target_view = self.target.create_view(&Default::default());

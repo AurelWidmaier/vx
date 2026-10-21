@@ -1,0 +1,33 @@
+{
+  "id": "gl.coord-from-in",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Coord From In",
+    "en": "Coord From In"
+  },
+  "shader": "coord-from-in.wgsl",
+  "passes": ["main"],
+  "params": [],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "coord-from-in",
+    "author": "haiyoucuv",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/coord-from-in.glsl"
+  }
+}

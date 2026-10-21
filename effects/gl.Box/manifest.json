@@ -1,0 +1,68 @@
+{
+  "id": "gl.Box",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Box",
+    "en": "Box"
+  },
+  "shader": "Box.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "rectIn",
+      "label": {
+        "de": "Rect In",
+        "en": "Rect In"
+      },
+      "type": "number",
+      "default": 1,
+      "step": 1,
+      "control": "field",
+      "keyframable": false
+    },
+    {
+      "name": "location",
+      "label": {
+        "de": "Location",
+        "en": "Location"
+      },
+      "type": "number",
+      "default": 0,
+      "step": 1,
+      "control": "field",
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "rectIn",
+        "type": "int",
+        "offset": 8
+      },
+      {
+        "name": "location",
+        "type": "int",
+        "offset": 12
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "Box",
+    "author": "lql",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/Box.glsl"
+  }
+}

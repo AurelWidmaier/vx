@@ -1,0 +1,51 @@
+{
+  "id": "gl.DefocusBlur",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Defocus Blur",
+    "en": "Defocus Blur"
+  },
+  "shader": "DefocusBlur.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "blurSize",
+      "label": {
+        "de": "Blur Size",
+        "en": "Blur Size"
+      },
+      "type": "number",
+      "default": 0.02,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "blurSize",
+        "type": "float",
+        "offset": 8
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "DefocusBlur",
+    "author": "Sergey Kosarevsky",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/DefocusBlur.glsl"
+  }
+}

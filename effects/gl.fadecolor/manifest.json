@@ -1,0 +1,66 @@
+{
+  "id": "gl.fadecolor",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Fadecolor",
+    "en": "Fadecolor"
+  },
+  "shader": "fadecolor.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "color",
+      "label": {
+        "de": "Color",
+        "en": "Color"
+      },
+      "type": "color",
+      "default": [0, 0, 0, 1],
+      "keyframable": false
+    },
+    {
+      "name": "colorPhase",
+      "label": {
+        "de": "Color Phase",
+        "en": "Color Phase"
+      },
+      "type": "number",
+      "default": 0.4,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "color",
+        "type": "vec3",
+        "offset": 16
+      },
+      {
+        "name": "colorPhase",
+        "type": "float",
+        "offset": 28
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "fadecolor",
+    "author": "gre",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/fadecolor.glsl"
+  }
+}

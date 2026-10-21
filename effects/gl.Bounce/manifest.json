@@ -1,0 +1,83 @@
+{
+  "id": "gl.Bounce",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Bounce",
+    "en": "Bounce"
+  },
+  "shader": "Bounce.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "shadow_colour",
+      "label": {
+        "de": "Shadow Colour",
+        "en": "Shadow Colour"
+      },
+      "type": "color",
+      "default": [0, 0, 0, 0.6],
+      "keyframable": false
+    },
+    {
+      "name": "shadow_height",
+      "label": {
+        "de": "Shadow Height",
+        "en": "Shadow Height"
+      },
+      "type": "number",
+      "default": 0.075,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "bounces",
+      "label": {
+        "de": "Bounces",
+        "en": "Bounces"
+      },
+      "type": "number",
+      "default": 3,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "shadow_colour",
+        "type": "vec4",
+        "offset": 16
+      },
+      {
+        "name": "shadow_height",
+        "type": "float",
+        "offset": 32
+      },
+      {
+        "name": "bounces",
+        "type": "float",
+        "offset": 36
+      }
+    ],
+    "size": 48
+  },
+  "source": {
+    "name": "Bounce",
+    "author": "Adrian Purser",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/Bounce.glsl"
+  }
+}

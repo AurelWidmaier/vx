@@ -500,6 +500,32 @@
           ]
         }
       ]
+    },
+    {
+      "name": "transitions",
+      "transitionAll": true,
+      "transition": {
+        "progress": 0.4
+      },
+      "width": 160,
+      "height": 90,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "bars",
+          "width": 160,
+          "height": 90,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "gradient",
+          "width": 160,
+          "height": 90,
+          "transform": {},
+          "opacity": 1
+        }
+      ]
     }
   ]
 }

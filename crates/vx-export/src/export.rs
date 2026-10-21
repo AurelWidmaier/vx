@@ -373,6 +373,23 @@ pub fn export_project_with(
                 _ => None,
             })
             .collect();
+        // Übergänge: Vor-/Nachlauf je Clip (Quelle über die Schnittkante hinaus), damit der
+        // Decoder früher startet bzw. länger läuft – sonst stünde im Übergang ein Standbild.
+        let mut handles: HashMap<&str, (Flicks, Flicks)> = HashMap::new();
+        for track in seq.tracks.iter().filter(|t| t.kind == TrackKind::Video) {
+            for tr in &track.transitions {
+                let Some(a) = clips.get(tr.from_clip_id.as_str()) else {
+                    continue;
+                };
+                let cut = a.base.start + a.base.duration;
+                let (w0, w1) = vx_core::resolve::transition_window(cut, tr.duration, tr.alignment);
+                handles.entry(tr.from_clip_id.as_str()).or_default().1 =
+                    (w1 - cut).max(Flicks::ZERO);
+                handles.entry(tr.to_clip_id.as_str()).or_default().0 = (cut - w0).max(Flicks::ZERO);
+            }
+        }
+        // Zeitpunkt (Sequenz), ab dem der Decoder eines Clips Bilder liefert.
+        let mut origins: HashMap<String, Flicks> = HashMap::new();
         let frame_result = (|| -> Result<(), ExportError> {
             for f in 0..total {
                 if cancel.load(Ordering::Relaxed) {
@@ -401,16 +418,33 @@ pub fn export_project_with(
                         _ => rate,
                     };
                     if !decoders.contains_key(&layer.clip_id) {
+                        // Vorlauf nur so weit, wie die Quelle reicht (Clip ab Quellanfang: keiner).
+                        let (pre, post) = handles
+                            .get(layer.clip_id.as_str())
+                            .copied()
+                            .unwrap_or_default();
+                        let speed = match clip.time_map {
+                            TimeMap::Constant { speed } if !curve => speed,
+                            _ => 0.0,
+                        };
+                        let lead = if speed > 0.0 {
+                            pre.min(Flicks((clip.source_in.0 as f64 / speed).floor() as i64))
+                        } else {
+                            Flicks::ZERO
+                        };
+                        let post = if speed > 0.0 { post } else { Flicks::ZERO };
+                        origins.insert(layer.clip_id.clone(), clip.base.start - lead);
                         let frames = if curve {
                             let span =
                                 vx_core::timemap::source_span(&clip.time_map, clip.base.duration);
                             decode_rate.flicks_to_frame(span, Rounding::Ceil) + 1
                         } else {
-                            rate.flicks_to_frame(clip.base.duration, Rounding::Ceil)
+                            rate.flicks_to_frame(lead + clip.base.duration + post, Rounding::Ceil)
                         };
                         let src = ClipSource {
                             asset,
-                            source_in: clip.source_in,
+                            source_in: clip.source_in
+                                - Flicks((lead.0 as f64 * speed).round() as i64),
                             duration: clip.base.duration,
                             time_map: &clip.time_map,
                             frames: frames.max(1) as u64,
@@ -440,7 +474,11 @@ pub fn export_project_with(
                         decode_rate
                             .flicks_to_frame(layer.source_time - clip.source_in, Rounding::Floor)
                     } else {
-                        rate.flicks_to_frame(t - clip.base.start, Rounding::Floor)
+                        let origin = origins
+                            .get(&layer.clip_id)
+                            .copied()
+                            .unwrap_or(clip.base.start);
+                        rate.flicks_to_frame(t - origin, Rounding::Floor)
                     }
                     .max(0) as u64;
                     if let Some(d) = decoders.get_mut(&layer.clip_id) {
@@ -464,7 +502,12 @@ pub fn export_project_with(
                         })
                     })
                     .collect();
-                let rgba = renderer.render(graph.background, &images, &graph.adjustments)?;
+                let rgba = renderer.render_with_transitions(
+                    graph.background,
+                    &images,
+                    &graph.adjustments,
+                    &graph.transitions,
+                )?;
                 stdin.write_all(&rgba).map_err(|e| {
                     ExportError::Encoder(format!("Encoder nimmt keine Daten an: {e}"))
                 })?;

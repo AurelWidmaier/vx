@@ -1,0 +1,49 @@
+{
+  "id": "gl.burn",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Burn",
+    "en": "Burn"
+  },
+  "shader": "burn.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "color",
+      "label": {
+        "de": "Color",
+        "en": "Color"
+      },
+      "type": "color",
+      "default": [0.9, 0.4, 0.2, 1],
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "color",
+        "type": "vec3",
+        "offset": 16
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "burn",
+    "author": "gre",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/burn.glsl"
+  }
+}

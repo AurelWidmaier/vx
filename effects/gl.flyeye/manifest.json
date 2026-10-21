@@ -1,0 +1,85 @@
+{
+  "id": "gl.flyeye",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Flyeye",
+    "en": "Flyeye"
+  },
+  "shader": "flyeye.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "size",
+      "label": {
+        "de": "Size",
+        "en": "Size"
+      },
+      "type": "number",
+      "default": 0.04,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "zoom",
+      "label": {
+        "de": "Zoom",
+        "en": "Zoom"
+      },
+      "type": "number",
+      "default": 50,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "colorSeparation",
+      "label": {
+        "de": "Color Separation",
+        "en": "Color Separation"
+      },
+      "type": "number",
+      "default": 0.3,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "size",
+        "type": "float",
+        "offset": 8
+      },
+      {
+        "name": "zoom",
+        "type": "float",
+        "offset": 12
+      },
+      {
+        "name": "colorSeparation",
+        "type": "float",
+        "offset": 16
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "flyeye",
+    "author": "gre",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/flyeye.glsl"
+  }
+}

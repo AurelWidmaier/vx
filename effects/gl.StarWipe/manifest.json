@@ -1,0 +1,100 @@
+{
+  "id": "gl.StarWipe",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Star Wipe",
+    "en": "Star Wipe"
+  },
+  "shader": "StarWipe.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "border_thickness",
+      "label": {
+        "de": "Border Thickness",
+        "en": "Border Thickness"
+      },
+      "type": "number",
+      "default": 0.01,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "star_rotation",
+      "label": {
+        "de": "Star Rotation",
+        "en": "Star Rotation"
+      },
+      "type": "number",
+      "default": 0.75,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "border_color",
+      "label": {
+        "de": "Border Color",
+        "en": "Border Color"
+      },
+      "type": "color",
+      "default": [1, 1, 1, 1],
+      "keyframable": false
+    },
+    {
+      "name": "star_center",
+      "label": {
+        "de": "Star Center",
+        "en": "Star Center"
+      },
+      "type": "vec2",
+      "default": [0.5, 0.5],
+      "step": 0.01,
+      "control": "vec2",
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "border_thickness",
+        "type": "float",
+        "offset": 8
+      },
+      {
+        "name": "star_rotation",
+        "type": "float",
+        "offset": 12
+      },
+      {
+        "name": "border_color",
+        "type": "vec4",
+        "offset": 16
+      },
+      {
+        "name": "star_center",
+        "type": "vec2",
+        "offset": 32
+      }
+    ],
+    "size": 48
+  },
+  "source": {
+    "name": "StarWipe",
+    "author": "Ben Lucas",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/StarWipe.glsl"
+  }
+}

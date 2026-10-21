@@ -1,0 +1,66 @@
+{
+  "id": "gl.circle",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Circle",
+    "en": "Circle"
+  },
+  "shader": "circle.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "center",
+      "label": {
+        "de": "Center",
+        "en": "Center"
+      },
+      "type": "vec2",
+      "default": [0.5, 0.5],
+      "step": 0.01,
+      "control": "vec2",
+      "keyframable": false
+    },
+    {
+      "name": "backColor",
+      "label": {
+        "de": "Back Color",
+        "en": "Back Color"
+      },
+      "type": "color",
+      "default": [0.1, 0.1, 0.1, 1],
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "center",
+        "type": "vec2",
+        "offset": 8
+      },
+      {
+        "name": "backColor",
+        "type": "vec3",
+        "offset": 16
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "circle",
+    "author": "Fernando Kuteken",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/circle.glsl"
+  }
+}

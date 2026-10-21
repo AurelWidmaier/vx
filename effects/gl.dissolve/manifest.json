@@ -1,0 +1,115 @@
+{
+  "id": "gl.dissolve",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Dissolve",
+    "en": "Dissolve"
+  },
+  "shader": "dissolve.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "uLineWidth",
+      "label": {
+        "de": "U Line Width",
+        "en": "U Line Width"
+      },
+      "type": "number",
+      "default": 0.1,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "uSpreadClr",
+      "label": {
+        "de": "U Spread Clr",
+        "en": "U Spread Clr"
+      },
+      "type": "color",
+      "default": [1, 0, 0, 1],
+      "keyframable": false
+    },
+    {
+      "name": "uHotClr",
+      "label": {
+        "de": "U Hot Clr",
+        "en": "U Hot Clr"
+      },
+      "type": "color",
+      "default": [0.9, 0.9, 0.2, 1],
+      "keyframable": false
+    },
+    {
+      "name": "uPow",
+      "label": {
+        "de": "U Pow",
+        "en": "U Pow"
+      },
+      "type": "number",
+      "default": 5,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "uIntensity",
+      "label": {
+        "de": "U Intensity",
+        "en": "U Intensity"
+      },
+      "type": "number",
+      "default": 1,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "uLineWidth",
+        "type": "float",
+        "offset": 8
+      },
+      {
+        "name": "uSpreadClr",
+        "type": "vec3",
+        "offset": 16
+      },
+      {
+        "name": "uHotClr",
+        "type": "vec3",
+        "offset": 32
+      },
+      {
+        "name": "uPow",
+        "type": "float",
+        "offset": 44
+      },
+      {
+        "name": "uIntensity",
+        "type": "float",
+        "offset": 48
+      }
+    ],
+    "size": 64
+  },
+  "source": {
+    "name": "dissolve",
+    "author": "hjm1fb",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/dissolve.glsl"
+  }
+}

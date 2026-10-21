@@ -1,0 +1,79 @@
+{
+  "id": "gl.RotateScaleVanish",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Rotate Scale Vanish",
+    "en": "Rotate Scale Vanish"
+  },
+  "shader": "RotateScaleVanish.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "FadeInSecond",
+      "label": {
+        "de": "Fade In Second",
+        "en": "Fade In Second"
+      },
+      "type": "bool",
+      "default": true,
+      "keyframable": false
+    },
+    {
+      "name": "ReverseEffect",
+      "label": {
+        "de": "Reverse Effect",
+        "en": "Reverse Effect"
+      },
+      "type": "bool",
+      "default": false,
+      "keyframable": false
+    },
+    {
+      "name": "ReverseRotation",
+      "label": {
+        "de": "Reverse Rotation",
+        "en": "Reverse Rotation"
+      },
+      "type": "bool",
+      "default": false,
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "FadeInSecond",
+        "type": "bool",
+        "offset": 8
+      },
+      {
+        "name": "ReverseEffect",
+        "type": "bool",
+        "offset": 12
+      },
+      {
+        "name": "ReverseRotation",
+        "type": "bool",
+        "offset": 16
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "RotateScaleVanish",
+    "author": "Mark Craig",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/RotateScaleVanish.glsl"
+  }
+}

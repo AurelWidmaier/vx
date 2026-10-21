@@ -35,6 +35,46 @@ pub struct EffectManifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub resource: Option<String>,
+    /// Übergänge (gl-transitions): Lage der Werte im Uniform-Puffer des fertigen Shaders.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub uniform_layout: Option<UniformLayout>,
+    /// Herkunft (Autor, Lizenz) übernommener Inhalte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub source: Option<ContentSource>,
+}
+
+/// Uniform-Puffer eines fertigen Shaders: Felder mit Typ (GLSL-Name) und Byte-Offset.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UniformLayout {
+    pub fields: Vec<UniformField>,
+    /// Puffergröße in Bytes.
+    pub size: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UniformField {
+    pub name: String,
+    /// `float`, `int`, `bool`, `vec2`, `vec3`, `vec4`, `ivec2`
+    #[serde(rename = "type")]
+    #[ts(rename = "type")]
+    pub kind: String,
+    pub offset: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ContentSource {
+    pub name: String,
+    pub author: String,
+    pub license: String,
+    pub url: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -374,6 +414,61 @@ pub fn pack_effect(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue
     }
 }
 
+/// Uniform-Puffer eines Übergangs (gl-transitions-Vertrag): `progress`, `ratio`, dann die Parameter
+/// laut `layout`. Kommazahlen als f32-Bits, `int`/`bool` als i32 – als 32-bit-Wörter, damit beide
+/// Renderer den Puffer unverändert hochladen.
+pub fn pack_transition(
+    m: &EffectManifest,
+    layout: &UniformLayout,
+    progress: f64,
+    ratio: f64,
+    value: impl Fn(&str) -> Option<ParamValue>,
+) -> Vec<u32> {
+    let mut words = vec![0u32; (layout.size as usize).div_ceil(4)];
+    let mut put = |offset: usize, w: u32| {
+        if let Some(slot) = words.get_mut(offset) {
+            *slot = w;
+        }
+    };
+    let f = |x: f64| (x as f32).to_bits();
+    let i = |x: f64| (x.round() as i32) as u32;
+    for field in &layout.fields {
+        let at = field.offset as usize / 4;
+        let v = match field.name.as_str() {
+            "progress" => ParamValue::Number(progress),
+            "ratio" => ParamValue::Number(ratio),
+            name => value(name)
+                .or_else(|| {
+                    m.params
+                        .iter()
+                        .find(|p| p.name == name)
+                        .map(|p| p.default.clone())
+                })
+                .unwrap_or(ParamValue::Number(0.0)),
+        };
+        let nums: Vec<f64> = match v {
+            ParamValue::Number(n) => vec![n],
+            ParamValue::Bool(b) => vec![if b { 1.0 } else { 0.0 }],
+            ParamValue::Vec2(v) => v.to_vec(),
+            ParamValue::Color(c) => c.to_vec(),
+            _ => vec![0.0],
+        };
+        let (count, int) = match field.kind.as_str() {
+            "int" | "bool" => (1, true),
+            "ivec2" => (2, true),
+            "vec2" => (2, false),
+            "vec3" => (3, false),
+            "vec4" => (4, false),
+            _ => (1, false),
+        };
+        for k in 0..count {
+            let x = nums.get(k).copied().unwrap_or(0.0);
+            put(at + k, if int { i(x) } else { f(x) });
+        }
+    }
+    words
+}
+
 /// Alle Werte auf Standard? Dann wirkt der Effekt nicht und wird gar nicht gerendert.
 pub fn is_neutral(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue>) -> bool {
     m.params
@@ -431,7 +526,12 @@ mod tests {
     #[test]
     fn all_builtin_manifests_are_valid() {
         let all = builtin_manifests().unwrap();
-        let ids: Vec<&str> = all.iter().map(|m| m.id.as_str()).collect();
+        // Eigene Effekte; übernommene Übergänge (`gl.*`) prüft ein eigener Test.
+        let ids: Vec<&str> = all
+            .iter()
+            .map(|m| m.id.as_str())
+            .filter(|id| id.starts_with("core."))
+            .collect();
         assert_eq!(
             ids,
             [
@@ -544,6 +644,48 @@ mod tests {
             MAX_MASKS as f32
         );
         assert_eq!(pack_effect(m, |_| None)[0], 1.0);
+    }
+
+    #[test]
+    fn transitions_have_shader_layout_and_source() {
+        let all = builtin_manifests().unwrap();
+        let transitions: Vec<&EffectManifest> = all
+            .iter()
+            .filter(|m| m.kind == EffectKind::Transition)
+            .collect();
+        assert!(transitions.len() > 100);
+        for m in &transitions {
+            assert!(shader_source(&m.id).is_some(), "{}: Shader fehlt", m.id);
+            let layout = m.uniform_layout.as_ref().unwrap();
+            assert_eq!(&layout.fields[0].name, "progress");
+            assert!(m.source.as_ref().is_some_and(|s| !s.license.is_empty()));
+            // Jeder Parameter steht im Layout (sonst bliebe er im Shader 0)
+            for p in &m.params {
+                assert!(
+                    layout.fields.iter().any(|f| f.name == p.name),
+                    "{} {}",
+                    m.id,
+                    p.name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn transition_uniforms_follow_the_layout() {
+        let m = manifest("gl.TilesWave").unwrap();
+        let layout = m.uniform_layout.as_ref().unwrap();
+        let words = pack_transition(m, layout, 0.25, 0.5, |n| match n {
+            "tileCount" => Some(ParamValue::Vec2([3.0, 5.0])),
+            "flipY" => Some(ParamValue::Bool(true)),
+            _ => None,
+        });
+        assert_eq!(words.len(), layout.size as usize / 4);
+        assert_eq!(f32::from_bits(words[0]), 0.25);
+        assert_eq!(f32::from_bits(words[1]), 0.5);
+        // tileCount: ivec2 an Byte 8 → Wörter 2, 3 als i32; flipY: bool an Byte 20 → i32 1
+        assert_eq!((words[2] as i32, words[3] as i32), (3, 5));
+        assert_eq!(words[5], 1);
     }
 
     #[test]

@@ -1,0 +1,66 @@
+{
+  "id": "gl.Slides",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Slides",
+    "en": "Slides"
+  },
+  "shader": "Slides.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "type",
+      "label": {
+        "de": "Type",
+        "en": "Type"
+      },
+      "type": "number",
+      "default": 0,
+      "step": 1,
+      "control": "field",
+      "keyframable": false
+    },
+    {
+      "name": "In",
+      "label": {
+        "de": "In",
+        "en": "In"
+      },
+      "type": "bool",
+      "default": false,
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "type",
+        "type": "int",
+        "offset": 8
+      },
+      {
+        "name": "In",
+        "type": "bool",
+        "offset": 12
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "Slides",
+    "author": "Mark Craig",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/Slides.glsl"
+  }
+}

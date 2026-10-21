@@ -1,10 +1,11 @@
-import type { AdjustmentLayer, VideoLayer } from "@vx/shared-types";
+import type { AdjustmentLayer, TransitionLayer, VideoLayer } from "@vx/shared-types";
 import commonWgsl from "../../shaders/common.wgsl?raw";
 import composeWgsl from "../../shaders/compose.wgsl?raw";
 import effectWgsl from "../../shaders/effect.wgsl?raw";
 import frameWgsl from "../../shaders/frame.wgsl?raw";
 import blendWgsl from "../../shaders/input_blend.wgsl?raw";
 import inputWgsl from "../../shaders/input.wgsl?raw";
+import transitionVsWgsl from "../../shaders/transition_vs.wgsl?raw";
 import type { Core } from "./core";
 import { effectPasses, effectShader } from "./effects";
 import { lutData, type LutData } from "./luts";
@@ -410,7 +411,18 @@ export class Compositor {
       0,
       buffers,
     );
-    // Volles Bild als Viereck (Ecken wie `layer_quad`), mit der Deckkraft des Clips darüber.
+    this.drawFullFrame(encoder, result, frame, adj.opacity, buffers);
+  }
+
+  /** Lineares Vollbild mit Deckkraft über `frame` (Ecken wie `layer_quad`), wie im Export. */
+  private drawFullFrame(
+    encoder: GPUCommandEncoder,
+    source: GPUTexture,
+    frame: GPUTexture,
+    opacity: number,
+    buffers: GPUBuffer[],
+  ): void {
+    const { device, pipelines } = this;
     this.fullQuad ??= (() => {
       const b = device.createBuffer({
         size: 64,
@@ -423,12 +435,12 @@ export class Compositor {
       );
       return b;
     })();
-    const opacity = device.createBuffer({
+    const uniform = device.createBuffer({
       size: 16,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(opacity, 0, new Float32Array([adj.opacity, 0, 0, 0]));
-    buffers.push(opacity);
+    device.queue.writeBuffer(uniform, 0, new Float32Array([opacity, 0, 0, 0]));
+    buffers.push(uniform);
     const pass = encoder.beginRenderPass({
       colorAttachments: [{ view: frame.createView(), loadOp: "load", storeOp: "store" }],
     });
@@ -439,14 +451,123 @@ export class Compositor {
         layout: pipelines.compose.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: this.sampler },
-          { binding: 1, resource: result.createView() },
-          { binding: 2, resource: { buffer: opacity } },
+          { binding: 1, resource: source.createView() },
+          { binding: 2, resource: { buffer: uniform } },
         ],
       }),
     );
     pass.setVertexBuffer(0, this.fullQuad);
     pass.draw(4);
     pass.end();
+  }
+
+  /** Pipelines der Übergänge (gl-transitions): eigene Vertex-Stufe + fertiger Fragment-Shader. */
+  private readonly transitionPipelines = new Map<string, GPURenderPipeline | null>();
+  private transitionVs: GPUShaderModule | null = null;
+  /** Zwischenbilder eines Übergangs (Bildgröße): Seite A, Seite B, Ergebnis, Ergebnis linear. */
+  private transitionTextures: GPUTexture[] = [];
+
+  private transitionPipeline(effectId: string): GPURenderPipeline | null {
+    const cached = this.transitionPipelines.get(effectId);
+    if (cached !== undefined) return cached;
+    const source = effectShader(effectId);
+    let p: GPURenderPipeline | null = null;
+    if (source) {
+      this.transitionVs ??= this.device.createShaderModule({ code: transitionVsWgsl });
+      p = this.device.createRenderPipeline({
+        layout: "auto",
+        vertex: { module: this.transitionVs, entryPoint: "vs_transition" },
+        fragment: {
+          module: this.device.createShaderModule({ code: source }),
+          entryPoint: "main",
+          targets: [{ format: WORK_FORMAT }],
+        },
+        primitive: { topology: "triangle-list" },
+      });
+    }
+    this.transitionPipelines.set(effectId, p);
+    return p;
+  }
+
+  /**
+   * Übergang wie im Export (`draw_transition`): beide Ebenen je als Vollbild (transparent drumherum),
+   * Übergangs-Shader, Ergebnis zurück nach linear und über das Bild.
+   */
+  private drawTransition(
+    encoder: GPUCommandEncoder,
+    frame: GPUTexture,
+    from: { bind: GPUBindGroup; vertices: GPUBuffer },
+    to: { bind: GPUBindGroup; vertices: GPUBuffer },
+    tr: TransitionLayer,
+    buffers: GPUBuffer[],
+  ): void {
+    const { device, pipelines } = this;
+    const { width, height } = frame;
+    for (let k = 0; k < 4; k++)
+      this.transitionTextures[k] = this.texture(this.transitionTextures[k], width, height);
+    const [sideA, sideB, out, linear] = this.transitionTextures;
+    const side = (item: { bind: GPUBindGroup; vertices: GPUBuffer }, tex: GPUTexture) => {
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [
+          { view: tex.createView(), clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" },
+        ],
+      });
+      pass.setPipeline(pipelines.compose);
+      pass.setBindGroup(0, item.bind);
+      pass.setVertexBuffer(0, item.vertices);
+      pass.draw(4);
+      pass.end();
+    };
+    side(from, sideA);
+    side(to, sideB);
+    const pipeline = this.transitionPipeline(tr.effectId);
+    if (!pipeline) {
+      // Unbekannter Übergang: harter Schnitt in der Mitte
+      side(tr.progress < 0.5 ? from : to, out);
+    } else {
+      const words = new Uint32Array(Math.max(4, Math.ceil(tr.uniforms.length / 4) * 4));
+      words.set(tr.uniforms);
+      const uniforms = device.createBuffer({
+        size: words.byteLength,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      });
+      device.queue.writeBuffer(uniforms, 0, words);
+      buffers.push(uniforms);
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [
+          { view: out.createView(), clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" },
+        ],
+      });
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(
+        0,
+        device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: uniforms } },
+            { binding: 1, resource: this.sampler },
+            { binding: 2, resource: sideA.createView() },
+            { binding: 3, resource: sideB.createView() },
+          ],
+        }),
+      );
+      pass.draw(3);
+      pass.end();
+    }
+    const toLinear = encoder.beginRenderPass({
+      colorAttachments: [{ view: linear.createView(), loadOp: "clear", storeOp: "store" }],
+    });
+    toLinear.setPipeline(pipelines.frameToLinear);
+    toLinear.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: pipelines.frameToLinear.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: out.createView() }],
+      }),
+    );
+    toLinear.draw(3);
+    toLinear.end();
+    this.drawFullFrame(encoder, linear, frame, 1, buffers);
   }
 
   /** Zeichnet ein Bild. `background` RGBA 0..1 (codiert); Ebenen von unten nach oben. */
@@ -456,6 +577,7 @@ export class Compositor {
     background: number[],
     layers: LayerFrame[],
     adjustments: AdjustmentLayer[] = [],
+    transitions: TransitionLayer[] = [],
   ): void {
     const { device, pipelines } = this;
     // Das Canvas kann zwischenzeitlich von einer anderen Engine konfiguriert worden sein
@@ -549,7 +671,7 @@ export class Compositor {
     // 2. Zusammensetzen auf das Bild (Hintergrund, dann Ebenen) – abschnittsweise: an der Grenze
     //    eines Anpassungsclips wirkt dieser auf das bis dahin Zusammengesetzte (wie im Export).
     const frameTexture = this.frameTexture;
-    const composeRange = (from: number, to: number, clear: boolean) => {
+    const composeRun = (from: number, to: number, clear: boolean) => {
       const pass = encoder.beginRenderPass({
         colorAttachments: [
           {
@@ -567,6 +689,39 @@ export class Compositor {
         pass.draw(4);
       }
       pass.end();
+    };
+    // Übergänge: abgehende Ebene → (kommende, Übergang), über die Clips zugeordnet (wie im Export).
+    const indexOf = (clip: string) => layers.findIndex((l) => l.layer.clipId === clip);
+    const pairs = new Map<number, [number, TransitionLayer]>();
+    const incoming = new Set<number>();
+    for (const tr of transitions) {
+      const a = indexOf(tr.fromClip);
+      const b = indexOf(tr.toClip);
+      if (a < 0 || b < 0) continue;
+      pairs.set(a, [b, tr]);
+      incoming.add(b);
+    }
+    const composeRange = (from: number, to: number, clear: boolean) => {
+      if (clear) composeRun(0, 0, true);
+      let run = from;
+      for (let i = from; i < to; i++) {
+        if (!pairs.has(i) && !incoming.has(i)) continue;
+        composeRun(run, i, false);
+        const pair = pairs.get(i);
+        if (pair) {
+          const [b, tr] = pair;
+          this.drawTransition(
+            encoder,
+            frameTexture,
+            { bind: layerBinds[i], vertices: this.vertexBuffers[i] },
+            { bind: layerBinds[b], vertices: this.vertexBuffers[b] },
+            tr,
+            buffers,
+          );
+        }
+        run = i + 1;
+      }
+      composeRun(run, to, false);
     };
     const layerBinds: GPUBindGroup[] = [];
     layers.forEach(({ layer, frame, preRotated }, i) => {
@@ -629,6 +784,7 @@ export class Compositor {
       ...this.effectTextures.flat(),
       ...this.blendTextures.flat(),
       ...this.adjustTextures,
+      ...this.transitionTextures,
       ...this.snapshots.values(),
     ])
       t.destroy();

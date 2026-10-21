@@ -1,0 +1,68 @@
+{
+  "id": "gl.StereoViewer",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Stereo Viewer",
+    "en": "Stereo Viewer"
+  },
+  "shader": "StereoViewer.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "zoom",
+      "label": {
+        "de": "Zoom",
+        "en": "Zoom"
+      },
+      "type": "number",
+      "default": 0.88,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "corner_radius",
+      "label": {
+        "de": "Corner Radius",
+        "en": "Corner Radius"
+      },
+      "type": "number",
+      "default": 0.22,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "zoom",
+        "type": "float",
+        "offset": 8
+      },
+      {
+        "name": "corner_radius",
+        "type": "float",
+        "offset": 12
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "StereoViewer",
+    "author": "Ted Schundler",
+    "license": "BSD 2 Clause",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/StereoViewer.glsl"
+  }
+}

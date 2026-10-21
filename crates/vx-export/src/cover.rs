@@ -74,7 +74,12 @@ pub fn render_frame(
             deep: *deep,
         })
         .collect();
-    Ok(renderer.render(graph.background, &images, &graph.adjustments)?)
+    Ok(renderer.render_with_transitions(
+        graph.background,
+        &images,
+        &graph.adjustments,
+        &graph.transitions,
+    )?)
 }
 
 /// Länge der Sequenz (Ende des letzten Clips).

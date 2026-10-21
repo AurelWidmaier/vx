@@ -1,0 +1,85 @@
+{
+  "id": "gl.powerKaleido",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Power Kaleido",
+    "en": "Power Kaleido"
+  },
+  "shader": "powerKaleido.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "scale",
+      "label": {
+        "de": "Scale",
+        "en": "Scale"
+      },
+      "type": "number",
+      "default": 2,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "z",
+      "label": {
+        "de": "Z",
+        "en": "Z"
+      },
+      "type": "number",
+      "default": 1.5,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "speed",
+      "label": {
+        "de": "Speed",
+        "en": "Speed"
+      },
+      "type": "number",
+      "default": 5,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "scale",
+        "type": "float",
+        "offset": 8
+      },
+      {
+        "name": "z",
+        "type": "float",
+        "offset": 12
+      },
+      {
+        "name": "speed",
+        "type": "float",
+        "offset": 16
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "powerKaleido",
+    "author": "Boundless",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/powerKaleido.glsl"
+  }
+}

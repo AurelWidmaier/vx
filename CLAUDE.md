@@ -491,4 +491,15 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   `vx_export::cover::write_still_png` (gleicher Renderweg wie Export/Cover), Tauri `export_still`.
   Globale Bearbeitungen (Einzelheiten ohne Auswahl): „Lautstärke aller Clips anpassen“ = Befehl `audio.normalizeAll`
   (misst alle Tonclips der Sequenz, ein Undo-Schritt). Asset-Leiste: Platzhalter Sticker, Untertitel, Vorlagen.
+  Ü1 erledigt (Übergänge, Laufzeit): 102 Übergänge aus gl-transitions 1.76.1 (npm, MIT/BSD je Datei) per
+  `scripts/import-gl-transitions.mjs` → `effects/gl.<name>/` (fertige WGSL des Pakets unverändert + Manifest mit
+  `uniformLayout` und `source`; Lizenz `effects/gl-transitions-LICENSE.txt`). Ausgelassen: Texturen, nicht „match“,
+  und 12, die per Gleitkomma-Hash in WebGPU ≠ wgpu rendern (Liste `DIFFERS`; Golden „transitions“ prüft JEDEN
+  Übergang, alle max. ≤ 2). Effekt-Art `transition`. `resolve()`: aktiver Übergang einer Videospur → beide Clips als
+  Ebenen (Vor-/Nachlauf über die Schnittkante: `extended_source`, festes Tempo weitergerechnet, sonst Rand gehalten,
+  nie außerhalb der Datei) + `RenderGraph.transitions` (`TransitionLayer`: Clips, Uniform-Wörter aus
+  `effects::pack_transition`, Fenster `transition_window` je Ausrichtung). Beide Renderer: Seiten einzeln als
+  Vollbild, Übergangs-Pipeline (eigene Vertex-Stufe `shaders/transition_vs.wgsl`, UV unten links wie GLSL), Ergebnis
+  → linear → über das Bild. Export-Decoder starten für den Vorlauf früher / laufen länger (`handles`). Vorschau:
+  dieselbe Datei zweimal im Bild → eigene Quelle je Vorkommen. Echter Export-Test rot→blau (Mitte gemischt).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

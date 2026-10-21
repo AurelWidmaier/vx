@@ -1,0 +1,68 @@
+{
+  "id": "gl.hexagonalize",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Hexagonalize",
+    "en": "Hexagonalize"
+  },
+  "shader": "hexagonalize.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "steps",
+      "label": {
+        "de": "Steps",
+        "en": "Steps"
+      },
+      "type": "number",
+      "default": 50,
+      "step": 1,
+      "control": "field",
+      "keyframable": false
+    },
+    {
+      "name": "horizontalHexagons",
+      "label": {
+        "de": "Horizontal Hexagons",
+        "en": "Horizontal Hexagons"
+      },
+      "type": "number",
+      "default": 20,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "steps",
+        "type": "int",
+        "offset": 8
+      },
+      {
+        "name": "horizontalHexagons",
+        "type": "float",
+        "offset": 12
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "hexagonalize",
+    "author": "Fernando Kuteken",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/hexagonalize.glsl"
+  }
+}

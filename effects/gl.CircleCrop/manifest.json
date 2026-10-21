@@ -1,0 +1,49 @@
+{
+  "id": "gl.CircleCrop",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Circle Crop",
+    "en": "Circle Crop"
+  },
+  "shader": "CircleCrop.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "bgcolor",
+      "label": {
+        "de": "Bgcolor",
+        "en": "Bgcolor"
+      },
+      "type": "color",
+      "default": [0, 0, 0, 1],
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "bgcolor",
+        "type": "vec4",
+        "offset": 16
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "CircleCrop",
+    "author": "fkuteken",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/CircleCrop.glsl"
+  }
+}

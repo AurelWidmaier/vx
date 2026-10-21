@@ -1,0 +1,33 @@
+{
+  "id": "gl.BowTieVertical",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Bow Tie Vertical",
+    "en": "Bow Tie Vertical"
+  },
+  "shader": "BowTieVertical.wgsl",
+  "passes": ["main"],
+  "params": [],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "BowTieVertical",
+    "author": "huynx",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/BowTieVertical.glsl"
+  }
+}

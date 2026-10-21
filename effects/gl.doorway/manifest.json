@@ -1,0 +1,85 @@
+{
+  "id": "gl.doorway",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Doorway",
+    "en": "Doorway"
+  },
+  "shader": "doorway.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "reflection",
+      "label": {
+        "de": "Reflection",
+        "en": "Reflection"
+      },
+      "type": "number",
+      "default": 0.4,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "perspective",
+      "label": {
+        "de": "Perspective",
+        "en": "Perspective"
+      },
+      "type": "number",
+      "default": 0.4,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "depth",
+      "label": {
+        "de": "Depth",
+        "en": "Depth"
+      },
+      "type": "number",
+      "default": 3,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "reflection",
+        "type": "float",
+        "offset": 8
+      },
+      {
+        "name": "perspective",
+        "type": "float",
+        "offset": 12
+      },
+      {
+        "name": "depth",
+        "type": "float",
+        "offset": 16
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "doorway",
+    "author": "gre",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/doorway.glsl"
+  }
+}

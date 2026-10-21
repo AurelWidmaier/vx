@@ -1,0 +1,85 @@
+{
+  "id": "gl.squareswire",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Squareswire",
+    "en": "Squareswire"
+  },
+  "shader": "squareswire.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "squares",
+      "label": {
+        "de": "Squares",
+        "en": "Squares"
+      },
+      "type": "vec2",
+      "default": [10, 10],
+      "step": 1,
+      "control": "vec2",
+      "keyframable": false
+    },
+    {
+      "name": "direction",
+      "label": {
+        "de": "Direction",
+        "en": "Direction"
+      },
+      "type": "vec2",
+      "default": [1, -0.5],
+      "step": 0.01,
+      "control": "vec2",
+      "keyframable": false
+    },
+    {
+      "name": "smoothness",
+      "label": {
+        "de": "Smoothness",
+        "en": "Smoothness"
+      },
+      "type": "number",
+      "default": 1.6,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "squares",
+        "type": "ivec2",
+        "offset": 8
+      },
+      {
+        "name": "direction",
+        "type": "vec2",
+        "offset": 16
+      },
+      {
+        "name": "smoothness",
+        "type": "float",
+        "offset": 24
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "squareswire",
+    "author": "gre",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/squareswire.glsl"
+  }
+}

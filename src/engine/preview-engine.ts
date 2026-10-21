@@ -120,7 +120,7 @@ export class PreviewEngine {
     this.timeline?.setProject(JSON.stringify(project));
     // Quellen von Medien, die nicht mehr im Projekt sind, schließen.
     for (const [id, source] of this.sources) {
-      if (!(id in project.media)) {
+      if (!(id.split("#")[0] in project.media)) {
         this.sources.delete(id);
         void source.then(
           (s) => s.close(),
@@ -186,11 +186,16 @@ export class PreviewEngine {
     const layers: LayerFrame[] = [];
     try {
       const frames = await Promise.all(
-        graph.layers.map(async (layer) => {
+        graph.layers.map(async (layer, index) => {
           const asset = project.media[layer.mediaId] as MediaAsset | undefined;
           if (!asset) return null;
+          // Dieselbe Datei zweimal im Bild (Übergang zwischen zwei Stücken eines Videos): eigene
+          // Quelle je Vorkommen – ein Wiedergabe-Decoder kann nur an einer Stelle laufen.
+          const slot = graph.layers
+            .slice(0, index)
+            .filter((l) => l.mediaId === layer.mediaId).length;
           try {
-            const source = await this.source(asset);
+            const source = await this.source(asset, slot);
             const seconds = layer.sourceTime / FLICKS_PER_SECOND;
             // Mischen (Zeitlupe): zwei Nachbarbilder; beim Abspielen aus dem GOP-Speicher.
             const blend = layer.blend;
@@ -235,6 +240,7 @@ export class PreviewEngine {
         graph.background,
         layers,
         graph.adjustments,
+        graph.transitions,
       );
       this.stats.renders++;
       this.stats.lastTime = t;
@@ -276,8 +282,9 @@ export class PreviewEngine {
     }
   }
 
-  private source(asset: MediaAsset): Promise<FrameSource> {
-    let source = this.sources.get(asset.id);
+  private source(asset: MediaAsset, slot = 0): Promise<FrameSource> {
+    const key = slot === 0 ? asset.id : `${asset.id}#${slot}`;
+    let source = this.sources.get(key);
     if (!source) {
       source = this.openSource(asset).then(
         (s) => {
@@ -286,11 +293,11 @@ export class PreviewEngine {
         },
         (err: unknown) => {
           this.onStatus(asset.id, { state: "error", message: String(err) });
-          this.sources.delete(asset.id); // später erneut versuchen
+          this.sources.delete(key); // später erneut versuchen
           throw err;
         },
       );
-      this.sources.set(asset.id, source);
+      this.sources.set(key, source);
     }
     return source;
   }

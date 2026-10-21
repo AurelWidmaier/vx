@@ -1,0 +1,33 @@
+{
+  "id": "gl.rotateTransition",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Rotate Transition",
+    "en": "Rotate Transition"
+  },
+  "shader": "rotateTransition.wgsl",
+  "passes": ["main"],
+  "params": [],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "rotateTransition",
+    "author": "haiyoucuv",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/rotateTransition.glsl"
+  }
+}

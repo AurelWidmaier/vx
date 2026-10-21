@@ -1,0 +1,204 @@
+{
+  "id": "gl.Revolve_Left",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Revolve Left",
+    "en": "Revolve Left"
+  },
+  "shader": "Revolve_Left.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "center",
+      "label": {
+        "de": "Center",
+        "en": "Center"
+      },
+      "type": "vec2",
+      "default": [0.46, 0.52],
+      "step": 0.01,
+      "control": "vec2",
+      "keyframable": false
+    },
+    {
+      "name": "direction",
+      "label": {
+        "de": "Direction",
+        "en": "Direction"
+      },
+      "type": "number",
+      "default": -1,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "maxRotation",
+      "label": {
+        "de": "Max Rotation",
+        "en": "Max Rotation"
+      },
+      "type": "number",
+      "default": 1.95,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "peakZoom",
+      "label": {
+        "de": "Peak Zoom",
+        "en": "Peak Zoom"
+      },
+      "type": "number",
+      "default": 2.22,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "swirl",
+      "label": {
+        "de": "Swirl",
+        "en": "Swirl"
+      },
+      "type": "number",
+      "default": 2.85,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "barrel",
+      "label": {
+        "de": "Barrel",
+        "en": "Barrel"
+      },
+      "type": "number",
+      "default": 0.38,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "motionBlur",
+      "label": {
+        "de": "Motion Blur",
+        "en": "Motion Blur"
+      },
+      "type": "number",
+      "default": 1,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "switchStart",
+      "label": {
+        "de": "Switch Start",
+        "en": "Switch Start"
+      },
+      "type": "number",
+      "default": 0.3,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "switchEnd",
+      "label": {
+        "de": "Switch End",
+        "en": "Switch End"
+      },
+      "type": "number",
+      "default": 0.5,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "shadow",
+      "label": {
+        "de": "Shadow",
+        "en": "Shadow"
+      },
+      "type": "number",
+      "default": 0.16,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "center",
+        "type": "vec2",
+        "offset": 8
+      },
+      {
+        "name": "direction",
+        "type": "float",
+        "offset": 16
+      },
+      {
+        "name": "maxRotation",
+        "type": "float",
+        "offset": 20
+      },
+      {
+        "name": "peakZoom",
+        "type": "float",
+        "offset": 24
+      },
+      {
+        "name": "swirl",
+        "type": "float",
+        "offset": 28
+      },
+      {
+        "name": "barrel",
+        "type": "float",
+        "offset": 32
+      },
+      {
+        "name": "motionBlur",
+        "type": "float",
+        "offset": 36
+      },
+      {
+        "name": "switchStart",
+        "type": "float",
+        "offset": 40
+      },
+      {
+        "name": "switchEnd",
+        "type": "float",
+        "offset": 44
+      },
+      {
+        "name": "shadow",
+        "type": "float",
+        "offset": 48
+      }
+    ],
+    "size": 64
+  },
+  "source": {
+    "name": "Revolve_Left",
+    "author": "bread",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/Revolve_Left.glsl"
+  }
+}

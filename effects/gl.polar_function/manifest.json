@@ -1,0 +1,51 @@
+{
+  "id": "gl.polar_function",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Polar Function",
+    "en": "Polar Function"
+  },
+  "shader": "polar_function.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "segments",
+      "label": {
+        "de": "Segments",
+        "en": "Segments"
+      },
+      "type": "number",
+      "default": 5,
+      "step": 1,
+      "control": "field",
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "segments",
+        "type": "int",
+        "offset": 8
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "polar_function",
+    "author": "Fernando Kuteken",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/polar_function.glsl"
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "id": "gl.PolkaDotsCurtain",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Polka Dots Curtain",
+    "en": "Polka Dots Curtain"
+  },
+  "shader": "PolkaDotsCurtain.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "dots",
+      "label": {
+        "de": "Dots",
+        "en": "Dots"
+      },
+      "type": "number",
+      "default": 20,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "center",
+      "label": {
+        "de": "Center",
+        "en": "Center"
+      },
+      "type": "vec2",
+      "default": [0, 0],
+      "step": 0.01,
+      "control": "vec2",
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "dots",
+        "type": "float",
+        "offset": 8
+      },
+      {
+        "name": "center",
+        "type": "vec2",
+        "offset": 16
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "PolkaDotsCurtain",
+    "author": "bobylito",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/PolkaDotsCurtain.glsl"
+  }
+}

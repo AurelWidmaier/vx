@@ -1,0 +1,33 @@
+{
+  "id": "gl.GlitchDisplace",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Glitch Displace",
+    "en": "Glitch Displace"
+  },
+  "shader": "GlitchDisplace.wgsl",
+  "passes": ["main"],
+  "params": [],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "GlitchDisplace",
+    "author": "Matt DesLauriers",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/GlitchDisplace.glsl"
+  }
+}

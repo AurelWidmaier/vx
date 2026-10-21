@@ -1,0 +1,49 @@
+{
+  "id": "gl.splitSlideInVertical",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Split Slide In Vertical",
+    "en": "Split Slide In Vertical"
+  },
+  "shader": "splitSlideInVertical.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "reverse",
+      "label": {
+        "de": "Reverse",
+        "en": "Reverse"
+      },
+      "type": "bool",
+      "default": false,
+      "keyframable": false
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "reverse",
+        "type": "bool",
+        "offset": 8
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "splitSlideInVertical",
+    "author": "OllyOllyOlly",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/splitSlideInVertical.glsl"
+  }
+}

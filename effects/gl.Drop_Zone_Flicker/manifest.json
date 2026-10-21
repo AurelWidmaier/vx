@@ -1,0 +1,136 @@
+{
+  "id": "gl.Drop_Zone_Flicker",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Drop Zone Flicker",
+    "en": "Drop Zone Flicker"
+  },
+  "shader": "Drop_Zone_Flicker.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "frameRate",
+      "label": {
+        "de": "Frame Rate",
+        "en": "Frame Rate"
+      },
+      "type": "number",
+      "default": 24,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "rgbOffset",
+      "label": {
+        "de": "Rgb Offset",
+        "en": "Rgb Offset"
+      },
+      "type": "number",
+      "default": 0.014,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "blockAmount",
+      "label": {
+        "de": "Block Amount",
+        "en": "Block Amount"
+      },
+      "type": "number",
+      "default": 0.72,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "ghostAmount",
+      "label": {
+        "de": "Ghost Amount",
+        "en": "Ghost Amount"
+      },
+      "type": "number",
+      "default": 0.62,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "redCyan",
+      "label": {
+        "de": "Red Cyan",
+        "en": "Red Cyan"
+      },
+      "type": "number",
+      "default": 0.58,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    },
+    {
+      "name": "scanline",
+      "label": {
+        "de": "Scanline",
+        "en": "Scanline"
+      },
+      "type": "number",
+      "default": 0.075,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "frameRate",
+        "type": "float",
+        "offset": 8
+      },
+      {
+        "name": "rgbOffset",
+        "type": "float",
+        "offset": 12
+      },
+      {
+        "name": "blockAmount",
+        "type": "float",
+        "offset": 16
+      },
+      {
+        "name": "ghostAmount",
+        "type": "float",
+        "offset": 20
+      },
+      {
+        "name": "redCyan",
+        "type": "float",
+        "offset": 24
+      },
+      {
+        "name": "scanline",
+        "type": "float",
+        "offset": 28
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "Drop_Zone_Flicker",
+    "author": "bread",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/Drop_Zone_Flicker.glsl"
+  }
+}

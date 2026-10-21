@@ -1,0 +1,33 @@
+{
+  "id": "gl.HorizontalOpen",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Horizontal Open",
+    "en": "Horizontal Open"
+  },
+  "shader": "HorizontalOpen.wgsl",
+  "passes": ["main"],
+  "params": [],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "HorizontalOpen",
+    "author": "martiniti",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/HorizontalOpen.glsl"
+  }
+}

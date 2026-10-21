@@ -1,0 +1,33 @@
+{
+  "id": "gl.wipeDown",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Wipe Down",
+    "en": "Wipe Down"
+  },
+  "shader": "wipeDown.wgsl",
+  "passes": ["main"],
+  "params": [],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "wipeDown",
+    "author": "Jake Nelson",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/wipeDown.glsl"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "id": "gl.VerticalClose",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Vertical Close",
+    "en": "Vertical Close"
+  },
+  "shader": "VerticalClose.wgsl",
+  "passes": ["main"],
+  "params": [],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      }
+    ],
+    "size": 16
+  },
+  "source": {
+    "name": "VerticalClose",
+    "author": "martiniti",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/VerticalClose.glsl"
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "id": "gl.DirectionalScaled",
+  "version": 1,
+  "kind": "transition",
+  "label": {
+    "de": "Directional Scaled",
+    "en": "Directional Scaled"
+  },
+  "shader": "DirectionalScaled.wgsl",
+  "passes": ["main"],
+  "params": [
+    {
+      "name": "direction",
+      "label": {
+        "de": "Direction",
+        "en": "Direction"
+      },
+      "type": "vec2",
+      "default": [0, 1],
+      "step": 0.01,
+      "control": "vec2",
+      "keyframable": false
+    },
+    {
+      "name": "scale",
+      "label": {
+        "de": "Scale",
+        "en": "Scale"
+      },
+      "type": "number",
+      "default": 0.7,
+      "step": 0.01,
+      "control": "field",
+      "keyframable": true
+    }
+  ],
+  "uniformLayout": {
+    "fields": [
+      {
+        "name": "progress",
+        "type": "float",
+        "offset": 0
+      },
+      {
+        "name": "ratio",
+        "type": "float",
+        "offset": 4
+      },
+      {
+        "name": "direction",
+        "type": "vec2",
+        "offset": 8
+      },
+      {
+        "name": "scale",
+        "type": "float",
+        "offset": 16
+      }
+    ],
+    "size": 32
+  },
+  "source": {
+    "name": "DirectionalScaled",
+    "author": "Thibaut Foussard",
+    "license": "MIT",
+    "url": "https://github.com/gl-transitions/gl-transitions/blob/master/transitions/DirectionalScaled.glsl"
+  }
+}
