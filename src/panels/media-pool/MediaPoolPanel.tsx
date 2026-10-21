@@ -36,6 +36,7 @@ import { cacheKey, ensureThumbnails, useThumbnailUrl } from "../../engine/thumbn
 import { ensureWaveforms } from "../../engine/waveforms";
 import { formatDuration } from "../../ui/format";
 import { ScrollRow } from "../../ui/ScrollRow";
+import { startMarquee } from "../../ui/marquee";
 
 // Vorläufig fest verdrahtet. Effekte/Übergänge/Filter kommen später aus den Effekt-Manifesten.
 const CATEGORIES: { id: string; icon: LucideIcon; enabled: boolean }[] = [
@@ -185,7 +186,21 @@ export function MediaPoolPanel() {
               <div
                 className="media-grid"
                 tabIndex={0}
-                onClick={(e) => e.target === e.currentTarget && setSelected([])}
+                onPointerDown={(e) => {
+                  // Freie Fläche: Klick hebt die Auswahl auf, Ziehen zieht einen Auswahlrahmen
+                  // (Strg/Umschalt: zur Auswahl hinzu).
+                  if (e.button !== 0 || e.target !== e.currentTarget) return;
+                  const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+                  const base = additive ? useUi.getState().selectedMedia : [];
+                  startMarquee(e.nativeEvent, {
+                    container: e.currentTarget,
+                    itemSelector: "[data-media-id]",
+                    idOf: (item) => item.dataset.mediaId,
+                    onStart: () => useUi.getState().setSelectedClips([]),
+                    onChange: (ids) => setSelected([...new Set([...base, ...ids])]),
+                    onClick: () => !additive && setSelected([]),
+                  });
+                }}
               >
                 {assets.map((m) => (
                   <MediaCard
@@ -258,6 +273,7 @@ function MediaCard({
       role="button"
       tabIndex={-1}
       className={["media-card", selected ? "is-selected" : ""].join(" ")}
+      data-media-id={asset.id}
       onClick={onSelect}
       onPointerDown={(e) => beginMediaDrag(asset.id, e.nativeEvent)}
       title={asset.path}

@@ -93,6 +93,8 @@
   --clip-text: #6a3b37;
   --clip-effect: #57496b;
   --clip-sticker: #6b5a2a; /* Sticker-Clip */
+  --marquee-line: rgb(255 255 255 / 0.55); /* Auswahlrahmen */
+  --marquee-fill: rgb(255 255 255 / 0.08);
   --clip-adjust: #7a6229;
   --clip-edge: rgb(0 0 0 / 0.35);
 
@@ -1394,6 +1396,7 @@ button.media-nav__item:hover:not(.is-active) {
 
 /* Spuren: Freiraum oben (mehr) und unten (weniger) – die Hauptspur sitzt im unteren Drittel. */
 .timeline__rows {
+  position: relative; /* Auswahlrahmen (ui/marquee.ts) liegt darin */
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -2323,6 +2326,7 @@ button.media-nav__item:hover:not(.is-active) {
 
 /* Kacheln 120 × 80 (Vorlage), Bild eingepasst */
 .media-grid {
+  position: relative; /* Auswahlrahmen */
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -4293,4 +4297,13 @@ button.media-nav__item:hover:not(.is-active) {
   min-height: 0;
   overflow-y: auto;
   align-content: start;
+}
+
+/* Auswahlrahmen beim Ziehen über freie Fläche (Timeline, Medien) */
+.marquee {
+  position: absolute;
+  z-index: 20;
+  border: 1px solid var(--marquee-line);
+  background: var(--marquee-fill);
+  pointer-events: none;
 }

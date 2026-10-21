@@ -45,6 +45,8 @@ import { usePlayerPreview, useTransport } from "../../editor/transport";
 import { usePlayback } from "../../engine/playback";
 import { openContextMenu, openMenuAt, type MenuEntry } from "../../ui/menu-store";
 import { startEdgeAutoScroll, type EdgeAutoScroll } from "../../ui/edge-auto-scroll";
+import { startMarquee } from "../../ui/marquee";
+import { withLinked } from "../../editor/commands/clips";
 import { IconButton } from "../../ui/IconButton";
 import { useClipPreview } from "./clip-drag";
 import { ClipView } from "./ClipView";
@@ -355,24 +357,39 @@ export function TimelinePanel() {
             sequence.format.frameRate,
           ),
         );
+    // Klick setzt den Kopf; Ziehen über freie Fläche wird zum Auswahlrahmen (Kopf springt
+    // zurück). Strg/Umschalt: Rahmen erweitert die bestehende Auswahl.
+    const before = useTransport.getState().playhead;
+    const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+    const base = additive ? useUi.getState().selectedClips : [];
+    let framing = false;
     const el = scrollRef.current;
-    const auto = el ? startEdgeAutoScroll(el, LEFT, seek) : null;
+    let marquee: ReturnType<typeof startMarquee> | null = null;
+    const auto = el
+      ? startEdgeAutoScroll(el, LEFT, () => (framing ? marquee?.refresh() : seek()))
+      : null;
     rulerX.current = e.clientX;
-    seek();
-    const move = (ev: PointerEvent) => {
-      rulerX.current = ev.clientX;
-      seek();
-      auto?.update(ev.clientX, ev.clientY);
-    };
-    const up = () => {
-      auto?.stop();
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
+    if (!additive) seek();
+    marquee = startMarquee(e.nativeEvent, {
+      container: rows,
+      itemSelector: "[data-clip-id]",
+      idOf: (item) => item.dataset.clipId,
+      onStart: () => {
+        framing = true;
+        useTransport.getState().setPlayhead(before);
+      },
+      onChange: (ids) => {
+        const seq = selectRootSequence(useEditor.getState());
+        const all = [...new Set([...base, ...ids])];
+        useUi.getState().setSelectedClips(withLinked(seq, all, useUi.getState().linked));
+      },
+      onMove: (x, y) => {
+        rulerX.current = x;
+        if (!framing && !additive) seek();
+        auto?.update(x, y);
+      },
+      onEnd: () => auto?.stop(),
+    });
   };
 
   /** Hand: mit gedrückter Mitteltaste die Ansicht verschieben (waagerecht und senkrecht). */
@@ -449,8 +466,10 @@ export function TimelinePanel() {
               openContextMenu(e, timelineMenu(t));
             }}
             onPointerDown={(e) => {
-              // Klick ins Leere hebt die Auswahl auf und setzt den Abspielkopf.
-              if ((e.target as HTMLElement).closest(".clip") === null) {
+              // Klick ins Leere hebt die Auswahl auf (außer mit Strg/Umschalt) und setzt den
+              // Abspielkopf; Ziehen zieht einen Auswahlrahmen (`onLanePointer`).
+              const modifier = e.ctrlKey || e.metaKey || e.shiftKey;
+              if ((e.target as HTMLElement).closest(".clip") === null && !modifier) {
                 useUi.getState().setSelectedClips([]);
               }
               onLanePointer(e);

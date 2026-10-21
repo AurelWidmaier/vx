@@ -568,4 +568,7 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
     (nur ihr Bild, nicht das ganze Format; nicht doppelt), ohne Auswahl = Effekt-Clip (`fx-actions.ts`). Raster in
     den Asset-Browsern scrollen selbst. Kategorieleiste = `ui/ScrollRow.tsx` (Pfeile links/rechts nur bei
     verborgenem Inhalt, Mausrad waagerecht).
+    Auswahlrahmen (2026-10-21): `ui/marquee.ts` (`startMarquee`: Rahmen als Kind des Containers, Treffer über
+    Element-Rechtecke, ab 4 px). Timeline: Klick ins Leere setzt den Kopf, Ziehen = Rahmen (Kopf springt zurück,
+    Partner über `withLinked`, Auto-Scroll am Rand), Strg/Umschalt erweitert. Medienpool: Ziehen auf freier Fläche.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
