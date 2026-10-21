@@ -48,7 +48,12 @@ pub fn layer_quad(
     } else {
         layer.source_rotation
     };
-    let [fw, fh] = fit_size(source_width, source_height, rotation, seq_width, seq_height);
+    // Text ist in Sequenz-Pixeln gerastert: 1:1, nicht ins Bild eingepasst.
+    let [fw, fh] = if layer.kind == crate::model::MediaKind::Text {
+        [source_width, source_height]
+    } else {
+        fit_size(source_width, source_height, rotation, seq_width, seq_height)
+    };
     let hw = fw * layer.transform.scale[0] / 2.0;
     let hh = fh * layer.transform.scale[1] / 2.0;
     let [flip_x, flip_y] = layer.transform.flip;
@@ -110,6 +115,7 @@ mod tests {
             opacity: 1.0,
             effects: Vec::new(),
             blend: None,
+            text: None,
         }
     }
 

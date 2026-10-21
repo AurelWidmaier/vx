@@ -1,0 +1,184 @@
+{
+  "id": "core.text",
+  "version": 1,
+  "kind": "generator",
+  "label": { "de": "Text", "en": "Text" },
+  "params": [
+    {
+      "name": "text",
+      "label": { "de": "Text", "en": "Text" },
+      "type": "text",
+      "default": "Text",
+      "keyframable": false
+    },
+    {
+      "name": "font",
+      "label": { "de": "Schrift", "en": "Font" },
+      "type": "text",
+      "default": "inter",
+      "keyframable": false
+    },
+    {
+      "name": "weight",
+      "label": { "de": "Stärke", "en": "Weight" },
+      "type": "number",
+      "default": 700,
+      "min": 100,
+      "max": 900,
+      "step": 100,
+      "control": "field",
+      "keyframable": false
+    },
+    {
+      "name": "italic",
+      "label": { "de": "Kursiv", "en": "Italic" },
+      "type": "bool",
+      "default": false,
+      "keyframable": false
+    },
+    {
+      "name": "size",
+      "label": { "de": "Größe", "en": "Size" },
+      "type": "number",
+      "default": 80,
+      "min": 4,
+      "max": 1000,
+      "step": 1,
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "color",
+      "label": { "de": "Farbe", "en": "Color" },
+      "type": "color",
+      "default": [1, 1, 1, 1],
+      "keyframable": true
+    },
+    {
+      "name": "align",
+      "label": { "de": "Ausrichtung", "en": "Alignment" },
+      "type": "text",
+      "default": "center",
+      "options": [
+        { "value": "left", "label": { "de": "Links", "en": "Left" } },
+        { "value": "center", "label": { "de": "Mitte", "en": "Center" } },
+        { "value": "right", "label": { "de": "Rechts", "en": "Right" } }
+      ],
+      "keyframable": false
+    },
+    {
+      "name": "lineHeight",
+      "label": { "de": "Zeilenabstand", "en": "Line spacing" },
+      "type": "number",
+      "default": 1.2,
+      "min": 0.5,
+      "max": 4,
+      "step": 0.05,
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "letterSpacing",
+      "label": { "de": "Zeichenabstand", "en": "Letter spacing" },
+      "type": "number",
+      "default": 0,
+      "min": -0.5,
+      "max": 2,
+      "step": 0.01,
+      "displayScale": 100,
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "strokeWidth",
+      "label": { "de": "Kontur", "en": "Stroke" },
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 40,
+      "step": 0.5,
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "strokeColor",
+      "label": { "de": "Konturfarbe", "en": "Stroke color" },
+      "type": "color",
+      "default": [0, 0, 0, 1],
+      "keyframable": true
+    },
+    {
+      "name": "shadowOpacity",
+      "label": { "de": "Schatten", "en": "Shadow" },
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "displayScale": 100,
+      "unit": "%",
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "shadowColor",
+      "label": { "de": "Schattenfarbe", "en": "Shadow color" },
+      "type": "color",
+      "default": [0, 0, 0, 1],
+      "keyframable": true
+    },
+    {
+      "name": "shadowOffset",
+      "label": { "de": "Schattenversatz", "en": "Shadow offset" },
+      "type": "vec2",
+      "default": [4, 4],
+      "min": -200,
+      "max": 200,
+      "step": 1,
+      "control": "vec2",
+      "keyframable": true
+    },
+    {
+      "name": "shadowBlur",
+      "label": { "de": "Schattenweichheit", "en": "Shadow blur" },
+      "type": "number",
+      "default": 6,
+      "min": 0,
+      "max": 60,
+      "step": 1,
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "background",
+      "label": { "de": "Hintergrund", "en": "Background" },
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "displayScale": 100,
+      "unit": "%",
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "backgroundColor",
+      "label": { "de": "Hintergrundfarbe", "en": "Background color" },
+      "type": "color",
+      "default": [0, 0, 0, 1],
+      "keyframable": true
+    },
+    {
+      "name": "backgroundRadius",
+      "label": { "de": "Ecken", "en": "Corners" },
+      "type": "number",
+      "default": 12,
+      "min": 0,
+      "max": 200,
+      "step": 1,
+      "control": "slider",
+      "keyframable": true
+    }
+  ]
+}

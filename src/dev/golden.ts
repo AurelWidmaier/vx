@@ -1,5 +1,5 @@
 import { EFFECT_MANIFESTS } from "../engine/effects";
-import type { VideoLayer } from "@vx/shared-types";
+import type { TextSpec, VideoLayer } from "@vx/shared-types";
 import scenesFile from "../../tests/golden/scenes.json";
 import { Compositor } from "../engine/compositor";
 import { loadCore } from "../engine/core";
@@ -29,6 +29,8 @@ interface SceneLayer {
   blend?: { pattern: string; weight: number };
   /** Effekte wie am Clip: Kette über `resolve::layer_effects` (WASM). */
   chain?: boolean;
+  /** Text-Ebene: statt des Musters gerasterter Text (vx-text per WASM). */
+  text?: TextSpec;
 }
 
 interface SceneEffect {
@@ -100,15 +102,25 @@ export async function runGolden(): Promise<GoldenResult[]> {
     canvas.height = scene.height;
     document.body.appendChild(canvas);
     const compositor = await Compositor.create(canvas, core);
-    const frames = scene.layers.map(
-      (l) =>
-        new VideoFrame(goldenPattern(l.pattern, l.width, l.height), {
-          format: "RGBA",
-          codedWidth: l.width,
-          codedHeight: l.height,
-          timestamp: 0,
-        }),
-    );
+    const frames = scene.layers.map((l) => {
+      if (l.text) {
+        const img = core.textRasterize(JSON.stringify(l.text));
+        const raster = {
+          displayWidth: img.width,
+          displayHeight: img.height,
+          rgba: img.rgba,
+          close() {},
+        };
+        img.free();
+        return raster;
+      }
+      return new VideoFrame(goldenPattern(l.pattern, l.width, l.height), {
+        format: "RGBA",
+        codedWidth: l.width,
+        codedHeight: l.height,
+        timestamp: 0,
+      });
+    });
     const nexts = scene.layers.map((l) =>
       l.blend
         ? new VideoFrame(goldenPattern(l.blend.pattern, l.width, l.height), {
@@ -124,7 +136,8 @@ export async function runGolden(): Promise<GoldenResult[]> {
       const layer: VideoLayer = {
         clipId: `c${i}`,
         mediaId: "m",
-        kind: "video",
+        kind: l.text ? "text" : "video",
+        ...(l.text ? { text: l.text } : {}),
         sourceTime: 0,
         sourceRotation: 0,
         transform: {

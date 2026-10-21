@@ -25,6 +25,23 @@ const INPUT_PRELUDE = /* wgsl */ `
 fn source_texel(p: vec2u) -> vec4f { return textureLoad(src, p); }
 `;
 
+/** Vorspann: Rasterbild (Text) aus einer RGBA-8-Textur, byte-genau wie im Export. */
+const IMAGE_PRELUDE = /* wgsl */ `
+@group(0) @binding(0) var src: texture_2d<f32>;
+fn source_texel(p: vec2u) -> vec4f { return textureLoad(src, p, 0); }
+`;
+
+/**
+ * Rasterbild (Text aus vx-text): RGBA 8 bit mit geradem Alpha. Wird NICHT als VideoFrame
+ * übergeben – der Browser behandelt Alpha und Farbe von VideoFrames anders als der Export.
+ */
+export interface RasterImage {
+  readonly displayWidth: number;
+  readonly displayHeight: number;
+  readonly rgba: Uint8Array;
+  close(): void;
+}
+
 /** Vorspann: Ausgabe in den Canvas (8 bit). */
 const OUTPUT_PRELUDE = /* wgsl */ `
 @group(0) @binding(0) var frame_tex: texture_2d<f32>;
@@ -40,7 +57,7 @@ const MAX_UNIFORMS = 1024;
 
 export interface LayerFrame {
   layer: VideoLayer;
-  frame: VideoFrame;
+  frame: VideoFrame | RasterImage;
   /** „Mischen“: nächstes Quellbild, Anteil aus `layer.blend`. */
   next?: VideoFrame;
   /** Quelle ist schon gedreht (Proxy) → Metadaten-Rotation nicht noch einmal anwenden. */
@@ -49,6 +66,7 @@ export interface LayerFrame {
 
 interface Pipelines {
   input: GPURenderPipeline;
+  inputImage: GPURenderPipeline;
   compose: GPURenderPipeline;
   output: GPURenderPipeline;
   /** Anpassungsclips: zusammengesetztes Bild zurück in den linearen Raum. */
@@ -108,6 +126,9 @@ export class Compositor {
     const composeModule = module(commonWgsl + composeWgsl);
     const pipelines: Pipelines = {
       input: fullscreen(commonWgsl + INPUT_PRELUDE + inputWgsl, "fs_input", {
+        format: WORK_FORMAT,
+      }),
+      inputImage: fullscreen(commonWgsl + IMAGE_PRELUDE + inputWgsl, "fs_input", {
         format: WORK_FORMAT,
       }),
       compose: device.createRenderPipeline({
@@ -600,21 +621,46 @@ export class Compositor {
     // 1. Eingang je Ebene: Quelle 1:1 → linear (Float16), dann ihre Effekte.
     const buffers: GPUBuffer[] = [];
     const results: GPUTexture[] = [];
-    const inputPass = (frame: VideoFrame, tex: GPUTexture) => {
+    const inputPass = (frame: VideoFrame | RasterImage, tex: GPUTexture) => {
       const pass = encoder.beginRenderPass({
         colorAttachments: [{ view: tex.createView(), loadOp: "clear", storeOp: "store" }],
       });
-      pass.setPipeline(pipelines.input);
-      pass.setBindGroup(
-        0,
-        device.createBindGroup({
-          layout: pipelines.input.getBindGroupLayout(0),
-          entries: [{ binding: 0, resource: device.importExternalTexture({ source: frame }) }],
-        }),
-      );
+      if ("rgba" in frame) {
+        // Rasterbild: als RGBA-8-Textur hochladen (wie der Export), nicht als VideoFrame.
+        const image = device.createTexture({
+          size: [frame.displayWidth, frame.displayHeight],
+          format: "rgba8unorm",
+          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+        });
+        device.queue.writeTexture(
+          { texture: image },
+          frame.rgba,
+          { bytesPerRow: frame.displayWidth * 4 },
+          [frame.displayWidth, frame.displayHeight],
+        );
+        uploads.push(image);
+        pass.setPipeline(pipelines.inputImage);
+        pass.setBindGroup(
+          0,
+          device.createBindGroup({
+            layout: pipelines.inputImage.getBindGroupLayout(0),
+            entries: [{ binding: 0, resource: image.createView() }],
+          }),
+        );
+      } else {
+        pass.setPipeline(pipelines.input);
+        pass.setBindGroup(
+          0,
+          device.createBindGroup({
+            layout: pipelines.input.getBindGroupLayout(0),
+            entries: [{ binding: 0, resource: device.importExternalTexture({ source: frame }) }],
+          }),
+        );
+      }
       pass.draw(3);
       pass.end();
     };
+    const uploads: GPUTexture[] = [];
     layers.forEach(({ frame, next, layer, preRotated }, i) => {
       const w = frame.displayWidth;
       const h = frame.displayHeight;
@@ -775,6 +821,7 @@ export class Compositor {
     out.end();
     device.queue.submit([encoder.finish()]);
     for (const b of buffers) b.destroy();
+    for (const t of uploads) t.destroy();
   }
 
   destroy(): void {

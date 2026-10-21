@@ -48,7 +48,7 @@ const CATEGORIES: { id: string; icon: LucideIcon; enabled: boolean }[] = [
   { id: "templates", icon: LayoutTemplate, enabled: false },
 ];
 
-const KIND_ICON = { video: Film, audio: AudioLines, image: Image } as const;
+const KIND_ICON = { video: Film, audio: AudioLines, image: Image, text: Type } as const;
 
 const HDR_TRANSFERS = ["smpte2084", "arib-std-b67"];
 

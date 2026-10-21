@@ -69,6 +69,10 @@ pub struct VideoLayer {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub blend: Option<BlendNext>,
+    /// Text-Clip: was zu setzen ist (gerastert von `vx-text`, in Vorschau und Export gleich).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub text: Option<crate::text::TextSpec>,
 }
 
 /// Zwischenbild: `source_time` zeigt Quellbild i, `next_time` Quellbild i + 1, gemischt mit `weight`.
@@ -372,6 +376,14 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
         let mc = match clip {
             Clip::Media(mc) => mc,
             Clip::Generator(g) => {
+                // Text: Ebene mit Text statt Quelle, Zeit = ab Clipanfang.
+                if g.generator_id == crate::text::TEXT_GENERATOR
+                    && g.base.enabled
+                    && track.kind == TrackKind::Video
+                {
+                    layers.push(text_layer(seq, g, t - g.base.start, managed));
+                    continue;
+                }
                 // Anpassungsclip: Zeit der Effekte = ab Clipanfang (keine Quelle).
                 if g.generator_id == ADJUSTMENT_GENERATOR
                     && g.base.enabled
@@ -453,15 +465,103 @@ fn video_layer(
     blend: Option<BlendNext>,
     managed: bool,
 ) -> VideoLayer {
-    let effects = &mc.base.effects;
+    let (w, h) = asset
+        .info
+        .video
+        .as_ref()
+        .map_or((0.0, 0.0), |v| (f64::from(v.width), f64::from(v.height)));
+    let rotation = asset.info.video.as_ref().map_or(0, |v| v.rotation);
+    let fit = crate::geometry::fit_size(
+        w,
+        h,
+        rotation,
+        f64::from(seq.format.width),
+        f64::from(seq.format.height),
+    );
+    build_layer(
+        seq,
+        &mc.base,
+        LayerSource {
+            media_id: &mc.media_id,
+            kind: asset.kind,
+            rotation,
+            fit,
+        },
+        local,
+        source_time,
+        blend,
+        managed,
+    )
+}
+
+/// Ebene eines Text-Clips: Werte zur Clip-Zeit; die Größe der Ebene ergibt erst das Rastern –
+/// für Animationen (Verschiebung in Ebenen-Anteilen) wird sie aus Zeichen und Zeilen geschätzt.
+fn text_layer(
+    seq: &Sequence,
+    g: &crate::model::GeneratorClip,
+    local: Flicks,
+    managed: bool,
+) -> VideoLayer {
+    let spec = crate::text::text_spec(g, local, f64::from(seq.format.height));
+    let lines = spec.text.lines().count().max(1) as f64;
+    let longest = spec
+        .text
+        .lines()
+        .map(|l| l.chars().count())
+        .max()
+        .unwrap_or(1) as f64;
+    let fit = [
+        (longest * spec.size * 0.55).max(1.0),
+        (lines * spec.size * spec.line_height).max(1.0),
+    ];
+    let mut layer = build_layer(
+        seq,
+        &g.base,
+        LayerSource {
+            media_id: "",
+            kind: MediaKind::Text,
+            rotation: 0,
+            fit,
+        },
+        local,
+        local,
+        None,
+        managed,
+    );
+    layer.text = Some(spec);
+    layer
+}
+
+/// Was eine Ebene über ihre Quelle wissen muss.
+struct LayerSource<'a> {
+    media_id: &'a str,
+    kind: MediaKind,
+    rotation: u16,
+    /// Größe bei Skalierung 1 (Sequenz-Pixel), für Animationen.
+    fit: [f64; 2],
+}
+
+/// Ebene aus Transform, Deckkraft, Effekten und Animationen eines Clips.
+#[allow(clippy::too_many_arguments)]
+fn build_layer(
+    seq: &Sequence,
+    base: &crate::model::ClipBase,
+    source: LayerSource,
+    local: Flicks,
+    source_time: Flicks,
+    blend: Option<BlendNext>,
+    managed: bool,
+) -> VideoLayer {
+    let effects = &base.effects;
     let tf = find(effects, "core.transform");
     let opacity = number(find(effects, "core.opacity"), "opacity", source_time, 1.0);
     let mut layer = VideoLayer {
-        clip_id: mc.base.id.clone(),
-        media_id: mc.media_id.clone(),
-        kind: asset.kind,
+        clip_id: base.id.clone(),
+        media_id: source.media_id.to_owned(),
+        kind: source.kind,
         source_time,
-        source_rotation: asset.info.video.as_ref().map_or(0, |v| v.rotation),
+        source_rotation: source.rotation,
+        text: None,
         transform: {
             let scale = number(tf, "scale", source_time, 1.0);
             let uniform = flag(tf, "uniformScale", source_time, true);
@@ -494,20 +594,9 @@ fn video_layer(
     };
     // Animationen (Ein/Aus/Kombi) in Clip-Zeit, obendrauf auf den Transform.
     let secs = |f: Flicks| f.0 as f64 / crate::time::FLICKS_PER_SECOND as f64;
-    let poses = crate::animation::clip_poses(effects, secs(local), secs(mc.base.duration));
+    let poses = crate::animation::clip_poses(effects, secs(local), secs(base.duration));
     if !poses.is_empty() {
-        let (w, h) = asset
-            .info
-            .video
-            .as_ref()
-            .map_or((0.0, 0.0), |v| (f64::from(v.width), f64::from(v.height)));
-        let fit = crate::geometry::fit_size(
-            w,
-            h,
-            layer.source_rotation,
-            f64::from(seq.format.width),
-            f64::from(seq.format.height),
-        );
+        let fit = source.fit;
         let t = &mut layer.transform;
         for pose in &poses {
             let size = [fit[0] * t.scale[0], fit[1] * t.scale[1]];

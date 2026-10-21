@@ -1,8 +1,9 @@
-import type { MediaAsset, ProjectFile, RenderGraph } from "@vx/shared-types";
+import type { MediaAsset, ProjectFile, RenderGraph, TextSpec } from "@vx/shared-types";
 import { mediaUrl } from "../ipc/media";
 import { forceProxy, needsProxy, proxyPath } from "./proxies";
 import { Compositor, type LayerFrame } from "./compositor";
-import { loadCore } from "./core";
+import { coreIfLoaded, loadCore } from "./core";
+import type { RasterImage } from "./compositor";
 import type { Timeline } from "./core-wasm/vx_core_wasm";
 import { VideoSource } from "./video-source";
 
@@ -187,6 +188,11 @@ export class PreviewEngine {
     try {
       const frames = await Promise.all(
         graph.layers.map(async (layer, index) => {
+          // Text: gerastert von vx-text (WASM, gleicher Code wie der Export), wie ein Bild.
+          if (layer.text) {
+            const frame = textFrame(layer.text);
+            return frame ? { layer, preRotated: true, frame } : null;
+          }
           const asset = project.media[layer.mediaId] as MediaAsset | undefined;
           if (!asset) return null;
           // Dieselbe Datei zweimal im Bild (Übergang zwischen zwei Stücken eines Videos): eigene
@@ -332,4 +338,29 @@ export class PreviewEngine {
     this.proxied.add(asset.id);
     return VideoSource.open(mediaUrl(path));
   }
+}
+
+/** Gerasterte Texte (je Einstellung einmal; animierter Text rastert je Bild neu). */
+const textImages = new Map<string, { width: number; height: number; rgba: Uint8Array }>();
+const MAX_TEXT_IMAGES = 64;
+
+/** Text als Rasterbild aus vx-text (WASM, wie der Export); `null`, solange der Kern lädt. */
+function textFrame(spec: TextSpec): RasterImage | null {
+  const core = coreIfLoaded();
+  if (!core) return null;
+  const key = JSON.stringify(spec);
+  let img = textImages.get(key);
+  if (!img) {
+    if (textImages.size > MAX_TEXT_IMAGES) textImages.clear();
+    const raster = core.textRasterize(key);
+    img = { width: raster.width, height: raster.height, rgba: raster.rgba };
+    raster.free();
+    textImages.set(key, img);
+  }
+  return { displayWidth: img.width, displayHeight: img.height, rgba: img.rgba, close() {} };
+}
+
+/** Nach dem Laden einer Schrift: gerasterte Texte verwerfen (sie könnten die Ersatzschrift zeigen). */
+export function clearTextImages(): void {
+  textImages.clear();
 }

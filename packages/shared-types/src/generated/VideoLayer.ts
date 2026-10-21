@@ -3,6 +3,7 @@ import type { BlendNext } from "./BlendNext";
 import type { Flicks } from "./Flicks";
 import type { LayerEffect } from "./LayerEffect";
 import type { MediaKind } from "./MediaKind";
+import type { TextSpec } from "./TextSpec";
 import type { Transform } from "./Transform";
 
 export type VideoLayer = { clipId: string, mediaId: string, kind: MediaKind, 
@@ -21,4 +22,8 @@ effects: Array<LayerEffect>,
 /**
  * „Mischen“ (Zeitlupe): nächstes Quellbild und sein Anteil – sonst ohne.
  */
-blend?: BlendNext, };
+blend?: BlendNext, 
+/**
+ * Text-Clip: was zu setzen ist (gerastert von `vx-text`, in Vorschau und Export gleich).
+ */
+text?: TextSpec, };

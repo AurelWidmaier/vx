@@ -173,6 +173,63 @@ pub fn pack_transition(
     ))
 }
 
+thread_local! {
+    /// Ein Text-Rasterer für die Vorschau (gleicher Code wie der Export); Schriften kommen per
+    /// `textAddFont` dazu.
+    static TEXT: std::cell::RefCell<vx_text::TextRenderer> =
+        std::cell::RefCell::new(vx_text::TextRenderer::new());
+}
+
+/// Gerasterter Text für die Vorschau.
+#[wasm_bindgen]
+pub struct TextImage {
+    width: u32,
+    height: u32,
+    rgba: Vec<u8>,
+}
+
+#[wasm_bindgen]
+impl TextImage {
+    #[wasm_bindgen(getter)]
+    pub fn width(&self) -> u32 {
+        self.width
+    }
+    #[wasm_bindgen(getter)]
+    pub fn height(&self) -> u32 {
+        self.height
+    }
+    /// RGBA 8 bit, gerades Alpha.
+    #[wasm_bindgen(getter)]
+    pub fn rgba(&self) -> Vec<u8> {
+        self.rgba.clone()
+    }
+}
+
+/// Text rastern (`TextSpec`-JSON aus `resolve()`), wie der Export.
+#[wasm_bindgen(js_name = textRasterize)]
+pub fn text_rasterize(spec_json: &str) -> Result<TextImage, JsError> {
+    let spec: vx_core::text::TextSpec =
+        serde_json::from_str(spec_json).map_err(|e| JsError::new(&e.to_string()))?;
+    let img = TEXT.with(|t| t.borrow_mut().rasterize(&spec));
+    Ok(TextImage {
+        width: img.width,
+        height: img.height,
+        rgba: img.rgba,
+    })
+}
+
+/// Schriftdatei (TTF/OTF) für die Kennung `id` registrieren.
+#[wasm_bindgen(js_name = textAddFont)]
+pub fn text_add_font(id: &str, data: Vec<u8>) {
+    TEXT.with(|t| t.borrow_mut().add_font(id, data));
+}
+
+/// Ist die Schrift schon registriert?
+#[wasm_bindgen(js_name = textHasFont)]
+pub fn text_has_font(id: &str) -> bool {
+    TEXT.with(|t| t.borrow().has_font(id))
+}
+
 /// `.cube`-LUT lesen (gleicher Parser wie der Export); Aufbau siehe `Lut::to_floats`.
 #[wasm_bindgen(js_name = parseCubeLut)]
 pub fn parse_cube_lut(text: &str) -> Result<Vec<f32>, JsError> {

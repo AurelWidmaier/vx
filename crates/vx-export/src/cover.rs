@@ -37,8 +37,10 @@ pub fn render_frame(
         l.blend = None;
     }
     let constant = TimeMap::Constant { speed: 1.0 };
+    let mut texts = crate::text::TextCache::default();
+    texts.prepare(&graph.layers);
     let mut decoded = Vec::new();
-    for layer in &graph.layers {
+    for layer in graph.layers.iter().filter(|l| l.text.is_none()) {
         let Some(asset) = project.media.get(&layer.media_id) else {
             continue;
         };
@@ -62,16 +64,33 @@ pub fn render_frame(
         frames.frame(0);
         decoded.push((layer, frames, size, deep_source(asset)));
     }
-    let images: Vec<LayerImage> = decoded
+    // In der Reihenfolge der Ebenen: Text und decodierte Bilder gemischt.
+    let images: Vec<LayerImage> = graph
+        .layers
         .iter()
-        .filter(|(_, f, _, _)| f.had_frames())
-        .map(|(layer, f, size, deep)| LayerImage {
-            layer,
-            rgba: f.current(),
-            next: None,
-            width: size.0,
-            height: size.1,
-            deep: *deep,
+        .filter_map(|layer| {
+            if let Some(spec) = &layer.text {
+                let img = texts.get(spec)?;
+                return Some(LayerImage {
+                    layer,
+                    rgba: &img.rgba,
+                    next: None,
+                    width: img.width,
+                    height: img.height,
+                    deep: false,
+                });
+            }
+            let (_, f, size, deep) = decoded
+                .iter()
+                .find(|(l, f, _, _)| l.clip_id == layer.clip_id && f.had_frames())?;
+            Some(LayerImage {
+                layer,
+                rgba: f.current(),
+                next: None,
+                width: size.0,
+                height: size.1,
+                deep: *deep,
+            })
         })
         .collect();
     Ok(renderer.render_with_transitions(

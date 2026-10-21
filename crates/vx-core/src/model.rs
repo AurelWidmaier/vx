@@ -52,6 +52,8 @@ pub enum MediaKind {
     Video,
     Audio,
     Image,
+    /// Nur als Ebenen-Art (`VideoLayer.kind`) für Text-Clips; nie ein importiertes Medium.
+    Text,
 }
 
 /// Eine importierte Datei. Proxys, Thumbnails und Waveforms gehören NICHT hierher,

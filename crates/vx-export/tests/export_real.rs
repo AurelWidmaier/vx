@@ -684,3 +684,68 @@ fn transition_crossfades_with_handles() {
         "Mitte gemischt: {mid:?}"
     );
 }
+
+#[test]
+fn text_clips_are_rendered_over_video() {
+    if locate(Tool::Ffmpeg).is_err()
+        || vx_export::renderer::Renderer::new(16, 16, vx_export::renderer::OutputDepth::Eight)
+            .is_err()
+    {
+        eprintln!("ffmpeg oder GPU fehlt – übersprungen");
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    ffmpeg(
+        d,
+        "-f lavfi -i color=c=red:s=320x180:r=30 -t 1 -c:v libx264 -pix_fmt yuv420p red.mp4",
+    );
+    let red = probe(&d.join("red.mp4")).unwrap();
+    let sec = 705_600_000i64;
+    let fx = |n: &str| {
+        serde_json::json!([
+            { "id": format!("{n}t"), "effectId": "core.transform", "effectVersion": 3, "enabled": true, "params": {} },
+            { "id": format!("{n}o"), "effectId": "core.opacity", "effectVersion": 1, "enabled": true, "params": { "opacity": { "value": 1 } } }
+        ])
+    };
+    let project = serde_json::json!({
+        "format": "vx-project", "schemaVersion": 9, "id": "p", "name": "T",
+        "createdAt": "", "modifiedAt": "", "colorManagement": false,
+        "media": { "r": {
+            "id": "r", "kind": "video", "name": "r", "path": d.join("red.mp4").to_string_lossy(),
+            "fingerprint": { "size": 1, "mtime": "", "partialHash": "r" },
+            "info": serde_json::to_value(&red.info).unwrap() } },
+        "rootSequenceId": "s",
+        "sequences": { "s": {
+            "id": "s", "name": "S",
+            "format": { "width": 320, "height": 180, "frameRate": { "num": 30, "den": 1 }, "sampleRate": 48000, "background": [0, 0, 0, 1] },
+            "markers": [],
+            "tracks": [
+                { "id": "v1", "kind": "video", "name": "V1", "muted": false, "locked": false, "hidden": false, "effects": [], "transitions": [],
+                  "clips": [{ "type": "media", "id": "A", "mediaId": "r", "stream": "video", "start": 0, "duration": sec, "sourceIn": 0, "enabled": true, "timeMap": { "kind": "constant", "speed": 1 }, "effects": fx("a"), "markers": [] }] },
+                { "id": "v2", "kind": "video", "name": "V2", "muted": false, "locked": false, "hidden": false, "effects": [], "transitions": [],
+                  "clips": [{ "type": "generator", "id": "T", "generatorId": "core.text", "start": 0, "duration": sec, "enabled": true, "effects": fx("t"), "markers": [],
+                    "params": {
+                        "text": { "value": "Hallo" }, "size": { "value": 120 },
+                        "color": { "value": [0, 1, 0, 1] },
+                        "background": { "value": 1 }, "backgroundColor": { "value": [0, 1, 0, 1] }
+                    } }] }
+            ]
+        } }
+    });
+    let project: ProjectFile = vx_core::migrate::migrate_to_current(project).unwrap();
+    vx_core::validate::validate(&project).unwrap();
+    let out = d.join("text.mp4");
+    export_project(
+        &project,
+        &out,
+        Quality::Standard,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    let center = pixel(&out, 0.5, 156, 86);
+    let corner = pixel(&out, 0.5, 4, 4);
+    assert!(near(center, [0, 255, 0]), "Mitte (Text): {center:?}");
+    assert!(near(corner, [255, 0, 0]), "Ecke (Video): {corner:?}");
+}

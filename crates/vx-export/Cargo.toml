@@ -9,11 +9,12 @@ license.workspace = true
 bytemuck = { version = "1", features = ["derive"] }
 pollster = "1"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 thiserror = "2"
 vx-core = { path = "../vx-core" }
+vx-text = { path = "../vx-text" }
 vx-media = { path = "../vx-media" }
 wgpu = "30"
 
 [dev-dependencies]
-serde_json = "1"
 tempfile = "3"

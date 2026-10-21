@@ -1,0 +1,14 @@
+[package]
+name = "vx-text"
+description = "Text layout and rasterization – one renderer for preview (WASM) and export (native)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Nur eigene Schriften (keine Systemschriften): Vorschau und Export setzen identisch.
+cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+ts-rs = "12"
+vx-core = { path = "../vx-core" }

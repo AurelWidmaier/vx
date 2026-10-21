@@ -46,6 +46,8 @@ export type { SequenceFormat } from "./generated/SequenceFormat";
 export type { Snapshot } from "./generated/Snapshot";
 export type { SpeedPoint } from "./generated/SpeedPoint";
 export type { StreamKind } from "./generated/StreamKind";
+export type { TextAlign } from "./generated/TextAlign";
+export type { TextSpec } from "./generated/TextSpec";
 export type { TimeMap } from "./generated/TimeMap";
 export type { Track } from "./generated/Track";
 export type { TrackKind } from "./generated/TrackKind";

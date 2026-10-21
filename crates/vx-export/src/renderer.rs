@@ -1355,6 +1355,7 @@ mod tests {
             opacity,
             effects: Vec::new(),
             blend: None,
+            text: None,
         }
     }
 

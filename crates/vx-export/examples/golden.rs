@@ -97,6 +97,9 @@ struct SceneLayer {
     /// Effekte wie am Clip: Kette über `resolve::layer_effects` (Reihenfolge, Masken, Zwischenbild).
     #[serde(default)]
     chain: bool,
+    /// Text-Ebene: statt des Musters gerasterter Text (vx-text).
+    #[serde(default)]
+    text: Option<vx_core::text::TextSpec>,
 }
 
 #[derive(Deserialize)]
@@ -190,8 +193,14 @@ fn chain(effects: &[SceneEffect]) -> Vec<LayerEffect> {
     vx_core::resolve::layer_effects(&instances, Flicks::ZERO, false)
 }
 
-/// Ebene, Quellbild, ggf. nächstes Bild (Mischen), Szenenangaben.
-type PreparedLayer<'a> = (VideoLayer, Vec<u8>, Option<Vec<u8>>, &'a SceneLayer);
+/// Ebene, Quellbild, ggf. nächstes Bild (Mischen), Szenenangaben, Bildgröße.
+type PreparedLayer<'a> = (
+    VideoLayer,
+    Vec<u8>,
+    Option<Vec<u8>>,
+    &'a SceneLayer,
+    (u32, u32),
+);
 
 fn main() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/golden");
@@ -216,6 +225,7 @@ fn main() {
             scenes.push((scene.name.clone(), scene, scene.transition.clone()));
         }
     }
+    let mut texts = vx_text::TextRenderer::new();
     for (name, scene, transition) in &scenes {
         let layers: Vec<PreparedLayer> = scene
             .layers
@@ -246,21 +256,35 @@ fn main() {
                         next_time: Flicks::ZERO,
                         weight: b.weight,
                     }),
+                    text: None,
                 };
                 let next = l
                     .blend
                     .as_ref()
                     .map(|b| pattern(&b.pattern, l.width, l.height));
-                (layer, pattern(&l.pattern, l.width, l.height), next, l)
+                if let Some(spec) = &l.text {
+                    let img = texts.rasterize(spec);
+                    let mut layer = layer;
+                    layer.kind = MediaKind::Text;
+                    layer.text = Some(spec.clone());
+                    return (layer, img.rgba, None, l, (img.width, img.height));
+                }
+                (
+                    layer,
+                    pattern(&l.pattern, l.width, l.height),
+                    next,
+                    l,
+                    (l.width, l.height),
+                )
             })
             .collect();
         let images: Vec<LayerImage> = layers
             .iter()
-            .map(|(layer, rgba, next, l)| LayerImage {
+            .map(|(layer, rgba, next, _, (w, h))| LayerImage {
                 layer,
                 rgba,
-                width: l.width,
-                height: l.height,
+                width: *w,
+                height: *h,
                 deep: false,
                 next: next.as_deref(),
             })

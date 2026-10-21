@@ -388,6 +388,7 @@ pub fn export_project_with(
                 handles.entry(tr.to_clip_id.as_str()).or_default().0 = (cut - w0).max(Flicks::ZERO);
             }
         }
+        let mut texts = crate::text::TextCache::default();
         // Zeitpunkt (Sequenz), ab dem der Decoder eines Clips Bilder liefert.
         let mut origins: HashMap<String, Flicks> = HashMap::new();
         let frame_result = (|| -> Result<(), ExportError> {
@@ -485,10 +486,22 @@ pub fn export_project_with(
                         d.frame(index)?;
                     }
                 }
+                texts.prepare(&graph.layers);
                 let images: Vec<LayerImage> = graph
                     .layers
                     .iter()
                     .filter_map(|layer| {
+                        if let Some(spec) = &layer.text {
+                            let img = texts.get(spec)?;
+                            return Some(LayerImage {
+                                layer,
+                                rgba: &img.rgba,
+                                next: None,
+                                width: img.width,
+                                height: img.height,
+                                deep: false,
+                            });
+                        }
                         let d = decoders.get(&layer.clip_id)?;
                         let previous = layer.blend.as_ref().and(d.previous());
                         d.had_frames().then(|| LayerImage {

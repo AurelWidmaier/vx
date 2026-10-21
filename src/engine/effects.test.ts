@@ -19,6 +19,7 @@ describe("effect manifests", () => {
       "core.lut",
       "core.mask",
       "core.opacity",
+      "core.text",
       "core.transform",
       "core.volume",
       "core.wheels",

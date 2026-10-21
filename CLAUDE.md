@@ -514,4 +514,12 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   In der App gemessen (720p, Übergang zwischen zwei Stücken derselben Datei): 29/30 Übergangsbilder beim Abspielen,
   größter Hänger 81 ms; Vorwärmen öffnet die zweite Quelle derselben Datei schon vor dem Fenster. Offen: 4K60-HEVC
   zweimal gleichzeitig ist für die Wiedergabe zu schwer (Übergangsbilder fehlen) → Proxy mit kurzem GOP nutzen.
+  T1 erledigt (Text, Laufzeit): Crate `vx-text` (cosmic-text 0.19 ohne Systemschriften: Shaping rustybuzz, Glyphen
+  swash) rastert `vx_core::text::TextSpec` → RGBA 8 bit gerades Alpha: Füllung, Kontur über euklidische
+  Distanztransformation, Schatten (Kastenfilter ×3), Hintergrund-Kasten mit Ecken. Mitgeliefert Inter 400/700
+  latin+latin-ext (OFL, `crates/vx-text/fonts`). Text-Clip = Generator `core.text` (Manifest-Parameter, Größen in
+  px einer 1080er-Fläche, keyframefähig). `resolve()`: `VideoLayer.kind = text` + `text`; `layer_quad` setzt Text 1:1
+  (nicht eingepasst). Export: `vx_export::text::TextCache`; Vorschau: WASM `textRasterize` (Cache) als `RasterImage`
+  über eigenen Eingangs-Pass (`rgba8unorm` + `textureLoad`) – NICHT als VideoFrame (Browser behandelt Alpha anders).
+  WASM wächst auf 3,3 MB. Golden „text“ max. 0, echter Export-Test.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
