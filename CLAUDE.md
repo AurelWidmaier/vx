@@ -479,7 +479,7 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Referenz-Pixeln einer 1080 px hohen Fläche), `resolve()` wendet sie in Clip-Zeit auf Transform/Deckkraft an
   (`geometry::fit_size` für die Ebenengröße). Reiter „Animation“ (`AnimationTab.tsx`): Ein/Aus/Kombi, Kacheln mit
   Vorschau beim Darüberfahren (Web Animations aus denselben Daten), Dauer; Kombi und Ein/Aus schließen sich aus,
-  gilt für alle gewählten Videoclips. Offen: Anzeige der Animationsdauer auf dem Clip in der Timeline.
+  gilt für alle gewählten Videoclips. Timeline zeigt die Dauer als helle Fläche (`AnimationBands.tsx`).
   M8.3 erledigt (Cover): **Schema 9** `Sequence.cover` = `{kind: frame, t}` (Bild der Sequenz, mit allen Effekten) |
   `{kind: image, mediaId}` (Bilddatei, eingepasst); Validierung `InvalidCover`, Cover-Bild gilt im Pool als benutzt.
   EIN Renderweg `vx_export::cover` (`render_frame`: je Ebene nur das eine Quellbild decodieren, gleicher Renderer;

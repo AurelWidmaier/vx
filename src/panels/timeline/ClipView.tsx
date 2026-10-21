@@ -15,6 +15,7 @@ import { averageSpeed, clipSourceAt } from "../../editor/timemap";
 import { cacheKey, useThumbnails } from "../../engine/thumbnails";
 import { openContextMenu } from "../../ui/menu-store";
 import { beginClipPointer, useClipPreview } from "./clip-drag";
+import { AnimationBands } from "./AnimationBands";
 import { ClipFilmstrip } from "./ClipFilmstrip";
 import { ClipKeyframes } from "./ClipKeyframes";
 import { ClipWaveform } from "./ClipWaveform";
@@ -270,6 +271,7 @@ export function ClipView({
                 clipLeft={toX(start)}
               />
             )}
+            <AnimationBands clip={clip} pxPerSecond={pxPerSecond} />
             {diamonds}
           </span>
           {embeddedAudio && <span className="clip__strip">{waveform(embeddedAudio, "strip")}</span>}

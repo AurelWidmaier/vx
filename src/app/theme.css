@@ -144,6 +144,8 @@
   --speed-tile-selected: #444;
   --mask-chip-bg: #3b3b3b; /* Masken-Chip „Maske 1 Rechteck“ (Vorlage 095619) */
   --anim-preview: #d9d9d9; /* Kästchen in den Animations-Kacheln */
+  --clip-anim: rgb(255 255 255 / 0.22); /* Animationsdauer auf dem Clip */
+  --clip-anim-edge: rgb(255 255 255 / 0.55);
   --speed-curve: #f5c518; /* Amber: Kurve in den Vorlagen */
   --speed-guide: rgb(255 255 255 / 0.18);
   --speed-guide-dashed: rgb(255 255 255 / 0.14);
@@ -3890,4 +3892,29 @@ button.media-nav__item:hover:not(.is-active) {
 .anim-duration {
   border-top: 1px solid var(--inspector-divider);
   padding-top: var(--sp-2);
+}
+
+/* Animationsdauer auf dem Clip: helle Fläche (Ein links, Aus rechts, Kombi ganz) */
+.clip__anim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--clip-anim);
+  pointer-events: none;
+}
+
+.clip__anim--in {
+  left: 0;
+  border-right: 1px solid var(--clip-anim-edge);
+}
+
+.clip__anim--out {
+  right: 0;
+  border-left: 1px solid var(--clip-anim-edge);
+}
+
+.clip__anim--combo {
+  left: 0;
+  right: 0;
+  background: repeating-linear-gradient(135deg, var(--clip-anim) 0 6px, transparent 6px 12px);
 }
