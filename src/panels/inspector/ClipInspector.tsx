@@ -1,5 +1,11 @@
 import { InfoTip } from "../../ui/InfoTip";
-import { isAdjustmentClip, isFxClip, isTextClip } from "../../editor/commands/timeline";
+import {
+  isAdjustmentClip,
+  isFxClip,
+  isStickerClip,
+  isTextClip,
+} from "../../editor/commands/timeline";
+import { StickerInspector } from "./StickerInspector";
 import { ClipEffects, FxInspector } from "./FxInspector";
 import { canHoldImageEffect } from "../../editor/commands/fx";
 import { TextInspector } from "./TextInspector";
@@ -91,6 +97,10 @@ export function ClipInspector({ selected }: { selected: string[] }) {
     .flatMap((t) => t.clips)
     .find((c) => selected.includes(c.id) && isTextClip(c));
   if (text && text.type === "generator") return <TextInspector clip={text} />;
+  const sticker = seq.tracks
+    .flatMap((t) => t.clips)
+    .find((c) => selected.includes(c.id) && isStickerClip(c));
+  if (sticker && sticker.type === "generator") return <StickerInspector clip={sticker} />;
   const fx = seq.tracks.flatMap((t) => t.clips).find((c) => selected.includes(c.id) && isFxClip(c));
   if (fx) return <FxInspector clip={fx} />;
   return adjustment ? (

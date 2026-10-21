@@ -1175,6 +1175,35 @@
           ]
         }
       ]
+    },
+    {
+      "name": "sticker",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "bars",
+          "width": 1,
+          "height": 1,
+          "transform": {
+            "position": [-30, 5],
+            "rotation": -12
+          },
+          "opacity": 0.9,
+          "sticker": {
+            "id": "test",
+            "size": 120
+          }
+        }
+      ]
     }
   ]
 }

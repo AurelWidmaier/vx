@@ -11,6 +11,7 @@ pub mod mask_path;
 pub mod migrate;
 pub mod model;
 pub mod resolve;
+pub mod sticker;
 pub mod text;
 pub mod time;
 pub mod timemap;

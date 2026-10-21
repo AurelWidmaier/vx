@@ -1,4 +1,11 @@
-import { fxEffectOf, isAdjustmentClip, isFxClip, isTextClip } from "../../editor/commands/timeline";
+import {
+  fxEffectOf,
+  isAdjustmentClip,
+  isFxClip,
+  isStickerClip,
+  isTextClip,
+} from "../../editor/commands/timeline";
+import { stickerChar } from "../../engine/stickers";
 import { effectManifest } from "../../engine/effects";
 import { clipText } from "../../editor/text-actions";
 import type { Clip, MediaAsset } from "@vx/shared-types";
@@ -194,15 +201,19 @@ export function ClipView({
   const text = isTextClip(clip);
   const fxEffect = isFxClip(clip) ? fxEffectOf(clip) : undefined;
   const fx = isFxClip(clip);
-  const name = adjustment
-    ? t("timeline.adjustmentClip")
-    : fx
-      ? fxEffect
-        ? effectLabel(fxEffect.effectId, i18n.language)
-        : t("timeline.effectClip")
-      : text
-        ? clipText(clip).replace(/\s+/g, " ") || t("timeline.textClip")
-        : (asset?.name ?? "?");
+  const sticker = isStickerClip(clip);
+  const stickerId = sticker && clip.type === "generator" ? clip.params.sticker?.value : undefined;
+  const name = sticker
+    ? `${typeof stickerId === "string" ? stickerChar(stickerId) : ""} ${t("timeline.stickerClip")}`
+    : adjustment
+      ? t("timeline.adjustmentClip")
+      : fx
+        ? fxEffect
+          ? effectLabel(fxEffect.effectId, i18n.language)
+          : t("timeline.effectClip")
+        : text
+          ? clipText(clip).replace(/\s+/g, " ") || t("timeline.textClip")
+          : (asset?.name ?? "?");
   return (
     <div
       ref={rootRef}
@@ -212,6 +223,7 @@ export function ClipView({
         adjustment ? "clip--adjustment" : "",
         text ? "clip--text" : "",
         fx ? "clip--fx" : "",
+        sticker ? "clip--sticker" : "",
         !isAudio && embeddedAudio ? "has-audio" : "",
         selected ? "is-selected" : "",
         preview ? "is-dragging" : "",
@@ -273,7 +285,7 @@ export function ClipView({
             {(fx || clip.effects.some((e) => e.effectId.startsWith("fx."))) && (
               <Sparkles size={11} strokeWidth={2} aria-hidden className="clip__icon" />
             )}
-            {selected && !isFreeze && !adjustment && !text && !fx && (
+            {selected && !isFreeze && !adjustment && !text && !fx && !sticker && (
               <span className="clip__chip clip__speed">
                 {isCurve ? t("inspector.speedCurve") : `${speed.toFixed(2)}x`}
                 <ChevronRight size={10} strokeWidth={2} />

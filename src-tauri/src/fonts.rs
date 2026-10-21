@@ -103,7 +103,7 @@ fn is_valid_file(name: &str) -> bool {
         && !name.contains("..")
 }
 
-fn get(url: &str) -> Result<Vec<u8>, FontError> {
+pub(crate) fn get(url: &str) -> Result<Vec<u8>, FontError> {
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(30)))
         .tls_config(
@@ -127,7 +127,7 @@ fn get(url: &str) -> Result<Vec<u8>, FontError> {
 }
 
 /// Atomar schreiben (Temp + Umbenennen): ein abgebrochener Download hinterlässt keine halbe Datei.
-fn write_atomic(path: &Path, data: &[u8]) -> Result<(), FontError> {
+pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> Result<(), FontError> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }

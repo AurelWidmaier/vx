@@ -1,5 +1,5 @@
 import { EFFECT_MANIFESTS } from "../engine/effects";
-import type { TextSpec, VideoLayer } from "@vx/shared-types";
+import type { StickerSpec, TextSpec, VideoLayer } from "@vx/shared-types";
 import scenesFile from "../../tests/golden/scenes.json";
 import { Compositor } from "../engine/compositor";
 import { loadCore } from "../engine/core";
@@ -31,6 +31,8 @@ interface SceneLayer {
   chain?: boolean;
   /** Drehung der Quelle (Grad im Uhrzeigersinn). */
   sourceRotation?: number;
+  /** Sticker-Ebene: SVG aus `tests/golden/stickers/<id>.svg` (vx-text/resvg per WASM). */
+  sticker?: StickerSpec;
   /** Text-Ebene: statt des Musters gerasterter Text (vx-text per WASM). */
   text?: TextSpec;
 }
@@ -81,6 +83,10 @@ export async function runGolden(): Promise<GoldenResult[]> {
     const text = await (await fetch(`/tests/golden/luts/${id}.cube`)).text();
     registerLut(id, new Float32Array(core.parseCubeLut(text)));
   }
+  for (const id of ["test"]) {
+    const svg = await (await fetch(`/tests/golden/stickers/${id}.svg`)).arrayBuffer();
+    core.stickerAdd(id, new Uint8Array(svg));
+  }
   const all: Scene[] = [];
   for (const scene of (scenesFile as { scenes: Scene[] }).scenes) {
     if (!scene.transitionAll) {
@@ -105,6 +111,17 @@ export async function runGolden(): Promise<GoldenResult[]> {
     document.body.appendChild(canvas);
     const compositor = await Compositor.create(canvas, core);
     const frames = scene.layers.map((l) => {
+      const sticker = l.sticker ? core.stickerRasterize(l.sticker.id, l.sticker.size) : undefined;
+      if (sticker) {
+        const raster = {
+          displayWidth: sticker.width,
+          displayHeight: sticker.height,
+          rgba: sticker.rgba,
+          close() {},
+        };
+        sticker.free();
+        return raster;
+      }
       if (l.text) {
         const img = core.textRasterize(JSON.stringify(l.text));
         const raster = {
@@ -138,8 +155,9 @@ export async function runGolden(): Promise<GoldenResult[]> {
       const layer: VideoLayer = {
         clipId: `c${i}`,
         mediaId: "m",
-        kind: l.text ? "text" : "video",
+        kind: l.sticker ? "sticker" : l.text ? "text" : "video",
         ...(l.text ? { text: l.text } : {}),
+        ...(l.sticker ? { sticker: l.sticker } : {}),
         sourceTime: 0,
         sourceRotation: l.sourceRotation ?? 0,
         transform: {

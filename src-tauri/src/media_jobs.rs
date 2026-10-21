@@ -349,6 +349,7 @@ pub async fn export_still(
     let resources = vx_export::Resources {
         lut_dir: crate::luts::lut_dir(&app).ok(),
         font_dir: crate::fonts::font_dir(&app).ok(),
+        sticker_dir: crate::stickers::sticker_dir(&app).ok(),
     };
     let out = std::path::PathBuf::from(&path);
     let label = out
@@ -363,6 +364,9 @@ pub async fn export_still(
         Box::new(move |_ctx| {
             if let Some(dir) = &resources.font_dir {
                 crate::fonts::prepare(dir, &project);
+            }
+            if let Some(dir) = &resources.sticker_dir {
+                crate::stickers::prepare(dir, &project);
             }
             let result = vx_export::cover::write_still_png(
                 &project,
@@ -399,6 +403,7 @@ pub async fn render_cover(
     let resources = vx_export::Resources {
         lut_dir: crate::luts::lut_dir(&app).ok(),
         font_dir: crate::fonts::font_dir(&app).ok(),
+        sticker_dir: crate::stickers::sticker_dir(&app).ok(),
     };
     let (tx, rx) = mpsc::channel();
     let target = out.clone();
@@ -411,6 +416,9 @@ pub async fn render_cover(
         Box::new(move |ctx| {
             if let Some(dir) = &resources.font_dir {
                 crate::fonts::prepare(dir, &project);
+            }
+            if let Some(dir) = &resources.sticker_dir {
+                crate::stickers::prepare(dir, &project);
             }
             if ctx.is_cancelled() {
                 return Ok(());
@@ -564,6 +572,7 @@ pub async fn export_project(
     let resources = vx_export::Resources {
         lut_dir: crate::luts::lut_dir(&app).ok(),
         font_dir: crate::fonts::font_dir(&app).ok(),
+        sticker_dir: crate::stickers::sticker_dir(&app).ok(),
     };
     jobs.0.submit_tagged(
         "export",
@@ -573,6 +582,9 @@ pub async fn export_project(
         Box::new(move |ctx| {
             if let Some(dir) = &resources.font_dir {
                 crate::fonts::prepare(dir, &project);
+            }
+            if let Some(dir) = &resources.sticker_dir {
+                crate::stickers::prepare(dir, &project);
             }
             let cancel = ctx.cancel_flag();
             let result = vx_export::export_project_with(

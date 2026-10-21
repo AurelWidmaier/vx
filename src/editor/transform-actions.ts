@@ -1,12 +1,19 @@
-import type { Clip, MediaAsset, MediaKind, ParamValue, TextSpec } from "@vx/shared-types";
-import { textSize } from "../engine/preview-engine";
+import type {
+  Clip,
+  MediaAsset,
+  MediaKind,
+  ParamValue,
+  StickerSpec,
+  TextSpec,
+} from "@vx/shared-types";
+import { stickerSize, textSize } from "../engine/preview-engine";
 import { coreIfLoaded } from "../engine/core";
 import { paramSpec } from "../engine/effects";
 import { evaluateParam } from "../engine/params";
 import { liveSelection } from "./clip-actions";
 import { sequenceToClipMarker } from "./commands/markers";
 import { setClipParams } from "./commands/params";
-import { clipEnd, isTextClip } from "./commands/timeline";
+import { clipEnd, isStickerClip, isTextClip } from "./commands/timeline";
 import { selectRootSequence, useEditor } from "./store";
 import { useTransport } from "./transport";
 
@@ -129,6 +136,16 @@ export function layerGeometry(clipId: string): LayerGeometry | null {
     if (!size) return null;
     clip = found;
     kind = "text";
+    video = { ...size, rotation: 0 };
+  } else if (isStickerClip(found) && found.type === "generator") {
+    // Sticker: ebenfalls 1:1 in der gerasterten Größe.
+    const spec = JSON.parse(
+      core.stickerSpec(JSON.stringify(found), at ?? 0, height),
+    ) as StickerSpec;
+    const size = stickerSize(spec);
+    if (!size) return null;
+    clip = found;
+    kind = "sticker";
     video = { ...size, rotation: 0 };
   } else return null;
   const scale = Number(transformValue(clip, "scale", at));

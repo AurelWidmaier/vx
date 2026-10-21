@@ -107,6 +107,9 @@ struct SceneLayer {
     /// Text-Ebene: statt des Musters gerasterter Text (vx-text).
     #[serde(default)]
     text: Option<vx_core::text::TextSpec>,
+    /// Sticker-Ebene: SVG aus `tests/golden/stickers/<id>.svg` (vx-text/resvg).
+    #[serde(default)]
+    sticker: Option<vx_core::sticker::StickerSpec>,
 }
 
 #[derive(Deserialize)]
@@ -283,11 +286,21 @@ fn main() {
                         weight: b.weight,
                     }),
                     text: None,
+                    sticker: None,
                 };
                 let next = l
                     .blend
                     .as_ref()
                     .map(|b| pattern(&b.pattern, l.width, l.height));
+                if let Some(spec) = &l.sticker {
+                    let svg = std::fs::read(root.join("stickers").join(format!("{}.svg", spec.id)))
+                        .expect("Sticker der Szene");
+                    let img = vx_text::svg::rasterize_svg(&svg, spec.size).expect("SVG");
+                    let mut layer = layer;
+                    layer.kind = MediaKind::Sticker;
+                    layer.sticker = Some(spec.clone());
+                    return (layer, img.rgba, None, l, (img.width, img.height));
+                }
                 if let Some(spec) = &l.text {
                     let img = texts.rasterize(spec);
                     let mut layer = layer;

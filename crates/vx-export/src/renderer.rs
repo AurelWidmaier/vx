@@ -1356,6 +1356,7 @@ mod tests {
             effects: Vec::new(),
             blend: None,
             text: None,
+            sticker: None,
         }
     }
 

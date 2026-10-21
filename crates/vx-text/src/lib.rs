@@ -14,6 +14,8 @@ use cosmic_text::{
     Align, Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, Style, SwashCache, Weight,
     fontdb,
 };
+pub mod svg;
+
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use vx_core::text::{TextAlign, TextSpec};

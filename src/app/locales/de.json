@@ -248,7 +248,8 @@
     "reversedBadge": "Umgekehrt",
     "adjustmentClip": "Anpassung",
     "textClip": "Text",
-    "effectClip": "Effekt"
+    "effectClip": "Effekt",
+    "stickerClip": "Sticker"
   },
   "commands": {
     "renameProject": "Projekt umbenennen",
@@ -310,7 +311,8 @@
     "insertEffect": "Effekt einfügen",
     "replaceEffect": "Effekt ersetzen",
     "addClipEffect": "Effekt auf Clip",
-    "removeClipEffect": "Effekt entfernen"
+    "removeClipEffect": "Effekt entfernen",
+    "insertSticker": "Sticker einfügen"
   },
   "file": {
     "menu": "Datei",
@@ -737,6 +739,23 @@
       "motion": "Bewegung",
       "light": "Licht",
       "other": "Andere"
+    }
+  },
+  "stickers": {
+    "tab": "Sticker",
+    "search": "Sticker suchen",
+    "loading": "Sticker werden geladen …",
+    "offline": "Sticker-Liste nicht erreichbar",
+    "group": {
+      "0": "Smileys",
+      "1": "Menschen",
+      "3": "Tiere & Natur",
+      "4": "Essen",
+      "5": "Reisen",
+      "6": "Aktivitäten",
+      "7": "Objekte",
+      "8": "Symbole",
+      "9": "Flaggen"
     }
   }
 }

@@ -3,6 +3,7 @@ import type { BlendNext } from "./BlendNext";
 import type { Flicks } from "./Flicks";
 import type { LayerEffect } from "./LayerEffect";
 import type { MediaKind } from "./MediaKind";
+import type { StickerSpec } from "./StickerSpec";
 import type { TextSpec } from "./TextSpec";
 import type { Transform } from "./Transform";
 
@@ -26,4 +27,8 @@ blend?: BlendNext,
 /**
  * Text-Clip: was zu setzen ist (gerastert von `vx-text`, in Vorschau und Export gleich).
  */
-text?: TextSpec, };
+text?: TextSpec, 
+/**
+ * Sticker-Clip: welche SVG-Datei in welcher Größe (gerastert von `vx-text`).
+ */
+sticker?: StickerSpec, };

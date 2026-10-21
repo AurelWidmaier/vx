@@ -3,6 +3,7 @@ mod luts;
 mod media_jobs;
 mod media_protocol;
 mod project_io;
+mod stickers;
 
 use project_io::{AutosaveInfo, ProjectIoError, RecentProject};
 use std::path::PathBuf;
@@ -214,6 +215,8 @@ pub fn run() {
             fonts::font_catalog,
             fonts::ensure_font,
             fonts::read_font,
+            stickers::sticker_catalog,
+            stickers::read_sticker,
             write_speed_presets,
             read_json_file,
             write_json_file,

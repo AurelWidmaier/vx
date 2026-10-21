@@ -216,6 +216,8 @@ pub struct Resources {
     pub lut_dir: Option<std::path::PathBuf>,
     /// Schriftordner mit `<schrift>/*.ttf` (Fontsource-Kennung).
     pub font_dir: Option<std::path::PathBuf>,
+    /// Sticker-Ordner mit `<kennung>.svg`.
+    pub sticker_dir: Option<std::path::PathBuf>,
 }
 
 pub fn export_project(
@@ -390,7 +392,10 @@ pub fn export_project_with(
                 handles.entry(tr.to_clip_id.as_str()).or_default().0 = (cut - w0).max(Flicks::ZERO);
             }
         }
-        let mut texts = crate::text::TextCache::with_font_dir(resources.font_dir.clone());
+        let mut texts = crate::text::TextCache::with_dirs(
+            resources.font_dir.clone(),
+            resources.sticker_dir.clone(),
+        );
         // Zeitpunkt (Sequenz), ab dem der Decoder eines Clips Bilder liefert.
         let mut origins: HashMap<String, Flicks> = HashMap::new();
         let frame_result = (|| -> Result<(), ExportError> {
@@ -493,8 +498,8 @@ pub fn export_project_with(
                     .layers
                     .iter()
                     .filter_map(|layer| {
-                        if let Some(spec) = &layer.text {
-                            let img = texts.get(spec)?;
+                        if crate::text::TextCache::is_raster(layer) {
+                            let img = texts.image(layer)?;
                             return Some(LayerImage {
                                 layer,
                                 rgba: &img.rgba,

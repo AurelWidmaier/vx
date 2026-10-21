@@ -322,3 +322,44 @@ pub fn layer_quad(
     )
     .to_vec())
 }
+
+thread_local! {
+    /// SVG-Dateien der Sticker (Kennung → Inhalt), per `stickerAdd` aus Rust/Tauri geliefert.
+    static STICKERS: std::cell::RefCell<std::collections::HashMap<String, Vec<u8>>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+/// SVG-Datei eines Stickers registrieren.
+#[wasm_bindgen(js_name = stickerAdd)]
+pub fn sticker_add(id: &str, data: Vec<u8>) {
+    STICKERS.with(|s| s.borrow_mut().insert(id.to_owned(), data));
+}
+
+/// Werte eines Sticker-Clips (Clip-JSON) zur Clip-Zeit `t` als `StickerSpec`-JSON – wie `resolve()`.
+#[wasm_bindgen(js_name = stickerSpec)]
+pub fn sticker_spec(clip_json: &str, t: f64, seq_height: f64) -> Result<String, JsError> {
+    let clip: vx_core::model::GeneratorClip =
+        serde_json::from_str(clip_json).map_err(|e| JsError::new(&e.to_string()))?;
+    let spec = vx_core::sticker::sticker_spec(&clip, vx_core::time::Flicks(t as i64), seq_height);
+    serde_json::to_string(&spec).map_err(|e| JsError::new(&e.to_string()))
+}
+
+/// Ist der Sticker schon registriert?
+#[wasm_bindgen(js_name = stickerHas)]
+pub fn sticker_has(id: &str) -> bool {
+    STICKERS.with(|s| s.borrow().contains_key(id))
+}
+
+/// Sticker rastern (wie der Export, `vx_text::svg`); `undefined`, wenn er fehlt oder kaputt ist.
+#[wasm_bindgen(js_name = stickerRasterize)]
+pub fn sticker_rasterize(id: &str, size: f64) -> Option<TextImage> {
+    STICKERS.with(|s| {
+        let s = s.borrow();
+        let img = vx_text::svg::rasterize_svg(s.get(id)?, size)?;
+        Some(TextImage {
+            width: img.width,
+            height: img.height,
+            rgba: img.rgba,
+        })
+    })
+}

@@ -1,6 +1,7 @@
 import { AdjustBrowser } from "./AdjustBrowser";
 import { FilterBrowser } from "./FilterBrowser";
 import { FxBrowser } from "./FxBrowser";
+import { StickerBrowser } from "./StickerBrowser";
 import { TextBrowser } from "./TextBrowser";
 import { TransitionBrowser } from "./TransitionBrowser";
 import type { MediaAsset } from "@vx/shared-types";
@@ -45,12 +46,18 @@ const CATEGORIES: { id: string; icon: LucideIcon; enabled: boolean }[] = [
   { id: "filters", icon: Palette, enabled: true },
   { id: "adjust", icon: SlidersHorizontal, enabled: true },
   // Platzhalter (später): Sticker, Untertitel, Vorlagen
-  { id: "stickers", icon: Smile, enabled: false },
+  { id: "stickers", icon: Smile, enabled: true },
   { id: "subtitles", icon: Captions, enabled: false },
   { id: "templates", icon: LayoutTemplate, enabled: false },
 ];
 
-const KIND_ICON = { video: Film, audio: AudioLines, image: Image, text: Type } as const;
+const KIND_ICON = {
+  video: Film,
+  audio: AudioLines,
+  image: Image,
+  text: Type,
+  sticker: Smile,
+} as const;
 
 const HDR_TRANSFERS = ["smpte2084", "arib-std-b67"];
 
@@ -118,6 +125,7 @@ export function MediaPoolPanel() {
       {category === "transitions" && <TransitionBrowser />}
       {category === "text" && <TextBrowser />}
       {category === "effects" && <FxBrowser />}
+      {category === "stickers" && <StickerBrowser />}
       {category === "adjust" && (
         <div className="media-pool__main">
           <nav className="media-nav" aria-label={t("mediaPool.categories.adjust")}>

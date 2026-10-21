@@ -1,9 +1,10 @@
-import type { MediaAsset, ProjectFile, RenderGraph, TextSpec } from "@vx/shared-types";
+import type { MediaAsset, ProjectFile, RenderGraph, TextSpec, StickerSpec } from "@vx/shared-types";
 import { mediaUrl } from "../ipc/media";
 import { forceProxy, needsProxy, proxyPath } from "./proxies";
 import { Compositor, type LayerFrame } from "./compositor";
 import { coreIfLoaded, loadCore } from "./core";
 import { ensureFontVariant, useFonts } from "./fonts";
+import { ensureSticker, useStickers } from "./stickers";
 import type { RasterImage } from "./compositor";
 import type { Timeline } from "./core-wasm/vx_core_wasm";
 import { VideoSource } from "./video-source";
@@ -107,11 +108,21 @@ export class PreviewEngine {
     const engine = new PreviewEngine(compositor);
     engine.timeline = new core.Timeline();
     // Neue Schrift registriert: alte Raster (mit Ersatzschrift) verwerfen, Bild neu zeichnen.
-    engine.stopFonts = useFonts.subscribe((s, prev) => {
+    const stopFonts = useFonts.subscribe((s, prev) => {
       if (s.loaded === prev.loaded) return;
       textImages.clear();
       if (engine.stats.lastTime >= 0) engine.show(engine.stats.lastTime);
     });
+    // Sticker geladen: Bild neu zeichnen (fehlende Sticker wurden ausgelassen).
+    const stopStickers = useStickers.subscribe((s, prev) => {
+      if (s.loaded !== prev.loaded && engine.stats.lastTime >= 0) {
+        engine.show(engine.stats.lastTime);
+      }
+    });
+    engine.stopFonts = () => {
+      stopFonts();
+      stopStickers();
+    };
     return engine;
   }
 
@@ -203,6 +214,12 @@ export class PreviewEngine {
             // Schnitt bei Bedarf laden; fertig → `useFonts.loaded` → neu zeichnen (siehe create).
             void ensureFontVariant(layer.text.font, layer.text.weight, layer.text.italic);
             const frame = textFrame(layer.text);
+            return frame ? { layer, preRotated: true, frame } : null;
+          }
+          // Sticker: SVG, gerastert von vx-text (resvg) wie im Export.
+          if (layer.sticker) {
+            void ensureSticker(layer.sticker.id);
+            const frame = stickerFrame(layer.sticker);
             return frame ? { layer, preRotated: true, frame } : null;
           }
           const asset = project.media[layer.mediaId] as MediaAsset | undefined;
@@ -370,6 +387,29 @@ function textFrame(spec: TextSpec): RasterImage | null {
     textImages.set(key, img);
   }
   return { displayWidth: img.width, displayHeight: img.height, rgba: img.rgba, close() {} };
+}
+
+/** Sticker als Rasterbild (Cache wie Text); `null`, solange Kern oder SVG fehlen. */
+function stickerFrame(spec: StickerSpec): RasterImage | null {
+  const core = coreIfLoaded();
+  if (!core) return null;
+  const key = `s:${spec.id}:${spec.size}`;
+  let img = textImages.get(key);
+  if (!img) {
+    const raster = core.stickerRasterize(spec.id, spec.size);
+    if (!raster) return null;
+    if (textImages.size > MAX_TEXT_IMAGES) textImages.clear();
+    img = { width: raster.width, height: raster.height, rgba: raster.rgba };
+    raster.free();
+    textImages.set(key, img);
+  }
+  return { displayWidth: img.width, displayHeight: img.height, rgba: img.rgba, close() {} };
+}
+
+/** Größe des gerasterten Stickers (Rahmen im Player); `null`, solange er fehlt. */
+export function stickerSize(spec: StickerSpec): { width: number; height: number } | null {
+  const img = stickerFrame(spec);
+  return img ? { width: img.displayWidth, height: img.displayHeight } : null;
 }
 
 /** Größe des gerasterten Texts in Sequenz-Pixeln (Rahmen im Player); `null`, solange der Kern lädt. */

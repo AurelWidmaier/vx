@@ -1,0 +1,27 @@
+{
+  "id": "core.sticker",
+  "version": 1,
+  "kind": "generator",
+  "label": { "de": "Sticker", "en": "Sticker" },
+  "params": [
+    {
+      "name": "sticker",
+      "label": { "de": "Sticker", "en": "Sticker" },
+      "type": "text",
+      "default": "1f600",
+      "keyframable": false
+    },
+    {
+      "name": "size",
+      "label": { "de": "Größe", "en": "Size" },
+      "type": "number",
+      "default": 360,
+      "min": 20,
+      "max": 1500,
+      "step": 1,
+      "unit": "px",
+      "control": "slider",
+      "keyframable": true
+    }
+  ]
+}

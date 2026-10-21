@@ -1,13 +1,14 @@
-//! Text-Ebenen im Export: gerastert von `vx-text` (wie die Vorschau per WASM), je Einstellung nur
-//! einmal (Cache). Zwei Schritte, damit die Bilder gleichzeitig ausgeliehen werden können:
-//! erst `prepare` (rastert Fehlendes), dann `get`.
+//! Text- und Sticker-Ebenen im Export: gerastert von `vx-text` (wie die Vorschau per WASM), je
+//! Einstellung nur einmal (Cache). Zwei Schritte, damit die Bilder gleichzeitig ausgeliehen werden
+//! können: erst `prepare` (rastert Fehlendes), dann `image`.
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use vx_core::resolve::VideoLayer;
+use vx_core::sticker::StickerSpec;
 use vx_core::text::TextSpec;
 use vx_text::{TextImage, TextRenderer};
 
-/// Höchstens so viele gerasterte Texte bleiben im Speicher (animierter Text rastert je Bild neu).
+/// Höchstens so viele gerasterte Bilder bleiben im Speicher (animierte Werte rastern je Bild neu).
 const MAX_CACHED: usize = 64;
 
 #[derive(Default)]
@@ -18,16 +19,25 @@ pub struct TextCache {
     font_dir: Option<PathBuf>,
     /// Schriften, deren Ordner schon gelesen wurde.
     loaded: HashSet<String>,
+    /// Sticker-Ordner (`<id>.svg`, siehe `src-tauri/src/stickers.rs`).
+    sticker_dir: Option<PathBuf>,
+    /// Gelesene SVG-Dateien (`None` = fehlt/kaputt, Ebene entfällt).
+    svgs: HashMap<String, Option<Vec<u8>>>,
 }
 
-fn key(spec: &TextSpec) -> String {
-    serde_json::to_string(spec).unwrap_or_default()
+fn text_key(spec: &TextSpec) -> String {
+    format!("t:{}", serde_json::to_string(spec).unwrap_or_default())
+}
+
+fn sticker_key(spec: &StickerSpec) -> String {
+    format!("s:{}:{}", spec.id, spec.size)
 }
 
 impl TextCache {
-    pub fn with_font_dir(font_dir: Option<PathBuf>) -> Self {
+    pub fn with_dirs(font_dir: Option<PathBuf>, sticker_dir: Option<PathBuf>) -> Self {
         TextCache {
             font_dir,
+            sticker_dir,
             ..Self::default()
         }
     }
@@ -61,28 +71,73 @@ impl TextCache {
         }
     }
 
+    /// SVG eines Stickers (einmal je Kennung gelesen).
+    fn svg(&mut self, id: &str) -> Option<&[u8]> {
+        if !self.svgs.contains_key(id) {
+            let data = self
+                .sticker_dir
+                .as_ref()
+                .filter(|_| vx_core::sticker::is_valid_id(id))
+                .and_then(|dir| std::fs::read(dir.join(format!("{id}.svg"))).ok());
+            self.svgs.insert(id.to_owned(), data);
+        }
+        self.svgs.get(id).and_then(|d| d.as_deref())
+    }
+
     /// Schriftdatei für die Kennung `id` (siehe `TextRenderer::add_font`).
     pub fn add_font(&mut self, id: &str, data: Vec<u8>) {
         self.renderer.add_font(id, data);
         self.images.clear();
     }
 
-    /// Texte der Ebenen rastern, soweit noch nicht vorhanden.
+    /// SVG-Datei eines Stickers direkt bereitstellen (Tests, Golden).
+    pub fn add_sticker(&mut self, id: &str, data: Vec<u8>) {
+        self.svgs.insert(id.to_owned(), Some(data));
+        self.images.clear();
+    }
+
+    /// Texte und Sticker der Ebenen rastern, soweit noch nicht vorhanden.
     pub fn prepare(&mut self, layers: &[VideoLayer]) {
         if self.images.len() > MAX_CACHED {
             self.images.clear();
         }
-        for spec in layers.iter().filter_map(|l| l.text.as_ref()) {
-            self.load_font(&spec.font);
-            let k = key(spec);
-            if !self.images.contains_key(&k) {
-                let img = self.renderer.rasterize(spec);
-                self.images.insert(k, img);
+        for layer in layers {
+            if let Some(spec) = &layer.text {
+                self.load_font(&spec.font);
+                let k = text_key(spec);
+                if !self.images.contains_key(&k) {
+                    let img = self.renderer.rasterize(spec);
+                    self.images.insert(k, img);
+                }
+            }
+            if let Some(spec) = &layer.sticker {
+                let k = sticker_key(spec);
+                if !self.images.contains_key(&k) {
+                    let size = spec.size;
+                    if let Some(img) = self
+                        .svg(&spec.id)
+                        .and_then(|d| vx_text::svg::rasterize_svg(d, size))
+                    {
+                        self.images.insert(k, img);
+                    }
+                }
             }
         }
     }
 
-    pub fn get(&self, spec: &TextSpec) -> Option<&TextImage> {
-        self.images.get(&key(spec))
+    /// Gerastertes Bild einer Text- oder Sticker-Ebene (nach `prepare`).
+    pub fn image(&self, layer: &VideoLayer) -> Option<&TextImage> {
+        if let Some(spec) = &layer.text {
+            return self.images.get(&text_key(spec));
+        }
+        layer
+            .sticker
+            .as_ref()
+            .and_then(|spec| self.images.get(&sticker_key(spec)))
+    }
+
+    /// Text- oder Sticker-Ebene (Bild kommt aus diesem Cache, nicht aus einem Decoder)?
+    pub fn is_raster(layer: &VideoLayer) -> bool {
+        layer.text.is_some() || layer.sticker.is_some()
     }
 }

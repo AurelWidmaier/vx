@@ -373,6 +373,50 @@ export function replaceClipEffect(
   };
 }
 
+/** Generator eines Sticker-Clips (`vx_core::sticker::STICKER_GENERATOR`). */
+export const STICKER_GENERATOR = "core.sticker";
+export const isStickerClip = (c: Clip) =>
+  c.type === "generator" && c.generatorId === STICKER_GENERATOR;
+
+/** Sticker-Clip am Kopf einfügen (Spurwahl wie bei Text). */
+export function insertStickerClip(
+  sequenceId: string,
+  at: number,
+  duration: number,
+  clipId: string,
+  stickerId: string,
+): EditCommand {
+  return {
+    labelKey: "commands.insertSticker",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const start = Math.max(0, snapToFrame(at, seq.format.frameRate));
+      const end = start + duration;
+      const main = mainTrack(seq);
+      const top = seq.tracks.filter((t) => t.kind === "video").at(-1);
+      const track =
+        top && top !== main && !top.locked && isFree(top, start, end)
+          ? top
+          : addTrack(seq, "video");
+      const values = { ...defaultParams(STICKER_GENERATOR) };
+      values.sticker = { value: stickerId };
+      track.clips.push({
+        type: "generator",
+        id: clipId,
+        start,
+        duration,
+        enabled: true,
+        effects: [transformEffect(), opacityEffect()],
+        markers: [],
+        generatorId: STICKER_GENERATOR,
+        params: values,
+      });
+      sortClips(track);
+    },
+  };
+}
+
 /** Generator eines Text-Clips (`vx_core::text::TEXT_GENERATOR`). */
 export const TEXT_GENERATOR = "core.text";
 export const isTextClip = (c: Clip) => c.type === "generator" && c.generatorId === TEXT_GENERATOR;

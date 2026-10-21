@@ -54,6 +54,8 @@ pub enum MediaKind {
     Image,
     /// Nur als Ebenen-Art (`VideoLayer.kind`) für Text-Clips; nie ein importiertes Medium.
     Text,
+    /// Nur als Ebenen-Art für Sticker-Clips (SVG); nie ein importiertes Medium.
+    Sticker,
 }
 
 /// Eine importierte Datei. Proxys, Thumbnails und Waveforms gehören NICHT hierher,

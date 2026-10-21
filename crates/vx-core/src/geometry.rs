@@ -48,8 +48,11 @@ pub fn layer_quad(
     } else {
         layer.source_rotation
     };
-    // Text ist in Sequenz-Pixeln gerastert: 1:1, nicht ins Bild eingepasst.
-    let [fw, fh] = if layer.kind == crate::model::MediaKind::Text {
+    // Text und Sticker sind in Sequenz-Pixeln gerastert: 1:1, nicht ins Bild eingepasst.
+    let [fw, fh] = if matches!(
+        layer.kind,
+        crate::model::MediaKind::Text | crate::model::MediaKind::Sticker
+    ) {
         [source_width, source_height]
     } else {
         fit_size(source_width, source_height, rotation, seq_width, seq_height)
@@ -116,6 +119,7 @@ mod tests {
             effects: Vec::new(),
             blend: None,
             text: None,
+            sticker: None,
         }
     }
 

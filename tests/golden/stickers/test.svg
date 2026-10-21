@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Eigene Test-Grafik für den Golden-Test (Verlauf, Halbtransparenz, Kurven). -->
+  <defs>
+    <radialGradient id="face" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#ffe680"/>
+      <stop offset="1" stop-color="#f2a400"/>
+    </radialGradient>
+  </defs>
+  <circle cx="64" cy="64" r="58" fill="url(#face)"/>
+  <ellipse cx="44" cy="52" rx="8" ry="12" fill="#402000"/>
+  <ellipse cx="84" cy="52" rx="8" ry="12" fill="#402000"/>
+  <path d="M34 78 Q64 108 94 78" stroke="#402000" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <circle cx="100" cy="100" r="22" fill="#3060ff" fill-opacity="0.55"/>
+</svg>

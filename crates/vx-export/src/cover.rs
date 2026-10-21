@@ -37,10 +37,17 @@ pub fn render_frame(
         l.blend = None;
     }
     let constant = TimeMap::Constant { speed: 1.0 };
-    let mut texts = crate::text::TextCache::with_font_dir(resources.font_dir.clone());
+    let mut texts = crate::text::TextCache::with_dirs(
+        resources.font_dir.clone(),
+        resources.sticker_dir.clone(),
+    );
     texts.prepare(&graph.layers);
     let mut decoded = Vec::new();
-    for layer in graph.layers.iter().filter(|l| l.text.is_none()) {
+    for layer in graph
+        .layers
+        .iter()
+        .filter(|l| !crate::text::TextCache::is_raster(l))
+    {
         let Some(asset) = project.media.get(&layer.media_id) else {
             continue;
         };
@@ -69,8 +76,8 @@ pub fn render_frame(
         .layers
         .iter()
         .filter_map(|layer| {
-            if let Some(spec) = &layer.text {
-                let img = texts.get(spec)?;
+            if crate::text::TextCache::is_raster(layer) {
+                let img = texts.image(layer)?;
                 return Some(LayerImage {
                     layer,
                     rgba: &img.rgba,

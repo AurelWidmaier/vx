@@ -11,6 +11,8 @@ cosmic-text = { version = "0.19", default-features = false, features = ["std", "
 serde = { version = "1", features = ["derive"] }
 # Zeichenabdeckung der Schriftdateien (gleiche Version wie in fontdb/cosmic-text).
 ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
+# Sticker (SVG): ohne Text/Systemschriften, nur Formen und Verläufe.
+resvg = { version = "0.48", default-features = false }
 thiserror = "2"
 ts-rs = "12"
 vx-core = { path = "../vx-core" }

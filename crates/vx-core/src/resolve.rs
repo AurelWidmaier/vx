@@ -75,6 +75,10 @@ pub struct VideoLayer {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub text: Option<crate::text::TextSpec>,
+    /// Sticker-Clip: welche SVG-Datei in welcher Größe (gerastert von `vx-text`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sticker: Option<crate::sticker::StickerSpec>,
 }
 
 /// Zwischenbild: `source_time` zeigt Quellbild i, `next_time` Quellbild i + 1, gemischt mit `weight`.
@@ -386,6 +390,14 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
                     layers.push(text_layer(seq, g, t - g.base.start, managed));
                     continue;
                 }
+                // Sticker: wie Text, Bild aus einer SVG-Datei.
+                if g.generator_id == crate::sticker::STICKER_GENERATOR
+                    && g.base.enabled
+                    && track.kind == TrackKind::Video
+                {
+                    layers.push(sticker_layer(seq, g, t - g.base.start, managed));
+                    continue;
+                }
                 // Anpassungsclip: Zeit der Effekte = ab Clipanfang (keine Quelle).
                 if (g.generator_id == ADJUSTMENT_GENERATOR || g.generator_id == FX_GENERATOR)
                     && g.base.enabled
@@ -534,6 +546,31 @@ fn text_layer(
     layer
 }
 
+fn sticker_layer(
+    seq: &Sequence,
+    g: &crate::model::GeneratorClip,
+    local: Flicks,
+    managed: bool,
+) -> VideoLayer {
+    let spec = crate::sticker::sticker_spec(g, local, f64::from(seq.format.height));
+    let mut layer = build_layer(
+        seq,
+        &g.base,
+        LayerSource {
+            media_id: "",
+            kind: MediaKind::Sticker,
+            rotation: 0,
+            fit: [spec.size.max(1.0), spec.size.max(1.0)],
+        },
+        local,
+        local,
+        None,
+        managed,
+    );
+    layer.sticker = Some(spec);
+    layer
+}
+
 /// Was eine Ebene über ihre Quelle wissen muss.
 struct LayerSource<'a> {
     media_id: &'a str,
@@ -564,6 +601,7 @@ fn build_layer(
         source_time,
         source_rotation: source.rotation,
         text: None,
+        sticker: None,
         transform: {
             let scale = number(tf, "scale", source_time, 1.0);
             let uniform = flag(tf, "uniformScale", source_time, true);

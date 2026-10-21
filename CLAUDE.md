@@ -554,4 +554,14 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
     ungedreht (`info.w` = Drehung), der Export schon gedreht (ffmpeg, `info.w` = 0). Golden `fx-clip-rotated`
     (Quelle 90° gedreht; Rust-Harness dreht das Muster vorab wie der Decoder): max. 1 Stufe. Zellgrößen mit
     „krummen“ Faktoren, damit Zellgrenzen nie genau auf Bildpunkt-Mitten fallen.
+    S1 erledigt (Sticker/Emojis): Generator `core.sticker` (Parameter `sticker` = Dateikennung, `size` px einer 1080er
+    Fläche, keyframefähig); `resolve()` → `VideoLayer.kind = sticker` + `sticker: StickerSpec`, 1:1 wie Text.
+    Rasterer EINMAL `vx_text::svg::rasterize_svg` (resvg 0.48 ohne Text, gerades Alpha); Export über den
+    Raster-Cache `vx_export::text::TextCache` (`image(layer)`, Ordner `Resources.sticker_dir`), Vorschau WASM
+    `stickerAdd`/`stickerRasterize` (WASM jetzt ~4,3 MB). Quellen: Noto Emoji v2.051 (Apache-2.0, Flaggen gemeinfrei,
+    jsDelivr `gh/googlefonts/noto-emoji` – neuere Tags liefert jsDelivr nicht) und emojibase-data 18 (MIT, deutsche
+    Namen/Begriffe), `src-tauri/src/stickers.rs` (Liste + SVG in `%APPDATA%/dev.vx.editor/stickers/`, vor Export
+    `stickers::prepare`). Browser `StickerBrowser.tsx` (Gruppen, Suche, Kacheln direkt vom CDN), Klick = Sticker-Clip
+    am Kopf bzw. Motiv des gewählten Stickers tauschen; `StickerInspector.tsx`. Golden „sticker“ (eigene
+    `tests/golden/stickers/test.svg`): max. 1 Stufe. Netz-Test: `cargo test -p vx stickers -- --ignored`.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

@@ -554,6 +554,7 @@ mod tests {
                 "core.lut",
                 "core.mask",
                 "core.opacity",
+                "core.sticker",
                 "core.text",
                 "core.transform",
                 "core.volume",
