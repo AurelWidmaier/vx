@@ -1,6 +1,7 @@
 import { AdjustBrowser } from "./AdjustBrowser";
 import { FilterBrowser } from "./FilterBrowser";
 import { FxBrowser } from "./FxBrowser";
+import { SfxBrowser } from "./SfxBrowser";
 import { StickerBrowser } from "./StickerBrowser";
 import { TextBrowser } from "./TextBrowser";
 import { TransitionBrowser } from "./TransitionBrowser";
@@ -41,7 +42,7 @@ import { startMarquee } from "../../ui/marquee";
 // Vorläufig fest verdrahtet. Effekte/Übergänge/Filter kommen später aus den Effekt-Manifesten.
 const CATEGORIES: { id: string; icon: LucideIcon; enabled: boolean }[] = [
   { id: "media", icon: Film, enabled: true },
-  { id: "audio", icon: AudioLines, enabled: false },
+  { id: "audio", icon: AudioLines, enabled: true },
   { id: "text", icon: Type, enabled: true },
   { id: "effects", icon: Sparkles, enabled: true },
   { id: "transitions", icon: Blend, enabled: true },
@@ -128,6 +129,7 @@ export function MediaPoolPanel() {
       {category === "text" && <TextBrowser />}
       {category === "effects" && <FxBrowser />}
       {category === "stickers" && <StickerBrowser />}
+      {category === "audio" && <SfxBrowser />}
       {category === "adjust" && (
         <div className="media-pool__main">
           <nav className="media-nav" aria-label={t("mediaPool.categories.adjust")}>

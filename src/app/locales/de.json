@@ -759,5 +759,14 @@
       "8": "Symbole",
       "9": "Flaggen"
     }
+  },
+  "sfx": {
+    "all": "Alle",
+    "search": "Sounds suchen",
+    "loading": "Sounds werden geladen …",
+    "offline": "Soundliste nicht erreichbar",
+    "play": "Anhören",
+    "stop": "Anhalten",
+    "add": "Am Abspielkopf einfügen"
   }
 }

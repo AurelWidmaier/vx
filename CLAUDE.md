@@ -575,4 +575,10 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
     Deckung durch Medien (Ausgabe setzt 1); `frame.wgsl` behält Alpha; nach der Kette `shaders/coverage.wgsl` (Farbe
     der Kette, Deckung von davor) – leere Formatflächen bleiben unberührt, auch bei verschiebenden Effekten. Golden
     „adjustment-coverage“ max. 1.
+    SFX (2026-10-21): eigenes öffentliches Repo `AurelWidmaier/vx-content` (Nutzerfreigabe), Tag `v1`, über jsDelivr –
+    606 Kenney-Sounds (CC0, OGG, je Paket `License.txt`), `sfx/catalog.json` (Kennung, Datei, Name, Kategorie, Dauer),
+    gebaut mit `scripts/build_sfx.py` dort. Neue Inhalte = neuer Tag (nie einen Tag ändern). App:
+    `src-tauri/src/sfx.rs` (Liste + Datei nach `%APPDATA%/dev.vx.editor/sfx/<id>/<Name>.ogg`, nur Kennungen aus der
+    Liste), Asset-Reiter „Audio“ (`SfxBrowser.tsx`: Kategorien, Suche, Vorhören vom CDN, „+“ = laden, normal
+    importieren, Tonclip am Kopf). Netz-Test: `cargo test -p vx sfx -- --ignored`.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

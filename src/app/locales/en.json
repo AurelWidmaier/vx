@@ -759,5 +759,14 @@
       "8": "Symbols",
       "9": "Flags"
     }
+  },
+  "sfx": {
+    "all": "All",
+    "search": "Search sounds",
+    "loading": "Loading sounds …",
+    "offline": "Sound list unavailable",
+    "play": "Play",
+    "stop": "Stop",
+    "add": "Insert at playhead"
   }
 }

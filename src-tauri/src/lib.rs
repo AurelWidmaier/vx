@@ -3,6 +3,7 @@ mod luts;
 mod media_jobs;
 mod media_protocol;
 mod project_io;
+mod sfx;
 mod stickers;
 
 use project_io::{AutosaveInfo, ProjectIoError, RecentProject};
@@ -217,6 +218,8 @@ pub fn run() {
             fonts::read_font,
             stickers::sticker_catalog,
             stickers::read_sticker,
+            sfx::sfx_catalog,
+            sfx::ensure_sfx,
             write_speed_presets,
             read_json_file,
             write_json_file,
