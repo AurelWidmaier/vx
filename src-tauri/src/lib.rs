@@ -75,6 +75,25 @@ async fn write_color_presets(app: AppHandle, json: String) -> Result<(), Project
     project_io::write_config_file(&color_presets_file(&app)?, &json)
 }
 
+fn text_presets_file(app: &AppHandle) -> Result<PathBuf, ProjectIoError> {
+    Ok(app
+        .path()
+        .app_config_dir()
+        .map_err(std::io::Error::other)?
+        .join("text-presets.json"))
+}
+
+/// Eigene Text-Voreinstellungen (Text → „Deine“). `None` = noch keine Datei.
+#[tauri::command]
+async fn read_text_presets(app: AppHandle) -> Result<Option<String>, ProjectIoError> {
+    project_io::read_config_file(&text_presets_file(&app)?)
+}
+
+#[tauri::command]
+async fn write_text_presets(app: AppHandle, json: String) -> Result<(), ProjectIoError> {
+    project_io::write_config_file(&text_presets_file(&app)?, &json)
+}
+
 /// Profil exportieren/importieren an einen vom Nutzer gewählten Ort (nur .json, ≤ 1 MB).
 #[tauri::command]
 async fn write_json_file(path: String, json: String) -> Result<(), ProjectIoError> {
@@ -237,6 +256,8 @@ pub fn run() {
             read_speed_presets,
             read_color_presets,
             write_color_presets,
+            read_text_presets,
+            write_text_presets,
             luts::import_lut,
             luts::list_luts,
             luts::remove_lut,

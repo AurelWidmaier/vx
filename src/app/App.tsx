@@ -10,6 +10,7 @@ import { DragGhost } from "./DragGhost";
 import { HomeScreen } from "./HomeScreen";
 import { MarkerDialog } from "./MarkerDialog";
 import { NameDialog } from "./NameDialog";
+import { saveTextPreset, useTextPresets } from "../editor/text-presets";
 import { SpeedPresetNameDialog } from "./SpeedPresetNameDialog";
 import { renameColorPreset, saveColorPreset, useColorPresets } from "../editor/user-color-presets";
 import { useTranslation } from "react-i18next";
@@ -37,6 +38,7 @@ export function App() {
   const markerDialog = useUi((s) => s.markerDialog);
   const presetDialog = useUserSpeedPresets((s) => s.dialog);
   const colorDialog = useColorPresets((s) => s.dialog);
+  const textPresetDialog = useTextPresets((s) => s.dialog);
   return (
     <>
       <View view={view} />
@@ -67,6 +69,15 @@ export function App() {
               ? saveColorPreset(name)
               : renameColorPreset(colorDialog.id, name)
           }
+        />
+      )}
+      {textPresetDialog && (
+        <NameDialog
+          title={t("textPresets.saveTitle")}
+          label={t("speedPresets.nameLabel")}
+          initial={t("textPresets.newName")}
+          onClose={() => useTextPresets.setState({ dialog: false })}
+          onSubmit={saveTextPreset}
         />
       )}
       {shortcutsOpen && (

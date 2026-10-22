@@ -54,8 +54,8 @@
     {
       "name": "size",
       "label": {
-        "de": "Größe",
-        "en": "Size"
+        "de": "Schriftgröße",
+        "en": "Font size"
       },
       "type": "number",
       "default": 80,
@@ -140,8 +140,8 @@
     {
       "name": "strokeWidth",
       "label": {
-        "de": "Kontur",
-        "en": "Stroke"
+        "de": "Stärke",
+        "en": "Width"
       },
       "type": "number",
       "default": 0,
@@ -154,8 +154,8 @@
     {
       "name": "strokeColor",
       "label": {
-        "de": "Konturfarbe",
-        "en": "Stroke color"
+        "de": "Farbe",
+        "en": "Color"
       },
       "type": "color",
       "default": [0, 0, 0, 1],
@@ -164,8 +164,8 @@
     {
       "name": "shadowOpacity",
       "label": {
-        "de": "Schatten",
-        "en": "Shadow"
+        "de": "Deckkraft",
+        "en": "Opacity"
       },
       "type": "number",
       "default": 0,
@@ -180,8 +180,8 @@
     {
       "name": "shadowColor",
       "label": {
-        "de": "Schattenfarbe",
-        "en": "Shadow color"
+        "de": "Farbe",
+        "en": "Color"
       },
       "type": "color",
       "default": [0, 0, 0, 1],
@@ -190,8 +190,8 @@
     {
       "name": "shadowOffset",
       "label": {
-        "de": "Schattenversatz",
-        "en": "Shadow offset"
+        "de": "Versatz",
+        "en": "Offset"
       },
       "type": "vec2",
       "default": [4, 4],
@@ -204,8 +204,8 @@
     {
       "name": "shadowBlur",
       "label": {
-        "de": "Schattenweichheit",
-        "en": "Shadow blur"
+        "de": "Weichheit",
+        "en": "Blur"
       },
       "type": "number",
       "default": 6,
@@ -218,8 +218,8 @@
     {
       "name": "background",
       "label": {
-        "de": "Hintergrund",
-        "en": "Background"
+        "de": "Deckkraft",
+        "en": "Opacity"
       },
       "type": "number",
       "default": 0,
@@ -234,8 +234,8 @@
     {
       "name": "backgroundColor",
       "label": {
-        "de": "Hintergrundfarbe",
-        "en": "Background color"
+        "de": "Farbe",
+        "en": "Color"
       },
       "type": "color",
       "default": [0, 0, 0, 1],

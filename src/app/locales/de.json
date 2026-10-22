@@ -529,6 +529,9 @@
       "add": "Untertitel hinzufügen",
       "import": "Untertitel importieren (SRT/VTT)",
       "export": "Untertitel exportieren (SRT)"
+    },
+    "text": {
+      "savePreset": "Als Voreinstellung speichern"
     }
   },
   "shortcuts": {
@@ -702,14 +705,14 @@
     "styles": "Vorlagen",
     "tab": "Text",
     "content": "Text",
-    "font": "Schrift",
+    "font": "Schriftart",
     "weight": "Stärke",
     "italic": "Kursiv",
-    "align": "Ausrichtung",
+    "align": "Ausrichten",
     "alignLeft": "Links",
     "alignCenter": "Mitte",
     "alignRight": "Rechts",
-    "stroke": "Kontur",
+    "stroke": "Rahmen",
     "shadow": "Schatten",
     "background": "Hintergrund",
     "weights": {
@@ -734,7 +737,23 @@
       "handwriting": "Handschrift",
       "monospace": "Mono",
       "other": "Andere"
-    }
+    },
+    "pattern": "Muster",
+    "bold": "Fett",
+    "underline": "Unterstrichen",
+    "case": "Groß-/Kleinbuchstaben",
+    "caseUpper": "Alles groß",
+    "caseLower": "Alles klein",
+    "caseTitle": "Wörter groß",
+    "color": "Farbe",
+    "letters": "Zeichen",
+    "lines": "Zeile",
+    "looks": "Voreingestellter Stil",
+    "lookNone": "Kein Stil",
+    "bubble": "Blase",
+    "effects": "Effekte",
+    "glow": "Leuchten",
+    "curve": "Kurve"
   },
   "fx": {
     "search": "Effekte suchen",
@@ -786,5 +805,10 @@
     "importFailed": "Untertitel nicht lesbar",
     "exported": "{{count}} Untertitel gespeichert",
     "exportFailed": "Untertitel nicht gespeichert"
+  },
+  "textPresets": {
+    "saveTitle": "Text-Voreinstellung speichern",
+    "newName": "Meine Textvorlage",
+    "saveFailed": "Voreinstellung nicht gespeichert"
   }
 }

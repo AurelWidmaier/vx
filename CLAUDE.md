@@ -587,4 +587,14 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
     `subtitleCues` (alle sichtbaren Text-Clips → SRT). App-Befehle `subtitles.add|import|export`, Tauri
     `read_subtitle_file`/`write_subtitle_file` (nur .srt/.vtt). Reiter „Untertitel“ (`SubtitleBrowser.tsx`);
     „Automatisch (KI)“ deaktiviert bis zur KI-Phase (Whisper).
+    Text nach Vorlage `docs/ui-reference/text` (2026-10-22): TX1 Rasterer – `core.text` v2 mit Unterstrichen,
+    Schreibweise (`TextCase`, beim Setzen angewandt), Leuchten, Kurve (Füllung gerade gerastert, dann auf einen Kreisbogen
+    abgebildet – Rand/Schatten/Leuchten/Hintergrund folgen der Form) und Häkchen je Abschnitt (`strokeOn` …; aus = Werte
+    bleiben). Golden „text-effects“ max. 0. TX2 Inspector (`TextInspector.tsx`): Reiter Text/Animation, Segmente
+    Einfach (Blase/Effekte deaktiviert bis Quellen geklärt), Schriftart, Größe, Muster B/U/I, TT/tt/Tt, Farbe,
+    Zeichen/Zeile, Ausrichten, „Voreingestellter Stil“ (`presets/text-looks.json`, Kacheln per WASM gerendert, setzt
+    nur das Aussehen), Verwandeln + Mischung (`VideoBasic` ohne Zuschneiden), Rahmen/Hintergrund/Leuchten/Schatten/
+    Kurve mit Häkchen; „Als Voreinstellung speichern“ = Befehl `text.savePreset` → `text-presets.json` in der
+    App-Konfiguration (`editor/text-presets.ts`). Offen: Keyframe-Rauten für Text-Werte (KeyframeControl kennt nur
+    Effekt-Parameter), Ausrichten oben/Mitte/unten bzw. senkrechter Text.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

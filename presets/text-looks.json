@@ -1,0 +1,148 @@
+{
+  "_comment": "Text-Looks für „Voreingestellter Stil“ (eigenes Design): nur Aussehen – Farbe, Rahmen, Hintergrund, Schatten, Leuchten. Text, Schrift und Größe bleiben. Fehlende Werte = Standard aus effects/core.text. Größen in px einer 1080 px hohen Fläche.",
+  "looks": [
+    {
+      "id": "none",
+      "params": {}
+    },
+    {
+      "id": "outline-black",
+      "params": {
+        "strokeWidth": 6,
+        "strokeColor": [0, 0, 0, 1]
+      }
+    },
+    {
+      "id": "black-outline-white",
+      "params": {
+        "color": [0, 0, 0, 1],
+        "strokeWidth": 6,
+        "strokeColor": [1, 1, 1, 1]
+      }
+    },
+    {
+      "id": "soft-shadow",
+      "params": {
+        "shadowOpacity": 0.8,
+        "shadowOffset": [4, 6],
+        "shadowBlur": 10
+      }
+    },
+    {
+      "id": "hard-shadow",
+      "params": {
+        "shadowOpacity": 1,
+        "shadowOffset": [6, 6],
+        "shadowBlur": 0
+      }
+    },
+    {
+      "id": "yellow-outline",
+      "params": {
+        "color": [1, 0.92, 0.1, 1],
+        "strokeWidth": 6,
+        "strokeColor": [0, 0, 0, 1]
+      }
+    },
+    {
+      "id": "red-outline",
+      "params": {
+        "color": [0.95, 0.15, 0.2, 1],
+        "strokeWidth": 6,
+        "strokeColor": [1, 1, 1, 1]
+      }
+    },
+    {
+      "id": "orange-outline",
+      "params": {
+        "color": [1, 0.55, 0.05, 1],
+        "strokeWidth": 6,
+        "strokeColor": [1, 1, 1, 1]
+      }
+    },
+    {
+      "id": "blue-shadow",
+      "params": {
+        "color": [0.35, 0.65, 1, 1],
+        "shadowOpacity": 1,
+        "shadowColor": [0.05, 0.1, 0.35, 1],
+        "shadowOffset": [5, 5],
+        "shadowBlur": 0
+      }
+    },
+    {
+      "id": "green-outline",
+      "params": {
+        "color": [0.35, 0.85, 0.35, 1],
+        "strokeWidth": 6,
+        "strokeColor": [0, 0.2, 0, 1]
+      }
+    },
+    {
+      "id": "white-box",
+      "params": {
+        "color": [0.07, 0.07, 0.07, 1],
+        "background": 1,
+        "backgroundColor": [1, 1, 1, 1],
+        "backgroundRadius": 10
+      }
+    },
+    {
+      "id": "black-box",
+      "params": {
+        "background": 0.85,
+        "backgroundColor": [0, 0, 0, 1],
+        "backgroundRadius": 10
+      }
+    },
+    {
+      "id": "yellow-box",
+      "params": {
+        "color": [0.07, 0.07, 0.07, 1],
+        "background": 1,
+        "backgroundColor": [1, 0.86, 0.18, 1],
+        "backgroundRadius": 8
+      }
+    },
+    {
+      "id": "purple-box",
+      "params": {
+        "background": 1,
+        "backgroundColor": [0.45, 0.2, 0.9, 1],
+        "backgroundRadius": 16
+      }
+    },
+    {
+      "id": "neon-pink",
+      "params": {
+        "color": [1, 0.85, 0.95, 1],
+        "glowOn": true,
+        "glow": 0.9,
+        "glowColor": [1, 0.2, 0.75, 1],
+        "glowRadius": 22
+      }
+    },
+    {
+      "id": "neon-blue",
+      "params": {
+        "color": [0.85, 0.95, 1, 1],
+        "glowOn": true,
+        "glow": 0.9,
+        "glowColor": [0.2, 0.6, 1, 1],
+        "glowRadius": 22
+      }
+    },
+    {
+      "id": "gold-glow",
+      "params": {
+        "color": [1, 0.85, 0.35, 1],
+        "strokeWidth": 3,
+        "strokeColor": [0.45, 0.25, 0, 1],
+        "glowOn": true,
+        "glow": 0.6,
+        "glowColor": [1, 0.7, 0.2, 1],
+        "glowRadius": 18
+      }
+    }
+  ]
+}

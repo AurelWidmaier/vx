@@ -309,8 +309,8 @@ export function VideoTab({ clip }: { clip: Clip }) {
   );
 }
 
-/** Video → Einfach: Verwandeln, Zuschneiden, Mischung. */
-function VideoBasic({ clip }: { clip: Clip }) {
+/** Video → Einfach: Verwandeln, Zuschneiden (abschaltbar, z. B. für Text), Mischung. */
+export function VideoBasic({ clip, crop = true }: { clip: Clip; crop?: boolean }) {
   const { t, i18n } = useTranslation();
   const tf = effectOf(clip, "core.transform");
   const op = effectOf(clip, "core.opacity");
@@ -416,31 +416,33 @@ function VideoBasic({ clip }: { clip: Clip }) {
           />
         </div>
       </Section>
-      <Section
-        title={t("inspector.crop")}
-        actions={
-          <>
-            <ResetButton
-              isDefault={isAtDefault("core.transform", tf, CROP)}
-              onReset={() => transform.set(defaultsOf("core.transform", CROP))}
+      {crop && (
+        <Section
+          title={t("inspector.crop")}
+          actions={
+            <>
+              <ResetButton
+                isDefault={isAtDefault("core.transform", tf, CROP)}
+                onReset={() => transform.set(defaultsOf("core.transform", CROP))}
+              />
+              {keyframes("core.transform", CROP)}
+            </>
+          }
+        >
+          {CROP.map((name) => (
+            <ParamRow
+              key={name}
+              effectId="core.transform"
+              name={name}
+              effect={tf}
+              at={at}
+              onChange={(v, g) => transform.set({ [name]: v }, g)}
+              onEnd={transform.end}
+              trailing={keyframes("core.transform", [name])}
             />
-            {keyframes("core.transform", CROP)}
-          </>
-        }
-      >
-        {CROP.map((name) => (
-          <ParamRow
-            key={name}
-            effectId="core.transform"
-            name={name}
-            effect={tf}
-            at={at}
-            onChange={(v, g) => transform.set({ [name]: v }, g)}
-            onEnd={transform.end}
-            trailing={keyframes("core.transform", [name])}
-          />
-        ))}
-      </Section>
+          ))}
+        </Section>
+      )}
       <Section
         title={title("core.opacity")}
         enabled={op?.enabled ?? true}

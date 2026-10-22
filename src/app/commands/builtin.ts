@@ -75,6 +75,7 @@ import {
 } from "../../editor/loudness-actions";
 import { canExportStill, exportStill } from "../../editor/still-actions";
 import { addTextClip } from "../../editor/text-actions";
+import { canSaveTextPreset, useTextPresets } from "../../editor/text-presets";
 import {
   addSubtitle,
   exportSubtitleFile,
@@ -514,6 +515,15 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     icon: ImageIcon,
     enabled: canSetCover,
     run: coverFromPlayhead,
+  },
+  {
+    id: "text.savePreset",
+    titleKey: "cmd.text.savePreset",
+    category: "other",
+    context: "global",
+    icon: Save,
+    enabled: () => inEditor() && canSaveTextPreset(),
+    run: () => useTextPresets.setState({ dialog: true }),
   },
   {
     id: "subtitles.add",

@@ -529,6 +529,9 @@
       "add": "Add subtitle",
       "import": "Import subtitles (SRT/VTT)",
       "export": "Export subtitles (SRT)"
+    },
+    "text": {
+      "savePreset": "Save as preset"
     }
   },
   "shortcuts": {
@@ -705,7 +708,7 @@
     "font": "Font",
     "weight": "Weight",
     "italic": "Italic",
-    "align": "Alignment",
+    "align": "Align",
     "alignLeft": "Left",
     "alignCenter": "Center",
     "alignRight": "Right",
@@ -734,7 +737,23 @@
       "handwriting": "Handwriting",
       "monospace": "Mono",
       "other": "Other"
-    }
+    },
+    "pattern": "Style",
+    "bold": "Bold",
+    "underline": "Underline",
+    "case": "Letter case",
+    "caseUpper": "All caps",
+    "caseLower": "All lowercase",
+    "caseTitle": "Title case",
+    "color": "Color",
+    "letters": "Letters",
+    "lines": "Lines",
+    "looks": "Preset style",
+    "lookNone": "No style",
+    "bubble": "Bubble",
+    "effects": "Effects",
+    "glow": "Glow",
+    "curve": "Curve"
   },
   "fx": {
     "search": "Search effects",
@@ -786,5 +805,10 @@
     "importFailed": "Could not read subtitles",
     "exported": "{{count}} subtitles saved",
     "exportFailed": "Could not save subtitles"
+  },
+  "textPresets": {
+    "saveTitle": "Save text preset",
+    "newName": "My text style",
+    "saveFailed": "Could not save preset"
   }
 }
