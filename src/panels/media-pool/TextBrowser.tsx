@@ -17,7 +17,7 @@ import { loadCore } from "../../engine/core";
 import type { ParamValue } from "@vx/shared-types";
 import { openContextMenu } from "../../ui/menu-store";
 
-type View = "add" | "presets" | "local";
+type View = "add" | "presets" | "templates" | "local";
 
 /** Vorschaubild: mit vx-text gerastert (wie im Bild), als Bild-URL. */
 async function renderText(params: Record<string, ParamValue>): Promise<string | null> {
@@ -37,7 +37,7 @@ async function renderText(params: Record<string, ParamValue>): Promise<string | 
 /**
  * Asset-Browser → Text (Vorlage `docs/ui-reference/text`): Text hinzufügen (Standardtext und
  * eigene Stile), Deine → Voreinstellungen (gespeicherte Text-Werte), Lokale Untertitel (SRT, VTT,
- * LRC, ASS). Texteffekte und automatische Untertitel folgen (Quellen bzw. KI-Phase).
+ * LRC, ASS), Vorlagen (Eingang `presets/text-vorlagen/`, noch leer). Texteffekte und automatische Untertitel folgen (Quellen bzw. KI-Phase).
  */
 export function TextBrowser() {
   const { t } = useTranslation();
@@ -77,6 +77,7 @@ export function TextBrowser() {
         <button type="button" className="text-nav__pill" disabled title={t("app.comingSoon")}>
           {t("text.textEffects")}
         </button>
+        {pill("templates", t("text.templates"))}
         <button type="button" className="text-nav__pill" disabled title={t("app.comingSoon")}>
           {t("text.autoCaptions")}
         </button>
@@ -85,6 +86,7 @@ export function TextBrowser() {
       <div className="media-pool__content">
         {view === "add" && <AddText />}
         {view === "presets" && <Presets />}
+        {view === "templates" && <p className="media-pool__no-results">{t("text.noTemplates")}</p>}
         {view === "local" && <LocalCaptions />}
       </div>
     </div>

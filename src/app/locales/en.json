@@ -763,7 +763,9 @@
     "autoCaptions": "Auto captions",
     "localCaptions": "Local captions",
     "importFile": "Import file",
-    "importFormats": "Supported formats: SRT, VTT, LRC and ASS"
+    "importFormats": "Supported formats: SRT, VTT, LRC and ASS",
+    "templates": "Templates",
+    "noTemplates": "No templates yet"
   },
   "fx": {
     "search": "Search effects",

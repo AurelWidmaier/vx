@@ -763,7 +763,9 @@
     "autoCaptions": "Automatische Untertitel",
     "localCaptions": "Lokale Untertitel",
     "importFile": "Datei importieren",
-    "importFormats": "Unterstützte Dateiformate: SRT, VTT, LRC und ASS"
+    "importFormats": "Unterstützte Dateiformate: SRT, VTT, LRC und ASS",
+    "templates": "Vorlagen",
+    "noTemplates": "Noch keine Vorlagen"
   },
   "fx": {
     "search": "Effekte suchen",
