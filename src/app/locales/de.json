@@ -314,7 +314,8 @@
     "replaceEffect": "Effekt ersetzen",
     "addClipEffect": "Effekt auf Clip",
     "removeClipEffect": "Effekt entfernen",
-    "insertSticker": "Sticker einfügen"
+    "insertSticker": "Sticker einfügen",
+    "insertSubtitles": "Untertitel einfügen"
   },
   "file": {
     "menu": "Datei",
@@ -523,6 +524,11 @@
       "fromPlayhead": "Cover: Bild am Abspielkopf",
       "fromFile": "Cover aus Datei …",
       "remove": "Cover entfernen"
+    },
+    "subtitles": {
+      "add": "Untertitel hinzufügen",
+      "import": "Untertitel importieren (SRT/VTT)",
+      "export": "Untertitel exportieren (SRT)"
     }
   },
   "shortcuts": {
@@ -768,5 +774,17 @@
     "play": "Anhören",
     "stop": "Anhalten",
     "add": "Am Abspielkopf einfügen"
+  },
+  "subtitles": {
+    "manual": "Manuell",
+    "auto": "Automatisch (KI)",
+    "track": "Untertitel",
+    "filter": "Untertitel",
+    "placeholder": "Untertitel",
+    "empty": "Keine Untertitel in der Datei",
+    "imported": "{{count}} Untertitel eingefügt",
+    "importFailed": "Untertitel nicht lesbar",
+    "exported": "{{count}} Untertitel gespeichert",
+    "exportFailed": "Untertitel nicht gespeichert"
   }
 }

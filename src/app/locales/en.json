@@ -314,7 +314,8 @@
     "replaceEffect": "Replace effect",
     "addClipEffect": "Effect on clip",
     "removeClipEffect": "Remove effect",
-    "insertSticker": "Insert sticker"
+    "insertSticker": "Insert sticker",
+    "insertSubtitles": "Insert subtitles"
   },
   "file": {
     "menu": "File",
@@ -523,6 +524,11 @@
       "fromPlayhead": "Cover: frame at playhead",
       "fromFile": "Cover from file …",
       "remove": "Remove cover"
+    },
+    "subtitles": {
+      "add": "Add subtitle",
+      "import": "Import subtitles (SRT/VTT)",
+      "export": "Export subtitles (SRT)"
     }
   },
   "shortcuts": {
@@ -768,5 +774,17 @@
     "play": "Play",
     "stop": "Stop",
     "add": "Insert at playhead"
+  },
+  "subtitles": {
+    "manual": "Manual",
+    "auto": "Automatic (AI)",
+    "track": "Subtitles",
+    "filter": "Subtitles",
+    "placeholder": "Subtitle",
+    "empty": "No subtitles in the file",
+    "imported": "{{count}} subtitles inserted",
+    "importFailed": "Could not read subtitles",
+    "exported": "{{count}} subtitles saved",
+    "exportFailed": "Could not save subtitles"
   }
 }

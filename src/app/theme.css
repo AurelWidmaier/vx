@@ -4372,3 +4372,20 @@ button.media-nav__item:hover:not(.is-active) {
   font-size: var(--fs-11);
   font-variant-numeric: tabular-nums;
 }
+
+/* Asset-Browser → Untertitel: Knöpfe untereinander, mittig */
+.subtitle-browser {
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+}
+
+.subtitle-browser > button {
+  width: min(220px, 100%);
+}
+
+.subtitle-browser__icon {
+  margin-bottom: var(--sp-2);
+  color: var(--text-3);
+}

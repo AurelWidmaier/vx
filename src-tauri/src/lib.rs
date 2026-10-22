@@ -91,6 +91,34 @@ async fn read_json_file(path: String) -> Result<String, ProjectIoError> {
         .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound).into())
 }
 
+/// Untertitel-Datei (.srt/.vtt) lesen bzw. schreiben – nur diese Endungen.
+fn check_subtitle_path(path: &std::path::Path) -> Result<(), ProjectIoError> {
+    let ok = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("srt") || e.eq_ignore_ascii_case("vtt"));
+    if ok {
+        Ok(())
+    } else {
+        Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "keine .srt/.vtt-Datei").into())
+    }
+}
+
+#[tauri::command]
+async fn read_subtitle_file(path: String) -> Result<String, ProjectIoError> {
+    let path = PathBuf::from(path);
+    check_subtitle_path(&path)?;
+    project_io::read_config_file(&path)?
+        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound).into())
+}
+
+#[tauri::command]
+async fn write_subtitle_file(path: String, text: String) -> Result<(), ProjectIoError> {
+    let path = PathBuf::from(path);
+    check_subtitle_path(&path)?;
+    project_io::write_config_file(&path, &text)
+}
+
 fn backup_dir(app: &AppHandle) -> Result<PathBuf, ProjectIoError> {
     Ok(app
         .path()
@@ -222,6 +250,8 @@ pub fn run() {
             sfx::ensure_sfx,
             write_speed_presets,
             read_json_file,
+            read_subtitle_file,
+            write_subtitle_file,
             write_json_file,
             touch_recent_project,
             remove_recent_project,

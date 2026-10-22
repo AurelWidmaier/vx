@@ -44,6 +44,9 @@ import {
   Aperture,
   Image as ImageIcon,
   Type,
+  Captions,
+  FileUp,
+  FileDown,
 } from "lucide-react";
 import {
   canFreezeAtPlayhead,
@@ -72,6 +75,12 @@ import {
 } from "../../editor/loudness-actions";
 import { canExportStill, exportStill } from "../../editor/still-actions";
 import { addTextClip } from "../../editor/text-actions";
+import {
+  addSubtitle,
+  exportSubtitleFile,
+  hasSubtitles,
+  importSubtitleFile,
+} from "../../editor/subtitle-actions";
 import { removeSelectedTransition } from "../../editor/transition-actions";
 import {
   canRemoveCover,
@@ -505,6 +514,33 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     icon: ImageIcon,
     enabled: canSetCover,
     run: coverFromPlayhead,
+  },
+  {
+    id: "subtitles.add",
+    titleKey: "cmd.subtitles.add",
+    category: "timeline",
+    context: "global",
+    icon: Captions,
+    enabled: inEditor,
+    run: addSubtitle,
+  },
+  {
+    id: "subtitles.import",
+    titleKey: "cmd.subtitles.import",
+    category: "other",
+    context: "global",
+    icon: FileUp,
+    enabled: inEditor,
+    run: () => void importSubtitleFile(),
+  },
+  {
+    id: "subtitles.export",
+    titleKey: "cmd.subtitles.export",
+    category: "other",
+    context: "global",
+    icon: FileDown,
+    enabled: () => inEditor() && hasSubtitles(),
+    run: () => void exportSubtitleFile(),
   },
   {
     id: "cover.fromFile",

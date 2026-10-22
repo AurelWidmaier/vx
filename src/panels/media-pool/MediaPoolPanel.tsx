@@ -3,6 +3,7 @@ import { FilterBrowser } from "./FilterBrowser";
 import { FxBrowser } from "./FxBrowser";
 import { SfxBrowser } from "./SfxBrowser";
 import { StickerBrowser } from "./StickerBrowser";
+import { SubtitleBrowser } from "./SubtitleBrowser";
 import { TextBrowser } from "./TextBrowser";
 import { TransitionBrowser } from "./TransitionBrowser";
 import type { MediaAsset } from "@vx/shared-types";
@@ -50,7 +51,7 @@ const CATEGORIES: { id: string; icon: LucideIcon; enabled: boolean }[] = [
   { id: "adjust", icon: SlidersHorizontal, enabled: true },
   // Platzhalter (später): Sticker, Untertitel, Vorlagen
   { id: "stickers", icon: Smile, enabled: true },
-  { id: "subtitles", icon: Captions, enabled: false },
+  { id: "subtitles", icon: Captions, enabled: true },
   { id: "templates", icon: LayoutTemplate, enabled: false },
 ];
 
@@ -130,6 +131,7 @@ export function MediaPoolPanel() {
       {category === "effects" && <FxBrowser />}
       {category === "stickers" && <StickerBrowser />}
       {category === "audio" && <SfxBrowser />}
+      {category === "subtitles" && <SubtitleBrowser />}
       {category === "adjust" && (
         <div className="media-pool__main">
           <nav className="media-nav" aria-label={t("mediaPool.categories.adjust")}>

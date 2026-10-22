@@ -581,4 +581,10 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
     `src-tauri/src/sfx.rs` (Liste + Datei nach `%APPDATA%/dev.vx.editor/sfx/<id>/<Name>.ogg`, nur Kennungen aus der
     Liste), Asset-Reiter „Audio“ (`SfxBrowser.tsx`: Kategorien, Suche, Vorhören vom CDN, „+“ = laden, normal
     importieren, Tonclip am Kopf). Netz-Test: `cargo test -p vx sfx -- --ignored`.
+    U1 erledigt (Untertitel ohne KI): Parser `editor/srt.ts` (SRT + WebVTT, Auszeichnungen fallen weg, `toSrt`),
+    Befehl `insertSubtitles` (`commands/subtitles.ts`: Text-Clips im Stil „Untertitel“ unten bei +33 % der Höhe, auf
+    ganze Bilder, Überlappung gekürzt, vorhandene freie Spur „Untertitel“ wird weiterbenutzt, ein Undo-Schritt),
+    `subtitleCues` (alle sichtbaren Text-Clips → SRT). App-Befehle `subtitles.add|import|export`, Tauri
+    `read_subtitle_file`/`write_subtitle_file` (nur .srt/.vtt). Reiter „Untertitel“ (`SubtitleBrowser.tsx`);
+    „Automatisch (KI)“ deaktiviert bis zur KI-Phase (Whisper).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
