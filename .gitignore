@@ -36,3 +36,7 @@ src-tauri/binaries/
 
 # Golden-Tests: erzeugte Bilder
 tests/golden/out/
+
+# Eingang für Nutzer-Material (Vorlagen): nur die Anleitung ins Repo
+presets/text-vorlagen/*
+!presets/text-vorlagen/README.md
