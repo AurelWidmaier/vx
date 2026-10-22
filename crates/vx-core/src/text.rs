@@ -16,6 +16,18 @@ pub const TEXT_GENERATOR: &str = "core.text";
 /// Referenzhöhe der Größenangaben.
 pub const REFERENCE_HEIGHT: f64 = 1080.0;
 
+/// Groß-/Kleinschreibung (wird beim Setzen angewandt, der eingegebene Text bleibt erhalten).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum TextCase {
+    #[default]
+    None,
+    Upper,
+    Lower,
+    Title,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -35,6 +47,10 @@ pub struct TextSpec {
     pub font: String,
     pub weight: u16,
     pub italic: bool,
+    #[serde(default)]
+    pub underline: bool,
+    #[serde(default)]
+    pub text_case: TextCase,
     /// Pixel der Ausgabe (schon mit `scale` gerechnet).
     pub size: f64,
     pub color: [f64; 4],
@@ -52,6 +68,16 @@ pub struct TextSpec {
     pub background: f64,
     pub background_color: [f64; 4],
     pub background_radius: f64,
+    /// Leuchten: Stärke 0..1 (0 = aus), Farbe, Radius in Pixeln der Ausgabe.
+    #[serde(default)]
+    pub glow: f64,
+    #[serde(default)]
+    pub glow_color: [f64; 4],
+    #[serde(default)]
+    pub glow_radius: f64,
+    /// Kurve: −1..1 (Anteil eines Halbkreises; positiv = Bogen nach oben, 0 = gerade).
+    #[serde(default)]
+    pub curve: f64,
 }
 
 fn value(clip: &GeneratorClip, name: &str, t: Flicks) -> Option<ParamValue> {
@@ -112,11 +138,28 @@ pub fn text_spec(clip: &GeneratorClip, t: Flicks, seq_height: f64) -> TextSpec {
         _ => d.to_owned(),
     };
     let scale = seq_height / REFERENCE_HEIGHT;
+    // Häkchen eines Abschnitts: aus = Werte bleiben gespeichert, wirken aber nicht.
+    let on = |name: &str, d: bool| match get(name) {
+        Some(ParamValue::Bool(b)) => b,
+        _ => d,
+    };
+    let stroke_on = on("strokeOn", true);
+    let background_on = on("backgroundOn", true);
+    let shadow_on = on("shadowOn", true);
+    let glow_on = on("glowOn", false);
+    let curve_on = on("curveOn", false);
     TextSpec {
         text: text("text", ""),
         font: text("font", "inter"),
         weight: num("weight", 400.0).clamp(100.0, 900.0) as u16,
         italic: matches!(get("italic"), Some(ParamValue::Bool(true))),
+        underline: matches!(get("underline"), Some(ParamValue::Bool(true))),
+        text_case: match text("textCase", "none").as_str() {
+            "upper" => TextCase::Upper,
+            "lower" => TextCase::Lower,
+            "title" => TextCase::Title,
+            _ => TextCase::None,
+        },
         size: num("size", 80.0).max(1.0) * scale,
         color: color("color", [1.0; 4]),
         align: match text("align", "center").as_str() {
@@ -126,18 +169,42 @@ pub fn text_spec(clip: &GeneratorClip, t: Flicks, seq_height: f64) -> TextSpec {
         },
         line_height: num("lineHeight", 1.2).max(0.1),
         letter_spacing: num("letterSpacing", 0.0),
-        stroke_width: num("strokeWidth", 0.0).max(0.0) * scale,
+        stroke_width: if stroke_on {
+            num("strokeWidth", 0.0).max(0.0) * scale
+        } else {
+            0.0
+        },
         stroke_color: color("strokeColor", [0.0, 0.0, 0.0, 1.0]),
-        shadow_opacity: num("shadowOpacity", 0.0).clamp(0.0, 1.0),
+        shadow_opacity: if shadow_on {
+            num("shadowOpacity", 0.0).clamp(0.0, 1.0)
+        } else {
+            0.0
+        },
         shadow_color: color("shadowColor", [0.0, 0.0, 0.0, 1.0]),
         shadow_offset: match get("shadowOffset") {
             Some(ParamValue::Vec2(v)) => [v[0] * scale, v[1] * scale],
             _ => [0.0, 0.0],
         },
         shadow_blur: num("shadowBlur", 0.0).max(0.0) * scale,
-        background: num("background", 0.0).clamp(0.0, 1.0),
+        background: if background_on {
+            num("background", 0.0).clamp(0.0, 1.0)
+        } else {
+            0.0
+        },
         background_color: color("backgroundColor", [0.0, 0.0, 0.0, 1.0]),
         background_radius: num("backgroundRadius", 0.0).max(0.0) * scale,
+        glow: if glow_on {
+            num("glow", 0.0).clamp(0.0, 1.0)
+        } else {
+            0.0
+        },
+        glow_color: color("glowColor", [1.0, 0.85, 0.35, 1.0]),
+        glow_radius: num("glowRadius", 24.0).max(0.0) * scale,
+        curve: if curve_on {
+            num("curve", 0.0).clamp(-1.0, 1.0)
+        } else {
+            0.0
+        },
     }
 }
 

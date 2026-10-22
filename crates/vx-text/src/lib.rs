@@ -18,7 +18,7 @@ pub mod svg;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use vx_core::text::{TextAlign, TextSpec};
+use vx_core::text::{TextAlign, TextCase, TextSpec};
 
 /// Schrift, die immer da ist (auch ohne Internet) und als Ersatz dient.
 pub const DEFAULT_FONT: &str = "inter";
@@ -178,7 +178,8 @@ impl TextRenderer {
 
     /// Text setzen und rastern. Fehlt die Schrift, wird mit Inter gesetzt.
     pub fn rasterize(&mut self, spec: &TextSpec) -> TextImage {
-        let spans = self.spans(&spec.font, &spec.text);
+        let text = apply_case(&spec.text, spec.text_case);
+        let spans = self.spans(&spec.font, &text);
         let size = spec.size.max(1.0) as f32;
         let metrics = Metrics::new(size, size * spec.line_height.max(0.1) as f32);
         let attrs = Attrs::new()
@@ -217,7 +218,45 @@ impl TextRenderer {
         buffer.shape_until_scroll(&mut self.fonts, false);
         let text_h = text_h.ceil().max(1.0);
 
-        // Ränder: Kontur, Schatten (Versatz + Weichheit), Hintergrund-Polster.
+        // 1. Füllung gerade rastern (Abdeckung 0..1), mit Unterstrich je Zeile.
+        let pad = 2i32;
+        let sw = (text_w as i32 + 2 * pad) as usize;
+        let sh = (text_h as i32 + 2 * pad) as usize;
+        let mut straight = vec![0f32; sw * sh];
+        buffer.draw(
+            &mut self.fonts,
+            &mut self.cache,
+            Color::rgba(255, 255, 255, 255),
+            |x, y, gw, gh, color| {
+                let a = f32::from(color.a()) / 255.0;
+                for dy in 0..gh as i32 {
+                    for dx in 0..gw as i32 {
+                        let (px, py) = (x + dx + pad, y + dy + pad);
+                        if px >= 0 && py >= 0 && (px as usize) < sw && (py as usize) < sh {
+                            let i = py as usize * sw + px as usize;
+                            straight[i] = straight[i].max(a);
+                        }
+                    }
+                }
+            },
+        );
+        if spec.underline {
+            // Unter der Grundlinie, Dicke ~6 % der Schriftgröße (mind. 1 px), über die Zeilenbreite.
+            let thick = (spec.size * 0.06).max(1.0) as f32;
+            for run in buffer.layout_runs() {
+                let (Some(first), Some(last)) = (run.glyphs.first(), run.glyphs.last()) else {
+                    continue;
+                };
+                let x0 = first.x.min(last.x) + pad as f32;
+                let x1 = (first.x + first.w).max(last.x + last.w) + pad as f32;
+                let y0 = run.line_y + size * 0.1 + pad as f32;
+                fill_rect(&mut straight, sw, sh, x0, y0, x1, y0 + thick);
+            }
+        }
+        // 2. Kurve: Füllung auf einen Bogen abbilden; Rand, Schatten usw. folgen der Form.
+        let (bent, fw, fh) = bend(&straight, sw, sh, spec.curve);
+
+        // 3. Ränder: Kontur, Schatten (Versatz + Weichheit), Leuchten, Hintergrund-Polster.
         let stroke = spec.stroke_width.max(0.0);
         let pad_bg = if spec.background > 0.0 {
             (spec.size * 0.25).ceil()
@@ -229,29 +268,19 @@ impl TextRenderer {
         } else {
             0.0
         };
-        let margin = (stroke + shadow + pad_bg + 2.0).ceil() as i32;
-        let w = (text_w as i32 + 2 * margin) as usize;
-        let h = (text_h as i32 + 2 * margin) as usize;
-
-        // Füllung als Abdeckung 0..1
+        let glow = if spec.glow > 0.0 {
+            spec.glow_radius * 2.0
+        } else {
+            0.0
+        };
+        let margin = (stroke + shadow.max(glow) + pad_bg + 2.0).ceil() as i32;
+        let w = fw + 2 * margin as usize;
+        let h = fh + 2 * margin as usize;
         let mut fill = vec![0f32; w * h];
-        buffer.draw(
-            &mut self.fonts,
-            &mut self.cache,
-            Color::rgba(255, 255, 255, 255),
-            |x, y, gw, gh, color| {
-                let a = f32::from(color.a()) / 255.0;
-                for dy in 0..gh as i32 {
-                    for dx in 0..gw as i32 {
-                        let (px, py) = (x + dx + margin, y + dy + margin);
-                        if px >= 0 && py >= 0 && (px as usize) < w && (py as usize) < h {
-                            let i = py as usize * w + px as usize;
-                            fill[i] = fill[i].max(a);
-                        }
-                    }
-                }
-            },
-        );
+        for y in 0..fh {
+            let row = (y + margin as usize) * w + margin as usize;
+            fill[row..row + fw].copy_from_slice(&bent[y * fw..(y + 1) * fw]);
+        }
 
         let silhouette = if stroke > 0.0 {
             dilate(&fill, w, h, stroke as f32)
@@ -270,14 +299,19 @@ impl TextRenderer {
         } else {
             Vec::new()
         };
+        // Leuchten: weicher Schein um die Form (leicht verbreitert, damit er auch bei dünner
+        // Schrift sichtbar ist), unter Kontur und Füllung.
+        let glow_mask = if spec.glow > 0.0 {
+            let grown = dilate(&silhouette, w, h, (spec.glow_radius * 0.15) as f32);
+            blur(&grown, w, h, spec.glow_radius as f32)
+        } else {
+            Vec::new()
+        };
 
         let mut out = vec![[0f32; 4]; w * h]; // vormultipliziert
         if spec.background > 0.0 {
             let (x0, y0) = ((margin as f64 - pad_bg), (margin as f64 - pad_bg));
-            let (x1, y1) = (
-                x0 + text_w as f64 + 2.0 * pad_bg,
-                y0 + text_h as f64 + 2.0 * pad_bg,
-            );
+            let (x1, y1) = (x0 + fw as f64 + 2.0 * pad_bg, y0 + fh as f64 + 2.0 * pad_bg);
             let r = spec
                 .background_radius
                 .min((x1 - x0) / 2.0)
@@ -297,6 +331,10 @@ impl TextRenderer {
             if !shadow_mask.is_empty() {
                 let a = shadow_mask[i] * (spec.shadow_color[3] * spec.shadow_opacity) as f32;
                 over(&mut out[i], spec.shadow_color, a);
+            }
+            if !glow_mask.is_empty() {
+                let a = (glow_mask[i] * (spec.glow_color[3] * spec.glow) as f32 * 1.6).min(1.0);
+                over(&mut out[i], spec.glow_color, a);
             }
             if stroke > 0.0 {
                 over(
@@ -334,6 +372,116 @@ impl TextRenderer {
 }
 
 /// `src` mit Deckkraft `a` über den (vormultiplizierten) Bildpunkt legen.
+/// Groß-/Kleinschreibung anwenden (Unicode-gerecht, z. B. „ß“ → „SS“).
+fn apply_case(text: &str, case: TextCase) -> String {
+    match case {
+        TextCase::None => text.to_owned(),
+        TextCase::Upper => text.to_uppercase(),
+        TextCase::Lower => text.to_lowercase(),
+        TextCase::Title => {
+            let mut out = String::with_capacity(text.len());
+            let mut start = true;
+            for ch in text.chars() {
+                if ch.is_alphanumeric() {
+                    if start {
+                        out.extend(ch.to_uppercase());
+                    } else {
+                        out.extend(ch.to_lowercase());
+                    }
+                    start = false;
+                } else {
+                    out.push(ch);
+                    start = true;
+                }
+            }
+            out
+        }
+    }
+}
+
+/// Rechteck mit Kantenglättung (Teilabdeckung an den Rändern) in eine Abdeckung zeichnen.
+fn fill_rect(dst: &mut [f32], w: usize, h: usize, x0: f32, y0: f32, x1: f32, y1: f32) {
+    let cover = |a: f32, b: f32, p: f32| (b.min(p + 1.0) - a.max(p)).clamp(0.0, 1.0);
+    let ys = (y0.floor().max(0.0) as usize)..(y1.ceil().max(0.0) as usize).min(h);
+    for y in ys {
+        let cy = cover(y0, y1, y as f32);
+        let xs = (x0.floor().max(0.0) as usize)..(x1.ceil().max(0.0) as usize).min(w);
+        for x in xs {
+            let c = cy * cover(x0, x1, x as f32);
+            let i = y * w + x;
+            dst[i] = dst[i].max(c);
+        }
+    }
+}
+
+/// Abdeckung bilinear lesen (außerhalb = 0).
+fn sample(src: &[f32], w: usize, h: usize, x: f64, y: f64) -> f32 {
+    let (x, y) = (x - 0.5, y - 0.5);
+    let (x0, y0) = (x.floor(), y.floor());
+    let (fx, fy) = ((x - x0) as f32, (y - y0) as f32);
+    let at = |xi: f64, yi: f64| -> f32 {
+        if xi < 0.0 || yi < 0.0 || xi >= w as f64 || yi >= h as f64 {
+            0.0
+        } else {
+            src[yi as usize * w + xi as usize]
+        }
+    };
+    let top = at(x0, y0) * (1.0 - fx) + at(x0 + 1.0, y0) * fx;
+    let bottom = at(x0, y0 + 1.0) * (1.0 - fx) + at(x0 + 1.0, y0 + 1.0) * fx;
+    top * (1.0 - fy) + bottom * fy
+}
+
+/// Kurve: gerade gesetzte Füllung auf einen Kreisbogen abbilden. `amount` −1..1 = Anteil eines
+/// Halbkreises (positiv: Bogen nach oben, Mitte der Schrift auf dem Kreis). Liefert das neue Bild
+/// mit Breite und Höhe; bei ~0 unverändert.
+fn bend(src: &[f32], w: usize, h: usize, amount: f64) -> (Vec<f32>, usize, usize) {
+    let theta = amount.abs().min(1.0) * std::f64::consts::PI;
+    if theta < 1e-3 || w < 2 {
+        return (src.to_vec(), w, h);
+    }
+    let (wf, hf) = (w as f64, h as f64);
+    let radius = wf / theta;
+    // Bogen nach unten = gespiegelt rechnen (Quelle und Ergebnis senkrecht spiegeln).
+    let down = amount < 0.0;
+    let src_y = |y: f64| if down { hf - y } else { y };
+    // Lage eines Quellpunkts (u, v) relativ zum Kreismittelpunkt (y nach unten).
+    let place = |u: f64, v: f64| {
+        let r = radius + (hf / 2.0 - v);
+        let phi = (u - wf / 2.0) / radius;
+        (r * phi.sin(), -r * phi.cos())
+    };
+    let (mut minx, mut miny, mut maxx, mut maxy) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for i in 0..=64 {
+        let u = wf * i as f64 / 64.0;
+        for v in [0.0, hf] {
+            let (x, y) = place(u, v);
+            minx = minx.min(x);
+            maxx = maxx.max(x);
+            miny = miny.min(y);
+            maxy = maxy.max(y);
+        }
+    }
+    let ow = (maxx - minx).ceil() as usize + 2;
+    let oh = (maxy - miny).ceil() as usize + 2;
+    let mut out = vec![0f32; ow * oh];
+    for oy in 0..oh {
+        for ox in 0..ow {
+            let px = ox as f64 + 0.5 + minx - 1.0;
+            let py = oy as f64 + 0.5 + miny - 1.0;
+            let r = (px * px + py * py).sqrt();
+            let phi = px.atan2(-py);
+            let u = phi * radius + wf / 2.0;
+            let v = hf / 2.0 - (r - radius);
+            if u < 0.0 || u > wf || v < 0.0 || v > hf {
+                continue;
+            }
+            let row = if down { oh - 1 - oy } else { oy };
+            out[row * ow + ox] = sample(src, w, h, u, src_y(v));
+        }
+    }
+    (out, ow, oh)
+}
+
 fn over(dst: &mut [f32; 4], color: [f64; 4], a: f32) {
     if a <= 0.0 {
         return;
@@ -487,6 +635,41 @@ mod tests {
     use vx_core::text::{TextAlign, TextSpec};
 
     #[test]
+    fn letter_case_is_applied_unicode_aware() {
+        assert_eq!(
+            apply_case("Grüße aus Köln", TextCase::Upper),
+            "GRÜSSE AUS KÖLN"
+        );
+        assert_eq!(apply_case("HALLO Welt", TextCase::Lower), "hallo welt");
+        assert_eq!(
+            apply_case("hallo wELT-test", TextCase::Title),
+            "Hallo Welt-Test"
+        );
+    }
+
+    #[test]
+    fn bending_keeps_coverage_and_flat_text_is_unchanged() {
+        let (w, h) = (200, 20);
+        let src = vec![1.0f32; w * h];
+        let (flat, fw, fh) = bend(&src, w, h, 0.0);
+        assert_eq!((fw, fh), (w, h));
+        assert_eq!(flat, src);
+        let (up, uw, uh) = bend(&src, w, h, 0.5);
+        // Bogen: schmaler, aber höher; die Fläche bleibt ungefähr gleich.
+        assert!(uw < w && uh > h, "{uw}x{uh}");
+        let area: f32 = up.iter().sum();
+        assert!((area / (w * h) as f32 - 1.0).abs() < 0.05, "{area}");
+        // Nach unten = senkrecht gespiegelt
+        let (down, dw, dh) = bend(&src, w, h, -0.5);
+        assert_eq!((dw, dh), (uw, uh));
+        for y in 0..uh {
+            for x in 0..uw {
+                assert!((down[y * uw + x] - up[(uh - 1 - y) * uw + x]).abs() < 1e-4);
+            }
+        }
+    }
+
+    #[test]
     fn characters_use_the_subset_of_the_chosen_font() {
         let r = TextRenderer::new();
         let groups = &r.groups[DEFAULT_FONT];
@@ -511,6 +694,8 @@ mod tests {
             font: "inter".into(),
             weight: 700,
             italic: false,
+            underline: false,
+            text_case: vx_core::text::TextCase::None,
             size: 64.0,
             color: [1.0, 1.0, 1.0, 1.0],
             align: TextAlign::Center,
@@ -525,6 +710,10 @@ mod tests {
             background: 0.0,
             background_color: [0.0, 0.0, 0.0, 1.0],
             background_radius: 0.0,
+            glow: 0.0,
+            glow_color: [1.0, 0.85, 0.35, 1.0],
+            glow_radius: 0.0,
+            curve: 0.0,
         }
     }
 

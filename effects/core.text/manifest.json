@@ -1,26 +1,38 @@
 {
   "id": "core.text",
-  "version": 1,
+  "version": 2,
   "kind": "generator",
-  "label": { "de": "Text", "en": "Text" },
+  "label": {
+    "de": "Text",
+    "en": "Text"
+  },
   "params": [
     {
       "name": "text",
-      "label": { "de": "Text", "en": "Text" },
+      "label": {
+        "de": "Text",
+        "en": "Text"
+      },
       "type": "text",
       "default": "Text",
       "keyframable": false
     },
     {
       "name": "font",
-      "label": { "de": "Schrift", "en": "Font" },
+      "label": {
+        "de": "Schrift",
+        "en": "Font"
+      },
       "type": "text",
       "default": "inter",
       "keyframable": false
     },
     {
       "name": "weight",
-      "label": { "de": "Stärke", "en": "Weight" },
+      "label": {
+        "de": "Stärke",
+        "en": "Weight"
+      },
       "type": "number",
       "default": 700,
       "min": 100,
@@ -31,14 +43,20 @@
     },
     {
       "name": "italic",
-      "label": { "de": "Kursiv", "en": "Italic" },
+      "label": {
+        "de": "Kursiv",
+        "en": "Italic"
+      },
       "type": "bool",
       "default": false,
       "keyframable": false
     },
     {
       "name": "size",
-      "label": { "de": "Größe", "en": "Size" },
+      "label": {
+        "de": "Größe",
+        "en": "Size"
+      },
       "type": "number",
       "default": 80,
       "min": 4,
@@ -49,26 +67,53 @@
     },
     {
       "name": "color",
-      "label": { "de": "Farbe", "en": "Color" },
+      "label": {
+        "de": "Farbe",
+        "en": "Color"
+      },
       "type": "color",
       "default": [1, 1, 1, 1],
       "keyframable": true
     },
     {
       "name": "align",
-      "label": { "de": "Ausrichtung", "en": "Alignment" },
+      "label": {
+        "de": "Ausrichtung",
+        "en": "Alignment"
+      },
       "type": "text",
       "default": "center",
       "options": [
-        { "value": "left", "label": { "de": "Links", "en": "Left" } },
-        { "value": "center", "label": { "de": "Mitte", "en": "Center" } },
-        { "value": "right", "label": { "de": "Rechts", "en": "Right" } }
+        {
+          "value": "left",
+          "label": {
+            "de": "Links",
+            "en": "Left"
+          }
+        },
+        {
+          "value": "center",
+          "label": {
+            "de": "Mitte",
+            "en": "Center"
+          }
+        },
+        {
+          "value": "right",
+          "label": {
+            "de": "Rechts",
+            "en": "Right"
+          }
+        }
       ],
       "keyframable": false
     },
     {
       "name": "lineHeight",
-      "label": { "de": "Zeilenabstand", "en": "Line spacing" },
+      "label": {
+        "de": "Zeilenabstand",
+        "en": "Line spacing"
+      },
       "type": "number",
       "default": 1.2,
       "min": 0.5,
@@ -79,7 +124,10 @@
     },
     {
       "name": "letterSpacing",
-      "label": { "de": "Zeichenabstand", "en": "Letter spacing" },
+      "label": {
+        "de": "Zeichenabstand",
+        "en": "Letter spacing"
+      },
       "type": "number",
       "default": 0,
       "min": -0.5,
@@ -91,7 +139,10 @@
     },
     {
       "name": "strokeWidth",
-      "label": { "de": "Kontur", "en": "Stroke" },
+      "label": {
+        "de": "Kontur",
+        "en": "Stroke"
+      },
       "type": "number",
       "default": 0,
       "min": 0,
@@ -102,14 +153,20 @@
     },
     {
       "name": "strokeColor",
-      "label": { "de": "Konturfarbe", "en": "Stroke color" },
+      "label": {
+        "de": "Konturfarbe",
+        "en": "Stroke color"
+      },
       "type": "color",
       "default": [0, 0, 0, 1],
       "keyframable": true
     },
     {
       "name": "shadowOpacity",
-      "label": { "de": "Schatten", "en": "Shadow" },
+      "label": {
+        "de": "Schatten",
+        "en": "Shadow"
+      },
       "type": "number",
       "default": 0,
       "min": 0,
@@ -122,14 +179,20 @@
     },
     {
       "name": "shadowColor",
-      "label": { "de": "Schattenfarbe", "en": "Shadow color" },
+      "label": {
+        "de": "Schattenfarbe",
+        "en": "Shadow color"
+      },
       "type": "color",
       "default": [0, 0, 0, 1],
       "keyframable": true
     },
     {
       "name": "shadowOffset",
-      "label": { "de": "Schattenversatz", "en": "Shadow offset" },
+      "label": {
+        "de": "Schattenversatz",
+        "en": "Shadow offset"
+      },
       "type": "vec2",
       "default": [4, 4],
       "min": -200,
@@ -140,7 +203,10 @@
     },
     {
       "name": "shadowBlur",
-      "label": { "de": "Schattenweichheit", "en": "Shadow blur" },
+      "label": {
+        "de": "Schattenweichheit",
+        "en": "Shadow blur"
+      },
       "type": "number",
       "default": 6,
       "min": 0,
@@ -151,7 +217,10 @@
     },
     {
       "name": "background",
-      "label": { "de": "Hintergrund", "en": "Background" },
+      "label": {
+        "de": "Hintergrund",
+        "en": "Background"
+      },
       "type": "number",
       "default": 0,
       "min": 0,
@@ -164,14 +233,20 @@
     },
     {
       "name": "backgroundColor",
-      "label": { "de": "Hintergrundfarbe", "en": "Background color" },
+      "label": {
+        "de": "Hintergrundfarbe",
+        "en": "Background color"
+      },
       "type": "color",
       "default": [0, 0, 0, 1],
       "keyframable": true
     },
     {
       "name": "backgroundRadius",
-      "label": { "de": "Ecken", "en": "Corners" },
+      "label": {
+        "de": "Ecken",
+        "en": "Corners"
+      },
       "type": "number",
       "default": 12,
       "min": 0,
@@ -179,6 +254,162 @@
       "step": 1,
       "control": "slider",
       "keyframable": true
+    },
+    {
+      "name": "underline",
+      "label": {
+        "de": "Unterstrichen",
+        "en": "Underline"
+      },
+      "type": "bool",
+      "default": false,
+      "keyframable": false
+    },
+    {
+      "name": "textCase",
+      "label": {
+        "de": "Groß-/Kleinschreibung",
+        "en": "Letter case"
+      },
+      "type": "text",
+      "default": "none",
+      "options": [
+        {
+          "value": "none",
+          "label": {
+            "de": "Wie eingegeben",
+            "en": "As typed"
+          }
+        },
+        {
+          "value": "upper",
+          "label": {
+            "de": "GROSS",
+            "en": "UPPER"
+          }
+        },
+        {
+          "value": "lower",
+          "label": {
+            "de": "klein",
+            "en": "lower"
+          }
+        },
+        {
+          "value": "title",
+          "label": {
+            "de": "Wörter Groß",
+            "en": "Title Case"
+          }
+        }
+      ],
+      "keyframable": false
+    },
+    {
+      "name": "strokeOn",
+      "label": {
+        "de": "Rahmen",
+        "en": "Stroke"
+      },
+      "type": "bool",
+      "default": true,
+      "keyframable": false
+    },
+    {
+      "name": "backgroundOn",
+      "label": {
+        "de": "Hintergrund",
+        "en": "Background"
+      },
+      "type": "bool",
+      "default": true,
+      "keyframable": false
+    },
+    {
+      "name": "shadowOn",
+      "label": {
+        "de": "Schatten",
+        "en": "Shadow"
+      },
+      "type": "bool",
+      "default": true,
+      "keyframable": false
+    },
+    {
+      "name": "glowOn",
+      "label": {
+        "de": "Leuchten",
+        "en": "Glow"
+      },
+      "type": "bool",
+      "default": false,
+      "keyframable": false
+    },
+    {
+      "name": "glow",
+      "label": {
+        "de": "Stärke",
+        "en": "Intensity"
+      },
+      "type": "number",
+      "default": 0.7,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "control": "slider",
+      "keyframable": true,
+      "displayScale": 100,
+      "unit": "%"
+    },
+    {
+      "name": "glowColor",
+      "label": {
+        "de": "Farbe",
+        "en": "Color"
+      },
+      "type": "color",
+      "default": [1, 0.85, 0.35, 1],
+      "keyframable": true
+    },
+    {
+      "name": "glowRadius",
+      "label": {
+        "de": "Radius",
+        "en": "Radius"
+      },
+      "type": "number",
+      "default": 24,
+      "min": 1,
+      "max": 120,
+      "step": 1,
+      "control": "slider",
+      "keyframable": true,
+      "unit": "px"
+    },
+    {
+      "name": "curveOn",
+      "label": {
+        "de": "Kurve",
+        "en": "Curve"
+      },
+      "type": "bool",
+      "default": false,
+      "keyframable": false
+    },
+    {
+      "name": "curve",
+      "label": {
+        "de": "Biegung",
+        "en": "Bend"
+      },
+      "type": "number",
+      "default": 0.35,
+      "min": -1,
+      "max": 1,
+      "step": 0.01,
+      "control": "slider",
+      "keyframable": true,
+      "displayScale": 100
     }
   ]
 }

@@ -1244,6 +1244,57 @@
           ]
         }
       ]
+    },
+    {
+      "name": "text-effects",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "bars",
+          "width": 1,
+          "height": 1,
+          "transform": {
+            "position": [10, -8],
+            "rotation": 6
+          },
+          "opacity": 1,
+          "text": {
+            "text": "Bogen Text",
+            "font": "inter",
+            "weight": 700,
+            "italic": false,
+            "size": 34,
+            "color": [1, 0.85, 0.2, 1],
+            "align": "center",
+            "lineHeight": 1.15,
+            "letterSpacing": 0.02,
+            "strokeWidth": 3,
+            "strokeColor": [0.05, 0.05, 0.1, 1],
+            "shadowOpacity": 0,
+            "shadowColor": [0, 0, 0, 1],
+            "shadowOffset": [3, 4],
+            "shadowBlur": 4,
+            "background": 0,
+            "backgroundColor": [0.15, 0.35, 0.8, 1],
+            "backgroundRadius": 10,
+            "underline": true,
+            "textCase": "upper",
+            "glow": 0.8,
+            "glowColor": [1, 0.4, 0.9, 1],
+            "glowRadius": 8,
+            "curve": 0.4
+          }
+        }
+      ]
     }
   ]
 }

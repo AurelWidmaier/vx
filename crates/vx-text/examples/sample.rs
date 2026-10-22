@@ -1,16 +1,16 @@
-//! Rastert Beispieltexte nach `<ausgabe>.rgba` (+ Größe auf stdout) – zum Ansehen beim Entwickeln:
-//! `cargo run -p vx-text --example sample -- <ausgabe>`
-use vx_core::text::{TextAlign, TextSpec};
+//! Rastert Beispieltexte nach `<ausgabe>-<n>.rgba` (+ Größe auf stdout) – zum Ansehen beim
+//! Entwickeln: `cargo run -p vx-text --example sample -- <ausgabe>`
+use vx_core::text::{TextAlign, TextCase, TextSpec};
 use vx_text::TextRenderer;
 
-fn main() {
-    let out = std::env::args().nth(1).expect("Ausgabepfad");
-    let mut r = TextRenderer::new();
-    let img = r.rasterize(&TextSpec {
+fn base() -> TextSpec {
+    TextSpec {
         text: "VX Studio\nGrüße – Äpfel".into(),
         font: "inter".into(),
         weight: 700,
         italic: false,
+        underline: false,
+        text_case: TextCase::None,
         size: 96.0,
         color: [1.0, 0.85, 0.2, 1.0],
         align: TextAlign::Center,
@@ -25,7 +25,42 @@ fn main() {
         background: 0.85,
         background_color: [0.15, 0.35, 0.8, 1.0],
         background_radius: 28.0,
-    });
-    std::fs::write(&out, &img.rgba).expect("schreiben");
-    println!("{}x{}", img.width, img.height);
+        glow: 0.0,
+        glow_color: [1.0, 0.85, 0.35, 1.0],
+        glow_radius: 0.0,
+        curve: 0.0,
+    }
+}
+
+fn main() {
+    let out = std::env::args().nth(1).expect("Ausgabepfad");
+    let mut r = TextRenderer::new();
+    let samples = [
+        base(),
+        // Unterstrichen, GROSS, Leuchten, Bogen nach oben
+        TextSpec {
+            text: "Leuchtender Bogen".into(),
+            underline: true,
+            text_case: TextCase::Upper,
+            background: 0.0,
+            shadow_opacity: 0.0,
+            glow: 0.8,
+            glow_radius: 24.0,
+            curve: 0.45,
+            ..base()
+        },
+        // Bogen nach unten, Wörter groß
+        TextSpec {
+            text: "nach unten gebogen".into(),
+            text_case: TextCase::Title,
+            background: 0.0,
+            curve: -0.6,
+            ..base()
+        },
+    ];
+    for (i, spec) in samples.iter().enumerate() {
+        let img = r.rasterize(spec);
+        std::fs::write(format!("{out}-{i}.rgba"), &img.rgba).expect("schreiben");
+        println!("{i}: {}x{}", img.width, img.height);
+    }
 }

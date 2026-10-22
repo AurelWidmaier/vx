@@ -48,6 +48,7 @@ export type { SpeedPoint } from "./generated/SpeedPoint";
 export type { StickerSpec } from "./generated/StickerSpec";
 export type { StreamKind } from "./generated/StreamKind";
 export type { TextAlign } from "./generated/TextAlign";
+export type { TextCase } from "./generated/TextCase";
 export type { TextSpec } from "./generated/TextSpec";
 export type { TimeMap } from "./generated/TimeMap";
 export type { Track } from "./generated/Track";
