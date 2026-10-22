@@ -18,7 +18,7 @@ pub mod svg;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use vx_core::text::{TextAlign, TextCase, TextSpec};
+use vx_core::text::{TextAlign, TextSpec, shown_text};
 
 /// Schrift, die immer da ist (auch ohne Internet) und als Ersatz dient.
 pub const DEFAULT_FONT: &str = "inter";
@@ -178,7 +178,7 @@ impl TextRenderer {
 
     /// Text setzen und rastern. Fehlt die Schrift, wird mit Inter gesetzt.
     pub fn rasterize(&mut self, spec: &TextSpec) -> TextImage {
-        let text = apply_case(&spec.text, spec.text_case);
+        let (text, marked) = shown_text(&spec.text, spec.text_case, spec.highlight.is_some());
         let spans = self.spans(&spec.font, &text);
         let size = spec.size.max(1.0) as f32;
         let metrics = Metrics::new(size, size * spec.line_height.max(0.1) as f32);
@@ -218,28 +218,85 @@ impl TextRenderer {
         buffer.shape_until_scroll(&mut self.fonts, false);
         let text_h = text_h.ceil().max(1.0);
 
-        // 1. Füllung gerade rastern (Abdeckung 0..1), mit Unterstrich je Zeile.
+        // 1. Füllung gerade rastern (Abdeckung 0..1), mit Unterstrich je Zeile. Glyph für Glyph:
+        //    die Schreibmaschine lässt Zeichen weg (Layout bleibt), hervorgehobene Zeichen kommen
+        //    in eine eigene Abdeckung (später mit Verlauf gefärbt).
         let pad = 2i32;
         let sw = (text_w as i32 + 2 * pad) as usize;
         let sh = (text_h as i32 + 2 * pad) as usize;
         let mut straight = vec![0f32; sw * sh];
-        buffer.draw(
-            &mut self.fonts,
-            &mut self.cache,
-            Color::rgba(255, 255, 255, 255),
-            |x, y, gw, gh, color| {
-                let a = f32::from(color.a()) / 255.0;
-                for dy in 0..gh as i32 {
-                    for dx in 0..gw as i32 {
-                        let (px, py) = (x + dx + pad, y + dy + pad);
+        let mut marked_cov = vec![0f32; if marked.is_empty() { 0 } else { sw * sh }];
+        // Zeichen vor jeder Zeile (ohne Umbrüche) – Zählung wie `visible_chars`.
+        let line_texts: Vec<&str> = text.split('\n').collect();
+        let mut line_start = Vec::with_capacity(line_texts.len());
+        let mut count = 0u32;
+        for l in &line_texts {
+            line_start.push(count);
+            count += l.chars().count() as u32;
+        }
+        let visible = spec.visible_chars.unwrap_or(u32::MAX);
+        // Cursor: hinter dem letzten sichtbaren Zeichen (x, Grundlinie), sonst am Zeilenanfang.
+        let mut cursor_at: Option<(f32, f32)> = None;
+        let mut first_line: Option<(f32, f32)> = None;
+        let runs: Vec<_> = buffer
+            .layout_runs()
+            .map(|run| {
+                let base = line_start.get(run.line_i).copied().unwrap_or(0);
+                let line = line_texts.get(run.line_i).copied().unwrap_or("");
+                let glyphs: Vec<_> = run
+                    .glyphs
+                    .iter()
+                    .map(|g| {
+                        let index = base + line[..g.start.min(line.len())].chars().count() as u32;
+                        (g.physical((0.0, run.line_y), 1.0), index, g.x, g.w)
+                    })
+                    .collect();
+                (run.line_y, glyphs)
+            })
+            .collect();
+        for (line_y, glyphs) in &runs {
+            if first_line.is_none() {
+                first_line = Some((glyphs.first().map_or(0.0, |g| g.2), *line_y));
+            }
+            for (physical, index, x, gw) in glyphs {
+                if *index >= visible {
+                    continue;
+                }
+                cursor_at = Some((x + gw, *line_y));
+                let is_marked = marked.iter().any(|(a, b)| index >= a && index < b);
+                let target = if is_marked {
+                    &mut marked_cov
+                } else {
+                    &mut straight
+                };
+                self.cache.with_pixels(
+                    &mut self.fonts,
+                    physical.cache_key,
+                    Color::rgba(255, 255, 255, 255),
+                    |gx, gy, color| {
+                        let (px, py) = (physical.x + gx + pad, physical.y + gy + pad);
                         if px >= 0 && py >= 0 && (px as usize) < sw && (py as usize) < sh {
                             let i = py as usize * sw + px as usize;
-                            straight[i] = straight[i].max(a);
+                            target[i] = target[i].max(f32::from(color.a()) / 255.0);
                         }
-                    }
-                }
-            },
-        );
+                    },
+                );
+            }
+        }
+        if spec.cursor {
+            let (x, line_y) = cursor_at.or(first_line).unwrap_or((0.0, size));
+            let bar = (size * 0.07).max(1.0);
+            let x0 = x + size * 0.06 + pad as f32;
+            fill_rect(
+                &mut straight,
+                sw,
+                sh,
+                x0,
+                line_y - size * 0.8 + pad as f32,
+                x0 + bar,
+                line_y + size * 0.12 + pad as f32,
+            );
+        }
         if spec.underline {
             // Unter der Grundlinie, Dicke ~6 % der Schriftgröße (mind. 1 px), über die Zeilenbreite.
             let thick = (spec.size * 0.06).max(1.0) as f32;
@@ -255,6 +312,11 @@ impl TextRenderer {
         }
         // 2. Kurve: Füllung auf einen Bogen abbilden; Rand, Schatten usw. folgen der Form.
         let (bent, fw, fh) = bend(&straight, sw, sh, spec.curve);
+        let bent_marked = if marked_cov.is_empty() {
+            Vec::new()
+        } else {
+            bend(&marked_cov, sw, sh, spec.curve).0
+        };
 
         // 3. Ränder: Kontur, Schatten (Versatz + Weichheit), Leuchten, Hintergrund-Polster.
         let stroke = spec.stroke_width.max(0.0);
@@ -277,15 +339,41 @@ impl TextRenderer {
         let w = fw + 2 * margin as usize;
         let h = fh + 2 * margin as usize;
         let mut fill = vec![0f32; w * h];
+        let mut marked_fill = vec![0f32; if bent_marked.is_empty() { 0 } else { w * h }];
         for y in 0..fh {
             let row = (y + margin as usize) * w + margin as usize;
             fill[row..row + fw].copy_from_slice(&bent[y * fw..(y + 1) * fw]);
+            if !marked_fill.is_empty() {
+                marked_fill[row..row + fw].copy_from_slice(&bent_marked[y * fw..(y + 1) * fw]);
+            }
         }
+        // Silhouette für Kontur/Schatten/Leuchten: normale und hervorgehobene Zeichen zusammen.
+        let all = if marked_fill.is_empty() {
+            fill.clone()
+        } else {
+            fill.iter()
+                .zip(&marked_fill)
+                .map(|(a, b)| a.max(*b))
+                .collect()
+        };
+        // Verlauf der Hervorhebung über ihre waagerechte Ausdehnung.
+        let marked_span = (!marked_fill.is_empty()).then(|| {
+            let (mut x0, mut x1) = (w, 0);
+            for y in 0..h {
+                for x in 0..w {
+                    if marked_fill[y * w + x] > 0.0 {
+                        x0 = x0.min(x);
+                        x1 = x1.max(x);
+                    }
+                }
+            }
+            (x0 as f32, (x1.max(x0 + 1)) as f32)
+        });
 
         let silhouette = if stroke > 0.0 {
-            dilate(&fill, w, h, stroke as f32)
+            dilate(&all, w, h, stroke as f32)
         } else {
-            fill.clone()
+            all.clone()
         };
         let shadow_mask = if spec.shadow_opacity > 0.0 {
             let shifted = shift(
@@ -344,6 +432,11 @@ impl TextRenderer {
                 );
             }
             over(&mut out[i], spec.color, fill[i] * spec.color[3] as f32);
+            if let (Some([c1, c2]), Some((x0, x1))) = (spec.highlight, marked_span) {
+                let k = (((i % w) as f32 - x0) / (x1 - x0)).clamp(0.0, 1.0) as f64;
+                let c = [0, 1, 2, 3].map(|j| c1[j] + (c2[j] - c1[j]) * k);
+                over(&mut out[i], c, marked_fill[i] * c[3] as f32);
+            }
         }
 
         let mut rgba = Vec::with_capacity(w * h * 4);
@@ -372,33 +465,6 @@ impl TextRenderer {
 }
 
 /// `src` mit Deckkraft `a` über den (vormultiplizierten) Bildpunkt legen.
-/// Groß-/Kleinschreibung anwenden (Unicode-gerecht, z. B. „ß“ → „SS“).
-fn apply_case(text: &str, case: TextCase) -> String {
-    match case {
-        TextCase::None => text.to_owned(),
-        TextCase::Upper => text.to_uppercase(),
-        TextCase::Lower => text.to_lowercase(),
-        TextCase::Title => {
-            let mut out = String::with_capacity(text.len());
-            let mut start = true;
-            for ch in text.chars() {
-                if ch.is_alphanumeric() {
-                    if start {
-                        out.extend(ch.to_uppercase());
-                    } else {
-                        out.extend(ch.to_lowercase());
-                    }
-                    start = false;
-                } else {
-                    out.push(ch);
-                    start = true;
-                }
-            }
-            out
-        }
-    }
-}
-
 /// Rechteck mit Kantenglättung (Teilabdeckung an den Rändern) in eine Abdeckung zeichnen.
 fn fill_rect(dst: &mut [f32], w: usize, h: usize, x0: f32, y0: f32, x1: f32, y1: f32) {
     let cover = |a: f32, b: f32, p: f32| (b.min(p + 1.0) - a.max(p)).clamp(0.0, 1.0);
@@ -632,7 +698,7 @@ fn edt_1d(f: &[f32], d: &mut [f32]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vx_core::text::{TextAlign, TextSpec};
+    use vx_core::text::{TextAlign, TextCase, TextSpec, apply_case};
 
     #[test]
     fn letter_case_is_applied_unicode_aware() {
@@ -714,6 +780,9 @@ mod tests {
             glow_color: [1.0, 0.85, 0.35, 1.0],
             glow_radius: 0.0,
             curve: 0.0,
+            visible_chars: None,
+            cursor: false,
+            highlight: None,
         }
     }
 

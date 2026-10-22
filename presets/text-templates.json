@@ -1,0 +1,54 @@
+{
+  "_comment": "Text-Vorlagen (Reiter Text → Vorlagen). Eigene Nachbauten in VX – keine fremden Dateien: Aussehen und Bewegung nachempfunden, Werte = Parameter von effects/core.text (Größen in px einer 1080 px hohen Fläche), animation = Werte von effects/core.animation. Text in *Sternchen* wird bei highlightOn hervorgehoben.",
+  "templates": [
+    {
+      "id": "typewriter",
+      "label": { "de": "Schreibmaschine", "en": "Typewriter" },
+      "duration": 4,
+      "params": {
+        "text": "Simple Typewriter Animation.",
+        "font": "roboto",
+        "weight": 700,
+        "size": 64,
+        "color": [1, 1, 1, 1],
+        "typewriter": true,
+        "typeSpeed": 14,
+        "cursor": true
+      }
+    },
+    {
+      "id": "typography",
+      "label": { "de": "Hervorgehobenes Wort", "en": "Highlighted word" },
+      "duration": 3,
+      "params": {
+        "text": "Present *your* services",
+        "font": "inter",
+        "weight": 700,
+        "size": 80,
+        "color": [1, 1, 1, 1],
+        "highlightOn": true,
+        "highlightColor": [0.95, 0.2, 0.75, 1],
+        "highlightColor2": [0.45, 0.3, 1, 1]
+      },
+      "animation": { "in": "fadeInUp", "inDuration": 0.6, "out": "fadeOut", "outDuration": 0.4 }
+    },
+    {
+      "id": "typewriter-highlight",
+      "label": { "de": "Getippt mit Akzent", "en": "Typed with accent" },
+      "duration": 4,
+      "params": {
+        "text": "Make it *happen*.",
+        "font": "inter",
+        "weight": 800,
+        "size": 80,
+        "color": [1, 1, 1, 1],
+        "typewriter": true,
+        "typeSpeed": 10,
+        "cursor": true,
+        "highlightOn": true,
+        "highlightColor": [1, 0.75, 0.1, 1],
+        "highlightColor2": [1, 0.35, 0.1, 1]
+      }
+    }
+  ]
+}

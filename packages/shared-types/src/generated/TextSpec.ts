@@ -23,6 +23,20 @@ lineHeight: number,
  */
 letterSpacing: number, strokeWidth: number, strokeColor: [number, number, number, number], shadowOpacity: number, shadowColor: [number, number, number, number], shadowOffset: [number, number], shadowBlur: number, background: number, backgroundColor: [number, number, number, number], backgroundRadius: number, 
 /**
+ * Schreibmaschine: nur so viele Zeichen zeigen (ohne Zeilenumbrüche gezählt, nach Schreibweise
+ * und ohne Markierungs-Sternchen). Das Layout bleibt das des ganzen Texts.
+ */
+visibleChars?: number, 
+/**
+ * Schreibmaschine: Cursor hinter dem letzten sichtbaren Zeichen zeichnen.
+ */
+cursor: boolean, 
+/**
+ * Hervorhebung: Text in `*Sternchen*` mit Verlauf von Farbe 1 nach Farbe 2 (waagerecht);
+ * `None` = Sternchen sind normaler Text.
+ */
+highlight?: [[number, number, number, number], [number, number, number, number]], 
+/**
  * Leuchten: Stärke 0..1 (0 = aus), Farbe, Radius in Pixeln der Ausgabe.
  */
 glow: number, glowColor: [number, number, number, number], glowRadius: number, 

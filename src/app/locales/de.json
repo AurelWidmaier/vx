@@ -765,7 +765,9 @@
     "importFile": "Datei importieren",
     "importFormats": "Unterstützte Dateiformate: SRT, VTT, LRC und ASS",
     "templates": "Vorlagen",
-    "noTemplates": "Noch keine Vorlagen"
+    "noTemplates": "Noch keine Vorlagen",
+    "typewriter": "Schreibmaschine",
+    "highlight": "Hervorhebung (*Wort*)"
   },
   "fx": {
     "search": "Effekte suchen",

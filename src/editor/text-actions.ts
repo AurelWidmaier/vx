@@ -1,6 +1,8 @@
 import type { Clip, ParamValue } from "@vx/shared-types";
 import { useUi } from "../app/ui-store";
 import stylesFile from "../../presets/text-styles.json";
+import templatesFile from "../../presets/text-templates.json";
+import { newEffectInstance } from "../engine/effects";
 import { insertTextClip, isTextClip } from "./commands/timeline";
 import { newId } from "./new-project";
 import { selectRootSequence, useEditor } from "./store";
@@ -37,6 +39,43 @@ export function addTextWithParams(params: Record<string, ParamValue>): void {
       TEXT_SECONDS * FLICKS_PER_SECOND,
       id,
       params,
+    ),
+  );
+  useUi.getState().setSelectedClips([id]);
+}
+
+export interface TextTemplate {
+  id: string;
+  label: { de: string; en: string };
+  /** Länge in Sekunden. */
+  duration: number;
+  params: Record<string, ParamValue>;
+  /** Werte von `core.animation` (Ein/Aus/Kombi). */
+  animation?: Record<string, ParamValue>;
+}
+
+/** Text-Vorlagen (`presets/text-templates.json`, eigene Nachbauten). */
+export const TEXT_TEMPLATES = templatesFile.templates as unknown as TextTemplate[];
+
+/** Vorlage am Kopf einfügen (Text-Clip samt Animation, ein Undo-Schritt) und auswählen. */
+export function addTextTemplate(template: TextTemplate): void {
+  const { dispatch } = useEditor.getState();
+  const seq = selectRootSequence(useEditor.getState());
+  const id = newId("c");
+  const extra = [];
+  if (template.animation) {
+    const anim = newEffectInstance("core.animation");
+    for (const [k, v] of Object.entries(template.animation)) anim.params[k] = { value: v };
+    extra.push(anim);
+  }
+  dispatch(
+    insertTextClip(
+      seq.id,
+      useTransport.getState().playhead,
+      Math.round(template.duration * FLICKS_PER_SECOND),
+      id,
+      template.params,
+      extra,
     ),
   );
   useUi.getState().setSelectedClips([id]);

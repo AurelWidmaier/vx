@@ -1,5 +1,6 @@
 import type {
   Clip,
+  EffectInstance,
   MediaAsset,
   MediaClip,
   ParamValue,
@@ -437,6 +438,8 @@ export function insertTextClip(
   duration: number,
   clipId: string,
   params: Record<string, ParamValue> = {},
+  /** Zusätzliche Effekte (z. B. Animation einer Vorlage). */
+  extra: EffectInstance[] = [],
 ): EditCommand {
   return {
     labelKey: "commands.insertText",
@@ -459,7 +462,7 @@ export function insertTextClip(
         start,
         duration,
         enabled: true,
-        effects: [transformEffect(), opacityEffect()],
+        effects: [transformEffect(), opacityEffect(), ...extra],
         markers: [],
         generatorId: TEXT_GENERATOR,
         params: values,

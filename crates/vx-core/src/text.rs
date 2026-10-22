@@ -68,6 +68,19 @@ pub struct TextSpec {
     pub background: f64,
     pub background_color: [f64; 4],
     pub background_radius: f64,
+    /// Schreibmaschine: nur so viele Zeichen zeigen (ohne Zeilenumbrüche gezählt, nach Schreibweise
+    /// und ohne Markierungs-Sternchen). Das Layout bleibt das des ganzen Texts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub visible_chars: Option<u32>,
+    /// Schreibmaschine: Cursor hinter dem letzten sichtbaren Zeichen zeichnen.
+    #[serde(default)]
+    pub cursor: bool,
+    /// Hervorhebung: Text in `*Sternchen*` mit Verlauf von Farbe 1 nach Farbe 2 (waagerecht);
+    /// `None` = Sternchen sind normaler Text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub highlight: Option<[[f64; 4]; 2]>,
     /// Leuchten: Stärke 0..1 (0 = aus), Farbe, Radius in Pixeln der Ausgabe.
     #[serde(default)]
     pub glow: f64,
@@ -117,6 +130,70 @@ pub fn text_spec_from_values(
     text_spec(&clip, Flicks::ZERO, seq_height)
 }
 
+/// Groß-/Kleinschreibung anwenden (Unicode-gerecht, z. B. „ß“ → „SS“).
+pub fn apply_case(text: &str, case: TextCase) -> String {
+    match case {
+        TextCase::None => text.to_owned(),
+        TextCase::Upper => text.to_uppercase(),
+        TextCase::Lower => text.to_lowercase(),
+        TextCase::Title => {
+            let mut out = String::with_capacity(text.len());
+            let mut start = true;
+            for ch in text.chars() {
+                if ch.is_alphanumeric() {
+                    if start {
+                        out.extend(ch.to_uppercase());
+                    } else {
+                        out.extend(ch.to_lowercase());
+                    }
+                    start = false;
+                } else {
+                    out.push(ch);
+                    start = true;
+                }
+            }
+            out
+        }
+    }
+}
+
+/// Text, wie er gesetzt wird: Schreibweise angewandt, bei Hervorhebung ohne Sternchen. Liefert
+/// außerdem die hervorgehobenen Bereiche als Zeichen-Indizes (halboffen, ohne Zeilenumbrüche
+/// gezählt – dieselbe Zählung wie `visible_chars`).
+pub fn shown_text(spec_text: &str, case: TextCase, markup: bool) -> (String, Vec<(u32, u32)>) {
+    let cased = apply_case(spec_text, case);
+    if !markup {
+        return (cased, Vec::new());
+    }
+    let mut out = String::with_capacity(cased.len());
+    let mut ranges = Vec::new();
+    let mut index = 0u32;
+    let mut open: Option<u32> = None;
+    for ch in cased.chars() {
+        if ch == '*' {
+            match open.take() {
+                Some(start) => ranges.push((start, index)),
+                None => open = Some(index),
+            }
+            continue;
+        }
+        out.push(ch);
+        if ch != '\n' {
+            index += 1;
+        }
+    }
+    // Nicht geschlossene Markierung: bis zum Ende.
+    if let Some(start) = open {
+        ranges.push((start, index));
+    }
+    (out, ranges)
+}
+
+/// Zeichen, die die Schreibmaschine tippt (ohne Zeilenumbrüche).
+pub fn typed_len(text: &str) -> u32 {
+    text.chars().filter(|c| *c != '\n').count() as u32
+}
+
 /// Werte eines Text-Clips zur Clip-Zeit `t`; `seq_height` rechnet die Größen aufs Format.
 pub fn text_spec(clip: &GeneratorClip, t: Flicks, seq_height: f64) -> TextSpec {
     let m = crate::effects::manifest(TEXT_GENERATOR);
@@ -148,18 +225,39 @@ pub fn text_spec(clip: &GeneratorClip, t: Flicks, seq_height: f64) -> TextSpec {
     let shadow_on = on("shadowOn", true);
     let glow_on = on("glowOn", false);
     let curve_on = on("curveOn", false);
+    let text_case = match text("textCase", "none").as_str() {
+        "upper" => TextCase::Upper,
+        "lower" => TextCase::Lower,
+        "title" => TextCase::Title,
+        _ => TextCase::None,
+    };
+    let raw = text("text", "");
+    let highlight = on("highlightOn", false).then(|| {
+        [
+            color("highlightColor", [0.95, 0.2, 0.75, 1.0]),
+            color("highlightColor2", [0.45, 0.3, 1.0, 1.0]),
+        ]
+    });
+    // Schreibmaschine: Zeichen nach Zeit; danach blinkt der Cursor (2× pro Sekunde).
+    let seconds = t.0 as f64 / crate::time::FLICKS_PER_SECOND as f64;
+    let (visible_chars, cursor) = if on("typewriter", false) {
+        let total = typed_len(&shown_text(&raw, text_case, highlight.is_some()).0);
+        let typed = (seconds.max(0.0) * num("typeSpeed", 14.0).max(0.1)).floor() as u32;
+        let blink = (seconds * 2.0).floor() as i64 % 2 == 0;
+        (
+            Some(typed.min(total)),
+            on("cursor", true) && (typed < total || blink),
+        )
+    } else {
+        (None, false)
+    };
     TextSpec {
-        text: text("text", ""),
+        text: raw,
         font: text("font", "inter"),
         weight: num("weight", 400.0).clamp(100.0, 900.0) as u16,
         italic: matches!(get("italic"), Some(ParamValue::Bool(true))),
         underline: matches!(get("underline"), Some(ParamValue::Bool(true))),
-        text_case: match text("textCase", "none").as_str() {
-            "upper" => TextCase::Upper,
-            "lower" => TextCase::Lower,
-            "title" => TextCase::Title,
-            _ => TextCase::None,
-        },
+        text_case,
         size: num("size", 80.0).max(1.0) * scale,
         color: color("color", [1.0; 4]),
         align: match text("align", "center").as_str() {
@@ -193,6 +291,9 @@ pub fn text_spec(clip: &GeneratorClip, t: Flicks, seq_height: f64) -> TextSpec {
         },
         background_color: color("backgroundColor", [0.0, 0.0, 0.0, 1.0]),
         background_radius: num("backgroundRadius", 0.0).max(0.0) * scale,
+        visible_chars,
+        cursor,
+        highlight,
         glow: if glow_on {
             num("glow", 0.0).clamp(0.0, 1.0)
         } else {
@@ -213,6 +314,17 @@ mod tests {
     use super::*;
     use crate::model::{ClipBase, Param};
     use std::collections::BTreeMap;
+
+    #[test]
+    fn markup_is_stripped_and_ranges_count_without_newlines() {
+        let (t, r) = shown_text("Present *your*\nservices", TextCase::None, true);
+        assert_eq!(t, "Present your\nservices");
+        assert_eq!(r, vec![(8, 12)]);
+        assert_eq!(typed_len(&t), 20);
+        let (t, r) = shown_text("a*b", TextCase::Upper, true);
+        assert_eq!((t.as_str(), r), ("AB", vec![(1, 2)]));
+        assert_eq!(shown_text("*x*", TextCase::None, false).0, "*x*");
+    }
 
     #[test]
     fn spec_uses_defaults_and_scales_to_the_format() {

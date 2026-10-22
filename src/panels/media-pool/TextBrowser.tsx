@@ -5,7 +5,13 @@ import { useCommand } from "../../app/commands/useCommand";
 import { useUi } from "../../app/ui-store";
 import { isTextClip } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
-import { addTextClip, addTextWithParams, TEXT_STYLES } from "../../editor/text-actions";
+import {
+  addTextClip,
+  addTextTemplate,
+  addTextWithParams,
+  TEXT_STYLES,
+  TEXT_TEMPLATES,
+} from "../../editor/text-actions";
 import {
   applyTextPreset,
   loadTextPresets,
@@ -37,7 +43,7 @@ async function renderText(params: Record<string, ParamValue>): Promise<string | 
 /**
  * Asset-Browser → Text (Vorlage `docs/ui-reference/text`): Text hinzufügen (Standardtext und
  * eigene Stile), Deine → Voreinstellungen (gespeicherte Text-Werte), Lokale Untertitel (SRT, VTT,
- * LRC, ASS), Vorlagen (Eingang `presets/text-vorlagen/`, noch leer). Texteffekte und automatische Untertitel folgen (Quellen bzw. KI-Phase).
+ * LRC, ASS), Vorlagen (`presets/text-templates.json`, eigene Nachbauten). Texteffekte und automatische Untertitel folgen (Quellen bzw. KI-Phase).
  */
 export function TextBrowser() {
   const { t } = useTranslation();
@@ -86,7 +92,7 @@ export function TextBrowser() {
       <div className="media-pool__content">
         {view === "add" && <AddText />}
         {view === "presets" && <Presets />}
-        {view === "templates" && <p className="media-pool__no-results">{t("text.noTemplates")}</p>}
+        {view === "templates" && <Templates />}
         {view === "local" && <LocalCaptions />}
       </div>
     </div>
@@ -106,6 +112,27 @@ function AddText() {
             label={label}
             params={{ text: label, ...s.params }}
             onClick={() => addTextClip(s.id)}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function Templates() {
+  const { i18n } = useTranslation();
+  const de = i18n.language.startsWith("de");
+  return (
+    <div className="text-style-grid">
+      {TEXT_TEMPLATES.map((tpl) => {
+        // Vorschau: fertig getippter Text (Schreibmaschine aus), damit die Kachel etwas zeigt.
+        const params = { ...tpl.params, typewriter: false, size: 64 };
+        return (
+          <TextTile
+            key={tpl.id}
+            label={de ? tpl.label.de : tpl.label.en}
+            params={params}
+            onClick={() => addTextTemplate(tpl)}
           />
         );
       })}

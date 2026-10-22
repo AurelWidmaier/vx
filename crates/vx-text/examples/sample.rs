@@ -29,6 +29,9 @@ fn base() -> TextSpec {
         glow_color: [1.0, 0.85, 0.35, 1.0],
         glow_radius: 0.0,
         curve: 0.0,
+        visible_chars: None,
+        cursor: false,
+        highlight: None,
     }
 }
 
@@ -36,7 +39,27 @@ fn main() {
     let out = std::env::args().nth(1).expect("Ausgabepfad");
     let mut r = TextRenderer::new();
     let samples = [
-        base(),
+        // Hervorhebung mit Verlauf (wie „Typography“)
+        TextSpec {
+            text: "Present *your* services".into(),
+            color: [0.05, 0.05, 0.05, 1.0],
+            stroke_width: 0.0,
+            shadow_opacity: 0.0,
+            background: 0.0,
+            highlight: Some([[0.95, 0.2, 0.75, 1.0], [0.45, 0.3, 1.0, 1.0]]),
+            ..base()
+        },
+        // Schreibmaschine: 9 Zeichen getippt, Cursor dahinter
+        TextSpec {
+            text: "Simple Typewriter Animation.".into(),
+            color: [1.0, 1.0, 1.0, 1.0],
+            stroke_width: 0.0,
+            shadow_opacity: 0.0,
+            background: 0.0,
+            visible_chars: Some(9),
+            cursor: true,
+            ..base()
+        },
         // Unterstrichen, GROSS, Leuchten, Bogen nach oben
         TextSpec {
             text: "Leuchtender Bogen".into(),

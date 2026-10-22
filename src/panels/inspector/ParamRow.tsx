@@ -11,6 +11,7 @@ import { Dial } from "../../ui/Dial";
 import { NumberField } from "../../ui/NumberField";
 import { PropertyRow } from "../../ui/PropertyRow";
 import { Slider } from "../../ui/Slider";
+import { Switch } from "../../ui/Switch";
 import type { NumberSpec } from "../../ui/value";
 
 /** Grenzen/Schritt für die Anzeige (Modellwert × `displayScale`). */
@@ -71,6 +72,22 @@ export function ParamRow({
   // Animiert: Ändern setzt einen Keyframe am Kopf – geht nur, wenn er im Clip steht.
   const disabled = isAnimated(effect, name) && at === null;
   const set = (v: ParamValue) => onChange(v, name);
+
+  if (spec.type === "bool") {
+    return (
+      <PropertyRow label={label} trailing={trailing} layout="split">
+        <Switch
+          checked={value === true}
+          disabled={disabled}
+          ariaLabel={label}
+          onChange={(on) => {
+            set(on);
+            onEnd();
+          }}
+        />
+      </PropertyRow>
+    );
+  }
 
   if (spec.type === "color") {
     const c = Array.isArray(value) && value.length >= 3 ? (value as number[]) : [1, 1, 1, 1];

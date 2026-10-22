@@ -601,4 +601,12 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
     Voreinstellungen (eigene, Rechtsklick löscht; Klick = auf gewählten Text anwenden, sonst neuer Text), Texteffekte und
     Automatische Untertitel deaktiviert, Lokale Untertitel = Importfläche. Parser zusätzlich LRC (`parseLrc`) und ASS/SSA
     (`parseAss`), Auswahl nach Endung `parseSubtitleFile`. Reiter „Vorlagen“ entfernt (Nutzerwunsch: kein CapCut-Ding).
+    TX4 (Text-Vorlagen, 2026-10-22): Nutzer-Material in `presets/text-vorlagen/` (.aep/.mogrt, nicht nutzbar, per
+    `.gitignore` außerhalb von Git) diente nur als Vorbild. `core.text` v3: Schreibmaschine (`typewriter`, `typeSpeed`,
+    `cursor`; `visible_chars` aus der Clip-Zeit, Layout bleibt das des ganzen Texts, Cursor blinkt danach 2×/s) und
+    Hervorhebung (`highlightOn`: Text in `*Sternchen*` mit waagerechtem Verlauf Farbe 1 → 2). Zählung/Markierung EINMAL
+    in `vx_core::text::shown_text`/`typed_len` (Schreibweise davor). Rasterer zeichnet Glyph für Glyph
+    (`SwashCache::with_pixels`), hervorgehobene Zeichen in eigener Abdeckung. Vorlagen `presets/text-templates.json`
+    (eigene Nachbauten, optional `core.animation`), Reiter Text → Vorlagen, `addTextTemplate`. `ParamRow` kann jetzt
+    `bool` (Schalter). Golden „text-typewriter“ max. 0.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

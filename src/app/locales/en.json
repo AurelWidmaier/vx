@@ -765,7 +765,9 @@
     "importFile": "Import file",
     "importFormats": "Supported formats: SRT, VTT, LRC and ASS",
     "templates": "Templates",
-    "noTemplates": "No templates yet"
+    "noTemplates": "No templates yet",
+    "typewriter": "Typewriter",
+    "highlight": "Highlight (*word*)"
   },
   "fx": {
     "search": "Search effects",

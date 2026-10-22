@@ -86,6 +86,13 @@ const SECTIONS: {
     rows: ["shadowColor", "shadowOpacity", "shadowOffset", "shadowBlur"],
   },
   { id: "curve", title: "text.curve", flag: "curveOn", rows: ["curve"] },
+  { id: "typewriter", title: "text.typewriter", flag: "typewriter", rows: ["typeSpeed", "cursor"] },
+  {
+    id: "highlight",
+    title: "text.highlight",
+    flag: "highlightOn",
+    rows: ["highlightColor", "highlightColor2"],
+  },
 ];
 
 /**
