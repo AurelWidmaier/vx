@@ -4474,3 +4474,83 @@ button.media-nav__item:hover:not(.is-active) {
 .text-look:hover {
   border-color: var(--line-strong);
 }
+
+/* Asset-Browser → Text: Navigation als Pillen (Vorlage `docs/ui-reference/text`) */
+.text-nav {
+  gap: var(--sp-2);
+}
+
+.text-nav__pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--surface-active);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-11);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.text-nav__pill:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.text-nav__pill.is-active {
+  color: var(--accent);
+}
+
+.text-nav__pill:disabled {
+  color: var(--text-3);
+  cursor: default;
+}
+
+/* Lokale Untertitel: Importfläche */
+.text-import {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  height: 160px;
+  margin: 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-active);
+  color: var(--text-1);
+  font: inherit;
+  cursor: pointer;
+}
+
+.text-import:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.text-import__title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-13);
+  font-weight: 600;
+}
+
+.text-import__title svg {
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  box-sizing: content-box;
+}
+
+.text-import__hint {
+  color: var(--text-3);
+  font-size: var(--fs-11);
+}

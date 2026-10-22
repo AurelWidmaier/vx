@@ -110,16 +110,17 @@ async fn read_json_file(path: String) -> Result<String, ProjectIoError> {
         .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound).into())
 }
 
-/// Untertitel-Datei (.srt/.vtt) lesen bzw. schreiben – nur diese Endungen.
+/// Untertitel-Datei (.srt/.vtt/.lrc/.ass/.ssa) lesen bzw. schreiben – nur diese Endungen.
 fn check_subtitle_path(path: &std::path::Path) -> Result<(), ProjectIoError> {
-    let ok = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("srt") || e.eq_ignore_ascii_case("vtt"));
+    let ok = path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+        ["srt", "vtt", "lrc", "ass", "ssa"]
+            .iter()
+            .any(|x| e.eq_ignore_ascii_case(x))
+    });
     if ok {
         Ok(())
     } else {
-        Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "keine .srt/.vtt-Datei").into())
+        Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "keine Untertitel-Datei").into())
     }
 }
 

@@ -597,4 +597,8 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
     Kurve mit Häkchen; „Als Voreinstellung speichern“ = Befehl `text.savePreset` → `text-presets.json` in der
     App-Konfiguration (`editor/text-presets.ts`). Offen: Keyframe-Rauten für Text-Werte (KeyframeControl kennt nur
     Effekt-Parameter), Ausrichten oben/Mitte/unten bzw. senkrechter Text.
+    TX3: Asset-Reiter Text (`TextBrowser.tsx`, Pillen-Navigation): Text hinzufügen (Standardtext + Stile), Deine →
+    Voreinstellungen (eigene, Rechtsklick löscht; Klick = auf gewählten Text anwenden, sonst neuer Text), Texteffekte und
+    Automatische Untertitel deaktiviert, Lokale Untertitel = Importfläche. Parser zusätzlich LRC (`parseLrc`) und ASS/SSA
+    (`parseAss`), Auswahl nach Endung `parseSubtitleFile`. Reiter „Vorlagen“ entfernt (Nutzerwunsch: kein CapCut-Ding).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

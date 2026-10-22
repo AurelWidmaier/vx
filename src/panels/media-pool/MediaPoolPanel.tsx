@@ -15,7 +15,6 @@ import {
   CirclePlus,
   Film,
   Image,
-  LayoutTemplate,
   LoaderCircle,
   Plus,
   Palette,
@@ -52,7 +51,6 @@ const CATEGORIES: { id: string; icon: LucideIcon; enabled: boolean }[] = [
   // Platzhalter (später): Sticker, Untertitel, Vorlagen
   { id: "stickers", icon: Smile, enabled: true },
   { id: "subtitles", icon: Captions, enabled: true },
-  { id: "templates", icon: LayoutTemplate, enabled: false },
 ];
 
 const KIND_ICON = {

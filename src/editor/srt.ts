@@ -1,5 +1,5 @@
 /**
- * Untertitel-Dateien lesen: SRT und WebVTT (nur Zeiten + Text; Formatierung wie <i> fällt weg).
+ * Untertitel-Dateien lesen: SRT, WebVTT, LRC und ASS/SSA (nur Zeiten + Text; Formatierung fällt weg).
  * Zeiten in Sekunden – umgerechnet in Flicks wird erst im Befehl (auf ganze Bilder).
  */
 
@@ -47,6 +47,82 @@ export function parseSubtitles(content: string): Cue[] {
     if (body) cues.push({ start, end, text: body });
   }
   return cues.sort((x, y) => x.start - y.start);
+}
+
+/** Länge der letzten Zeile einer LRC-Datei (sie hat kein Ende), Sekunden. */
+const LRC_LAST_SECONDS = 3;
+
+const lines = (content: string) => content.replace(/\r\n?/g, "\n").split("\n");
+
+/** LRC (Liedtexte): „[mm:ss.xx]Text“, mehrere Zeitmarken je Zeile möglich; Ende = nächste Zeile. */
+export function parseLrc(content: string): Cue[] {
+  const starts: { start: number; text: string }[] = [];
+  for (const line of lines(content)) {
+    const stamps = [...line.matchAll(/\[(\d+):(\d{1,2}(?:[.,]\d{1,3})?)\]/g)];
+    if (stamps.length === 0) continue;
+    const text = clean(line.replace(/\[[^\]]*\]/g, ""));
+    for (const m of stamps) {
+      starts.push({ start: Number(m[1]) * 60 + Number(m[2].replace(",", ".")), text });
+    }
+  }
+  starts.sort((a, b) => a.start - b.start);
+  return starts
+    .map((s, i) => ({
+      start: s.start,
+      end: starts[i + 1]?.start ?? s.start + LRC_LAST_SECONDS,
+      text: s.text,
+    }))
+    .filter((c) => c.text !== "" && c.end > c.start);
+}
+
+/** ASS/SSA: Zeilen „Dialogue:“ im Abschnitt [Events], Spalten laut „Format:“. */
+export function parseAss(content: string): Cue[] {
+  let format: string[] = [];
+  let inEvents = false;
+  const cues: Cue[] = [];
+  for (const raw of lines(content)) {
+    const line = raw.trim();
+    if (line.startsWith("[")) {
+      inEvents = line.toLowerCase() === "[events]";
+      continue;
+    }
+    const colon = line.indexOf(":");
+    if (!inEvents || colon < 0) continue;
+    const kind = line.slice(0, colon).trim().toLowerCase();
+    const rest = line.slice(colon + 1);
+    if (kind === "format") {
+      format = rest.split(",").map((f) => f.trim().toLowerCase());
+      continue;
+    }
+    if (kind !== "dialogue" || format.length === 0) continue;
+    // Der Text ist die letzte Spalte und darf Kommas enthalten.
+    const parts = rest.split(",");
+    const head = parts.slice(0, format.length - 1);
+    const field = (name: string) => head[format.indexOf(name)]?.trim() ?? "";
+    const start = parseTimestamp(field("start"));
+    const end = parseTimestamp(field("end"));
+    const body = parts
+      .slice(format.length - 1)
+      .join(",")
+      .replace(/\{[^}]*\}/g, "")
+      .replace(/\\[Nn]/g, "\n")
+      .replace(/\\h/g, " ")
+      .split("\n")
+      .map(clean)
+      .filter((l) => l !== "")
+      .join("\n");
+    if (start !== null && end !== null && end > start && body)
+      cues.push({ start, end, text: body });
+  }
+  return cues.sort((a, b) => a.start - b.start);
+}
+
+/** Datei nach Endung lesen (srt, vtt, lrc, ass, ssa). */
+export function parseSubtitleFile(name: string, content: string): Cue[] {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  if (ext === "lrc") return parseLrc(content);
+  if (ext === "ass" || ext === "ssa") return parseAss(content);
+  return parseSubtitles(content);
 }
 
 /** Untertitel als SRT (für den Export). */

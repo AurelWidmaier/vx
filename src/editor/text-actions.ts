@@ -22,6 +22,11 @@ export const TEXT_STYLES = stylesFile.styles as unknown as TextStyle[];
 /** Text-Clip am Kopf anlegen (Vorlage `styleId`) und auswählen. */
 export function addTextClip(styleId = "default"): void {
   const style = TEXT_STYLES.find((s) => s.id === styleId) ?? TEXT_STYLES[0];
+  addTextWithParams(style.params);
+}
+
+/** Text-Clip am Kopf mit diesen Werten anlegen (z. B. eigene Voreinstellung) und auswählen. */
+export function addTextWithParams(params: Record<string, ParamValue>): void {
   const { dispatch } = useEditor.getState();
   const seq = selectRootSequence(useEditor.getState());
   const id = newId("c");
@@ -31,7 +36,7 @@ export function addTextClip(styleId = "default"): void {
       useTransport.getState().playhead,
       TEXT_SECONDS * FLICKS_PER_SECOND,
       id,
-      style.params,
+      params,
     ),
   );
   useUi.getState().setSelectedClips([id]);

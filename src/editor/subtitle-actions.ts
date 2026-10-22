@@ -4,7 +4,7 @@ import { i18n } from "../app/i18n";
 import { useUi } from "../app/ui-store";
 import { toast } from "../ui/toast-store";
 import { insertSubtitles, subtitleCues } from "./commands/subtitles";
-import { parseSubtitles, toSrt } from "./srt";
+import { parseSubtitleFile, toSrt } from "./srt";
 import { selectRootSequence, useEditor } from "./store";
 import { TEXT_STYLES } from "./text-actions";
 import { FLICKS_PER_SECOND } from "./time";
@@ -16,15 +16,17 @@ const SUBTITLE_SECONDS = 2;
 const style = () => TEXT_STYLES.find((s) => s.id === "subtitle")?.params ?? {};
 const trackName = () => i18n.t("subtitles.track");
 
-/** SRT/VTT-Datei wählen und als Untertitel ab 0 einfügen (ein Undo-Schritt). */
+/** Untertitel-Datei (SRT, VTT, LRC, ASS) wählen und als Untertitel ab 0 einfügen (ein Undo-Schritt). */
 export async function importSubtitleFile(): Promise<void> {
   const path = await open({
     multiple: false,
-    filters: [{ name: i18n.t("subtitles.filter"), extensions: ["srt", "vtt"] }],
+    filters: [
+      { name: i18n.t("subtitles.filter"), extensions: ["srt", "vtt", "lrc", "ass", "ssa"] },
+    ],
   });
   if (typeof path !== "string") return;
   try {
-    const cues = parseSubtitles(await invoke<string>("read_subtitle_file", { path }));
+    const cues = parseSubtitleFile(path, await invoke<string>("read_subtitle_file", { path }));
     if (cues.length === 0) {
       toast({ kind: "warning", title: i18n.t("subtitles.empty") });
       return;

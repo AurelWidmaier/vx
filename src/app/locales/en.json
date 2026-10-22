@@ -527,7 +527,7 @@
     },
     "subtitles": {
       "add": "Add subtitle",
-      "import": "Import subtitles (SRT/VTT)",
+      "import": "Import subtitles",
       "export": "Export subtitles (SRT)"
     },
     "text": {
@@ -753,7 +753,17 @@
     "bubble": "Bubble",
     "effects": "Effects",
     "glow": "Glow",
-    "curve": "Curve"
+    "curve": "Curve",
+    "add": "Add text",
+    "yours": "Yours",
+    "presets": "Presets",
+    "noPresets": "No presets yet",
+    "removePreset": "Delete preset",
+    "textEffects": "Text effects",
+    "autoCaptions": "Auto captions",
+    "localCaptions": "Local captions",
+    "importFile": "Import file",
+    "importFormats": "Supported formats: SRT, VTT, LRC and ASS"
   },
   "fx": {
     "search": "Search effects",
