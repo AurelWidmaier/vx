@@ -6,6 +6,7 @@ import { RichResult, S, ToolError, type AiTool, type Args, type ToolContext } fr
 import { BASE_TOOLS } from "./tools";
 import { MEDIA_TOOLS } from "./tools-media";
 import { MOTION_TOOLS } from "./tools-motion";
+import { GUIDE_TOOLS } from "./tools-guide";
 import { loadCore } from "../engine/core";
 
 /**
@@ -74,7 +75,13 @@ const batchTool: AiTool = {
   },
 };
 
-export const TOOLS: AiTool[] = [...BASE_TOOLS, ...MEDIA_TOOLS, ...MOTION_TOOLS, batchTool];
+export const TOOLS: AiTool[] = [
+  ...GUIDE_TOOLS,
+  ...BASE_TOOLS,
+  ...MEDIA_TOOLS,
+  ...MOTION_TOOLS,
+  batchTool,
+];
 
 export const toolListings = (): ToolListing[] =>
   TOOLS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));

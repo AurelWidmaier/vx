@@ -70,7 +70,8 @@ Claude Code ──HTTP (MCP, 127.0.0.1, Token)──▶ src-tauri/src/ai_bridge.
   (`vx_motion_api` = Doku für Claude, `vx_add_motion`, `vx_update_motion`, Prüfen per `vx_render_frames`),
   K4e Vorlagen-Bibliothek (mitgelieferte eigene Startvorlagen: Bauchbinde, Zähler, Fortschrittsbalken,
   Call-to-Action, kinetischer Titel; Claude/Nutzer speichern eigene in der App-Konfiguration).
-- **K5 Schnitt-Anleitung.** Skill `.claude/skills/vx-edit/` für Claude Code: Ablauf (sichten → Plan → Rohschnitt
+- **K5 Schnitt-Anleitung.** ✅ erledigt 2026-10-25 (als Werkzeug `vx_editing_guide` über die Brücke statt nur als
+  lokaler Skill; Stilvorgaben per `vx_save_editing_style`). Skill `.claude/skills/vx-edit/` für Claude Code: Ablauf (sichten → Plan → Rohschnitt
   → Feinschnitt → Grafiken/Untertitel → Bilder prüfen → Bericht), Regeln für 9:16 (Hook in 1–2 s, Tempo,
   Lesbarkeit, sichere Ränder), Stil des Nutzers (anpassbar).
 - **K6 Ende-zu-Ende-Test** mit echtem Material des Nutzers, Messung und Feinschliff.

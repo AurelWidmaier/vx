@@ -668,6 +668,12 @@ templates.rs` rendert jede über ihre Dauer (Kontaktbogen `target/vx-motion-temp
   (`MotionTemplateGrid.tsx`, WASM bei 60 % der Dauer, 9:16), Rechtsklick löscht eigene. Werkzeuge
   `vx_motion_templates` (mit Einstellungen, optional Skript), `vx_add_motion {template}`, `vx_save_motion_template`.
   Offen: Keyframe-Rauten für Generator-Parameter, Rendern im Worker.
+  K5 erledigt (2026-10-25, Schnitt-Anleitung): `src/ai/editing-guide.md` (Ablauf Brief → Sichten → Plan →
+  Rohschnitt → Feinschnitt → Politur → Prüfen → Bericht, 9:16-Regeln, Motion-Design-Regeln) über das Werkzeug
+  `vx_editing_guide` (plus Stilvorgaben des Nutzers aus der App-Konfiguration `editing-style.md`, gepflegt per
+  `vx_save_editing_style`) – über die Brücke, damit sie in jeder Sitzung gilt; Server-Anleitung verweist darauf.
+  Skill `.claude/skills/vx-edit/SKILL.md` (kurz, zeigt auf das Werkzeug). Nächster Schritt K6: Test mit
+  echtem Material des Nutzers.
   Test-Hinweis: Läuft die installierte App, scheitert `tauri dev` an WebView2 (0x8007139F, gleicher Datenordner) –
   eigene Instanz mit `$env:WEBVIEW2_USER_DATA_FOLDER = "<scratchpad>\webview"` starten, Werkzeuge per CDP
   (`import('/src/ai/run.ts')` → `runTool`) aufrufen; Port 47800 gehört dann der installierten App.

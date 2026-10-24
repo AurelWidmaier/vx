@@ -116,6 +116,25 @@ async fn write_motion_templates(app: AppHandle, json: String) -> Result<(), Proj
     project_io::write_config_file(&motion_templates_file(&app)?, &json)
 }
 
+fn editing_style_file(app: &AppHandle) -> Result<PathBuf, ProjectIoError> {
+    Ok(app
+        .path()
+        .app_config_dir()
+        .map_err(std::io::Error::other)?
+        .join("editing-style.md"))
+}
+
+/// Stilvorgaben des Nutzers für Claude (Schnitt-Anleitung, `vx_editing_guide`). `None` = noch keine.
+#[tauri::command]
+async fn read_editing_style(app: AppHandle) -> Result<Option<String>, ProjectIoError> {
+    project_io::read_config_file(&editing_style_file(&app)?)
+}
+
+#[tauri::command]
+async fn write_editing_style(app: AppHandle, text: String) -> Result<(), ProjectIoError> {
+    project_io::write_config_file(&editing_style_file(&app)?, &text)
+}
+
 /// Profil exportieren/importieren an einen vom Nutzer gewählten Ort (nur .json, ≤ 1 MB).
 #[tauri::command]
 async fn write_json_file(path: String, json: String) -> Result<(), ProjectIoError> {
@@ -283,6 +302,8 @@ pub fn run() {
             read_text_presets,
             write_text_presets,
             read_motion_templates,
+            read_editing_style,
+            write_editing_style,
             write_motion_templates,
             luts::import_lut,
             luts::list_luts,

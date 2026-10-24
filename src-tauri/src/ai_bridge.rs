@@ -29,9 +29,9 @@ const PROTOCOL_VERSION: &str = "2025-06-18";
 const SERVER_INSTRUCTIONS: &str = "VX Studio is a video editor running on the user's computer. \
 These tools edit the project that is open in the app, live, through the same commands as the user \
 (each tool call is one undo step; pass the same `group` to merge calls into one step). Times are in \
-seconds and snap to the sequence frame grid. Start with vx_get_project, vx_list_media and vx_catalog. \
-Before cutting, look at the material: vx_analyze_media (scene changes, pauses) and vx_media_frames (stills \
-from the source). After editing, check the result with vx_render_frames.";
+seconds and snap to the sequence frame grid. Before your first edit in a conversation, read \
+vx_editing_guide (workflow, craft rules and the user's personal style). Then look at the material \
+(vx_analyze_media, vx_media_frames, vx_transcribe) before cutting, and check the result with vx_render_frames.";
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
