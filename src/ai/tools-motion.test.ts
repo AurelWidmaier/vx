@@ -97,6 +97,44 @@ describe("motion tools", () => {
   });
 });
 
+describe("motion templates", () => {
+  it("lists built-in templates with their settings and inserts one", async () => {
+    const r = await runTool("vx_motion_templates", {});
+    const list = JSON.parse(r.content[0].type === "text" ? r.content[0].text : "[]") as {
+      id: string;
+      source: string;
+      settings: { name: string }[];
+    }[];
+    const counter = list.find((t) => t.id === "counter");
+    expect(counter?.source).toBe("builtin");
+    expect(counter?.settings.map((s) => s.name)).toContain("target");
+    const added = await call("vx_add_motion", {
+      template: "counter",
+      values: { target: 500 },
+    });
+    expect(added).toMatchObject({ kind: "motion", start: 0, end: 5 });
+    const clip = clips().find((c) => c.id === added.id);
+    expect(clip?.type === "generator" && clip.params.target.value).toBe(500);
+    await expect(call("vx_add_motion", { template: "nope" })).rejects.toThrow(/Unknown template/);
+    await expect(call("vx_add_motion", {})).rejects.toThrow(/script/);
+  });
+
+  it("saves a clip as the user's own template", async () => {
+    const { id } = await call("vx_add_motion", { script: SCRIPT, values: { title: "Eigen" } });
+    const saved = await call("vx_save_motion_template", { clipId: id, name: "Mein Titel" });
+    expect(saved.name).toBe("Mein Titel");
+    const r = await runTool("vx_motion_templates", { withScript: true });
+    const own = (
+      JSON.parse(r.content[0].type === "text" ? r.content[0].text : "[]") as {
+        source: string;
+        script?: string;
+      }[]
+    ).filter((t) => t.source === "own");
+    expect(own).toHaveLength(1);
+    expect(own[0].script).toContain("fn frame");
+  });
+});
+
 // Kontrolle: dieselbe WASM-Datei rendert das Skript (Vorschau-Weg).
 describe("motion render via WASM", () => {
   it("renders only the covered area", () => {

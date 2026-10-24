@@ -3,6 +3,13 @@ import { setGeneratorParams } from "../editor/commands/params";
 import { insertMotionClip } from "../editor/commands/timeline";
 import { compileMotion, isMotionClip, SCRIPT_PARAM, type MotionParamDecl } from "../editor/motion";
 import { newId } from "../editor/new-project";
+import {
+  loadMotionTemplates,
+  MOTION_TEMPLATES,
+  saveMotionTemplate,
+  useMotionTemplates,
+  type MotionTemplate,
+} from "../editor/motion-templates";
 import { useTransport } from "../editor/transport";
 import { loadCore } from "../engine/core";
 import { describeClip } from "./describe";
@@ -91,7 +98,56 @@ function hexColor(s: string): [number, number, number, number] | null {
   return [n(0), n(2), n(4), n(6)];
 }
 
+function findTemplate(id: string): MotionTemplate | undefined {
+  return [...MOTION_TEMPLATES, ...useMotionTemplates.getState().templates].find((t) => t.id === id);
+}
+
 export const MOTION_TOOLS: AiTool[] = [
+  {
+    name: "vx_motion_templates",
+    description:
+      "List ready-made motion graphics (built-in: lower third, counter, progress bar, subscribe button, kinetic title, highlight circle; plus the user's own). Use one via vx_add_motion {template}, or read its script (withScript) as a starting point for your own.",
+    inputSchema: S.obj({ withScript: S.bool("Include the scripts (long).") }),
+    run: async (args) => {
+      await loadMotionTemplates();
+      const core = await loadCore();
+      const withScript = args.withScript === true;
+      const list = (source: "builtin" | "own", items: MotionTemplate[]) =>
+        items.map((t) => {
+          const result = compileMotion(core, t.script);
+          return {
+            id: t.id,
+            source,
+            label: t.label.en === t.label.de ? t.label.en : `${t.label.en} / ${t.label.de}`,
+            duration: t.duration,
+            settings: result.ok ? result.params.map((d) => ({ name: d.name, type: d.kind })) : [],
+            ...(withScript ? { script: t.script } : {}),
+          };
+        });
+      return [
+        ...list("builtin", MOTION_TEMPLATES),
+        ...list("own", useMotionTemplates.getState().templates),
+      ];
+    },
+  },
+  {
+    name: "vx_save_motion_template",
+    description:
+      "Save a motion graphic clip (script, current setting values, length) as the user's own template – it then appears in the app under Text → Motion graphic → Yours.",
+    inputSchema: S.obj(
+      { clipId: S.str("Motion graphic clip id."), name: S.str("Template name.") },
+      ["clipId", "name"],
+    ),
+    needsEditor: true,
+    run: async (args, ctx) => {
+      const clipId = str(args, "clipId");
+      const { clip } = findClip(ctx.seq(), clipId);
+      if (!isMotionClip(clip)) throw new ToolError(`Clip "${clipId}" is not a motion graphic.`);
+      const tpl = await saveMotionTemplate(str(args, "name"), clipId);
+      if (!tpl) throw new ToolError("Could not save the template.");
+      return { id: tpl.id, name: tpl.label.de };
+    },
+  },
   {
     name: "vx_motion_api",
     description:
@@ -106,18 +162,26 @@ export const MOTION_TOOLS: AiTool[] = [
     inputSchema: S.obj(
       {
         script: S.str("Rhai script with fn frame(c) and optionally fn params()."),
+        template: S.str("Instead of script: template id from vx_motion_templates."),
         start: S.num("Seconds (default playhead)."),
         duration: S.num("Seconds (default 4)."),
         values: S.any('Values for settings declared in params(), e.g. {title: "Hi"}.'),
         group: S.group,
       },
-      ["script"],
+      [],
     ),
     needsEditor: true,
     run: async (args, ctx) => {
-      const script = str(args, "script");
+      const templateId = optStr(args, "template");
+      const template = templateId ? findTemplate(templateId) : undefined;
+      if (templateId && !template) throw new ToolError(`Unknown template "${templateId}".`);
+      const script = optStr(args, "script") ?? template?.script;
+      if (!script) throw new ToolError('Give "script" or "template".');
       const decls = await compile(script);
-      const values = args.values === undefined ? {} : checkValues(decls, obj(args, "values"));
+      const values = {
+        ...(template && !args.script ? template.values : {}),
+        ...(args.values === undefined ? {} : checkValues(decls, obj(args, "values"))),
+      };
       const seq = ctx.seq();
       const rate = seq.format.frameRate;
       const start = optNum(args, "start");
@@ -126,7 +190,7 @@ export const MOTION_TOOLS: AiTool[] = [
         insertMotionClip(
           seq.id,
           start !== undefined ? toFlicks(start, rate) : useTransport.getState().playhead,
-          toFlicks(Math.max(0.1, optNum(args, "duration") ?? 4), rate),
+          toFlicks(Math.max(0.1, optNum(args, "duration") ?? template?.duration ?? 4), rate),
           id,
           script,
           values,

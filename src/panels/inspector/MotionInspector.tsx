@@ -14,6 +14,7 @@ import { selectRootSequence, useEditor } from "../../editor/store";
 import { motionErrors } from "../../engine/preview-engine";
 import { useCore } from "../../engine/useCore";
 import { Button } from "../../ui/Button";
+import { CommandButton } from "../../app/commands/CommandButton";
 import { InfoTip } from "../../ui/InfoTip";
 import { PropertyRow } from "../../ui/PropertyRow";
 import { Section } from "../../ui/Section";
@@ -145,6 +146,7 @@ function MotionTab({ clip }: { clip: GeneratorClip }) {
           </p>
         )}
         <div className="motion-script__actions">
+          <CommandButton id="motion.saveTemplate" />
           <Button
             variant="primary"
             icon={Check}

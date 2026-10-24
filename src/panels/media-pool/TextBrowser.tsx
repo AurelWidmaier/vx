@@ -22,8 +22,9 @@ import {
 import { loadCore } from "../../engine/core";
 import type { ParamValue } from "@vx/shared-types";
 import { openContextMenu } from "../../ui/menu-store";
+import { MotionTemplateGrid } from "./MotionTemplateGrid";
 
-type View = "add" | "presets" | "templates" | "local";
+type View = "add" | "presets" | "templates" | "motion" | "local";
 
 /** Vorschaubild: mit vx-text gerastert (wie im Bild), als Bild-URL. */
 async function renderText(params: Record<string, ParamValue>): Promise<string | null> {
@@ -50,7 +51,6 @@ export function TextBrowser() {
   const { t } = useTranslation();
   const [view, setView] = useState<View>("add");
   const autoCaptions = useCommand("subtitles.auto");
-  const addMotion = useCommand("timeline.addMotion");
   const [yoursOpen, setYoursOpen] = useState(false);
   const pill = (v: View, label: string) => (
     <button
@@ -87,14 +87,7 @@ export function TextBrowser() {
           {t("text.textEffects")}
         </button>
         {pill("templates", t("text.templates"))}
-        <button
-          type="button"
-          className="text-nav__pill"
-          disabled={!addMotion.enabled}
-          onClick={addMotion.run}
-        >
-          {t("text.motion")}
-        </button>
+        {pill("motion", t("text.motion"))}
         <button
           type="button"
           className="text-nav__pill"
@@ -109,6 +102,7 @@ export function TextBrowser() {
         {view === "add" && <AddText />}
         {view === "presets" && <Presets />}
         {view === "templates" && <Templates />}
+        {view === "motion" && <MotionTemplateGrid />}
         {view === "local" && <LocalCaptions />}
       </div>
     </div>

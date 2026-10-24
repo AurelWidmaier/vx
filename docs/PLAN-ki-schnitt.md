@@ -52,7 +52,7 @@ Claude Code ──HTTP (MCP, 127.0.0.1, Token)──▶ src-tauri/src/ai_bridge.
   Modell (`ggml-large-v3-turbo-q5_0`, ~550 MB) bei Bedarf von Hugging Face in den App-Cache, Job „transcribe“,
   Wörter mit Zeitstempeln, Cache je Fingerabdruck. Werkzeug `vx_transcript`; Untertitel-Knopf
   „Automatisch (KI)“ wird damit aktiv.
-- **K4 Motion Graphics als Skript** — K4a–d ✅ erledigt 2026-10-25 (Golden max. 0); offen K4e Vorlagen.
+- **K4 Motion Graphics als Skript** — ✅ erledigt 2026-10-25 (K4a–e, Golden max. 0, 6 Vorlagen).
   (Nutzerwunsch 2026-10-24: „wirkliche Skripte schreiben, nicht nur Texte
   aus den Vorlagen“). Generator `core.motion`: Claude schreibt ein **Rhai-Skript** (Rust-eigene Skriptsprache,
   läuft nativ UND in WASM, abgeschottet: kein Datei-/Netzzugriff, Schritt-Limit gegen Endlosschleifen). Das

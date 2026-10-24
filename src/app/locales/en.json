@@ -538,6 +538,9 @@
     },
     "text": {
       "savePreset": "Save as preset"
+    },
+    "motion": {
+      "saveTemplate": "Save as template"
     }
   },
   "shortcuts": {
@@ -851,6 +854,12 @@
     "settings": "Settings",
     "script": "Script",
     "scriptInfo": "Rhai script: fn frame(c) builds every frame, fn params() declares the settings above. Ctrl+Enter applies.",
-    "apply": "Apply"
+    "apply": "Apply",
+    "blank": "Blank",
+    "yours": "Yours",
+    "deleteTemplate": "Delete template",
+    "saveTitle": "Save as motion template",
+    "newName": "My graphic",
+    "saveFailed": "Template could not be saved"
   }
 }

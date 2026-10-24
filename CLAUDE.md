@@ -658,8 +658,16 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   Befehl `timeline.addMotion` (Text → Motion Graphic), Werkzeuge `vx_motion_api`, `vx_add_motion`,
   `vx_update_motion` (Skript wird vorher übersetzt, Fehler mit Zeile); `vx_set_params`/`vx_set_keyframes` kennen
   Skript-Einstellungen. Schriften aus `font("…")` lädt Export (`fonts::project_variants`) und Vorschau vorab.
-  WASM wächst durch Rhai auf ~6,2 MB. Offen: K4e Vorlagen-Bibliothek, Keyframe-Rauten für Generator-Parameter,
-  Rendern im Worker.
+  WASM wächst durch Rhai auf ~6,2 MB.
+  K4e erledigt (2026-10-25, Vorlagen): `presets/motion-templates.json` – 6 eigene Vorlagen (Bauchbinde, Zähler,
+  Fortschrittsbalken, Abonnieren-Knopf, kinetischer Titel, Markierungskreis), Test `crates/vx-motion/tests/
+templates.rs` rendert jede über ihre Dauer (Kontaktbogen `target/vx-motion-templates.png`). Achtung in Skripten:
+  Linien der Länge 0 mit runden Enden zeichnen einen Punkt – erst zeigen, wenn sie wachsen. Eigene Vorlagen
+  `editor/motion-templates.ts` (App-Konfiguration `motion-templates.json`, Tauri `read/write_motion_templates`),
+  Befehl `motion.saveTemplate` (Inspector-Knopf, Namensdialog). Text → Motion Graphic = Kacheln mit Vorschau
+  (`MotionTemplateGrid.tsx`, WASM bei 60 % der Dauer, 9:16), Rechtsklick löscht eigene. Werkzeuge
+  `vx_motion_templates` (mit Einstellungen, optional Skript), `vx_add_motion {template}`, `vx_save_motion_template`.
+  Offen: Keyframe-Rauten für Generator-Parameter, Rendern im Worker.
   Test-Hinweis: Läuft die installierte App, scheitert `tauri dev` an WebView2 (0x8007139F, gleicher Datenordner) –
   eigene Instanz mit `$env:WEBVIEW2_USER_DATA_FOLDER = "<scratchpad>\webview"` starten, Werkzeuge per CDP
   (`import('/src/ai/run.ts')` → `runTool`) aufrufen; Port 47800 gehört dann der installierten App.

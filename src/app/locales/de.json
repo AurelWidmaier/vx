@@ -538,6 +538,9 @@
     },
     "text": {
       "savePreset": "Als Voreinstellung speichern"
+    },
+    "motion": {
+      "saveTemplate": "Als Vorlage speichern"
     }
   },
   "shortcuts": {
@@ -851,6 +854,12 @@
     "settings": "Einstellungen",
     "script": "Skript",
     "scriptInfo": "Rhai-Skript: fn frame(c) baut jedes Bild, fn params() meldet die Einstellungen oben. Strg+Enter übernimmt.",
-    "apply": "Übernehmen"
+    "apply": "Übernehmen",
+    "blank": "Leer",
+    "yours": "Deine",
+    "deleteTemplate": "Vorlage löschen",
+    "saveTitle": "Als Motion-Vorlage speichern",
+    "newName": "Meine Grafik",
+    "saveFailed": "Vorlage konnte nicht gespeichert werden"
   }
 }

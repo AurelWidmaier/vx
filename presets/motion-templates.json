@@ -1,0 +1,59 @@
+{
+  "_comment": "Motion-Graphics-Vorlagen (Text → Motion Graphic). Eigenes Design; Rhai-Skripte für vx-motion (Bausteine: crates/vx-motion/API.md). Einstellungen aus params() sind im Inspector änderbar. Test: crates/vx-motion/tests/templates.rs rendert jede Vorlage.",
+  "templates": [
+    {
+      "id": "lower-third",
+      "label": {
+        "de": "Bauchbinde",
+        "en": "Lower third"
+      },
+      "duration": 4,
+      "script": "fn params() {\n    [\n        #{ name: \"title\", type: \"text\", value: \"Aurel Widmaier\", label: \"Titel\" },\n        #{ name: \"subtitle\", type: \"text\", value: \"Videograf\", label: \"Untertitel\" },\n        #{ name: \"accent\", type: \"color\", value: \"#4f6bff\", label: \"Akzent\" },\n        #{ name: \"accent2\", type: \"color\", value: \"#c044f5\", label: \"Akzent 2\" },\n    ]\n}\n\nfn frame(c) {\n    let k = ease(\"outCubic\", progress(c.t, 0.0, 0.6));\n    let out = ease(\"inCubic\", progress(c.t, c.duration - 0.4, c.duration));\n    let y = c.height - 460;\n    let w = c.width - 160;\n    let rise = ease(\"outCubic\", progress(c.t, 0.25, 0.7));\n    group([\n        rect(80, y, w * k, 180, 28)\n            .fill(linear(80, 0, 80 + w, 0, [[0, c.p.accent], [1, c.p.accent2]]))\n            .shadow(0, 10, 20, rgba(0, 0, 0, 0.45)),\n        line(120, y + 146, 120 + (w - 80) * ease(\"outCubic\", progress(c.t, 0.35, 0.9)), y + 146)\n            .stroke(with_alpha(\"white\", 0.85), 4),\n        text(c.p.title).size(62).weight(800).anchor(0, 0.5).at(120, y + 62 + 14 * (1.0 - rise))\n            .opacity(progress(c.t, 0.25, 0.6)),\n        text(c.p.subtitle).size(34).weight(500).color(with_alpha(\"white\", 0.8)).anchor(0, 0.5)\n            .at(120, y + 108).opacity(progress(c.t, 0.4, 0.8)),\n    ]).opacity(1.0 - out)\n}\n"
+    },
+    {
+      "id": "counter",
+      "label": {
+        "de": "Zähler",
+        "en": "Counter"
+      },
+      "duration": 5,
+      "script": "fn params() {\n    [\n        #{ name: \"target\", type: \"number\", value: 10000, min: 0, max: 10000000, label: \"Zielwert\" },\n        #{ name: \"label\", type: \"text\", value: \"ABONNENTEN\", label: \"Beschriftung\" },\n        #{ name: \"accent\", type: \"color\", value: \"#5b8cff\", label: \"Akzent\" },\n        #{ name: \"count_time\", type: \"number\", value: 1.6, min: 0.3, max: 10, label: \"Zähldauer (s)\" },\n    ]\n}\n\nfn frame(c) {\n    let cx = c.width / 2;\n    let cy = c.height * 0.4;\n    let r = c.width * 0.22;\n    let k = ease(\"outCubic\", progress(c.t, 0.2, 0.2 + c.p.count_time));\n    let pop = spring(c.t, 220.0, 14.0);\n    let out = ease(\"inCubic\", progress(c.t, c.duration - 0.35, c.duration));\n    group([\n        circle(cx, cy, r).no_fill().stroke(with_alpha(\"white\", 0.12), 26),\n        circle(cx, cy, r).no_fill().stroke(c.p.accent, 26).trim(0, k).glow(18, c.p.accent, 1.2),\n        text(thousands(c.p.target * k, \".\")).size(r * 0.5).weight(800).at(cx, cy - r * 0.06).scale(pop),\n        text(c.p.label).size(r * 0.16).spacing(0.2).color(with_alpha(\"white\", 0.7)).at(cx, cy + r * 0.36),\n    ]).opacity(1.0 - out).scale(1.0 - 0.2 * out).pivot(cx, cy)\n}\n"
+    },
+    {
+      "id": "progress-bar",
+      "label": {
+        "de": "Fortschrittsbalken",
+        "en": "Progress bar"
+      },
+      "duration": 10,
+      "script": "fn params() {\n    [\n        #{ name: \"accent\", type: \"color\", value: \"#ffcc33\", label: \"Farbe\" },\n        #{ name: \"show_percent\", type: \"bool\", value: true, label: \"Prozent zeigen\" },\n        #{ name: \"edge\", type: \"choice\", options: [\"top\", \"bottom\"], value: \"top\", label: \"Rand\" },\n    ]\n}\n\nfn frame(c) {\n    let h = 14;\n    let y = if c.p.edge == \"top\" { 0 } else { c.height - h };\n    let p = c.progress;\n    let intro = ease(\"outCubic\", progress(c.t, 0.0, 0.4));\n    let items = [\n        rect(0, y, c.width, h).fill(rgba(0, 0, 0, 0.35)),\n        rect(0, y, c.width * p, h).fill(c.p.accent).glow(10, c.p.accent, 0.8),\n    ];\n    if c.p.show_percent {\n        let ty = if c.p.edge == \"top\" { y + h + 40 } else { y - 40 };\n        let x = clamp(c.width * p, 70, c.width - 70);\n        items.push(rect(x - 60, ty - 26, 120, 52, 26).fill(rgba(0, 0, 0, 0.55)));\n        items.push(text(fmt(p * 100) + \" %\").size(30).weight(700).at(x, ty));\n    }\n    group(items).opacity(intro)\n}\n"
+    },
+    {
+      "id": "subscribe",
+      "label": {
+        "de": "Abonnieren-Knopf",
+        "en": "Subscribe button"
+      },
+      "duration": 3.5,
+      "script": "fn params() {\n    [\n        #{ name: \"label\", type: \"text\", value: \"ABONNIEREN\", label: \"Text\" },\n        #{ name: \"done\", type: \"text\", value: \"ABONNIERT\", label: \"Text danach\" },\n        #{ name: \"color\", type: \"color\", value: \"#ff2d3c\", label: \"Farbe\" },\n        #{ name: \"click_at\", type: \"number\", value: 1.4, min: 0.3, max: 10, label: \"Klick bei (s)\" },\n    ]\n}\n\nfn frame(c) {\n    let cx = c.width / 2;\n    let cy = c.height * 0.72;\n    let w = c.width * 0.62;\n    let h = 128;\n    let appear = spring(c.t, 260.0, 16.0);\n    let clicked = c.t >= c.p.click_at;\n    let dip = if clicked { 1.0 - progress(c.t, c.p.click_at, c.p.click_at + 0.18) } else { 0.0 };\n    let press = 1.0 - 0.08 * dip;\n    let out = ease(\"inBack\", progress(c.t, c.duration - 0.4, c.duration));\n    let fill = if clicked { \"#3a3a3a\" } else { c.p.color };\n    let ripple = progress(c.t, c.p.click_at, c.p.click_at + 0.6);\n    // Mauszeiger fährt zum Knopf und klickt.\n    let move_k = ease(\"inOutCubic\", progress(c.t, 0.5, c.p.click_at));\n    let px = lerp(cx + w * 0.7, cx + w * 0.18, move_k);\n    let py = lerp(cy + 260, cy + 20, move_k);\n    let cursor = path().move_to(0, 0).line_to(0, 56).line_to(15, 43).line_to(26, 66).line_to(36, 61)\n        .line_to(25, 39).line_to(44, 39).close()\n        .fill(\"white\").stroke(\"black\", 3).at(px, py).shadow(0, 4, 6, rgba(0, 0, 0, 0.5));\n    group([\n        rect(cx - w / 2, cy - h / 2, w, h, h / 2).fill(fill).shadow(0, 12, 24, rgba(0, 0, 0, 0.4)),\n        text(if clicked { c.p.done } else { c.p.label }).size(54).weight(800).spacing(0.06).at(cx, cy),\n        if ripple > 0.0 && ripple < 1.0 {\n            circle(cx + w * 0.18, cy, 30 + 220 * ripple).no_fill()\n                .stroke(with_alpha(\"white\", 0.6 * (1.0 - ripple)), 6)\n        },\n        if c.t < c.p.click_at + 0.8 { cursor },\n    ]).scale(appear * press * (1.0 - out)).pivot(cx, cy)\n}\n"
+    },
+    {
+      "id": "kinetic-title",
+      "label": {
+        "de": "Kinetischer Titel",
+        "en": "Kinetic title"
+      },
+      "duration": 4,
+      "script": "fn params() {\n    [\n        #{ name: \"title\", type: \"text\", value: \"So geht das wirklich\", label: \"Titel (Wörter)\" },\n        #{ name: \"accent\", type: \"color\", value: \"#ffd23f\", label: \"Akzent\" },\n        #{ name: \"size\", type: \"number\", value: 110, min: 30, max: 300, label: \"Größe\" },\n        #{ name: \"stagger\", type: \"number\", value: 0.12, min: 0.02, max: 1, label: \"Versatz (s)\" },\n    ]\n}\n\nfn frame(c) {\n    let words = c.p.title.split(\" \");\n    let n = words.len();\n    let lh = c.p.size * 1.08;\n    let top = c.height * 0.42 - (n - 1) * lh / 2;\n    let out = ease(\"inCubic\", progress(c.t, c.duration - 0.35, c.duration));\n    let items = [];\n    for i in 0..n {\n        let start = 0.1 + i * c.p.stagger;\n        let k = ease(\"outBack\", progress(c.t, start, start + 0.45));\n        let last = i == n - 1;\n        let y = top + i * lh;\n        items.push(text(words[i]).size(c.p.size).weight(900)\n            .color(if last { c.p.accent } else { \"white\" })\n            .at(c.width / 2, y + 60 * (1.0 - k)).scale(0.6 + 0.4 * k).opacity(clamp(k, 0.0, 1.0))\n            .shadow(0, 6, 10, rgba(0, 0, 0, 0.45)));\n    }\n    let u = ease(\"outCubic\", progress(c.t, 0.1 + n * c.p.stagger, 0.5 + n * c.p.stagger));\n    let uy = top + (n - 1) * lh + c.p.size * 0.62;\n    // Linie der Länge 0 zeichnete mit runden Enden einen Punkt – erst zeigen, wenn sie wächst.\n    if u > 0.01 {\n        items.push(line(c.width / 2 - c.width * 0.3 * u, uy, c.width / 2 + c.width * 0.3 * u, uy)\n            .stroke(c.p.accent, 12));\n    }\n    group(items).opacity(1.0 - out)\n}\n"
+    },
+    {
+      "id": "highlight-circle",
+      "label": {
+        "de": "Markierungskreis",
+        "en": "Highlight circle"
+      },
+      "duration": 3,
+      "script": "fn params() {\n    [\n        #{ name: \"position\", type: \"vec2\", value: [540, 900], label: \"Stelle\" },\n        #{ name: \"radius\", type: \"number\", value: 170, min: 30, max: 800, label: \"Radius\" },\n        #{ name: \"color\", type: \"color\", value: \"#ff3b30\", label: \"Farbe\" },\n        #{ name: \"note\", type: \"text\", value: \"Hier!\", label: \"Hinweis\" },\n    ]\n}\n\nfn frame(c) {\n    let x = c.p.position[0];\n    let y = c.p.position[1];\n    let r = c.p.radius;\n    let k = ease(\"inOutSine\", progress(c.t, 0.1, 0.8));\n    let wobble = noise(c.t * 3.0) * 4.0;\n    let out = ease(\"inCubic\", progress(c.t, c.duration - 0.3, c.duration));\n    // Leicht schräge Ellipse, gezeichnet wie mit dem Stift (Strich wächst).\n    let ring = ellipse(x, y, r * 1.18 + wobble, r * 0.92).no_fill().stroke(c.p.color, 12)\n        .trim(0, k).rotate(-8);\n    let a = ease(\"outCubic\", progress(c.t, 0.7, 1.1));\n    let ax = x + r * 1.1;\n    let ay = y - r * 1.25;\n    let arrow = group([\n        if a > 0.01 {\n            line(ax + 140, ay - 120, lerp(ax + 140, ax + 12, a), lerp(ay - 120, ay - 8, a)).stroke(c.p.color, 10)\n        },\n        text(c.p.note).size(54).weight(800).color(c.p.color).at(ax + 150, ay - 160)\n            .opacity(progress(c.t, 0.9, 1.2)).shadow(0, 3, 6, rgba(0, 0, 0, 0.5)),\n    ]);\n    group([if k > 0.01 { ring }, arrow]).opacity(1.0 - out)\n}\n"
+    }
+  ]
+}

@@ -97,6 +97,25 @@ async fn write_text_presets(app: AppHandle, json: String) -> Result<(), ProjectI
     project_io::write_config_file(&text_presets_file(&app)?, &json)
 }
 
+fn motion_templates_file(app: &AppHandle) -> Result<PathBuf, ProjectIoError> {
+    Ok(app
+        .path()
+        .app_config_dir()
+        .map_err(std::io::Error::other)?
+        .join("motion-templates.json"))
+}
+
+/// Eigene Motion-Graphics-Vorlagen (Text → Motion Graphic → Deine). `None` = noch keine Datei.
+#[tauri::command]
+async fn read_motion_templates(app: AppHandle) -> Result<Option<String>, ProjectIoError> {
+    project_io::read_config_file(&motion_templates_file(&app)?)
+}
+
+#[tauri::command]
+async fn write_motion_templates(app: AppHandle, json: String) -> Result<(), ProjectIoError> {
+    project_io::write_config_file(&motion_templates_file(&app)?, &json)
+}
+
 /// Profil exportieren/importieren an einen vom Nutzer gewählten Ort (nur .json, ≤ 1 MB).
 #[tauri::command]
 async fn write_json_file(path: String, json: String) -> Result<(), ProjectIoError> {
@@ -263,6 +282,8 @@ pub fn run() {
             write_color_presets,
             read_text_presets,
             write_text_presets,
+            read_motion_templates,
+            write_motion_templates,
             luts::import_lut,
             luts::list_luts,
             luts::remove_lut,

@@ -11,6 +11,7 @@ import { HomeScreen } from "./HomeScreen";
 import { MarkerDialog } from "./MarkerDialog";
 import { NameDialog } from "./NameDialog";
 import { saveTextPreset, useTextPresets } from "../editor/text-presets";
+import { saveMotionTemplate, useMotionTemplates } from "../editor/motion-templates";
 import { SpeedPresetNameDialog } from "./SpeedPresetNameDialog";
 import { renameColorPreset, saveColorPreset, useColorPresets } from "../editor/user-color-presets";
 import { useTranslation } from "react-i18next";
@@ -43,6 +44,7 @@ export function App() {
   const presetDialog = useUserSpeedPresets((s) => s.dialog);
   const colorDialog = useColorPresets((s) => s.dialog);
   const textPresetDialog = useTextPresets((s) => s.dialog);
+  const motionTemplateDialog = useMotionTemplates((s) => s.dialog);
   return (
     <>
       <View view={view} />
@@ -73,6 +75,15 @@ export function App() {
               ? saveColorPreset(name)
               : renameColorPreset(colorDialog.id, name)
           }
+        />
+      )}
+      {motionTemplateDialog && (
+        <NameDialog
+          title={t("motion.saveTitle")}
+          label={t("speedPresets.nameLabel")}
+          initial={t("motion.newName")}
+          onClose={() => useMotionTemplates.setState({ dialog: false })}
+          onSubmit={(name) => void saveMotionTemplate(name)}
         />
       )}
       {textPresetDialog && (
