@@ -1,5 +1,5 @@
 import { EFFECT_MANIFESTS } from "../engine/effects";
-import type { StickerSpec, TextSpec, VideoLayer } from "@vx/shared-types";
+import type { MotionSpec, StickerSpec, TextSpec, VideoLayer } from "@vx/shared-types";
 import scenesFile from "../../tests/golden/scenes.json";
 import { Compositor } from "../engine/compositor";
 import { loadCore } from "../engine/core";
@@ -35,6 +35,8 @@ interface SceneLayer {
   sticker?: StickerSpec;
   /** Text-Ebene: statt des Musters gerasterter Text (vx-text per WASM). */
   text?: TextSpec;
+  /** Motion-Ebene: Skript (vx-motion per WASM), Ausschnitt wie in der Vorschau. */
+  motion?: MotionSpec;
 }
 
 interface SceneEffect {
@@ -122,6 +124,23 @@ export async function runGolden(): Promise<GoldenResult[]> {
         sticker.free();
         return raster;
       }
+      if (l.motion) {
+        const r = core.motionRender(JSON.stringify(l.motion), scene.width, scene.height, 1);
+        const raster = {
+          displayWidth: r.width,
+          displayHeight: r.height,
+          rgba: r.rgba,
+          region: [
+            r.x / r.canvasWidth,
+            r.y / r.canvasHeight,
+            (r.x + r.width) / r.canvasWidth,
+            (r.y + r.height) / r.canvasHeight,
+          ] as const,
+          close() {},
+        };
+        r.free();
+        return raster;
+      }
       if (l.text) {
         const img = core.textRasterize(JSON.stringify(l.text));
         const raster = {
@@ -155,7 +174,8 @@ export async function runGolden(): Promise<GoldenResult[]> {
       const layer: VideoLayer = {
         clipId: `c${i}`,
         mediaId: "m",
-        kind: l.sticker ? "sticker" : l.text ? "text" : "video",
+        kind: l.motion ? "motion" : l.sticker ? "sticker" : l.text ? "text" : "video",
+        ...(l.motion ? { motion: l.motion } : {}),
         ...(l.text ? { text: l.text } : {}),
         ...(l.sticker ? { sticker: l.sticker } : {}),
         sourceTime: 0,

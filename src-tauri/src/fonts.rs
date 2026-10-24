@@ -260,6 +260,20 @@ pub fn project_variants(project: &vx_core::model::ProjectFile) -> Vec<(String, u
         for track in &seq.tracks {
             for clip in &track.clips {
                 let Clip::Generator(g) = clip else { continue };
+                // Motion Graphics: Schriften aus `font("…")` im Skript, normal und fett.
+                if g.generator_id == vx_core::motion::MOTION_GENERATOR {
+                    if let Some(ParamValue::Text(script)) = g
+                        .params
+                        .get(vx_core::motion::SCRIPT_PARAM)
+                        .map(|p| p.value.clone())
+                    {
+                        for id in vx_core::motion::script_fonts(&script) {
+                            out.push((id.clone(), 400, false));
+                            out.push((id, 700, false));
+                        }
+                    }
+                    continue;
+                }
                 if g.generator_id != vx_core::text::TEXT_GENERATOR {
                     continue;
                 }

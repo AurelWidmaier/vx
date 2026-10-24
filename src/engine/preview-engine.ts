@@ -1,4 +1,11 @@
-import type { MediaAsset, ProjectFile, RenderGraph, TextSpec, StickerSpec } from "@vx/shared-types";
+import type {
+  MediaAsset,
+  MotionSpec,
+  ProjectFile,
+  RenderGraph,
+  StickerSpec,
+  TextSpec,
+} from "@vx/shared-types";
 import { mediaUrl } from "../ipc/media";
 import { forceProxy, needsProxy, proxyPath } from "./proxies";
 import { Compositor, type LayerFrame } from "./compositor";
@@ -216,6 +223,20 @@ export class PreviewEngine {
             const frame = textFrame(layer.text);
             return frame ? { layer, preRotated: true, frame } : null;
           }
+          // Motion Graphic: Skript (vx-motion, WASM wie der Export) zeichnet die Ebene.
+          if (layer.motion) {
+            for (const font of motionFonts(layer.motion.script)) {
+              void ensureFontVariant(font, 400, false);
+              void ensureFontVariant(font, 700, false);
+            }
+            const frame = motionFrame(
+              layer.motion,
+              graph.width,
+              graph.height,
+              this.playing ? 0.5 : 1,
+            );
+            return frame ? { layer, preRotated: true, frame } : null;
+          }
           // Sticker: SVG, gerastert von vx-text (resvg) wie im Export.
           if (layer.sticker) {
             void ensureSticker(layer.sticker.id);
@@ -404,6 +425,52 @@ function stickerFrame(spec: StickerSpec): RasterImage | null {
     textImages.set(key, img);
   }
   return { displayWidth: img.width, displayHeight: img.height, rgba: img.rgba, close() {} };
+}
+
+/** Gerenderte Motion-Ebenen (je Zeit, Werten und Maßstab; animiert = je Bild neu). */
+const motionImages = new Map<string, RasterImage>();
+const MAX_MOTION_IMAGES = 48;
+/** Letzter Skriptfehler je Skript (Anzeige im Inspector). */
+export const motionErrors = new Map<string, string>();
+
+function motionFonts(script: string): string[] {
+  return coreIfLoaded()?.motionFonts(script) ?? [];
+}
+
+/**
+ * Motion-Ebene als Rasterbild: nur der bedeckte Ausschnitt (`region`, Anteile der Fläche), damit
+ * wenig hochgeladen wird; beim Abspielen in halber Auflösung. `null` bei Skriptfehler.
+ */
+function motionFrame(
+  spec: MotionSpec,
+  width: number,
+  height: number,
+  scale: number,
+): RasterImage | null {
+  const core = coreIfLoaded();
+  if (!core) return null;
+  const key = `${scale}:${width}x${height}:${JSON.stringify(spec)}`;
+  const cached = motionImages.get(key);
+  if (cached) return cached;
+  try {
+    const r = core.motionRender(JSON.stringify(spec), width, height, scale);
+    const [cw, ch] = [r.canvasWidth, r.canvasHeight];
+    const frame: RasterImage = {
+      displayWidth: r.width,
+      displayHeight: r.height,
+      rgba: r.rgba,
+      region: [r.x / cw, r.y / ch, (r.x + r.width) / cw, (r.y + r.height) / ch],
+      close() {},
+    };
+    r.free();
+    motionErrors.delete(spec.script);
+    if (motionImages.size > MAX_MOTION_IMAGES) motionImages.clear();
+    motionImages.set(key, frame);
+    return frame;
+  } catch (err) {
+    motionErrors.set(spec.script, String(err));
+    return null;
+  }
 }
 
 /** Größe des gerasterten Stickers (Rahmen im Player); `null`, solange er fehlt. */

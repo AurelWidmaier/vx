@@ -40,6 +40,11 @@ export interface RasterImage {
   readonly displayWidth: number;
   readonly displayHeight: number;
   readonly rgba: Uint8Array;
+  /**
+   * Motion Graphics: nur dieser Ausschnitt (u0, v0, u1, v1 als Anteile der Fläche in Sequenzgröße)
+   * liegt als Bild vor – Platz wie die volle Fläche (`layerQuadRegion`).
+   */
+  readonly region?: readonly [number, number, number, number];
   close(): void;
 }
 
@@ -797,14 +802,17 @@ export class Compositor {
     };
     const layerBinds: GPUBindGroup[] = [];
     layers.forEach(({ layer, frame, preRotated }, i) => {
-      const quad = this.core.layerQuad(
-        JSON.stringify(layer),
-        frame.displayWidth,
-        frame.displayHeight,
-        seqWidth,
-        seqHeight,
-        preRotated,
-      );
+      const region = "region" in frame ? frame.region : undefined;
+      const quad = region
+        ? this.core.layerQuadRegion(JSON.stringify(layer), seqWidth, seqHeight, ...region)
+        : this.core.layerQuad(
+            JSON.stringify(layer),
+            frame.displayWidth,
+            frame.displayHeight,
+            seqWidth,
+            seqHeight,
+            preRotated,
+          );
       device.queue.writeBuffer(this.vertexBuffers[i], 0, quad);
       device.queue.writeBuffer(
         this.uniformBuffers[i],

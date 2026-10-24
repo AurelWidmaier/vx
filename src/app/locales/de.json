@@ -251,7 +251,8 @@
     "adjustmentClip": "Anpassung",
     "textClip": "Text",
     "effectClip": "Effekt",
-    "stickerClip": "Sticker"
+    "stickerClip": "Sticker",
+    "motionClip": "Motion Graphic"
   },
   "commands": {
     "renameProject": "Projekt umbenennen",
@@ -316,7 +317,8 @@
     "removeClipEffect": "Effekt entfernen",
     "insertSticker": "Sticker einfügen",
     "insertSubtitles": "Untertitel einfügen",
-    "setKeyframes": "Animation ändern"
+    "setKeyframes": "Animation ändern",
+    "insertMotion": "Motion Graphic einfügen"
   },
   "file": {
     "menu": "Datei",
@@ -460,7 +462,8 @@
       "addKeyframe": "Keyframe hinzufügen",
       "toggleKeyframes": "Keyframes auf Clips zeigen",
       "addAdjustment": "Anpassungsclip hinzufügen",
-      "addText": "Text hinzufügen"
+      "addText": "Text hinzufügen",
+      "addMotion": "Motion Graphic hinzufügen"
     },
     "view": {
       "toggleMediaPool": "Medien",
@@ -770,7 +773,8 @@
     "templates": "Vorlagen",
     "noTemplates": "Noch keine Vorlagen",
     "typewriter": "Schreibmaschine",
-    "highlight": "Hervorhebung (*Wort*)"
+    "highlight": "Hervorhebung (*Wort*)",
+    "motion": "Motion Graphic"
   },
   "fx": {
     "search": "Effekte suchen",
@@ -841,5 +845,12 @@
     "copy": "Befehl kopieren",
     "copied": "Befehl kopiert",
     "newToken": "Neuer Schlüssel"
+  },
+  "motion": {
+    "tab": "Motion",
+    "settings": "Einstellungen",
+    "script": "Skript",
+    "scriptInfo": "Rhai-Skript: fn frame(c) baut jedes Bild, fn params() meldet die Einstellungen oben. Strg+Enter übernimmt.",
+    "apply": "Übernehmen"
   }
 }

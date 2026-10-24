@@ -5,6 +5,8 @@ import type { CallToolResult, ToolListing } from "../ipc/ai";
 import { RichResult, S, ToolError, type AiTool, type Args, type ToolContext } from "./tool";
 import { BASE_TOOLS } from "./tools";
 import { MEDIA_TOOLS } from "./tools-media";
+import { MOTION_TOOLS } from "./tools-motion";
+import { loadCore } from "../engine/core";
 
 /**
  * Führt Werkzeuge aus. Undo: alle Befehle eines Aufrufs bekommen denselben `mergeKey`
@@ -72,7 +74,7 @@ const batchTool: AiTool = {
   },
 };
 
-export const TOOLS: AiTool[] = [...BASE_TOOLS, ...MEDIA_TOOLS, batchTool];
+export const TOOLS: AiTool[] = [...BASE_TOOLS, ...MEDIA_TOOLS, ...MOTION_TOOLS, batchTool];
 
 export const toolListings = (): ToolListing[] =>
   TOOLS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
@@ -83,6 +85,8 @@ async function runChecked(tool: AiTool, args: Args, ctx: ToolContext): Promise<u
       "No project is open in VX Studio. Use vx_new_project or ask the user to open one.",
     );
   }
+  // Der WASM-Kern prüft Skripte und kennt die Einstellungen von Motion Graphics (vx_set_params …).
+  await loadCore().catch(() => null);
   return await tool.run(args, ctx);
 }
 

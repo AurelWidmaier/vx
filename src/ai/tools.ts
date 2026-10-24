@@ -41,6 +41,8 @@ import { selectIsDirty, useEditor } from "../editor/store";
 import { TEXT_STYLES, TEXT_TEMPLATES } from "../editor/text-actions";
 import { clipSourceAt } from "../editor/timemap";
 import { useTransport } from "../editor/transport";
+import { compileMotion, declToSpec, isMotionClip, SCRIPT_PARAM } from "../editor/motion";
+import { coreIfLoaded } from "../engine/core";
 import { describeClip, describeMedia, describeProject } from "./describe";
 import {
   findClip,
@@ -87,6 +89,20 @@ function clipInfo(ctx: ToolContext, clipId: string): Record<string, unknown> {
 
 /** Manifest-Parameter zu Effekt-Bezug bzw. Generator des Clips. */
 function specFor(clip: Clip, effect: string, name: string): ParamSpec {
+  // Motion Graphics: Einstellungen meldet das Skript selbst (`params()`), nicht das Manifest.
+  if (
+    effect === "generator" &&
+    isMotionClip(clip) &&
+    clip.type === "generator" &&
+    name !== SCRIPT_PARAM
+  ) {
+    const core = coreIfLoaded();
+    const script = clip.params[SCRIPT_PARAM]?.value;
+    const result = core && typeof script === "string" ? compileMotion(core, script) : null;
+    const decl = result?.ok ? result.params.find((d) => d.name === name) : undefined;
+    if (!decl) throw new ToolError(`The motion graphic has no setting "${name}".`);
+    return declToSpec(decl);
+  }
   return specOf(effect === "generator" ? generatorOf(clip) : refEffectId(effect), name);
 }
 

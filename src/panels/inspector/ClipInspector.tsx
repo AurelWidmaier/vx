@@ -6,6 +6,8 @@ import {
   isTextClip,
 } from "../../editor/commands/timeline";
 import { StickerInspector } from "./StickerInspector";
+import { MotionInspector } from "./MotionInspector";
+import { isMotionClip } from "../../editor/motion";
 import { ClipEffects, FxInspector } from "./FxInspector";
 import { canHoldImageEffect } from "../../editor/commands/fx";
 import { TextInspector } from "./TextInspector";
@@ -101,6 +103,10 @@ export function ClipInspector({ selected }: { selected: string[] }) {
     .flatMap((t) => t.clips)
     .find((c) => selected.includes(c.id) && isStickerClip(c));
   if (sticker && sticker.type === "generator") return <StickerInspector clip={sticker} />;
+  const motion = seq.tracks
+    .flatMap((t) => t.clips)
+    .find((c) => selected.includes(c.id) && isMotionClip(c));
+  if (motion && motion.type === "generator") return <MotionInspector clip={motion} />;
   const fx = seq.tracks.flatMap((t) => t.clips).find((c) => selected.includes(c.id) && isFxClip(c));
   if (fx) return <FxInspector clip={fx} />;
   return adjustment ? (

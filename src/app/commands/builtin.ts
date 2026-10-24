@@ -84,6 +84,7 @@ import {
   importSubtitleFile,
 } from "../../editor/subtitle-actions";
 import { autoSubtitlesFromUi, useAutoSubtitles } from "../../editor/auto-subtitle-actions";
+import { addMotionClip } from "../../editor/motion-actions";
 import { removeSelectedTransition } from "../../editor/transition-actions";
 import {
   canRemoveCover,
@@ -907,6 +908,15 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     icon: Type,
     enabled: inEditor,
     run: () => addTextClip(),
+  },
+  {
+    id: "timeline.addMotion",
+    titleKey: "cmd.timeline.addMotion",
+    category: "timeline",
+    context: "global",
+    icon: Sparkles,
+    enabled: inEditor,
+    run: () => addMotionClip(),
   },
   {
     id: "color.savePreset",

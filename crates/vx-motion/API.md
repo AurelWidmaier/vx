@@ -95,6 +95,9 @@ natural overshoot · `lerp(a, b, t)` · `clamp(x, lo, hi)` · `rand(seed)` → 0
 `noise(x)` → smooth −1…1 (wobble: `noise(c.t * 2) * 10`). Rhai built-ins: `sin`, `cos`, `sqrt`, `abs`,
 `floor`, `PI()`, loops (`for i in 0..10 { … }`), arrays, maps, functions.
 
+Numbers as text: `fmt(x)` (no decimals), `fmt(x, 2)`, `thousands(x, ".")` → "25.000" (plain `"" + x` prints
+`25000.0`).
+
 Staggering: `for i in 0..n { let k = ease("outCubic", progress(c.t, i * 0.08, i * 0.08 + 0.5)); … }`.
 
 ## Parameters

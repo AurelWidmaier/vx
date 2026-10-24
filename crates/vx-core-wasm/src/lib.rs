@@ -245,6 +245,8 @@ pub fn text_rasterize_params(params_json: &str, seq_height: f64) -> Result<TextI
 /// Schriftdatei (TTF/OTF) für die Kennung `id` registrieren.
 #[wasm_bindgen(js_name = textAddFont)]
 pub fn text_add_font(id: &str, data: Vec<u8>) {
+    // Motion Graphics setzen Text mit eigenem Renderer – dieselben Schriften.
+    MOTION.with(|m| m.borrow_mut().renderer.add_font(id, data.clone()));
     TEXT.with(|t| t.borrow_mut().add_font(id, data));
 }
 
@@ -362,4 +364,167 @@ pub fn sticker_rasterize(id: &str, size: f64) -> Option<TextImage> {
             rgba: img.rgba,
         })
     })
+}
+
+// ---- Motion Graphics (vx-motion, gleicher Code wie der Export) ------------------------------
+
+struct MotionState {
+    renderer: vx_motion::Renderer,
+    /// Skript-Text → übersetztes Skript (Fehler als Text).
+    scripts:
+        std::collections::HashMap<String, Result<vx_motion::MotionScript, vx_motion::ScriptError>>,
+}
+
+thread_local! {
+    static MOTION: std::cell::RefCell<MotionState> = std::cell::RefCell::new(MotionState {
+        renderer: vx_motion::Renderer::new(),
+        scripts: std::collections::HashMap::new(),
+    });
+}
+
+/// Höchstzahl gemerkter Skripte (beim Tippen im Editor entstehen viele Fassungen).
+const MAX_SCRIPTS: usize = 32;
+
+fn with_script<R>(
+    state: &mut MotionState,
+    script: &str,
+    f: impl FnOnce(&vx_motion::MotionScript, &mut vx_motion::Renderer) -> R,
+) -> Result<R, vx_motion::ScriptError> {
+    if !state.scripts.contains_key(script) {
+        if state.scripts.len() >= MAX_SCRIPTS {
+            state.scripts.clear();
+        }
+        state
+            .scripts
+            .insert(script.to_owned(), vx_motion::MotionScript::compile(script));
+    }
+    let MotionState { renderer, scripts } = state;
+    match scripts.get(script) {
+        Some(Ok(s)) => Ok(f(s, renderer)),
+        Some(Err(e)) => Err(e.clone()),
+        None => Err(vx_motion::ScriptError {
+            message: "Skript fehlt".into(),
+            line: 0,
+            column: 0,
+        }),
+    }
+}
+
+/// Skript prüfen: `{"ok": true, "params": [...]}` oder `{"ok": false, "error": {message, line, column}}`.
+#[wasm_bindgen(js_name = motionCompile)]
+pub fn motion_compile(script: &str) -> String {
+    let result =
+        MOTION.with(|m| with_script(&mut m.borrow_mut(), script, |s, _| s.params().to_vec()));
+    let json = match result {
+        Ok(params) => serde_json::json!({ "ok": true, "params": params }),
+        Err(e) => serde_json::json!({ "ok": false, "error": e }),
+    };
+    json.to_string()
+}
+
+/// Schriften, die ein Skript per `font("…")` nutzt (vorab laden).
+#[wasm_bindgen(js_name = motionFonts)]
+pub fn motion_fonts(script: &str) -> Vec<String> {
+    vx_core::motion::script_fonts(script)
+}
+
+/// Gerenderter Ausschnitt einer Motion-Ebene.
+#[wasm_bindgen]
+pub struct MotionRaster {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    canvas_width: u32,
+    canvas_height: u32,
+    rgba: Vec<u8>,
+}
+
+#[wasm_bindgen]
+impl MotionRaster {
+    #[wasm_bindgen(getter)]
+    pub fn x(&self) -> i32 {
+        self.x
+    }
+    #[wasm_bindgen(getter)]
+    pub fn y(&self) -> i32 {
+        self.y
+    }
+    #[wasm_bindgen(getter)]
+    pub fn width(&self) -> u32 {
+        self.width
+    }
+    #[wasm_bindgen(getter)]
+    pub fn height(&self) -> u32 {
+        self.height
+    }
+    #[wasm_bindgen(getter, js_name = canvasWidth)]
+    pub fn canvas_width(&self) -> u32 {
+        self.canvas_width
+    }
+    #[wasm_bindgen(getter, js_name = canvasHeight)]
+    pub fn canvas_height(&self) -> u32 {
+        self.canvas_height
+    }
+    #[wasm_bindgen(getter)]
+    pub fn rgba(&self) -> Vec<u8> {
+        self.rgba.clone()
+    }
+}
+
+/// Motion-Ebene (`MotionSpec`-JSON aus `resolve()`) auf einer Fläche `width` × `height` rendern,
+/// im Maßstab `scale` (Vorschau beim Abspielen verkleinert). Skriptfehler → Fehler mit Zeile.
+#[wasm_bindgen(js_name = motionRender)]
+pub fn motion_render(
+    spec_json: &str,
+    width: u32,
+    height: u32,
+    scale: f32,
+) -> Result<MotionRaster, JsError> {
+    let spec: vx_core::motion::MotionSpec =
+        serde_json::from_str(spec_json).map_err(|e| JsError::new(&e.to_string()))?;
+    let values: std::collections::HashMap<_, _> = spec.values.into_iter().collect();
+    let img = MOTION.with(|m| {
+        with_script(&mut m.borrow_mut(), &spec.script, |s, r| {
+            s.build(spec.time, spec.duration, width, height, &values)
+                .map(|scene| r.render_scaled(&scene, scale))
+        })
+    });
+    let img = img
+        .and_then(|r| r)
+        .map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(MotionRaster {
+        x: img.x,
+        y: img.y,
+        width: img.width,
+        height: img.height,
+        canvas_width: img.canvas_width,
+        canvas_height: img.canvas_height,
+        rgba: img.rgba,
+    })
+}
+
+/// Wie `layerQuad` für eine Motion-Ebene, von der nur der Ausschnitt (u0, v0, u1, v1) vorliegt.
+#[wasm_bindgen(js_name = layerQuadRegion)]
+pub fn layer_quad_region(
+    layer_json: &str,
+    seq_width: f64,
+    seq_height: f64,
+    u0: f64,
+    v0: f64,
+    u1: f64,
+    v1: f64,
+) -> Result<Vec<f32>, JsError> {
+    let layer: vx_core::resolve::VideoLayer =
+        serde_json::from_str(layer_json).map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(
+        vx_core::geometry::layer_quad_region(&layer, seq_width, seq_height, [u0, v0, u1, v1])
+            .to_vec(),
+    )
+}
+
+/// Beschreibung der Skript-Bausteine (für Claude: Werkzeug `vx_motion_api`).
+#[wasm_bindgen(js_name = motionApiDoc)]
+pub fn motion_api_doc() -> String {
+    vx_motion::script::API_DOC.to_owned()
 }

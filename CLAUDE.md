@@ -638,7 +638,28 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   0,6 s/3,5 s, Zeichen je Zeile `fitChars` aus Bildbreite + Schriftgröße – Text bricht nicht um),
   `auto-subtitle-actions.ts`; Befehl `subtitles.auto` (Untertitel-Reiter + Text → Automatische Untertitel).
   Werkzeuge `vx_transcribe`, `vx_auto_subtitles` (antworten nach 9 min mit „läuft noch“, Job läuft weiter).
-  Offen: GPU-Build (Vulkan/OpenVINO) für schnellere Erkennung. K4 = Motion Graphics als Rhai-Skript (Plan).
+  Offen: GPU-Build (Vulkan/OpenVINO) für schnellere Erkennung.
+  K4a–c erledigt (2026-10-24/25, Motion Graphics als Skript): Crate `vx-motion` – Szene (`scene.rs`: Gruppe/Form/
+  Text, Matrix, Deckkraft, Mischmodi, Effekte Blur/Glow/Shadow, Masken), Pfade (`path.rs`, inkl. `trim`), CPU-Renderer
+  (`render.rs`, tiny-skia + vx-text; Ebenen nur so groß wie Inhalt + Effekt-Rand, Schein/Schatten nur auf der Deckung
+  und bei großen Radien in ½/¼ Auflösung, Ausgabe = bedeckter Ausschnitt; `render_scaled` für die Vorschau,
+  Effektgrößen skalieren mit). Achtung tiny-skia: `fill_path` legt die Transform selbst auf den Shader – Verläufe
+  ohne eigene Transform anlegen. Skripte `script.rs` (Rhai ~1.26.1, `no_time`, kein Modul-Import, 3 Mio.
+  Operationen/Bild, 20 000 Elemente): `fn frame(c)` (c.t, duration, progress, width, height, p), `fn params()`
+  (number/color/text/bool/vec2/choice; Startwert heißt `value` – `default` ist in Rhai reserviert), Baukasten mit
+  Drehpunkt (Standard: Mitte der Form), Hilfen `ease.rs` (31 Kurven, spring, PCG-rand, noise), `fmt`/`thousands`.
+  Doku für Claude `crates/vx-motion/API.md` (Beispiel läuft als Test). Generator `core.motion` (Parameter `script`,
+  Skript-Einstellungen = normale Generator-Parameter, kein neues Schema), `MediaKind::Motion`, `vx_core::motion`
+  (`MotionSpec`, `script_fonts`), `resolve()` → `VideoLayer.motion` (Fläche in Sequenzgröße, 1:1 wie Text).
+  Export: `TextCache` rendert Motion als volle Fläche (`set_canvas`); Vorschau: WASM `motionRender` (Ausschnitt +
+  `region`) → `layerQuadRegion` (Ausschnitt = Zuschnitt der vollen Fläche). Golden „motion“ max. 0. Gemessen
+  (WASM, 1080×1920): Abspielen in ½ Auflösung 15 ms, Pausenbild 58 ms (nativ 23 ms). Inspector `MotionInspector`
+  (Einstellungen als Regler über `ParamRow spec=…`, Text als Feld, Skript-Editor mit Fehlern + Strg+Enter),
+  Befehl `timeline.addMotion` (Text → Motion Graphic), Werkzeuge `vx_motion_api`, `vx_add_motion`,
+  `vx_update_motion` (Skript wird vorher übersetzt, Fehler mit Zeile); `vx_set_params`/`vx_set_keyframes` kennen
+  Skript-Einstellungen. Schriften aus `font("…")` lädt Export (`fonts::project_variants`) und Vorschau vorab.
+  WASM wächst durch Rhai auf ~6,2 MB. Offen: K4e Vorlagen-Bibliothek, Keyframe-Rauten für Generator-Parameter,
+  Rendern im Worker.
   Test-Hinweis: Läuft die installierte App, scheitert `tauri dev` an WebView2 (0x8007139F, gleicher Datenordner) –
   eigene Instanz mit `$env:WEBVIEW2_USER_DATA_FOLDER = "<scratchpad>\webview"` starten, Werkzeuge per CDP
   (`import('/src/ai/run.ts')` → `runTool`) aufrufen; Port 47800 gehört dann der installierten App.

@@ -68,6 +68,7 @@ function clipKind(clip: Clip, media: Record<string, MediaAsset>): string {
         "core.sticker": "sticker",
         "core.adjustment": "adjustment",
         "core.fx": "effect",
+        "core.motion": "motion",
       }[clip.generatorId] ?? clip.generatorId
     );
   }

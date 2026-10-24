@@ -50,6 +50,7 @@ export function TextBrowser() {
   const { t } = useTranslation();
   const [view, setView] = useState<View>("add");
   const autoCaptions = useCommand("subtitles.auto");
+  const addMotion = useCommand("timeline.addMotion");
   const [yoursOpen, setYoursOpen] = useState(false);
   const pill = (v: View, label: string) => (
     <button
@@ -86,6 +87,14 @@ export function TextBrowser() {
           {t("text.textEffects")}
         </button>
         {pill("templates", t("text.templates"))}
+        <button
+          type="button"
+          className="text-nav__pill"
+          disabled={!addMotion.enabled}
+          onClick={addMotion.run}
+        >
+          {t("text.motion")}
+        </button>
         <button
           type="button"
           className="text-nav__pill"

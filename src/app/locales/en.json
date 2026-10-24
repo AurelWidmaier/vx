@@ -251,7 +251,8 @@
     "adjustmentClip": "Adjustment",
     "textClip": "Text",
     "effectClip": "Effect",
-    "stickerClip": "Sticker"
+    "stickerClip": "Sticker",
+    "motionClip": "Motion graphic"
   },
   "commands": {
     "renameProject": "Rename project",
@@ -316,7 +317,8 @@
     "removeClipEffect": "Remove effect",
     "insertSticker": "Insert sticker",
     "insertSubtitles": "Insert subtitles",
-    "setKeyframes": "Change animation"
+    "setKeyframes": "Change animation",
+    "insertMotion": "Insert motion graphic"
   },
   "file": {
     "menu": "File",
@@ -460,7 +462,8 @@
       "addKeyframe": "Add keyframe",
       "toggleKeyframes": "Show keyframes on clips",
       "addAdjustment": "Add adjustment clip",
-      "addText": "Add text"
+      "addText": "Add text",
+      "addMotion": "Add motion graphic"
     },
     "view": {
       "toggleMediaPool": "Media",
@@ -770,7 +773,8 @@
     "templates": "Templates",
     "noTemplates": "No templates yet",
     "typewriter": "Typewriter",
-    "highlight": "Highlight (*word*)"
+    "highlight": "Highlight (*word*)",
+    "motion": "Motion graphic"
   },
   "fx": {
     "search": "Search effects",
@@ -841,5 +845,12 @@
     "copy": "Copy command",
     "copied": "Command copied",
     "newToken": "New key"
+  },
+  "motion": {
+    "tab": "Motion",
+    "settings": "Settings",
+    "script": "Script",
+    "scriptInfo": "Rhai script: fn frame(c) builds every frame, fn params() declares the settings above. Ctrl+Enter applies.",
+    "apply": "Apply"
   }
 }

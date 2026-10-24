@@ -93,6 +93,7 @@
   --clip-text: #6a3b37;
   --clip-effect: #57496b;
   --clip-sticker: #6b5a2a; /* Sticker-Clip */
+  --clip-motion: #2a4f6b; /* Motion-Graphics-Clip */
   --marquee-line: rgb(255 255 255 / 0.55); /* Auswahlrahmen */
   --marquee-fill: rgb(255 255 255 / 0.08);
   --clip-adjust: #7a6229;
@@ -3554,7 +3555,8 @@ button.media-nav__item:hover:not(.is-active) {
 .clip.clip--adjustment,
 .clip.clip--text,
 .clip.clip--fx,
-.clip.clip--sticker {
+.clip.clip--sticker,
+.clip.clip--motion {
   --clip-fill: var(--clip-adjustment);
   top: 0;
   bottom: 1px;
@@ -3573,10 +3575,15 @@ button.media-nav__item:hover:not(.is-active) {
   --clip-fill: var(--clip-sticker);
 }
 
+.clip.clip--motion {
+  --clip-fill: var(--clip-motion);
+}
+
 .clip--adjustment .clip__head,
 .clip--text .clip__head,
 .clip--fx .clip__head,
-.clip--sticker .clip__head {
+.clip--sticker .clip__head,
+.clip--motion .clip__head {
   height: 100%;
   padding: 0 12px; /* Platz für die Griffstriche */
   background: var(--clip-fill);
@@ -3585,7 +3592,8 @@ button.media-nav__item:hover:not(.is-active) {
 .clip--adjustment .clip__thumbs,
 .clip--text .clip__thumbs,
 .clip--fx .clip__thumbs,
-.clip--sticker .clip__thumbs {
+.clip--sticker .clip__thumbs,
+.clip--motion .clip__thumbs {
   display: none;
 }
 
@@ -3593,7 +3601,8 @@ button.media-nav__item:hover:not(.is-active) {
 .clip--adjustment .clip__handle::after,
 .clip--text .clip__handle::after,
 .clip--fx .clip__handle::after,
-.clip--sticker .clip__handle::after {
+.clip--sticker .clip__handle::after,
+.clip--motion .clip__handle::after {
   content: "";
   position: absolute;
   top: 5px;
@@ -3606,14 +3615,16 @@ button.media-nav__item:hover:not(.is-active) {
 .clip--adjustment .clip__handle--start::after,
 .clip--text .clip__handle--start::after,
 .clip--fx .clip__handle--start::after,
-.clip--sticker .clip__handle--start::after {
+.clip--sticker .clip__handle--start::after,
+.clip--motion .clip__handle--start::after {
   left: 3px;
 }
 
 .clip--adjustment .clip__handle--end::after,
 .clip--text .clip__handle--end::after,
 .clip--fx .clip__handle--end::after,
-.clip--sticker .clip__handle--end::after {
+.clip--sticker .clip__handle--end::after,
+.clip--motion .clip__handle--end::after {
   right: 3px;
 }
 
@@ -4587,4 +4598,58 @@ button.media-nav__item:hover:not(.is-active) {
   font-variant-ligatures: none;
   word-break: break-all;
   user-select: all;
+}
+
+/* Motion Graphics: Skript-Editor im Inspector */
+.motion-script {
+  width: 100%;
+  min-height: 260px;
+  padding: var(--sp-2);
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--surface-input);
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  line-height: 1.5;
+  font-variant-ligatures: none;
+  resize: vertical;
+  tab-size: 4;
+  white-space: pre;
+  outline: none;
+}
+
+.motion-script:focus {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.motion-script__error {
+  margin: var(--sp-1) 0 0;
+  color: var(--error);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  white-space: pre-wrap;
+}
+
+.motion-script__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--sp-2);
+}
+
+.motion-text-input {
+  width: 100%;
+  height: var(--h-control);
+  padding: 0 var(--sp-2);
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--surface-input);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-13);
+  outline: none;
+}
+
+.motion-text-input:focus {
+  box-shadow: 0 0 0 1px var(--accent);
 }

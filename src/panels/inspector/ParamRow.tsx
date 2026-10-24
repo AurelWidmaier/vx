@@ -49,6 +49,7 @@ export function ParamRow({
   at,
   label: labelOverride,
   gradient,
+  spec: specOverride,
 }: {
   effectId: string;
   name: string;
@@ -62,9 +63,11 @@ export function ParamRow({
   trailing?: ReactNode;
   /** Schieber-Verlauf (CSS), überschreibt `track` aus dem Manifest. */
   gradient?: string;
+  /** Beschreibung ohne Manifest (Einstellungen eines Motion-Skripts). */
+  spec?: ParamSpec;
 }) {
   const { i18n } = useTranslation();
-  const spec = paramSpec(effectId, name);
+  const spec = specOverride ?? paramSpec(effectId, name);
   const label = labelOverride ?? paramLabel(spec, i18n.language);
   const { k, ui } = displaySpec(spec);
   const core = useCore();

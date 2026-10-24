@@ -494,6 +494,49 @@ export function insertTextClip(
 }
 
 /**
+ * Motion-Graphics-Clip einfügen (Spurwahl wie bei Text): Skript plus Werte seiner Einstellungen als
+ * Generator-Parameter. `extra`: zusätzliche Effekte (z. B. Animation).
+ */
+export function insertMotionClip(
+  sequenceId: string,
+  at: number,
+  duration: number,
+  clipId: string,
+  script: string,
+  values: Record<string, ParamValue> = {},
+): EditCommand {
+  return {
+    labelKey: "commands.insertMotion",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const start = Math.max(0, snapToFrame(at, seq.format.frameRate));
+      const end = start + duration;
+      const main = mainTrack(seq);
+      const top = seq.tracks.filter((t) => t.kind === "video").at(-1);
+      const track =
+        top && top !== main && !top.locked && isFree(top, start, end)
+          ? top
+          : addTrack(seq, "video");
+      const params: Record<string, { value: ParamValue }> = { script: { value: script } };
+      for (const [k, v] of Object.entries(values)) params[k] = { value: v };
+      track.clips.push({
+        type: "generator",
+        id: clipId,
+        start,
+        duration,
+        enabled: true,
+        effects: [transformEffect(), opacityEffect()],
+        markers: [],
+        generatorId: "core.motion",
+        params,
+      });
+      sortClips(track);
+    },
+  };
+}
+
+/**
  * Anpassungsclip einfügen (wirkt mit seinen Farbeffekten auf alle Spuren darunter): auf der
  * obersten Videospur, wenn sie dort frei ist und nicht die Hauptspur ist, sonst auf einer neuen Spur
  * darüber. Länge `duration` ab `at` (aufs Bildraster gerastet).

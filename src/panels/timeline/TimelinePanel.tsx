@@ -6,6 +6,7 @@ import {
 } from "../../editor/commands/timeline";
 import type { Clip, Marker, Track } from "@vx/shared-types";
 import {
+  Shapes,
   Ellipsis,
   Eye,
   EyeOff,
@@ -32,6 +33,7 @@ import {
 } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import { isMotionClip } from "../../editor/motion";
 import { commandEntry } from "../../app/commands/menu";
 import { useUi } from "../../app/ui-store";
 import { magneticInsertPoint, mainTrack, sequenceDuration } from "../../editor/commands/timeline";
@@ -644,9 +646,11 @@ function TrackRow({
         ? Sparkles
         : track.clips.some(isStickerClip)
           ? Smile
-          : track.clips.some((c) => c.type === "generator")
-            ? Type
-            : Film;
+          : track.clips.some(isMotionClip)
+            ? Shapes
+            : track.clips.some((c) => c.type === "generator")
+              ? Type
+              : Film;
   return (
     <div
       className={[

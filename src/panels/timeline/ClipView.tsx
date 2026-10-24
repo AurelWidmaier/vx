@@ -12,6 +12,7 @@ import type { Clip, MediaAsset } from "@vx/shared-types";
 import { ChevronRight, Layers, Rewind, Snowflake, Type, Sparkles } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { isMotionClip } from "../../editor/motion";
 import { commandEntry } from "../../app/commands/menu";
 import { useUi } from "../../app/ui-store";
 import { splitClipAt } from "../../editor/clip-actions";
@@ -202,18 +203,21 @@ export function ClipView({
   const fxEffect = isFxClip(clip) ? fxEffectOf(clip) : undefined;
   const fx = isFxClip(clip);
   const sticker = isStickerClip(clip);
+  const motion = isMotionClip(clip);
   const stickerId = sticker && clip.type === "generator" ? clip.params.sticker?.value : undefined;
-  const name = sticker
-    ? `${typeof stickerId === "string" ? stickerChar(stickerId) : ""} ${t("timeline.stickerClip")}`
-    : adjustment
-      ? t("timeline.adjustmentClip")
-      : fx
-        ? fxEffect
-          ? effectLabel(fxEffect.effectId, i18n.language)
-          : t("timeline.effectClip")
-        : text
-          ? clipText(clip).replace(/\s+/g, " ") || t("timeline.textClip")
-          : (asset?.name ?? "?");
+  const name = motion
+    ? t("timeline.motionClip")
+    : sticker
+      ? `${typeof stickerId === "string" ? stickerChar(stickerId) : ""} ${t("timeline.stickerClip")}`
+      : adjustment
+        ? t("timeline.adjustmentClip")
+        : fx
+          ? fxEffect
+            ? effectLabel(fxEffect.effectId, i18n.language)
+            : t("timeline.effectClip")
+          : text
+            ? clipText(clip).replace(/\s+/g, " ") || t("timeline.textClip")
+            : (asset?.name ?? "?");
   return (
     <div
       ref={rootRef}
@@ -224,6 +228,7 @@ export function ClipView({
         text ? "clip--text" : "",
         fx ? "clip--fx" : "",
         sticker ? "clip--sticker" : "",
+        motion ? "clip--motion" : "",
         !isAudio && embeddedAudio ? "has-audio" : "",
         selected ? "is-selected" : "",
         preview ? "is-dragging" : "",

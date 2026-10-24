@@ -110,6 +110,9 @@ struct SceneLayer {
     /// Sticker-Ebene: SVG aus `tests/golden/stickers/<id>.svg` (vx-text/resvg).
     #[serde(default)]
     sticker: Option<vx_core::sticker::StickerSpec>,
+    /// Motion-Ebene: Skript (vx-motion), volle Fläche in Szenengröße wie der Export.
+    #[serde(default)]
+    motion: Option<vx_core::motion::MotionSpec>,
 }
 
 #[derive(Deserialize)]
@@ -301,6 +304,23 @@ fn main() {
                     layer.kind = MediaKind::Sticker;
                     layer.sticker = Some(spec.clone());
                     return (layer, img.rgba, None, l, (img.width, img.height));
+                }
+                if let Some(spec) = &l.motion {
+                    let script =
+                        vx_motion::MotionScript::compile(&spec.script).expect("Skript der Szene");
+                    let values = spec
+                        .values
+                        .iter()
+                        .map(|(k, v)| (k.clone(), v.clone()))
+                        .collect();
+                    let built = script
+                        .build(spec.time, spec.duration, scene.width, scene.height, &values)
+                        .expect("Szene bauen");
+                    let img = vx_motion::Renderer::new().render(&built);
+                    let mut layer = layer;
+                    layer.kind = MediaKind::Motion;
+                    layer.motion = Some(spec.clone());
+                    return (layer, img.to_canvas(), None, l, (scene.width, scene.height));
                 }
                 if let Some(spec) = &l.text {
                     let img = texts.rasterize(spec);

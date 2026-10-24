@@ -1,0 +1,181 @@
+import type { ParamValue } from "@vx/shared-types";
+import { setGeneratorParams } from "../editor/commands/params";
+import { insertMotionClip } from "../editor/commands/timeline";
+import { compileMotion, isMotionClip, SCRIPT_PARAM, type MotionParamDecl } from "../editor/motion";
+import { newId } from "../editor/new-project";
+import { useTransport } from "../editor/transport";
+import { loadCore } from "../engine/core";
+import { describeClip } from "./describe";
+import {
+  findClip,
+  obj,
+  optNum,
+  optStr,
+  RichResult,
+  S,
+  str,
+  toFlicks,
+  ToolError,
+  type AiTool,
+  type Args,
+  type ToolContext,
+} from "./tool";
+
+/**
+ * Motion Graphics als Skript (docs/PLAN-ki-schnitt.md, K4): Claude schreibt Rhai-Skripte, die jedes
+ * Bild selbst zeichnen. Vor dem Einfügen wird das Skript übersetzt – Fehler gehen mit Zeile zurück.
+ */
+
+async function compile(script: string): Promise<MotionParamDecl[]> {
+  const result = compileMotion(await loadCore(), script);
+  if (!result.ok) {
+    const { message, line, column } = result.error;
+    throw new ToolError(
+      `Script error${line ? ` at line ${line}, column ${column}` : ""}: ${message}`,
+    );
+  }
+  return result.params;
+}
+
+const isNums = (v: unknown, n: number) =>
+  Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number");
+
+/** Werte für Skript-Einstellungen prüfen (Typ aus `params()`; Farben auch als "#rrggbb"). */
+function checkValues(decls: MotionParamDecl[], raw: Args): Record<string, ParamValue> {
+  const out: Record<string, ParamValue> = {};
+  for (const [name, v] of Object.entries(raw)) {
+    const d = decls.find((x) => x.name === name);
+    if (!d) {
+      throw new ToolError(
+        `The script has no setting "${name}" (declared: ${decls.map((x) => x.name).join(", ") || "none"}).`,
+      );
+    }
+    const fail = (what: string): never => {
+      throw new ToolError(`Setting "${name}" expects ${what}.`);
+    };
+    switch (d.kind) {
+      case "number":
+        out[name] = typeof v === "number" ? v : fail("a number");
+        break;
+      case "bool":
+        out[name] = typeof v === "boolean" ? v : fail("true/false");
+        break;
+      case "text":
+        out[name] = typeof v === "string" ? v : fail("a string");
+        break;
+      case "choice":
+        out[name] =
+          typeof v === "string" && d.options.includes(v)
+            ? v
+            : fail(`one of ${d.options.join(", ")}`);
+        break;
+      case "vec2":
+        out[name] = isNums(v, 2) ? (v as [number, number]) : fail("[x, y]");
+        break;
+      case "color":
+        out[name] = isNums(v, 4)
+          ? (v as [number, number, number, number])
+          : typeof v === "string"
+            ? (hexColor(v) ?? fail('[r, g, b, a] in 0..1 or "#rrggbb"'))
+            : fail('[r, g, b, a] in 0..1 or "#rrggbb"');
+        break;
+    }
+  }
+  return out;
+}
+
+function hexColor(s: string): [number, number, number, number] | null {
+  const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(s.trim());
+  if (!m) return null;
+  const n = (i: number) => parseInt((m[1] + (m[2] ?? "ff")).slice(i, i + 2), 16) / 255;
+  return [n(0), n(2), n(4), n(6)];
+}
+
+export const MOTION_TOOLS: AiTool[] = [
+  {
+    name: "vx_motion_api",
+    description:
+      "Read this BEFORE writing a motion graphic: the full script language (Rhai) for VX motion graphics – shapes, paths, gradients, text, effects, masks, easing, springs, parameters – with an example.",
+    inputSchema: S.obj({}),
+    run: async () => new RichResult([{ type: "text", text: (await loadCore()).motionApiDoc() }]),
+  },
+  {
+    name: "vx_add_motion",
+    description:
+      "Add a motion graphic: a Rhai script (see vx_motion_api) that draws every frame – lower thirds, kinetic titles, counters, progress bars, call-to-actions, shapes, anything. It becomes a clip on a top track; its params() appear as editable, keyframable settings for the user. The script is compiled first; errors come back with line numbers. Check the look with vx_render_frames.",
+    inputSchema: S.obj(
+      {
+        script: S.str("Rhai script with fn frame(c) and optionally fn params()."),
+        start: S.num("Seconds (default playhead)."),
+        duration: S.num("Seconds (default 4)."),
+        values: S.any('Values for settings declared in params(), e.g. {title: "Hi"}.'),
+        group: S.group,
+      },
+      ["script"],
+    ),
+    needsEditor: true,
+    run: async (args, ctx) => {
+      const script = str(args, "script");
+      const decls = await compile(script);
+      const values = args.values === undefined ? {} : checkValues(decls, obj(args, "values"));
+      const seq = ctx.seq();
+      const rate = seq.format.frameRate;
+      const start = optNum(args, "start");
+      const id = newId("c");
+      ctx.dispatch(
+        insertMotionClip(
+          seq.id,
+          start !== undefined ? toFlicks(start, rate) : useTransport.getState().playhead,
+          toFlicks(Math.max(0.1, optNum(args, "duration") ?? 4), rate),
+          id,
+          script,
+          values,
+        ),
+      );
+      return { ...clipSummary(ctx, id), settings: decls.map((d) => d.name) };
+    },
+  },
+  {
+    name: "vx_update_motion",
+    description:
+      'Change a motion graphic: replace its script and/or set values of its settings. Settings keep their values when the new script still declares them. For animated settings use vx_set_keyframes with effect "generator".',
+    inputSchema: S.obj(
+      {
+        clipId: S.str("Motion graphic clip id."),
+        script: S.str("New script (optional)."),
+        values: S.any("Setting values (optional)."),
+        group: S.group,
+      },
+      ["clipId"],
+    ),
+    needsEditor: true,
+    run: async (args, ctx) => {
+      const clipId = str(args, "clipId");
+      const { clip } = findClip(ctx.seq(), clipId);
+      if (!isMotionClip(clip) || clip.type !== "generator") {
+        throw new ToolError(`Clip "${clipId}" is not a motion graphic.`);
+      }
+      const current = clip.params[SCRIPT_PARAM]?.value;
+      const script = optStr(args, "script") ?? (typeof current === "string" ? current : "");
+      const decls = await compile(script);
+      const values = args.values === undefined ? {} : checkValues(decls, obj(args, "values"));
+      const changes: Record<string, ParamValue> = { ...values };
+      if (args.script !== undefined) changes[SCRIPT_PARAM] = script;
+      if (Object.keys(changes).length > 0) {
+        ctx.dispatch(setGeneratorParams(ctx.seq().id, clipId, changes));
+      }
+      return { ...clipSummary(ctx, clipId), settings: decls.map((d) => d.name) };
+    },
+  },
+];
+
+/** Clip ohne den (langen) Skript-Text – Claude kennt ihn ja. */
+function clipSummary(ctx: ToolContext, clipId: string): Record<string, unknown> {
+  const info = describeClip(findClip(ctx.seq(), clipId).clip, ctx.project(), ctx.seq());
+  const params = Object.fromEntries(
+    Object.entries((info.params as Record<string, unknown> | undefined) ?? {}).filter(
+      ([name]) => name !== SCRIPT_PARAM,
+    ),
+  );
+  return { ...info, params };
+}

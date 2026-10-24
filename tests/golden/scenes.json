@@ -1346,6 +1346,38 @@
           }
         }
       ]
+    },
+    {
+      "name": "motion",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "gradient",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "bars",
+          "width": 1,
+          "height": 1,
+          "transform": {
+            "position": [6, -4],
+            "scale": [0.9, 0.9],
+            "rotation": -3
+          },
+          "opacity": 0.9,
+          "motion": {
+            "script": "fn frame(c) {\n    let cx = c.width / 2; let cy = c.height / 2;\n    group([\n        rect(20, 120, 280, 44, 12)\n            .fill(linear(20, 0, 300, 0, [[0, \"#3355ff\"], [1, \"#c044f5\"]]))\n            .shadow(0, 4, 6, rgba(0, 0, 0, 0.5)),\n        circle(cx, 62, 40).no_fill().stroke(\"#9fd8ff\", 8).trim(0, 0.7).glow(8, \"#4fb0ff\", 1.2),\n        star(60, 60, 5, 30, 13).fill(\"#ffcc33\").rotate(18),\n        text(\"VX \" + fmt(42.0)).size(26).weight(800).anchor(0, 0.5).at(34, 142),\n    ]).rotate(4).pivot(cx, cy)\n}",
+            "time": 1.0,
+            "duration": 3.0,
+            "values": {}
+          }
+        }
+      ]
     }
   ]
 }

@@ -396,6 +396,28 @@ fn hsl(h: f64, s: f64, l: f64) -> Color {
     [(r + m) as f32, (g + m) as f32, (b + m) as f32, 1.0]
 }
 
+/// Zahl mit `decimals` Nachkommastellen, Tausender mit `sep` gruppiert (leer = ohne).
+fn format_number(x: f64, decimals: usize, sep: &str) -> String {
+    let text = format!("{:.*}", decimals, x);
+    let (sign, rest) = text
+        .strip_prefix('-')
+        .map_or(("", text.as_str()), |r| ("-", r));
+    let (int, frac) = rest
+        .split_once('.')
+        .map_or((rest, None), |(i, f)| (i, Some(f)));
+    let mut grouped = String::new();
+    for (i, ch) in int.chars().enumerate() {
+        if i > 0 && (int.len() - i) % 3 == 0 {
+            grouped.push_str(sep);
+        }
+        grouped.push(ch);
+    }
+    match frac {
+        Some(f) => format!("{sign}{grouped}.{f}"),
+        None => format!("{sign}{grouped}"),
+    }
+}
+
 fn color_dyn(c: Color) -> Dynamic {
     Dynamic::from_array(
         c.iter()
@@ -1043,6 +1065,20 @@ fn make_engine() -> Engine {
         },
     );
     e.register_fn("rand", |seed: i64| ease::rand(seed));
+    // Zahlen als Text: Rhai schreibt Kommazahlen sonst als „25000.0“.
+    e.register_fn("fmt", |x: Dynamic| -> Res<String> {
+        Ok(format_number(as_num(&x)?, 0, ""))
+    });
+    e.register_fn("fmt", |x: Dynamic, decimals: i64| -> Res<String> {
+        Ok(format_number(
+            as_num(&x)?,
+            decimals.clamp(0, 10) as usize,
+            "",
+        ))
+    });
+    e.register_fn("thousands", |x: Dynamic, sep: &str| -> Res<String> {
+        Ok(format_number(as_num(&x)?, 0, sep))
+    });
     e.register_fn("noise", |x: Dynamic| -> Res<f64> {
         Ok(ease::noise(as_num(&x)?))
     });
@@ -1146,6 +1182,15 @@ mod tests {
         assert_eq!(e.line, 2, "{e}");
         assert!(e.message.contains("#zz"), "{e}");
         assert!(MotionScript::compile("fn other() {}").is_err());
+    }
+
+    #[test]
+    fn formats_numbers_as_text() {
+        let src = r#"fn frame(c) { text(fmt(25000.0) + "|" + fmt(3.14159, 2) + "|" + thousands(1234567.8, ".")) }"#;
+        let s = build(src, 0.0).unwrap();
+        let Node::Text(t) = &s.nodes[0] else { panic!() };
+        assert_eq!(t.text, "25000|3.14|1.234.568");
+        assert_eq!(format_number(-1234.0, 0, ","), "-1,234");
     }
 
     #[test]
