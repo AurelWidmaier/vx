@@ -33,14 +33,14 @@ pub fn create_queue(app: &AppHandle) -> Jobs {
 }
 
 /// Cache-Schlüssel kommen aus dem Frontend (Fingerprint) → nur harmlose Zeichen in Dateinamen.
-fn sanitize_key(key: &str) -> String {
+pub(crate) fn sanitize_key(key: &str) -> String {
     key.chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
         .take(64)
         .collect()
 }
 
-fn cache_dir(app: &AppHandle, sub: &str) -> Result<PathBuf, String> {
+pub(crate) fn cache_dir(app: &AppHandle, sub: &str) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_cache_dir()

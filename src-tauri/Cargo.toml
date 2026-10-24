@@ -33,6 +33,7 @@ ureq = { version = "3", default-features = false, features = ["native-tls", "gzi
 # Lokale MCP-Schnittstelle für Claude (ai_bridge.rs): kleiner synchroner HTTP-Server, nur 127.0.0.1.
 tiny_http = "0.12"
 getrandom = "0.3"
+base64 = "0.22"
 
 [dev-dependencies]
 tempfile = "3"

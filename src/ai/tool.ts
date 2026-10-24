@@ -1,5 +1,6 @@
 import type { Clip, ProjectFile, Rational, Sequence, Track } from "@vx/shared-types";
 import type { EditCommand } from "../editor/command";
+import type { ToolContent } from "../ipc/ai";
 import { secondsToFlicks, snapToFrame } from "../editor/time";
 
 /**
@@ -30,6 +31,11 @@ export interface AiTool {
 
 /** Fehler, die Claude lesen soll (falsche Argumente, unbekannte IDs …). */
 export class ToolError extends Error {}
+
+/** Ergebnis mit eigenem MCP-Inhalt (Text und Bilder gemischt) statt eines JSON-Texts. */
+export class RichResult {
+  constructor(readonly content: ToolContent[]) {}
+}
 
 export type Args = Record<string, unknown>;
 

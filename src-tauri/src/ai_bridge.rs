@@ -29,7 +29,9 @@ const PROTOCOL_VERSION: &str = "2025-06-18";
 const SERVER_INSTRUCTIONS: &str = "VX Studio is a video editor running on the user's computer. \
 These tools edit the project that is open in the app, live, through the same commands as the user \
 (each tool call is one undo step; pass the same `group` to merge calls into one step). Times are in \
-seconds and snap to the sequence frame grid. Start with vx_get_project and vx_catalog.";
+seconds and snap to the sequence frame grid. Start with vx_get_project, vx_list_media and vx_catalog. \
+Before cutting, look at the material: vx_analyze_media (scene changes, pauses) and vx_media_frames (stills \
+from the source). After editing, check the result with vx_render_frames.";
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -267,8 +269,40 @@ impl Bridge {
             Err(e) => tool_error(&format!("VX Studio is not ready: {e}")),
         };
         lock(&self.0.pending).remove(&call);
-        result
+        match crate::ai_media::image_dir(app) {
+            Ok(dir) => inline_images(result, &dir),
+            Err(_) => result,
+        }
     }
+}
+
+/// Bilder kommen vom Frontend als `{type: "image", path}` (nur Pfade über IPC, Regel 9) und werden
+/// hier für MCP eingebettet. Nur Dateien aus dem KI-Bildordner – nie beliebige Pfade.
+fn inline_images(mut result: Value, dir: &std::path::Path) -> Value {
+    use base64::Engine;
+    let Some(items) = result.get_mut("content").and_then(Value::as_array_mut) else {
+        return result;
+    };
+    let root = dir.canonicalize().ok();
+    for item in items.iter_mut() {
+        if item.get("type").and_then(Value::as_str) != Some("image") {
+            continue;
+        }
+        let Some(path) = item.get("path").and_then(Value::as_str) else {
+            continue;
+        };
+        let file = std::path::Path::new(path).canonicalize().ok();
+        let inside = matches!((&file, &root), (Some(f), Some(r)) if f.starts_with(r));
+        *item = match file.filter(|_| inside).map(std::fs::read) {
+            Some(Ok(bytes)) => json!({
+                "type": "image",
+                "data": base64::engine::general_purpose::STANDARD.encode(bytes),
+                "mimeType": "image/jpeg",
+            }),
+            _ => json!({ "type": "text", "text": "(image unavailable)" }),
+        };
+    }
+    result
 }
 
 /// Prüft Pfad, Methode, Herkunft und Token. `Err` = HTTP-Status der Ablehnung.
@@ -416,6 +450,25 @@ mod tests {
         assert_eq!(a.len(), 48);
         assert!(a.chars().all(|c| c.is_ascii_hexdigit()));
         assert_ne!(a, b);
+    }
+
+    #[test]
+    fn inlines_only_images_from_the_ai_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ai = tmp.path().join("ai");
+        std::fs::create_dir_all(&ai).unwrap();
+        std::fs::write(ai.join("a.jpg"), [1u8, 2, 3]).unwrap();
+        std::fs::write(tmp.path().join("secret.txt"), "x").unwrap();
+        let result = json!({ "content": [
+            { "type": "text", "text": "t=1" },
+            { "type": "image", "path": ai.join("a.jpg") },
+            { "type": "image", "path": ai.join("../secret.txt") },
+        ]});
+        let out = inline_images(result, &ai);
+        assert_eq!(out["content"][0]["text"], "t=1");
+        assert_eq!(out["content"][1]["data"], "AQID");
+        assert_eq!(out["content"][1]["mimeType"], "image/jpeg");
+        assert_eq!(out["content"][2]["type"], "text");
     }
 
     #[test]

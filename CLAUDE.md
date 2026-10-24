@@ -620,4 +620,15 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   kann Quellausschnitt/`newTrack`/feste IDs. Dialog „Claude verbinden“ (Befehl `app.connectClaude`, Menü) mit
   `claude mcp add`-Zeile. Live geprüft mit eigenem MCP-Client: Werkzeuge 5–160 ms. Achtung Dev: nach Änderungen
   an `src/ai/` die Seite neu laden (der Listener hält sonst das alte Modul).
+  K2 erledigt (2026-10-24, Claude sieht das Material): `vx_media_frames` (Quellbilder über
+  `vx_media::thumbnail::frame_jpeg`, gedreht + HDR-Tonemapping, Cache `%LOCALAPPDATA%/dev.vx.editor/ai/`),
+  `vx_render_frames` (Sequenzbild = Export-Rechnung, `vx_export::cover::write_preview_jpeg`), `vx_analyze_media`
+  (`vx_media::analysis`: ein ffmpeg-Lauf, `select=gt(scene,0.3)`+`showinfo` und `silencedetect −35 dB/0,35 s`,
+  Job „analyze“, Cache `ai-analysis/<hash>.v1.json`); Tauri `src-tauri/src/ai_media.rs`. Bilder gehen nur als Pfad
+  durchs IPC (`{type:"image", path}`), die Brücke bettet sie als Base64 ein (`inline_images`, nur aus `ai/`).
+  Werkzeuge mit Bildern liefern `RichResult`. Gemessen: 4 Quellbilder 1,2 s (Cache 2 ms), Analyse 6-s-Datei 0,26 s,
+  2 Sequenzbilder 1,5 s.
+  Test-Hinweis: Läuft die installierte App, scheitert `tauri dev` an WebView2 (0x8007139F, gleicher Datenordner) –
+  eigene Instanz mit `$env:WEBVIEW2_USER_DATA_FOLDER = "<scratchpad>\webview"` starten, Werkzeuge per CDP
+  (`import('/src/ai/run.ts')` → `runTool`) aufrufen; Port 47800 gehört dann der installierten App.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

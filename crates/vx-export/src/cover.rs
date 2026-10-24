@@ -192,10 +192,40 @@ pub fn write_still_png(
     out: &Path,
     resources: &Resources,
 ) -> Result<(), ExportError> {
+    write_still(project, t, out, resources, "png", &[])
+}
+
+/// Verkleinertes Sequenzbild als JPEG (`width` Pixel breit) – z. B. damit Claude das Ergebnis sieht.
+pub fn write_preview_jpeg(
+    project: &ProjectFile,
+    t: Flicks,
+    out: &Path,
+    resources: &Resources,
+    width: u32,
+) -> Result<(), ExportError> {
+    let scale = format!("scale={width}:-2:flags=bicubic");
+    write_still(
+        project,
+        t,
+        out,
+        resources,
+        "jpg",
+        &["-vf", &scale, "-q:v", "3"],
+    )
+}
+
+fn write_still(
+    project: &ProjectFile,
+    t: Flicks,
+    out: &Path,
+    resources: &Resources,
+    ext: &str,
+    encode: &[&str],
+) -> Result<(), ExportError> {
     let seq = &project.sequences[&project.root_sequence_id];
     let (w, h) = (seq.format.width, seq.format.height);
     let raw = out.with_extension("vx-still.tmp.rgba");
-    let tmp = out.with_extension("vx-still.tmp.png");
+    let tmp = out.with_extension(format!("vx-still.tmp.{ext}"));
     std::fs::write(&raw, render_frame(project, t, resources)?)?;
     let mut args: Vec<OsString> = [
         "-hide_banner",
@@ -213,8 +243,10 @@ pub fn write_still_png(
     args.push(format!("{w}x{h}").into());
     args.push("-i".into());
     args.push(raw.as_os_str().to_owned());
-    // Deckend speichern: der Hintergrund ist Teil des Bilds.
-    args.extend(["-frames:v", "1", "-pix_fmt", "rgb24", "-f", "image2"].map(OsString::from));
+    args.extend(encode.iter().map(OsString::from));
+    // Deckend speichern: der Hintergrund ist Teil des Bilds (JPEG: Standard-YUV des Encoders).
+    let pix = if ext == "png" { "rgb24" } else { "yuvj420p" };
+    args.extend(["-frames:v", "1", "-pix_fmt", pix, "-f", "image2"].map(OsString::from));
     args.push(tmp.as_os_str().to_owned());
     let refs: Vec<&std::ffi::OsStr> = args.iter().map(OsString::as_os_str).collect();
     let result = run(Tool::Ffmpeg, &refs);

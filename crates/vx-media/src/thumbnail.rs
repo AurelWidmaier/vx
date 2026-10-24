@@ -35,11 +35,25 @@ pub(crate) const TONEMAP: &str = "zscale=t=linear:npl=100,format=gbrpf32le,zscal
 /// Erzeugt `out` (JPEG). Schreibt erst in eine Temp-Datei und benennt dann um, damit nie ein
 /// halbes Bild im Cache liegt. Schlägt das Tonemapping fehl, wird ohne erneut versucht.
 pub fn create_thumbnail(req: &ThumbnailRequest, out: &Path) -> Result<(), ToolError> {
+    let at = (req.duration > Flicks::ZERO)
+        .then(|| poster_time(req.duration).0 as f64 / FLICKS_PER_SECOND as f64);
+    frame_jpeg(req.source, at, THUMB_WIDTH, req.transfer, out)
+}
+
+/// Ein Quellbild als JPEG: zur Zeit `at` (Sekunden; `None` = erstes Bild, z. B. Standbilder),
+/// `width` Pixel breit, gedreht und bei HDR tongemappt wie die Vorschaubilder. Atomar (Temp + rename).
+pub fn frame_jpeg(
+    source: &Path,
+    at: Option<f64>,
+    width: u32,
+    transfer: &str,
+    out: &Path,
+) -> Result<(), ToolError> {
     let tmp = out.with_extension("tmp.jpg");
-    let hdr = is_hdr_transfer(req.transfer);
-    let result = render(req, &tmp, hdr).or_else(|e| {
+    let hdr = is_hdr_transfer(transfer);
+    let result = render(source, at, width, &tmp, hdr).or_else(|e| {
         if hdr {
-            render(req, &tmp, false)
+            render(source, at, width, &tmp, false)
         } else {
             Err(e)
         }
@@ -53,18 +67,23 @@ pub fn create_thumbnail(req: &ThumbnailRequest, out: &Path) -> Result<(), ToolEr
     }
 }
 
-fn render(req: &ThumbnailRequest, tmp: &Path, tonemap: bool) -> Result<(), ToolError> {
+fn render(
+    source: &Path,
+    at: Option<f64>,
+    width: u32,
+    tmp: &Path,
+    tonemap: bool,
+) -> Result<(), ToolError> {
     let mut args: Vec<OsString> = ["-hide_banner", "-loglevel", "error", "-y"]
         .map(OsString::from)
         .to_vec();
-    if req.duration > Flicks::ZERO {
+    if let Some(t) = at {
         // -ss vor -i: schnelles Springen zum nächsten Keyframe davor, dann genau dekodieren.
-        let t = poster_time(req.duration).0 as f64 / FLICKS_PER_SECOND as f64;
-        args.extend(["-ss".into(), format!("{t:.3}").into()]);
+        args.extend(["-ss".into(), format!("{:.3}", t.max(0.0)).into()]);
     }
-    args.extend(["-i".into(), req.source.as_os_str().to_owned()]);
+    args.extend(["-i".into(), source.as_os_str().to_owned()]);
     let filter = format!(
-        "{}scale={THUMB_WIDTH}:-2:flags=bicubic",
+        "{}scale={width}:-2:flags=bicubic",
         if tonemap { TONEMAP } else { "" }
     );
     args.extend(

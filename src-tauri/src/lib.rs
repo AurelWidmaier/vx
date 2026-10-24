@@ -1,4 +1,5 @@
 mod ai_bridge;
+mod ai_media;
 mod fonts;
 mod luts;
 mod media_jobs;
@@ -300,7 +301,10 @@ pub fn run() {
             ai_bridge::ai_bridge_set_enabled,
             ai_bridge::ai_bridge_new_token,
             ai_bridge::ai_set_tools,
-            ai_bridge::ai_reply
+            ai_bridge::ai_reply,
+            ai_media::ai_media_frames,
+            ai_media::ai_sequence_frames,
+            ai_media::ai_analyze_media
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -2,8 +2,9 @@ import { useUi } from "../app/ui-store";
 import type { EditCommand } from "../editor/command";
 import { selectRootSequence, useEditor } from "../editor/store";
 import type { CallToolResult, ToolListing } from "../ipc/ai";
-import { S, ToolError, type AiTool, type Args, type ToolContext } from "./tool";
+import { RichResult, S, ToolError, type AiTool, type Args, type ToolContext } from "./tool";
 import { BASE_TOOLS } from "./tools";
+import { MEDIA_TOOLS } from "./tools-media";
 
 /**
  * Führt Werkzeuge aus. Undo: alle Befehle eines Aufrufs bekommen denselben `mergeKey`
@@ -53,7 +54,13 @@ const batchTool: AiTool = {
       if (!tool || tool === batchTool)
         throw new ToolError(`Step ${i + 1}: unknown tool "${String(op.tool)}".`);
       try {
-        results.push(await runChecked(tool, (op.arguments ?? {}) as Args, ctx));
+        const r = await runChecked(tool, (op.arguments ?? {}) as Args, ctx);
+        // Bilder gehören nicht in eine Sammelantwort – nur deren Texte.
+        results.push(
+          r instanceof RichResult
+            ? r.content.flatMap((c) => (c.type === "text" ? [c.text] : []))
+            : r,
+        );
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         throw new ToolError(
@@ -65,7 +72,7 @@ const batchTool: AiTool = {
   },
 };
 
-export const TOOLS: AiTool[] = [...BASE_TOOLS, batchTool];
+export const TOOLS: AiTool[] = [...BASE_TOOLS, ...MEDIA_TOOLS, batchTool];
 
 export const toolListings = (): ToolListing[] =>
   TOOLS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
@@ -87,6 +94,7 @@ export async function runTool(name: string, args: Args): Promise<CallToolResult>
   const mergeKey = group ? `ai:${group}` : `ai:call:${++callCounter}`;
   try {
     const result = await runChecked(tool, args, context(mergeKey));
+    if (result instanceof RichResult) return { content: result.content };
     return { content: [{ type: "text", text: JSON.stringify(result ?? { ok: true }) }] };
   } catch (err) {
     if (!(err instanceof ToolError)) console.error(`KI-Werkzeug ${name}:`, err);

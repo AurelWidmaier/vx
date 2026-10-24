@@ -43,7 +43,7 @@ Claude Code ──HTTP (MCP, 127.0.0.1, Token)──▶ src-tauri/src/ai_bridge.
   `vx_set_transition`, `vx_add_effect`, `vx_catalog` (Effekte, Übergänge, Animationen, Text-Stile/-Vorlagen
   aus den Manifesten), `vx_batch`, `vx_undo`, `vx_seek`. Dialog „Claude verbinden“ mit fertiger
   `claude mcp add …`-Zeile zum Kopieren.
-- **K2 Sehen.** `vx_render_frame` (Sequenzbild über `vx_export::cover`, verkleinert, als MCP-Bild),
+- **K2 Sehen.** ✅ erledigt 2026-10-24 (Werkzeug heißt `vx_render_frames`, mehrere Zeiten je Aufruf). `vx_render_frame` (Sequenzbild über `vx_export::cover`, verkleinert, als MCP-Bild),
   `vx_contact_sheet` (Raster aus Quellbildern eines Mediums mit Zeitstempeln), `vx_analyze_media`
   (Szenenwechsel `scdet`, Stille `silencedetect`, Lautheitsverlauf, Beats) als Jobs mit Cache.
 - **K3 Hören.** whisper.cpp (`whisper-cli`) wie ffmpeg als Prozess (Suche wie ffmpeg, im Release mitgeliefert),
