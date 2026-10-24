@@ -628,6 +628,17 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
   durchs IPC (`{type:"image", path}`), die Brücke bettet sie als Base64 ein (`inline_images`, nur aus `ai/`).
   Werkzeuge mit Bildern liefern `RichResult`. Gemessen: 4 Quellbilder 1,2 s (Cache 2 ms), Analyse 6-s-Datei 0,26 s,
   2 Sequenzbilder 1,5 s.
+  K3 erledigt (2026-10-24, Spracherkennung): `vx_media::whisper` (16-kHz-WAV per ffmpeg, `whisper-cli -ojf -pp
+-dtw large.v3.turbo -nfa`, Wörter aus Tokens: Leerzeichen am Anfang = neues Wort, `[_…]` fällt weg),
+  `src-tauri/src/whisper.rs`: whisper.cpp b5454 (CPU, `whisper-bin-x64.zip`) und `ggml-large-v3-turbo-q5_0.bin`
+  (HF-Commit fest) beim ersten Gebrauch geladen, SHA-256 geprüft, nach `%LOCALAPPDATA%/dev.vx.editor/whisper/`
+  (Entwicklung: `VX_WHISPER_DIR`/`VX_WHISPER_MODEL`); Job „transcribe“, Cache `transcripts/<hash>-<modell>-<sprache>.v1.json`,
+  gleiche Datei = ein Lauf (Warteliste). Threads = Kerne − 2. Gemessen (Core Ultra 9 185H): 60 s Sprache in 39 s.
+  Untertitel `editor/auto-subtitles.ts` (Wörter über `clipLocalAt` auf die Timeline, Zeilen nach Satzende/Pause
+  0,6 s/3,5 s, Zeichen je Zeile `fitChars` aus Bildbreite + Schriftgröße – Text bricht nicht um),
+  `auto-subtitle-actions.ts`; Befehl `subtitles.auto` (Untertitel-Reiter + Text → Automatische Untertitel).
+  Werkzeuge `vx_transcribe`, `vx_auto_subtitles` (antworten nach 9 min mit „läuft noch“, Job läuft weiter).
+  Offen: GPU-Build (Vulkan/OpenVINO) für schnellere Erkennung. K4 = Motion Graphics als Rhai-Skript (Plan).
   Test-Hinweis: Läuft die installierte App, scheitert `tauri dev` an WebView2 (0x8007139F, gleicher Datenordner) –
   eigene Instanz mit `$env:WEBVIEW2_USER_DATA_FOLDER = "<scratchpad>\webview"` starten, Werkzeuge per CDP
   (`import('/src/ai/run.ts')` → `runTool`) aufrufen; Port 47800 gehört dann der installierten App.

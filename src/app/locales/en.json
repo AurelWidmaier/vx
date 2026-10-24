@@ -530,7 +530,8 @@
     "subtitles": {
       "add": "Add subtitle",
       "import": "Import subtitles",
-      "export": "Export subtitles (SRT)"
+      "export": "Export subtitles (SRT)",
+      "auto": "Automatic captions"
     },
     "text": {
       "savePreset": "Save as preset"
@@ -820,7 +821,12 @@
     "imported": "{{count}} subtitles inserted",
     "importFailed": "Could not read subtitles",
     "exported": "{{count}} subtitles saved",
-    "exportFailed": "Could not save subtitles"
+    "exportFailed": "Could not save subtitles",
+    "autoRunning": "Creating captions …",
+    "autoDownload": "Speech recognition is set up on first use (about 600 MB download) – this takes a few minutes.",
+    "autoNone": "No audible sound to caption",
+    "autoDone": "{{count}} captions created",
+    "autoFailed": "Automatic captions failed"
   },
   "textPresets": {
     "saveTitle": "Save text preset",

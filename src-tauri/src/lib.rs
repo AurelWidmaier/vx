@@ -7,6 +7,7 @@ mod media_protocol;
 mod project_io;
 mod sfx;
 mod stickers;
+mod whisper;
 
 use project_io::{AutosaveInfo, ProjectIoError, RecentProject};
 use std::path::PathBuf;
@@ -304,7 +305,9 @@ pub fn run() {
             ai_bridge::ai_reply,
             ai_media::ai_media_frames,
             ai_media::ai_sequence_frames,
-            ai_media::ai_analyze_media
+            ai_media::ai_analyze_media,
+            whisper::ai_transcribe,
+            whisper::whisper_ready
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

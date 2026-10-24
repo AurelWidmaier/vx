@@ -530,7 +530,8 @@
     "subtitles": {
       "add": "Untertitel hinzufügen",
       "import": "Untertitel importieren",
-      "export": "Untertitel exportieren (SRT)"
+      "export": "Untertitel exportieren (SRT)",
+      "auto": "Automatische Untertitel"
     },
     "text": {
       "savePreset": "Als Voreinstellung speichern"
@@ -820,7 +821,12 @@
     "imported": "{{count}} Untertitel eingefügt",
     "importFailed": "Untertitel nicht lesbar",
     "exported": "{{count}} Untertitel gespeichert",
-    "exportFailed": "Untertitel nicht gespeichert"
+    "exportFailed": "Untertitel nicht gespeichert",
+    "autoRunning": "Untertitel werden erstellt …",
+    "autoDownload": "Spracherkennung wird beim ersten Mal eingerichtet (ca. 600 MB Download) – das dauert einige Minuten.",
+    "autoNone": "Kein hörbarer Ton zum Untertiteln gefunden",
+    "autoDone": "{{count}} Untertitel erstellt",
+    "autoFailed": "Automatische Untertitel fehlgeschlagen"
   },
   "textPresets": {
     "saveTitle": "Text-Voreinstellung speichern",

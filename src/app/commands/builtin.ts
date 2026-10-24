@@ -83,6 +83,7 @@ import {
   hasSubtitles,
   importSubtitleFile,
 } from "../../editor/subtitle-actions";
+import { autoSubtitlesFromUi, useAutoSubtitles } from "../../editor/auto-subtitle-actions";
 import { removeSelectedTransition } from "../../editor/transition-actions";
 import {
   canRemoveCover,
@@ -542,6 +543,15 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     icon: Captions,
     enabled: inEditor,
     run: addSubtitle,
+  },
+  {
+    id: "subtitles.auto",
+    titleKey: "cmd.subtitles.auto",
+    category: "other",
+    context: "global",
+    icon: Sparkles,
+    enabled: () => inEditor() && !useAutoSubtitles.getState().running,
+    run: () => void autoSubtitlesFromUi(),
   },
   {
     id: "subtitles.import",

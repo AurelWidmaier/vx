@@ -21,6 +21,33 @@ vi.mock("../ipc/ai", async (importOriginal) => {
       sequenceFrames: vi.fn((_j: string, times: number[]) =>
         Promise.resolve(times.map((t) => `C:/cache/ai/s-${t}.jpg`)),
       ),
+      whisperReady: vi.fn(() => Promise.resolve(true)),
+      transcribe: vi.fn(() =>
+        Promise.resolve({
+          language: "de",
+          segments: [
+            {
+              start: 0.5,
+              end: 3,
+              text: "Hallo und willkommen.",
+              words: [
+                { start: 0.5, end: 0.9, text: "Hallo", p: 0.9 },
+                { start: 1, end: 1.3, text: "und", p: 0.9 },
+                { start: 1.4, end: 2.2, text: "willkommen.", p: 0.8 },
+              ],
+            },
+            {
+              start: 6,
+              end: 8,
+              text: "Später mehr.",
+              words: [
+                { start: 6, end: 6.6, text: "Später", p: 0.9 },
+                { start: 6.7, end: 7.2, text: "mehr.", p: 0.9 },
+              ],
+            },
+          ],
+        }),
+      ),
       analyzeMedia: vi.fn(() =>
         Promise.resolve({
           scenes: [2.1],
@@ -137,6 +164,34 @@ describe("media tools", () => {
     const [json, ts] = vi.mocked(aiIpc.sequenceFrames).mock.calls[0];
     expect(ts).toEqual([1, 3.95]);
     expect(JSON.parse(json).id).toBe(useEditor.getState().project.id);
+  });
+
+  it("transcribes with word timings, limited to a range", async () => {
+    const r = await runTool("vx_transcribe", { mediaId: "v", to: 4 });
+    const text = r.content[0].type === "text" ? r.content[0].text : "";
+    const out = JSON.parse(text) as { language: string; segments: { words: unknown[] }[] };
+    expect(out.language).toBe("de");
+    expect(out.segments).toHaveLength(1);
+    expect(out.segments[0].words[0]).toEqual([0.5, 0.9, "Hallo"]);
+    expect((await runTool("vx_transcribe", { mediaId: "i" })).isError).toBe(true);
+  });
+
+  it("creates captions that follow the edit as one undo step", async () => {
+    // Quelle 1–7 s ab Timeline 0: „Hallo“ (0,5 s) liegt davor und entfällt.
+    await runTool("vx_add_clip", { mediaId: "v", sourceIn: 1, sourceOut: 7 });
+    const before = useEditor.getState().history.past.length;
+    const r = await runTool("vx_auto_subtitles", {});
+    expect(r.isError).toBeUndefined();
+    expect(useEditor.getState().history.past.length).toBe(before + 1);
+    const seq = useEditor.getState().project.sequences[useEditor.getState().project.rootSequenceId];
+    const texts = seq.tracks
+      .flatMap((t) => t.clips)
+      .filter((c) => c.type === "generator")
+      .map((c) => [c.type === "generator" ? c.params.text.value : "", c.start / SEC]);
+    expect(texts).toEqual([
+      ["und willkommen.", 0],
+      ["Später", 5],
+    ]);
   });
 
   it("analyses scenes and sound", async () => {

@@ -1,17 +1,21 @@
 import { Captions, FileDown, FileUp, Plus, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useCommand } from "../../app/commands/useCommand";
+import { useAutoSubtitles } from "../../editor/auto-subtitle-actions";
 import { Button } from "../../ui/Button";
 
 /**
  * Asset-Browser → Untertitel: Datei (SRT/VTT) importieren, einzelnen Untertitel am Kopf hinzufügen,
- * als SRT exportieren. Automatische Untertitel (Spracherkennung) kommen mit der KI-Phase.
+ * als SRT exportieren, automatisch per Spracherkennung (whisper, lokal) erzeugen.
  */
 export function SubtitleBrowser() {
   const { t } = useTranslation();
   const add = useCommand("subtitles.add");
   const imp = useCommand("subtitles.import");
   const exp = useCommand("subtitles.export");
+  const auto = useCommand("subtitles.auto");
+  // Neu zeichnen, wenn die Untertitelung startet/endet (Knopf sperren).
+  const running = useAutoSubtitles((s) => s.running);
   return (
     <div className="media-pool__main">
       <nav className="media-nav" aria-label={t("mediaPool.categories.subtitles")}>
@@ -28,8 +32,8 @@ export function SubtitleBrowser() {
         <Button icon={FileDown} disabled={!exp.enabled} onClick={exp.run}>
           {exp.label}
         </Button>
-        <Button icon={Sparkles} disabled title={t("app.comingSoon")}>
-          {t("subtitles.auto")}
+        <Button icon={Sparkles} disabled={!auto.enabled || running} onClick={auto.run}>
+          {running ? t("subtitles.autoRunning") : t("subtitles.auto")}
         </Button>
       </div>
     </div>

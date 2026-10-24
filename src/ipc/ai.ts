@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { Transcript } from "../editor/auto-subtitles";
 
 /** Zustand der lokalen MCP-Schnittstelle (siehe `src-tauri/src/ai_bridge.rs`). */
 export interface BridgeStatus {
@@ -60,6 +61,10 @@ export const aiIpc = {
     hasAudio: boolean,
     duration: number,
   ) => invoke<MediaAnalysis>("ai_analyze_media", { path, key, hasVideo, hasAudio, duration }),
+  /** Transkript (whisper.cpp, beim ersten Mal mit Download von Programm + Modell). */
+  transcribe: (path: string, key: string, language: string | null) =>
+    invoke<Transcript>("ai_transcribe", { path, key, language }),
+  whisperReady: () => invoke<boolean>("whisper_ready"),
 };
 
 /** Zeile für Claude Code (`claude mcp add`), mit Token im Kopf. */

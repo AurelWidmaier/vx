@@ -43,11 +43,13 @@ async function renderText(params: Record<string, ParamValue>): Promise<string | 
 /**
  * Asset-Browser → Text (Vorlage `docs/ui-reference/text`): Text hinzufügen (Standardtext und
  * eigene Stile), Deine → Voreinstellungen (gespeicherte Text-Werte), Lokale Untertitel (SRT, VTT,
- * LRC, ASS), Vorlagen (`presets/text-templates.json`, eigene Nachbauten). Texteffekte und automatische Untertitel folgen (Quellen bzw. KI-Phase).
+ * LRC, ASS), Vorlagen (`presets/text-templates.json`, eigene Nachbauten), automatische Untertitel
+ * (Befehl `subtitles.auto`, whisper lokal). Texteffekte folgen, wenn die Quellen geklärt sind.
  */
 export function TextBrowser() {
   const { t } = useTranslation();
   const [view, setView] = useState<View>("add");
+  const autoCaptions = useCommand("subtitles.auto");
   const [yoursOpen, setYoursOpen] = useState(false);
   const pill = (v: View, label: string) => (
     <button
@@ -84,7 +86,12 @@ export function TextBrowser() {
           {t("text.textEffects")}
         </button>
         {pill("templates", t("text.templates"))}
-        <button type="button" className="text-nav__pill" disabled title={t("app.comingSoon")}>
+        <button
+          type="button"
+          className="text-nav__pill"
+          disabled={!autoCaptions.enabled}
+          onClick={autoCaptions.run}
+        >
           {t("text.autoCaptions")}
         </button>
         {pill("local", t("text.localCaptions"))}

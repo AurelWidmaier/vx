@@ -11,6 +11,7 @@ jeder Schnitt, Text, Keyframe und jede Grafik bleibt im Inspector bearbeitbar, S
 - Motion Graphics: **frei und hochwertig** wie „normal mit Claude“ → neuer Baustein **Motion-Graphics-Ebene**
   als **eigene Vektor-Szene** mit EINEM Rust-Renderer für Vorschau (WASM) und Export (Regel 7, Golden-Tests).
   Verworfen: HTML/CSS-Komposition (Headless-Browser im Export, Vorschau ≠ Export), Lottie (für Claude mühsam).
+  Ergänzt 2026-10-24: Claude schreibt die Grafiken als **Skript** (siehe K4), nicht nur als fertige Vorlagen.
 
 ## 2. Architektur
 
@@ -46,16 +47,28 @@ Claude Code ──HTTP (MCP, 127.0.0.1, Token)──▶ src-tauri/src/ai_bridge.
 - **K2 Sehen.** ✅ erledigt 2026-10-24 (Werkzeug heißt `vx_render_frames`, mehrere Zeiten je Aufruf). `vx_render_frame` (Sequenzbild über `vx_export::cover`, verkleinert, als MCP-Bild),
   `vx_contact_sheet` (Raster aus Quellbildern eines Mediums mit Zeitstempeln), `vx_analyze_media`
   (Szenenwechsel `scdet`, Stille `silencedetect`, Lautheitsverlauf, Beats) als Jobs mit Cache.
-- **K3 Hören.** whisper.cpp (`whisper-cli`) wie ffmpeg als Prozess (Suche wie ffmpeg, im Release mitgeliefert),
+- **K3 Hören.** ✅ erledigt 2026-10-24 (Werkzeuge `vx_transcribe`, `vx_auto_subtitles`; Programm wird nicht
+  mitgeliefert, sondern wie das Modell beim ersten Gebrauch geladen; CPU-Build, GPU offen). whisper.cpp (`whisper-cli`) wie ffmpeg als Prozess (Suche wie ffmpeg, im Release mitgeliefert),
   Modell (`ggml-large-v3-turbo-q5_0`, ~550 MB) bei Bedarf von Hugging Face in den App-Cache, Job „transcribe“,
   Wörter mit Zeitstempeln, Cache je Fingerabdruck. Werkzeug `vx_transcript`; Untertitel-Knopf
   „Automatisch (KI)“ wird damit aktiv.
-- **K4 Motion-Graphics-Ebene.** Generator `core.motion`, Szene = Baum aus Elementen (Gruppe, Rechteck, Ellipse,
-  Pfad, Text, Bild, Linie) mit Füllung/Kontur/Verläufen, Maske/Clip, Weichzeichnen/Glühen/Schatten,
-  Mischmodus; jede Eigenschaft keyframefähig (Easing wie überall, Bezier), Versatz/Staffelung für Gruppen.
-  Renderer in Rust (neue Crate `vx-motion`) für WASM und nativ, Golden-Tests. Teilschritte: K4a Format +
-  Renderer, K4b Zeit/Keyframes, K4c Inspector (Elementliste, Eigenschaften, Rauten), K4d Vorlagen-Bibliothek
-  (Claude kann gelungene Grafiken speichern), K4e Werkzeuge `vx_add_motion`/`vx_update_motion`.
+- **K4 Motion Graphics als Skript** (Nutzerwunsch 2026-10-24: „wirkliche Skripte schreiben, nicht nur Texte
+  aus den Vorlagen“). Generator `core.motion`: Claude schreibt ein **Rhai-Skript** (Rust-eigene Skriptsprache,
+  läuft nativ UND in WASM, abgeschottet: kein Datei-/Netzzugriff, Schritt-Limit gegen Endlosschleifen). Das
+  Skript bekommt je Bild Zeit `t`, Dauer, Bildgröße und die Werte seiner Parameter und baut eine Vektor-Szene:
+  Gruppen (verschieben/drehen/skalieren/Deckkraft), Rechteck (Radius), Ellipse, Linie, Pfad (Bezier, Teilstück
+  zeichnen = „Strich wächst“), Text (vx-text, alle Schriften), Bild; Füllung/Kontur/Verläufe (linear, radial),
+  Maske, Weichzeichnen, Glühen, Schatten, Mischmodi. Hilfen: Easing (alle CSS-Kurven, Feder), `lerp`, `clamp`,
+  Staffelung, Rauschen/Zufall nur mit Startwert (deterministisch). Rendern EINMAL in neuer Crate `vx-motion`
+  (tiny-skia + vx-text, Sequenz-Pixel 1:1 wie Text/Sticker) → gleiche Pixel in Vorschau und Export (Regel 7),
+  Golden-Tests. **Bearbeitbar:** das Skript meldet seine Parameter (`fn params()`: Name, Typ, Standard,
+  Grenzen) → Inspector-Regler, keyframefähig, gespeichert als normale Generator-Parameter (kein neues Schema);
+  Skript-Text im Inspector einsehbar/änderbar. Fehler im Skript → Meldung mit Zeile an Claude, Clip zeigt
+  Hinweis statt abzustürzen. Teilschritte: K4a `vx-motion` (Szene + Renderer + Golden), K4b Rhai-Anbindung
+  (API, Limits, Parameter), K4c Vorschau (WASM, Bild-Cache je Zeit) + Export + Inspector, K4d Werkzeuge
+  (`vx_motion_api` = Doku für Claude, `vx_add_motion`, `vx_update_motion`, Prüfen per `vx_render_frames`),
+  K4e Vorlagen-Bibliothek (mitgelieferte eigene Startvorlagen: Bauchbinde, Zähler, Fortschrittsbalken,
+  Call-to-Action, kinetischer Titel; Claude/Nutzer speichern eigene in der App-Konfiguration).
 - **K5 Schnitt-Anleitung.** Skill `.claude/skills/vx-edit/` für Claude Code: Ablauf (sichten → Plan → Rohschnitt
   → Feinschnitt → Grafiken/Untertitel → Bilder prüfen → Bericht), Regeln für 9:16 (Hook in 1–2 s, Tempo,
   Lesbarkeit, sichere Ränder), Stil des Nutzers (anpassbar).

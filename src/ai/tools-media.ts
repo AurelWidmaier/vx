@@ -1,13 +1,17 @@
 import type { MediaAsset } from "@vx/shared-types";
+import { createAutoSubtitles, transcribeMedia } from "../editor/auto-subtitle-actions";
 import { sequenceDuration } from "../editor/commands/timeline";
 import { useTransport } from "../editor/transport";
 import { aiIpc, type ToolContent } from "../ipc/ai";
 import {
+  optBool,
   optNum,
+  optStr,
   RichResult,
   S,
   sec,
   str,
+  strList,
   ToolError,
   type AiTool,
   type Args,
@@ -47,6 +51,33 @@ export function soundSegments(
 }
 
 const round3 = (t: number) => Math.round(t * 1000) / 1000;
+
+/** Unter der Zeitgrenze der Brücke (600 s) bleiben; der Job in Rust läuft weiter. */
+const PATIENCE_MS = 540_000;
+
+/**
+ * Wartet höchstens `PATIENCE_MS` auf eine lange Arbeit. Danach bekommt Claude die Bitte, es später
+ * erneut zu versuchen – ein zweiter Aufruf hängt sich an denselben Lauf (Cache/Warteliste in Rust).
+ */
+async function withPatience<T>(work: Promise<T>, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(
+          new ToolError(
+            `The ${what} is still running in VX Studio (first use downloads the speech model). Wait a minute and call the same tool again – it continues where it is.`,
+          ),
+        ),
+      PATIENCE_MS,
+    );
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function media(ctx: ToolContext, args: Args): MediaAsset {
   const id = str(args, "mediaId");
@@ -144,6 +175,76 @@ export const MEDIA_TOOLS: AiTool[] = [
         optNum(args, "width") ?? 360,
       );
       return new RichResult(framesContent({ duration: round3(duration) }, ts, paths));
+    },
+  },
+  {
+    name: "vx_transcribe",
+    description:
+      "Speech-to-text of a media file (local Whisper large-v3-turbo): sentences with start/end and, by default, every word as [start, end, text] in SOURCE seconds. Use it to cut on words (remove filler words, retakes, long pauses), pick quotes and plan titles. First use downloads the speech model (~600 MB, a few minutes); results are cached per file.",
+    inputSchema: S.obj(
+      {
+        mediaId: S.str("Media id from vx_list_media."),
+        language: S.str('ISO code like "de" or "en" (default: detect automatically).'),
+        from: S.num("Only return speech from this source time on (seconds)."),
+        to: S.num("Only return speech up to this source time (seconds)."),
+        words: S.bool("Include word timings (default true for ranges up to 10 minutes)."),
+      },
+      ["mediaId"],
+    ),
+    needsEditor: true,
+    run: async (args, ctx) => {
+      const asset = media(ctx, args);
+      if (!asset.info.audio) throw new ToolError("This media has no audio.");
+      const transcript = await withPatience(
+        transcribeMedia(asset, optStr(args, "language")),
+        "transcription",
+      );
+      const duration = asset.info.duration / 705_600_000;
+      const from = optNum(args, "from") ?? 0;
+      const to = optNum(args, "to") ?? duration;
+      const withWords = optBool(args, "words") ?? to - from <= 600;
+      return {
+        mediaId: asset.id,
+        language: transcript.language,
+        segments: transcript.segments
+          .filter((s) => s.end > from && s.start < to)
+          .map((s) => ({
+            start: s.start,
+            end: s.end,
+            text: s.text,
+            ...(withWords ? { words: s.words.map((w) => [w.start, w.end, w.text]) } : {}),
+          })),
+      };
+    },
+  },
+  {
+    name: "vx_auto_subtitles",
+    description:
+      'Create captions from speech: transcribes the audible clips on the timeline (or only clipIds) and places them as text clips on the subtitle track (one undo step). Times follow the edit (trims, speed). Style ids from vx_catalog textStyles (default "subtitle"); restyle later with vx_set_params.',
+    inputSchema: S.obj({
+      clipIds: S.strList("Only these clips (default: everything audible)."),
+      language: S.str('ISO code like "de" (default: detect).'),
+      style: S.str('Text style id (default "subtitle").'),
+      maxChars: S.num(
+        "Max characters per caption (default: what fits the frame width at the style font size).",
+      ),
+      group: S.group,
+    }),
+    needsEditor: true,
+    run: async (args, ctx) => {
+      const maxChars = optNum(args, "maxChars");
+      const result = await withPatience(
+        createAutoSubtitles({
+          ...(args.clipIds !== undefined ? { clipIds: strList(args, "clipIds") } : {}),
+          language: optStr(args, "language"),
+          styleId: optStr(args, "style"),
+          ...(maxChars !== undefined ? { cue: { maxChars: Math.max(8, maxChars) } } : {}),
+          dispatch: ctx.dispatch,
+        }),
+        "captioning",
+      );
+      if (result.clips === 0) throw new ToolError("No audible clips to caption.");
+      return result;
     },
   },
   {
