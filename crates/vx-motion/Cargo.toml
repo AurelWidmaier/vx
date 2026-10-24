@@ -1,0 +1,19 @@
+[package]
+name = "vx-motion"
+description = "Motion graphics: vector scenes built by scripts, one CPU renderer for preview (WASM) and export (native)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Gleiche Version wie über resvg (vx-text): keine zweite Kopie im WASM.
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+vx-core = { path = "../vx-core" }
+vx-text = { path = "../vx-text" }
+
+[dev-dependencies]
+# Nur für das Schaubild im Test (PNG schreiben).
+tiny-skia = { version = "0.12", features = ["png-format"] }
