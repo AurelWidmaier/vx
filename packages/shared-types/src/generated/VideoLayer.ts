@@ -3,6 +3,7 @@ import type { BlendNext } from "./BlendNext";
 import type { Flicks } from "./Flicks";
 import type { LayerEffect } from "./LayerEffect";
 import type { MediaKind } from "./MediaKind";
+import type { MotionSpec } from "./MotionSpec";
 import type { StickerSpec } from "./StickerSpec";
 import type { TextSpec } from "./TextSpec";
 import type { Transform } from "./Transform";
@@ -31,4 +32,8 @@ text?: TextSpec,
 /**
  * Sticker-Clip: welche SVG-Datei in welcher Größe (gerastert von `vx-text`).
  */
-sticker?: StickerSpec, };
+sticker?: StickerSpec, 
+/**
+ * Motion-Graphics-Clip: Skript, Zeit und Werte (ausgeführt und gerastert von `vx-motion`).
+ */
+motion?: MotionSpec, };

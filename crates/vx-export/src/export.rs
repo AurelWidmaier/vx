@@ -396,6 +396,7 @@ pub fn export_project_with(
             resources.font_dir.clone(),
             resources.sticker_dir.clone(),
         );
+        texts.set_canvas(seq.format.width, seq.format.height);
         // Zeitpunkt (Sequenz), ab dem der Decoder eines Clips Bilder liefert.
         let mut origins: HashMap<String, Flicks> = HashMap::new();
         let frame_result = (|| -> Result<(), ExportError> {

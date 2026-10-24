@@ -1,8 +1,9 @@
-//! Text- und Sticker-Ebenen im Export: gerastert von `vx-text` (wie die Vorschau per WASM), je
-//! Einstellung nur einmal (Cache). Zwei Schritte, damit die Bilder gleichzeitig ausgeliehen werden
-//! können: erst `prepare` (rastert Fehlendes), dann `image`.
+//! Text-, Sticker- und Motion-Ebenen im Export: gerastert von `vx-text` bzw. `vx-motion` (wie die
+//! Vorschau per WASM), je Einstellung nur einmal (Cache). Zwei Schritte, damit die Bilder gleichzeitig
+//! ausgeliehen werden können: erst `prepare` (rastert Fehlendes), dann `image`.
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use vx_core::motion::MotionSpec;
 use vx_core::resolve::VideoLayer;
 use vx_core::sticker::StickerSpec;
 use vx_core::text::TextSpec;
@@ -23,6 +24,12 @@ pub struct TextCache {
     sticker_dir: Option<PathBuf>,
     /// Gelesene SVG-Dateien (`None` = fehlt/kaputt, Ebene entfällt).
     svgs: HashMap<String, Option<Vec<u8>>>,
+    /// Motion Graphics: eigener Renderer (mit eigenen Schriften) und übersetzte Skripte.
+    motion: vx_motion::Renderer,
+    /// Skript-Text → übersetztes Skript (`Err` = fehlerhaft, Ebene entfällt).
+    scripts: HashMap<String, Result<vx_motion::MotionScript, String>>,
+    /// Bildgröße der Sequenz (Fläche der Motion-Ebenen).
+    canvas: (u32, u32),
 }
 
 fn text_key(spec: &TextSpec) -> String {
@@ -33,6 +40,10 @@ fn sticker_key(spec: &StickerSpec) -> String {
     format!("s:{}:{}", spec.id, spec.size)
 }
 
+fn motion_key(spec: &MotionSpec) -> String {
+    format!("m:{}", serde_json::to_string(spec).unwrap_or_default())
+}
+
 impl TextCache {
     pub fn with_dirs(font_dir: Option<PathBuf>, sticker_dir: Option<PathBuf>) -> Self {
         TextCache {
@@ -40,6 +51,11 @@ impl TextCache {
             sticker_dir,
             ..Self::default()
         }
+    }
+
+    /// Bildgröße der Sequenz – Motion-Ebenen zeichnen auf eine Fläche dieser Größe.
+    pub fn set_canvas(&mut self, width: u32, height: u32) {
+        self.canvas = (width, height);
     }
 
     /// Alle Schriftdateien der Kennung `id` aus dem Schriftordner laden (einmal je Kennung).
@@ -66,6 +82,7 @@ impl TextCache {
         files.sort();
         for f in files {
             if let Ok(data) = std::fs::read(&f) {
+                self.motion.add_font(id, data.clone());
                 self.renderer.add_font(id, data);
             }
         }
@@ -86,6 +103,7 @@ impl TextCache {
 
     /// Schriftdatei für die Kennung `id` (siehe `TextRenderer::add_font`).
     pub fn add_font(&mut self, id: &str, data: Vec<u8>) {
+        self.motion.add_font(id, data.clone());
         self.renderer.add_font(id, data);
         self.images.clear();
     }
@@ -110,6 +128,14 @@ impl TextCache {
                     self.images.insert(k, img);
                 }
             }
+            if let Some(spec) = &layer.motion {
+                let k = motion_key(spec);
+                if !self.images.contains_key(&k)
+                    && let Some(img) = self.render_motion(spec)
+                {
+                    self.images.insert(k, img);
+                }
+            }
             if let Some(spec) = &layer.sticker {
                 let k = sticker_key(spec);
                 if !self.images.contains_key(&k) {
@@ -125,10 +151,44 @@ impl TextCache {
         }
     }
 
-    /// Gerastertes Bild einer Text- oder Sticker-Ebene (nach `prepare`).
+    /// Motion-Ebene ausführen und als volle Fläche rastern; fehlerhafte Skripte liefern nichts.
+    fn render_motion(&mut self, spec: &MotionSpec) -> Option<TextImage> {
+        let (w, h) = self.canvas;
+        if w == 0 || h == 0 {
+            return None;
+        }
+        for font in vx_core::motion::script_fonts(&spec.script) {
+            self.load_font(&font);
+        }
+        let script = self
+            .scripts
+            .entry(spec.script.clone())
+            .or_insert_with(|| {
+                vx_motion::MotionScript::compile(&spec.script).map_err(|e| e.to_string())
+            })
+            .as_ref()
+            .ok()?;
+        let values = spec
+            .values
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        let scene = script.build(spec.time, spec.duration, w, h, &values).ok()?;
+        let img = self.motion.render(&scene);
+        Some(TextImage {
+            width: w,
+            height: h,
+            rgba: img.to_canvas(),
+        })
+    }
+
+    /// Gerastertes Bild einer Text-, Sticker- oder Motion-Ebene (nach `prepare`).
     pub fn image(&self, layer: &VideoLayer) -> Option<&TextImage> {
         if let Some(spec) = &layer.text {
             return self.images.get(&text_key(spec));
+        }
+        if let Some(spec) = &layer.motion {
+            return self.images.get(&motion_key(spec));
         }
         layer
             .sticker
@@ -138,6 +198,6 @@ impl TextCache {
 
     /// Text- oder Sticker-Ebene (Bild kommt aus diesem Cache, nicht aus einem Decoder)?
     pub fn is_raster(layer: &VideoLayer) -> bool {
-        layer.text.is_some() || layer.sticker.is_some()
+        layer.text.is_some() || layer.sticker.is_some() || layer.motion.is_some()
     }
 }

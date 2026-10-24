@@ -32,6 +32,7 @@ export type { MediaAsset } from "./generated/MediaAsset";
 export type { MediaClip } from "./generated/MediaClip";
 export type { MediaInfo } from "./generated/MediaInfo";
 export type { MediaKind } from "./generated/MediaKind";
+export type { MotionSpec } from "./generated/MotionSpec";
 export type { Param } from "./generated/Param";
 export type { ParamControl } from "./generated/ParamControl";
 export type { ParamOption } from "./generated/ParamOption";

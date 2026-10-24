@@ -1404,6 +1404,7 @@ mod tests {
             blend: None,
             text: None,
             sticker: None,
+            motion: None,
         }
     }
 

@@ -41,6 +41,7 @@ pub fn render_frame(
         resources.font_dir.clone(),
         resources.sticker_dir.clone(),
     );
+    texts.set_canvas(seq.format.width, seq.format.height);
     texts.prepare(&graph.layers);
     let mut decoded = Vec::new();
     for layer in graph

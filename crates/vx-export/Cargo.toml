@@ -14,6 +14,7 @@ thiserror = "2"
 vx-core = { path = "../vx-core" }
 vx-text = { path = "../vx-text" }
 vx-media = { path = "../vx-media" }
+vx-motion = { path = "../vx-motion" }
 wgpu = "30"
 
 [dev-dependencies]

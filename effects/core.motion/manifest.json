@@ -1,0 +1,15 @@
+{
+  "id": "core.motion",
+  "version": 1,
+  "kind": "generator",
+  "label": { "de": "Motion Graphic", "en": "Motion graphic" },
+  "params": [
+    {
+      "name": "script",
+      "label": { "de": "Skript", "en": "Script" },
+      "type": "text",
+      "default": "fn params() {\n    [\n        #{ name: \"title\", type: \"text\", value: \"Motion Graphic\", label: \"Titel\" },\n        #{ name: \"accent\", type: \"color\", value: \"#4f6bff\", label: \"Akzent\" },\n    ]\n}\n\nfn frame(c) {\n    let k = ease(\"outCubic\", progress(c.t, 0.0, 0.6));\n    let out = ease(\"inCubic\", progress(c.t, c.duration - 0.4, c.duration));\n    let y = c.height - 420;\n    group([\n        rect(80, y, (c.width - 160) * k, 160, 28)\n            .fill(linear(80, 0, c.width - 80, 0, [[0, c.p.accent], [1, \"#c044f5\"]]))\n            .shadow(0, 10, 18, rgba(0, 0, 0, 0.45)),\n        text(c.p.title).size(64).weight(800).anchor(0, 0.5).at(120, y + 80)\n            .opacity(progress(c.t, 0.25, 0.6)),\n    ]).opacity(1.0 - out)\n}\n",
+      "keyframable": false
+    }
+  ]
+}

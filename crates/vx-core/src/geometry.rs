@@ -51,7 +51,9 @@ pub fn layer_quad(
     // Text und Sticker sind in Sequenz-Pixeln gerastert: 1:1, nicht ins Bild eingepasst.
     let [fw, fh] = if matches!(
         layer.kind,
-        crate::model::MediaKind::Text | crate::model::MediaKind::Sticker
+        crate::model::MediaKind::Text
+            | crate::model::MediaKind::Sticker
+            | crate::model::MediaKind::Motion
     ) {
         [source_width, source_height]
     } else {
@@ -94,6 +96,29 @@ pub fn layer_quad(
     out
 }
 
+/// Wie `layer_quad` für eine Fläche in Sequenzgröße (Motion Graphics), von der nur der Ausschnitt
+/// `region` = (u0, v0, u1, v1) als Textur vorliegt – die Vorschau lädt so nur den bedeckten Teil
+/// hoch. Ergebnis gleich der vollen Fläche: Ausschnitt als Zuschnitt, Texturkoordinaten auf den
+/// Ausschnitt umgerechnet.
+pub fn layer_quad_region(
+    layer: &VideoLayer,
+    seq_width: f64,
+    seq_height: f64,
+    region: [f64; 4],
+) -> [f32; 16] {
+    let [u0, v0, u1, v1] = region;
+    let (du, dv) = ((u1 - u0).max(1e-9), (v1 - v0).max(1e-9));
+    let mut l = layer.clone();
+    let [cl, ct, cr, cb] = l.transform.crop;
+    l.transform.crop = [cl.max(u0), ct.max(v0), cr.max(1.0 - u1), cb.max(1.0 - v1)];
+    let mut q = layer_quad(&l, seq_width, seq_height, seq_width, seq_height, true);
+    for i in 0..4 {
+        q[i * 4 + 2] = ((f64::from(q[i * 4 + 2]) - u0) / du) as f32;
+        q[i * 4 + 3] = ((f64::from(q[i * 4 + 3]) - v0) / dv) as f32;
+    }
+    q
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,11 +145,49 @@ mod tests {
             blend: None,
             text: None,
             sticker: None,
+            motion: None,
         }
     }
 
     fn round(q: [f32; 16]) -> Vec<f32> {
         q.iter().map(|v| (v * 1000.0).round() / 1000.0).collect()
+    }
+
+    #[test]
+    fn region_quad_equals_the_full_motion_canvas() {
+        // Motion-Ebene 1000×2000, gedreht/skaliert/verschoben; Ausschnitt x 200..600, y 500..900.
+        let mut l = layer(0, [30.0, -40.0], 0.8, 15.0);
+        l.kind = MediaKind::Motion;
+        let full = layer_quad(&l, 1000.0, 2000.0, 1000.0, 2000.0, true);
+        let region = [0.2, 0.25, 0.6, 0.45];
+        let part = layer_quad_region(&l, 1000.0, 2000.0, region);
+        // Ecke des Ausschnitts in NDC = Punkt der vollen Fläche bei derselben Bildstelle.
+        let at = |q: &[f32; 16], u: f64, v: f64| {
+            // bilinear zwischen den Ecken (oben links, unten links, oben rechts, unten rechts)
+            let p = |i: usize| [f64::from(q[i * 4]), f64::from(q[i * 4 + 1])];
+            let (tl, bl, tr, br) = (p(0), p(1), p(2), p(3));
+            let top = [tl[0] + (tr[0] - tl[0]) * u, tl[1] + (tr[1] - tl[1]) * u];
+            let bottom = [bl[0] + (br[0] - bl[0]) * u, bl[1] + (br[1] - bl[1]) * u];
+            [
+                top[0] + (bottom[0] - top[0]) * v,
+                top[1] + (bottom[1] - top[1]) * v,
+            ]
+        };
+        let expected = at(&full, 0.2, 0.25);
+        assert!((f64::from(part[0]) - expected[0]).abs() < 1e-5);
+        assert!((f64::from(part[1]) - expected[1]).abs() < 1e-5);
+        // Texturkoordinaten laufen über den ganzen Ausschnitt.
+        let uvs: Vec<[f32; 2]> = (0..4).map(|i| [part[i * 4 + 2], part[i * 4 + 3]]).collect();
+        assert_eq!(
+            round_uv(&uvs),
+            vec![[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]]
+        );
+    }
+
+    fn round_uv(v: &[[f32; 2]]) -> Vec<[f32; 2]> {
+        v.iter()
+            .map(|p| p.map(|x| (x * 1000.0).round() / 1000.0))
+            .collect()
     }
 
     #[test]

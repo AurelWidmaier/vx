@@ -79,6 +79,10 @@ pub struct VideoLayer {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub sticker: Option<crate::sticker::StickerSpec>,
+    /// Motion-Graphics-Clip: Skript, Zeit und Werte (ausgeführt und gerastert von `vx-motion`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub motion: Option<crate::motion::MotionSpec>,
 }
 
 /// Zwischenbild: `source_time` zeigt Quellbild i, `next_time` Quellbild i + 1, gemischt mit `weight`.
@@ -398,6 +402,14 @@ fn resolve_sequence(project: &ProjectFile, seq: &Sequence, t: Flicks) -> RenderG
                     layers.push(sticker_layer(seq, g, t - g.base.start, managed));
                     continue;
                 }
+                // Motion Graphic: Skript zeichnet auf eine Fläche in Sequenzgröße.
+                if g.generator_id == crate::motion::MOTION_GENERATOR
+                    && g.base.enabled
+                    && track.kind == TrackKind::Video
+                {
+                    layers.push(motion_layer(seq, g, t - g.base.start, managed));
+                    continue;
+                }
                 // Anpassungsclip: Zeit der Effekte = ab Clipanfang (keine Quelle).
                 if (g.generator_id == ADJUSTMENT_GENERATOR || g.generator_id == FX_GENERATOR)
                     && g.base.enabled
@@ -571,6 +583,32 @@ fn sticker_layer(
     layer
 }
 
+/// Ebene eines Motion-Clips: Fläche in Sequenzgröße (das Skript zeichnet in Sequenz-Pixeln), darauf
+/// wirken Transform, Deckkraft, Effekte und Animationen des Clips wie bei jeder Ebene.
+fn motion_layer(
+    seq: &Sequence,
+    g: &crate::model::GeneratorClip,
+    local: Flicks,
+    managed: bool,
+) -> VideoLayer {
+    let mut layer = build_layer(
+        seq,
+        &g.base,
+        LayerSource {
+            media_id: "",
+            kind: MediaKind::Motion,
+            rotation: 0,
+            fit: [f64::from(seq.format.width), f64::from(seq.format.height)],
+        },
+        local,
+        local,
+        None,
+        managed,
+    );
+    layer.motion = Some(crate::motion::motion_spec(g, local));
+    layer
+}
+
 /// Was eine Ebene über ihre Quelle wissen muss.
 struct LayerSource<'a> {
     media_id: &'a str,
@@ -602,6 +640,7 @@ fn build_layer(
         source_rotation: source.rotation,
         text: None,
         sticker: None,
+        motion: None,
         transform: {
             let scale = number(tf, "scale", source_time, 1.0);
             let uniform = flag(tf, "uniformScale", source_time, true);

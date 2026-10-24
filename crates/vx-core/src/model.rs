@@ -56,6 +56,8 @@ pub enum MediaKind {
     Text,
     /// Nur als Ebenen-Art für Sticker-Clips (SVG); nie ein importiertes Medium.
     Sticker,
+    /// Nur als Ebenen-Art für Motion-Graphics-Clips (Skript, `vx-motion`); nie ein importiertes Medium.
+    Motion,
 }
 
 /// Eine importierte Datei. Proxys, Thumbnails und Waveforms gehören NICHT hierher,

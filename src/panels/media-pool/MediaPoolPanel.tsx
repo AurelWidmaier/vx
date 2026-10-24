@@ -59,6 +59,7 @@ const KIND_ICON = {
   image: Image,
   text: Type,
   sticker: Smile,
+  motion: Sparkles,
 } as const;
 
 const HDR_TRANSFERS = ["smpte2084", "arib-std-b67"];

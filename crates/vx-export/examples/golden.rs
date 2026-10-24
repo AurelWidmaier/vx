@@ -287,6 +287,7 @@ fn main() {
                     }),
                     text: None,
                     sticker: None,
+                    motion: None,
                 };
                 let next = l
                     .blend

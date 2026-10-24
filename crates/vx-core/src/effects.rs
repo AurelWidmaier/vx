@@ -553,6 +553,7 @@ mod tests {
                 "core.hsl",
                 "core.lut",
                 "core.mask",
+                "core.motion",
                 "core.opacity",
                 "core.sticker",
                 "core.text",

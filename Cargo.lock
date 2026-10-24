@@ -5292,6 +5292,7 @@ dependencies = [
  "thiserror 2.0.21",
  "vx-core",
  "vx-media",
+ "vx-motion",
  "vx-text",
  "wgpu",
 ]
