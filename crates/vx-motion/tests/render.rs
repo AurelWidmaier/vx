@@ -399,3 +399,30 @@ fn scaled_render_matches_full_size_at_half_resolution() {
     assert_eq!(half.pixel(160, 75), [0, 0, 0, 255]);
     assert_eq!(half.pixel(175, 75)[3], 0);
 }
+
+#[test]
+fn gradient_follows_the_element_when_scaled_and_moved() {
+    // Verlauf rot → blau über 0..200 eines Rechtecks, das verschoben und halb so groß gerendert wird.
+    let mut node = shape(
+        path::rect(0.0, 0.0, 200.0, 20.0, 0.0),
+        Some(Paint::Linear {
+            from: [0.0, 0.0],
+            to: [200.0, 0.0],
+            stops: vec![(0.0, RED), (1.0, BLUE)],
+        }),
+    );
+    node.common_mut().matrix = [1.0, 0.0, 0.0, 1.0, 100.0, 50.0];
+    let img = Renderer::new().render_scaled(
+        &Scene {
+            width: 400,
+            height: 200,
+            nodes: vec![node],
+        },
+        0.5,
+    );
+    // Halbe Größe: Rechteck bei x 50..150, y 25..35. Links rot, Mitte gemischt, rechts blau.
+    let (l, m, r) = (img.pixel(52, 30), img.pixel(100, 30), img.pixel(148, 30));
+    assert!(l[0] > 230 && l[2] < 25, "{l:?}");
+    assert!(m[0] > 100 && m[2] > 100, "{m:?}");
+    assert!(r[2] > 230 && r[0] < 25, "{r:?}");
+}

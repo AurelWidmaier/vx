@@ -132,7 +132,9 @@ fn blend_mode(b: Blend) -> BlendMode {
     }
 }
 
-fn shader(p: &Paint, m: Matrix) -> Shader<'static> {
+/// Verlauf in lokalen Koordinaten des Elements. Keine eigene Transform: tiny-skia legt die
+/// Transform von `fill_path`/`stroke_path` selbst auf den Shader (sonst wirkte sie doppelt).
+fn shader(p: &Paint) -> Shader<'static> {
     let stops = |s: &[(f32, Color)]| -> Vec<GradientStop> {
         s.iter()
             .map(|(pos, c)| GradientStop::new(pos.clamp(0.0, 1.0), color(*c)))
@@ -149,7 +151,7 @@ fn shader(p: &Paint, m: Matrix) -> Shader<'static> {
             Point::from_xy(to[0], to[1]),
             stops(s),
             SpreadMode::Pad,
-            to_transform(m),
+            Transform::identity(),
         )
         .unwrap_or(Shader::SolidColor(last(s))),
         Paint::Radial {
@@ -165,16 +167,16 @@ fn shader(p: &Paint, m: Matrix) -> Shader<'static> {
                 radius.max(0.01),
                 stops(s),
                 SpreadMode::Pad,
-                to_transform(m),
+                Transform::identity(),
             )
             .unwrap_or(Shader::SolidColor(last(s)))
         }
     }
 }
 
-fn paint(p: &Paint, m: Matrix) -> tiny_skia::Paint<'static> {
+fn paint(p: &Paint) -> tiny_skia::Paint<'static> {
     tiny_skia::Paint {
-        shader: shader(p, m),
+        shader: shader(p),
         anti_alias: true,
         ..Default::default()
     }
@@ -440,7 +442,7 @@ fn draw_shape(target: &mut Pixmap, s: &Shape, m: Matrix) {
         } else {
             FillRule::Winding
         };
-        target.fill_path(&p, &paint(fill, m), rule, t, None);
+        target.fill_path(&p, &paint(fill), rule, t, None);
     }
     if let Some(st) = &s.stroke
         && st.width > 0.0
@@ -464,7 +466,7 @@ fn draw_shape(target: &mut Pixmap, s: &Shape, m: Matrix) {
             },
             ..Default::default()
         };
-        target.stroke_path(&p, &paint(&st.paint, m), &stroke, t, None);
+        target.stroke_path(&p, &paint(&st.paint), &stroke, t, None);
     }
 }
 

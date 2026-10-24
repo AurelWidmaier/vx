@@ -13,6 +13,9 @@ serde_json = "1"
 thiserror = "2"
 vx-core = { path = "../vx-core" }
 vx-text = { path = "../vx-text" }
+# Skriptsprache der Grafiken: reines Rust, läuft nativ und als WASM. `no_time` (keine Uhr in WASM),
+# Ganzzahlen 64 bit, keine eigene Syntax. Version mit Abstand zur neuesten (erprobt).
+rhai = { version = "~1.26.1", default-features = false, features = ["std", "no_time", "only_i64", "no_custom_syntax"] }
 
 [dev-dependencies]
 # Nur für das Schaubild im Test (PNG schreiben).
