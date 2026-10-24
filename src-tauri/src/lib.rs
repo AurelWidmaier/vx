@@ -1,3 +1,4 @@
+mod ai_bridge;
 mod fonts;
 mod luts;
 mod media_jobs;
@@ -246,6 +247,7 @@ pub fn run() {
         })
         .setup(|app| {
             app.manage(media_jobs::create_queue(app.handle()));
+            ai_bridge::init(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -293,7 +295,12 @@ pub fn run() {
             media_jobs::request_proxy,
             media_jobs::request_waveform,
             media_jobs::export_project,
-            media_protocol::allow_media_paths
+            media_protocol::allow_media_paths,
+            ai_bridge::ai_bridge_status,
+            ai_bridge::ai_bridge_set_enabled,
+            ai_bridge::ai_bridge_new_token,
+            ai_bridge::ai_set_tools,
+            ai_bridge::ai_reply
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

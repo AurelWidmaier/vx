@@ -60,9 +60,16 @@ function cancelProjectJobs(): void {
 
 export async function newProject(preset: AspectPreset): Promise<void> {
   if (!(await confirmDiscardChanges())) return;
+  startNewProject(preset);
+}
+
+/** Neues Projekt ohne Rückfrage – der Aufrufer hat ungespeicherte Änderungen schon geklärt. */
+export function startNewProject(preset: AspectPreset, name?: string): void {
   cancelProjectJobs();
   resetSaveStatus();
-  useEditor.getState().replaceProject(createNewProject(i18n.t("app.untitledProject"), preset));
+  useEditor
+    .getState()
+    .replaceProject(createNewProject(name ?? i18n.t("app.untitledProject"), preset));
   useUi.getState().setView("editor");
 }
 

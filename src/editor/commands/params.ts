@@ -252,6 +252,58 @@ function applyEasing(k: Keyframe<ParamValue>, preset: EasingPreset): void {
   }
 }
 
+/** Easing als Preset oder eigene Bezier-Kurve (x1, y1, x2, y2 wie CSS cubic-bezier). */
+export type EasingSpec = EasingPreset | [number, number, number, number];
+
+/** Neuer Keyframe mit Easing (gilt ab ihm bis zum nächsten). */
+export function makeKeyframe(t: number, v: ParamValue, easing: EasingSpec): Keyframe<ParamValue> {
+  if (Array.isArray(easing)) return { t, v, interp: "bezier", ease: [...easing] };
+  const k: Keyframe<ParamValue> = { t, v, interp: "linear" };
+  applyEasing(k, easing);
+  return k;
+}
+
+/**
+ * Ersetzt alle Keyframes eines Parameters (Effekt-Bezug oder `generator` = Parameter des
+ * Generator-Clips). Leere Liste = nicht mehr animiert, fester Wert `value` (sonst bleibt der alte).
+ * Zeiten in Clip-Inhaltszeit (wie `Keyframe.t`).
+ */
+export function setParamKeyframes(
+  sequenceId: string,
+  clipId: string,
+  effect: string,
+  name: string,
+  keyframes: Keyframe<ParamValue>[],
+  value?: ParamValue,
+): EditCommand {
+  return {
+    labelKey: "commands.setKeyframes",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      let params: Record<string, Param> | undefined;
+      if (effect === "generator") {
+        const clip = seq.tracks.flatMap((t) => t.clips).find((c) => c.id === clipId);
+        if (clip?.type === "generator") params = clip.params;
+      } else {
+        params = findEffect(seq, clipId, effect)?.params;
+      }
+      const param = params?.[name];
+      if (!params || !param) return;
+      const sorted = [...keyframes].sort((a, b) => a.t - b.t);
+      if (sorted.length === 0) {
+        if (param.keyframes === undefined && (value === undefined || same(value, param.value)))
+          return;
+        params[name] = { value: value ?? param.value };
+        return;
+      }
+      if (same(param.keyframes, sorted)) return;
+      // Der feste Wert bleibt der Ausgangspunkt, falls die Keyframes später entfernt werden.
+      params[name] = { value: value ?? param.value, keyframes: sorted };
+    },
+  };
+}
+
 export function setKeyframeEasing(
   sequenceId: string,
   clipId: string,

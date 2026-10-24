@@ -609,4 +609,15 @@ basePresetId?, frameBlend (Mischen deaktiviert bis M6), sourceSpan? }`. Rechnung
     (`SwashCache::with_pixels`), hervorgehobene Zeichen in eigener Abdeckung. Vorlagen `presets/text-templates.json`
     (eigene Nachbauten, optional `core.animation`), Reiter Text → Vorlagen, `addTextTemplate`. `ParamRow` kann jetzt
     `bool` (Schalter). Golden „text-typewriter“ max. 0.
+- **KI-Schnitt** (Plan `docs/PLAN-ki-schnitt.md`, freigegeben 2026-10-24: MCP in der laufenden App, Whisper lokal,
+  Motion Graphics als eigene Vektor-Szene). K1 erledigt (2026-10-24): `src-tauri/src/ai_bridge.rs` = MCP „Streamable
+  HTTP“ (nur JSON-Antworten, `tiny_http`, 127.0.0.1:47800, Token in `ai-bridge.json`, `Origin` → 403, Standard aus);
+  Werkzeuge in `src/ai/` (`tools.ts` Definitionen, `describe.ts` Projektsicht für Claude, `run.ts` Ausführung +
+  `vx_batch`, `useAiBridge.ts` Event `ai-call` ↔ `ai_reply`, Aufrufe nacheinander). Zeiten für Claude in Sekunden,
+  aufs Bildraster gerastet; Keyframes an Mediaclips in Quellzeit umgerechnet. Undo: ein Aufruf = ein Schritt
+  (`mergeKey ai:call:n`), gleiche `group` bzw. `vx_batch` = ein Schritt. `vx_new_project` verweigert bei
+  ungespeicherten Änderungen. Import für Werkzeuge ohne nativen Dialog (`importPaths(…, {quiet})`), `insertMediaClip`
+  kann Quellausschnitt/`newTrack`/feste IDs. Dialog „Claude verbinden“ (Befehl `app.connectClaude`, Menü) mit
+  `claude mcp add`-Zeile. Live geprüft mit eigenem MCP-Client: Werkzeuge 5–160 ms. Achtung Dev: nach Änderungen
+  an `src/ai/` die Seite neu laden (der Listener hält sonst das alte Modul).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

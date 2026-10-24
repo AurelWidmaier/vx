@@ -4554,3 +4554,37 @@ button.media-nav__item:hover:not(.is-active) {
   color: var(--text-3);
   font-size: var(--fs-11);
 }
+
+/* Dialog „Claude verbinden“ */
+.ai-bridge {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.ai-bridge__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.ai-bridge__state {
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+
+.ai-bridge__command {
+  display: block;
+  padding: var(--sp-2);
+  border-radius: var(--r-sm);
+  background: var(--surface-input);
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  /* "--" darf nicht zum Strich verschmelzen: die Zeile wird auch abgetippt. */
+  font-variant-ligatures: none;
+  word-break: break-all;
+  user-select: all;
+}

@@ -23,10 +23,13 @@ import { useFileDrop } from "./useFileDrop";
 import { useMediaAccess } from "./useMediaAccess";
 import { useCover } from "./useCover";
 import { useShortcuts } from "./useShortcuts";
+import { useAiBridge } from "../ai/useAiBridge";
+import { AiBridgeDialog } from "./AiBridgeDialog";
 
 export function App() {
   const { t } = useTranslation();
   useShortcuts();
+  useAiBridge();
   useCloseGuard();
   useAutosave();
   useFileDrop();
@@ -35,6 +38,7 @@ export function App() {
   useCover();
   const view = useUi((s) => s.view);
   const shortcutsOpen = useUi((s) => s.shortcutsOpen);
+  const aiBridgeOpen = useUi((s) => s.aiBridgeOpen);
   const markerDialog = useUi((s) => s.markerDialog);
   const presetDialog = useUserSpeedPresets((s) => s.dialog);
   const colorDialog = useColorPresets((s) => s.dialog);
@@ -83,6 +87,7 @@ export function App() {
       {shortcutsOpen && (
         <ShortcutsDialog onClose={() => useUi.getState().setShortcutsOpen(false)} />
       )}
+      {aiBridgeOpen && <AiBridgeDialog onClose={() => useUi.getState().setAiBridgeOpen(false)} />}
       {/* Ein Menü- und ein Meldungs-Host für die ganze App (Kontextmenüs, Toasts). */}
       <MenuHost />
       <ToastHost />

@@ -85,6 +85,9 @@ interface UiState {
   /** Kurzbefehle-Dialog offen (Befehl „app.shortcuts“). */
   shortcutsOpen: boolean;
   setShortcutsOpen(open: boolean): void;
+  /** Dialog „Claude verbinden“ offen (Befehl „app.connectClaude“). */
+  aiBridgeOpen: boolean;
+  setAiBridgeOpen(open: boolean): void;
   /** Dateien werden gerade über das Fenster gezogen. */
   fileDragActive: boolean;
   setFileDragActive(active: boolean): void;
@@ -151,6 +154,8 @@ export const useUi = create<UiState>()((set) => ({
   setRenamingTrack: (renamingTrack) => set({ renamingTrack }),
   shortcutsOpen: false,
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
+  aiBridgeOpen: false,
+  setAiBridgeOpen: (aiBridgeOpen) => set({ aiBridgeOpen }),
   fileDragActive: false,
   setFileDragActive: (fileDragActive) => set({ fileDragActive }),
 }));

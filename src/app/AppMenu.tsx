@@ -25,6 +25,7 @@ export function AppMenu() {
           { kind: "submenu", label: t("view.menu"), items: viewMenuEntries(t) },
           { kind: "separator" },
           commandEntry("app.shortcuts", t),
+          commandEntry("app.connectClaude", t),
         ])
       }
     >

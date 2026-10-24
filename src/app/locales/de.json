@@ -315,7 +315,8 @@
     "addClipEffect": "Effekt auf Clip",
     "removeClipEffect": "Effekt entfernen",
     "insertSticker": "Sticker einfügen",
-    "insertSubtitles": "Untertitel einfügen"
+    "insertSubtitles": "Untertitel einfügen",
+    "setKeyframes": "Animation ändern"
   },
   "file": {
     "menu": "Datei",
@@ -471,7 +472,8 @@
       "styleGuide": "Style-Guide (Entwicklung)"
     },
     "app": {
-      "shortcuts": "Kurzbefehle …"
+      "shortcuts": "Kurzbefehle …",
+      "connectClaude": "Claude verbinden …"
     },
     "track": {
       "toggleLock": "Spur sperren",
@@ -824,5 +826,14 @@
     "saveTitle": "Text-Voreinstellung speichern",
     "newName": "Meine Textvorlage",
     "saveFailed": "Voreinstellung nicht gespeichert"
+  },
+  "ai": {
+    "title": "Claude verbinden",
+    "enabled": "Claude-Zugriff",
+    "info": "Claude Code (oder Claude Desktop) kann das offene Projekt über diese lokale Schnittstelle bearbeiten – nur auf diesem Rechner, mit Schlüssel. Zeile kopieren und einmal im Terminal ausführen.",
+    "running": "Läuft auf Port {{port}}",
+    "copy": "Befehl kopieren",
+    "copied": "Befehl kopiert",
+    "newToken": "Neuer Schlüssel"
   }
 }

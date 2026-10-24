@@ -47,6 +47,7 @@ import {
   Captions,
   FileUp,
   FileDown,
+  Sparkles,
 } from "lucide-react";
 import {
   canFreezeAtPlayhead,
@@ -244,6 +245,14 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     icon: Keyboard,
     defaultBindings: key("Mod+Alt+K"),
     run: () => useUi.getState().setShortcutsOpen(true),
+  },
+  {
+    id: "app.connectClaude",
+    titleKey: "cmd.app.connectClaude",
+    category: "other",
+    context: "global",
+    icon: Sparkles,
+    run: () => useUi.getState().setAiBridgeOpen(true),
   },
   {
     id: "media.import",

@@ -315,7 +315,8 @@
     "addClipEffect": "Effect on clip",
     "removeClipEffect": "Remove effect",
     "insertSticker": "Insert sticker",
-    "insertSubtitles": "Insert subtitles"
+    "insertSubtitles": "Insert subtitles",
+    "setKeyframes": "Change animation"
   },
   "file": {
     "menu": "File",
@@ -471,7 +472,8 @@
       "styleGuide": "Style guide (development)"
     },
     "app": {
-      "shortcuts": "Keyboard shortcuts …"
+      "shortcuts": "Keyboard shortcuts …",
+      "connectClaude": "Connect Claude …"
     },
     "track": {
       "toggleLock": "Lock track",
@@ -824,5 +826,14 @@
     "saveTitle": "Save text preset",
     "newName": "My text style",
     "saveFailed": "Could not save preset"
+  },
+  "ai": {
+    "title": "Connect Claude",
+    "enabled": "Claude access",
+    "info": "Claude Code (or Claude Desktop) can edit the open project through this local interface – only on this computer, with a key. Copy the line and run it once in a terminal.",
+    "running": "Running on port {{port}}",
+    "copy": "Copy command",
+    "copied": "Command copied",
+    "newToken": "New key"
   }
 }

@@ -43,17 +43,34 @@ export async function importDialog(): Promise<void> {
   if (selected) await importPaths(Array.isArray(selected) ? selected : [selected]);
 }
 
+export interface ImportResult {
+  /** Neu angelegte Medien (Reihenfolge wie übergeben). */
+  added: MediaAsset[];
+  /** Schon im Projekt vorhanden: Pfad → vorhandenes Medium. */
+  existing: { path: string; mediaId: string }[];
+  /** „Dateiname: Fehler“ je nicht lesbarer Datei. */
+  failures: string[];
+}
+
 /**
  * Analysiert die Dateien (ffprobe in Rust, parallel) und legt sie mit EINEM Befehl in den Pool.
- * Bereits importierte Pfade werden übersprungen; nicht lesbare Dateien gesammelt gemeldet.
+ * Bereits importierte Pfade werden übersprungen; nicht lesbare Dateien gesammelt gemeldet –
+ * `quiet` meldet nicht per Dialog (KI-Werkzeuge: ein nativer Dialog würde die App blockieren).
  */
-export async function importPaths(paths: string[]): Promise<void> {
-  const existing = Object.values(useEditor.getState().project.media);
+export async function importPaths(
+  paths: string[],
+  opts: { quiet?: boolean } = {},
+): Promise<ImportResult> {
+  const known = Object.values(useEditor.getState().project.media);
+  const existing = paths.flatMap((path) => {
+    const m = known.find((k) => samePath(k.path, path));
+    return m ? [{ path, mediaId: m.id }] : [];
+  });
   const todo = paths.filter(
     (p, i) =>
-      !existing.some((m) => samePath(m.path, p)) && paths.findIndex((q) => samePath(q, p)) === i,
+      !known.some((m) => samePath(m.path, p)) && paths.findIndex((q) => samePath(q, p)) === i,
   );
-  if (todo.length === 0) return;
+  if (todo.length === 0) return { added: [], existing, failures: [] };
 
   const { setPending } = useImport.getState();
   setPending((p) => [...p, ...todo]);
@@ -87,10 +104,11 @@ export async function importPaths(paths: string[]): Promise<void> {
     assets.sort((a, b) => todo.indexOf(a.path) - todo.indexOf(b.path));
     useEditor.getState().dispatch(importMedia(assets));
   }
-  if (failures.length > 0) {
+  if (failures.length > 0 && !opts.quiet) {
     await message(failures.join("\n\n"), {
       title: i18n.t("mediaPool.importFailed", { count: failures.length }),
       kind: "warning",
     });
   }
+  return { added: assets, existing, failures };
 }

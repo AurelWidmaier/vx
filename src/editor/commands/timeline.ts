@@ -13,7 +13,7 @@ import { current, isDraft } from "immer";
 import type { EditCommand } from "../command";
 import { opacityEffect, transformEffect, volumeEffect } from "../default-effects";
 import { newId } from "../new-project";
-import { floorToFrame, secondsToFlicks, snapToFrame } from "../time";
+import { floorToFrame, frameToFlicks, secondsToFlicks, snapToFrame } from "../time";
 
 /** Standbilder haben keine eigene Dauer; so lang werden sie beim Einfügen. */
 export const IMAGE_DEFAULT_DURATION = secondsToFlicks(5);
@@ -110,6 +110,13 @@ export interface InsertMediaParams {
   at: number;
   /** Magnetische Hauptspur an/aus (Werkzeugleiste). */
   magnetic: boolean;
+  /** Quellausschnitt ab `sourceIn` mit Länge `duration` (Flicks); fehlt = ganzes Medium. */
+  sourceIn?: number;
+  duration?: number;
+  /** Immer eine neue Videospur (Überlagerung), statt Hauptspur bzw. freier Spur. */
+  newTrack?: boolean;
+  /** Vorgegebene Clip-IDs (die KI-Werkzeuge melden sie zurück). */
+  ids?: { video?: string; audio?: string };
 }
 
 /**
@@ -128,14 +135,23 @@ export function insertMediaClip(p: InsertMediaParams): EditCommand {
 
       const hasVideo = asset.kind === "image" || asset.info.video !== undefined;
       const hasAudio = asset.kind !== "image" && asset.info.audio !== undefined;
-      const duration =
-        asset.kind === "image" ? IMAGE_DEFAULT_DURATION : floorToFrame(asset.info.duration, rate);
+      const image = asset.kind === "image";
+      // Quellausschnitt: nie über das Dateiende, mindestens ein Bild lang.
+      const frame = frameToFlicks(1, rate);
+      const sourceIn = image ? 0 : Math.max(0, Math.round(p.sourceIn ?? 0));
+      const available = image ? Infinity : floorToFrame(asset.info.duration - sourceIn, rate);
+      const wanted = p.duration ?? (image ? IMAGE_DEFAULT_DURATION : available);
+      const duration = Math.min(available, Math.max(frame, floorToFrame(wanted, rate)));
       if (duration <= 0 || (!hasVideo && !hasAudio)) return;
 
       const target = seq.tracks.find((t) => t.id === p.trackId);
       const main = mainTrack(seq);
       const toMain =
-        hasVideo && main !== undefined && p.magnetic && (target === undefined || target === main);
+        hasVideo &&
+        !p.newTrack &&
+        main !== undefined &&
+        p.magnetic &&
+        (target === undefined || target === main);
 
       let start: number;
       if (toMain) {
@@ -150,7 +166,7 @@ export function insertMediaClip(p: InsertMediaParams): EditCommand {
       const linkGroup = hasVideo && hasAudio ? newId("l") : undefined;
 
       const base = (stream: "video" | "audio"): MediaClip => ({
-        id: newId("c"),
+        id: p.ids?.[stream] ?? newId("c"),
         start,
         duration,
         enabled: true,
@@ -159,12 +175,17 @@ export function insertMediaClip(p: InsertMediaParams): EditCommand {
         markers: [],
         mediaId: asset.id,
         stream,
-        sourceIn: 0,
+        sourceIn,
         timeMap: { kind: "constant", speed: 1 },
       });
 
       if (hasVideo) {
-        const track = toMain && main ? main : freeTrack(seq, "video", start, end, target);
+        const track =
+          toMain && main
+            ? main
+            : p.newTrack
+              ? addTrack(seq, "video")
+              : freeTrack(seq, "video", start, end, target);
         track.clips.push({ type: "media", ...base("video") });
         sortClips(track);
       }

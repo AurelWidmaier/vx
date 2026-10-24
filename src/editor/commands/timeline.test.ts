@@ -82,6 +82,55 @@ const layout = (p: ProjectFile) =>
   );
 
 describe("insertMediaClip", () => {
+  it("inserts a source range with given ids, clamped to the file end", () => {
+    const p0 = setup(asset("a", 10));
+    const run = (extra: Partial<Parameters<typeof insertMediaClip>[0]>) => {
+      const r = execute(
+        p0,
+        emptyHistory(),
+        insertMediaClip({
+          sequenceId: p0.rootSequenceId,
+          mediaId: "a",
+          trackId: null,
+          at: 0,
+          magnetic: true,
+          ...extra,
+        }),
+      );
+      if (!r) throw new Error("insert");
+      return r.project;
+    };
+    const p = run({ sourceIn: 2 * SEC, duration: 3 * SEC, ids: { video: "v1", audio: "a1" } });
+    const v = seq(p).tracks[0].clips[0];
+    expect(v.id).toBe("v1");
+    expect(v.type === "media" && v.sourceIn).toBe(2 * SEC);
+    expect(v.duration).toBe(3 * SEC);
+    expect(seq(p).tracks[1].clips[0].id).toBe("a1");
+    // Länger als die restliche Quelle → bis zum Dateiende.
+    expect(seq(run({ sourceIn: 8 * SEC, duration: 5 * SEC })).tracks[0].clips[0].duration).toBe(
+      2 * SEC,
+    );
+  });
+
+  it("puts an overlay on a new video track with newTrack", () => {
+    let p = setup(asset("a", 4), asset("b", 2, "video", false));
+    p = insert(p, "a", 0);
+    const r = execute(
+      p,
+      emptyHistory(),
+      insertMediaClip({
+        sequenceId: p.rootSequenceId,
+        mediaId: "b",
+        trackId: null,
+        at: SEC,
+        magnetic: true,
+        newTrack: true,
+      }),
+    );
+    if (!r) throw new Error("insert");
+    expect(layout(r.project)).toEqual(["Video 1|a:0-4", "Video 2|b:1-3", "Audio 1|a:0-4"]);
+  });
+
   it("puts video on the main track and linked audio on the audio track", () => {
     let p = setup(asset("a", 4));
     p = insert(p, "a", 0);

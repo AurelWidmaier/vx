@@ -30,6 +30,9 @@ tauri-plugin-opener = "2"
 vx-text = { path = "../crates/vx-text" }
 # Schriften laden (Fontsource/jsDelivr); TLS über Windows (schannel), ohne eigene Krypto-Bibliothek.
 ureq = { version = "3", default-features = false, features = ["native-tls", "gzip"] }
+# Lokale MCP-Schnittstelle für Claude (ai_bridge.rs): kleiner synchroner HTTP-Server, nur 127.0.0.1.
+tiny_http = "0.12"
+getrandom = "0.3"
 
 [dev-dependencies]
 tempfile = "3"
