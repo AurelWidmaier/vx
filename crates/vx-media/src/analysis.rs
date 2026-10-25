@@ -1,6 +1,6 @@
 //! Inhaltsanalyse für den KI-Schnitt (docs/PLAN-ki-schnitt.md, K2): Szenenwechsel und Pausen.
 //!
-//! Ein ffmpeg-Lauf: Bild verkleinert mit 10 fps durch `select=gt(scene,…)` + `showinfo`
+//! Ein ffmpeg-Lauf: Bild verkleinert mit 10 fps durch `select=eq(n,0)+gt(scene,…)` + `showinfo`
 //! (Zeitpunkte der Wechsel), Ton durch `silencedetect` (Pausen). Beide Filter schreiben ihr Ergebnis
 //! nach stderr; geparst wird hier, damit die Regeln testbar sind.
 
@@ -43,7 +43,7 @@ pub fn analyze(
     let mut maps: Vec<OsString> = Vec::new();
     if has_video {
         graph.push(format!(
-            "[0:v:0]fps=10,scale=160:-2,select='gt(scene,{SCENE_THRESHOLD})',showinfo[v]"
+            "[0:v:0]fps=10,scale=160:-2,select='eq(n\\,0)+gt(scene\\,{SCENE_THRESHOLD})',showinfo[v]"
         ));
         maps.extend(["-map".into(), "[v]".into()]);
     }
@@ -73,6 +73,9 @@ pub fn parse_log(log: &str, duration: f64) -> MediaAnalysis {
     for line in log.lines() {
         if line.contains("Parsed_showinfo")
             && let Some(t) = number_after(line, "pts_time:")
+            // Das erste Bild läuft immer durch (`eq(n,0)`), sonst bekommt ffmpeg ohne Szenenwechsel
+            // kein einziges Bild und bricht mit −22 ab – es ist kein Schnitt.
+            && !line.contains(" n:   0 ")
             && scenes.last().is_none_or(|last| t - last >= MIN_SCENE_GAP)
         {
             scenes.push(round(t));
@@ -110,9 +113,10 @@ mod tests {
     #[test]
     fn parses_scenes_and_silences() {
         let log = "\
-[Parsed_showinfo_3 @ 0000] n:   0 pts:     21 pts_time:2.1     duration: 1
-[Parsed_showinfo_3 @ 0000] n:   1 pts:     23 pts_time:2.3     duration: 1
-[Parsed_showinfo_3 @ 0000] n:   2 pts:     52 pts_time:5.2     duration: 1
+[Parsed_showinfo_3 @ 0000] n:   0 pts:      0 pts_time:0       duration: 1
+[Parsed_showinfo_3 @ 0000] n:   1 pts:     21 pts_time:2.1     duration: 1
+[Parsed_showinfo_3 @ 0000] n:   2 pts:     23 pts_time:2.3     duration: 1
+[Parsed_showinfo_3 @ 0000] n:   3 pts:     52 pts_time:5.2     duration: 1
 [silencedetect @ 0000] silence_start: 0
 [silencedetect @ 0000] silence_end: 0.81234 | silence_duration: 0.81234
 [silencedetect @ 0000] silence_start: 7.5

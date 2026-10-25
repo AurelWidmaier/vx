@@ -91,11 +91,15 @@ export class Compositor {
     private readonly pipelines: Pipelines,
     private readonly sampler: GPUSampler,
   ) {
+    this.lost = device.lost;
     // WebGPU meldet Validierungsfehler sonst nur still an das Gerät.
     device.addEventListener("uncapturederror", (e) =>
       console.error("WebGPU-Fehler", (e as GPUUncapturedErrorEvent).error.message),
     );
   }
+
+  /** Erfüllt sich, wenn das Gerät verloren geht (Treiber-Neustart, GPU-Hänger) oder `destroy()`. */
+  readonly lost: Promise<GPUDeviceLostInfo>;
 
   private vertexBuffers: GPUBuffer[] = [];
   private uniformBuffers: GPUBuffer[] = [];

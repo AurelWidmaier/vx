@@ -178,6 +178,16 @@ export class PreviewEngine {
 
   private stopFonts: () => void = () => undefined;
 
+  /**
+   * Erfüllt sich, wenn die GPU der Vorschau verloren geht (nicht beim eigenen `destroy()`).
+   * Danach zeichnet die Engine nichts mehr – der Player legt eine neue an.
+   */
+  get gpuLost(): Promise<string> {
+    return this.compositor.lost.then((info) =>
+      info.reason === "destroyed" ? new Promise<string>(() => undefined) : info.message,
+    );
+  }
+
   destroy(): void {
     this.stopFonts();
     for (const s of this.sources.values())

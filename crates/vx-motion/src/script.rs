@@ -590,7 +590,9 @@ fn make_engine() -> Engine {
     let mut e = Engine::new();
     e.set_max_operations(MAX_OPERATIONS);
     e.set_max_call_levels(48);
-    e.set_max_expr_depths(64, 32);
+    // Rhai-Standard (64, 32) reicht für lange Methodenketten nicht (`rect(…).fill(…)…` zählt je Aufruf);
+    // 128/96 parst in Release mit 1 MB Stack (WASM) noch sicher.
+    e.set_max_expr_depths(128, 96);
     e.set_max_string_size(100_000);
     e.set_max_array_size(50_000);
     e.set_max_map_size(10_000);
@@ -1229,5 +1231,20 @@ mod tests {
             (t.weight, t.visible_chars, t.stroke_width),
             (800, Some(1), 2.0)
         );
+    }
+
+    #[test]
+    fn long_method_chains_compile() {
+        // Eigener Thread: der Parser rekursiert, Debug-Builds brauchen mehr Stack als WASM-Release.
+        std::thread::Builder::new()
+            .stack_size(8 << 20)
+            .spawn(|| {
+                let chain = ".opacity(1.0)".repeat(80);
+                let src = format!("fn frame(c) {{ rect(0, 0, 10, 10){chain} }}");
+                assert!(MotionScript::compile(&src).is_ok());
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 }

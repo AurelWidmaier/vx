@@ -17,6 +17,16 @@ import {
   withLinked,
 } from "../editor/commands/clips";
 import { addClipEffect } from "../editor/commands/fx";
+import {
+  addMask,
+  clipMasks,
+  layerAspect,
+  MASK_EFFECT,
+  MASK_SHAPES,
+  MAX_MASKS,
+  newMask,
+  type MaskShape,
+} from "../editor/commands/masks";
 import { usedMediaIds } from "../editor/commands/media";
 import {
   EASING_PRESETS,
@@ -811,11 +821,13 @@ const graphicsTools: AiTool[] = [
   {
     name: "vx_add_effect",
     description:
-      'Apply an image effect (vx_catalog effects, ids "fx.*"). With clipIds it is added to those video/image clips only. Without clipIds an effect clip is created at start/duration that affects everything below it.',
+      'Apply an image effect (vx_catalog effects, ids "fx.*"). With clipIds it is added to those video/image clips only. Without clipIds an effect clip is created at start/duration that affects everything below it. effect "core.mask" adds a mask to each clip in clipIds (shape split|filmstrip|circle|rect|pen; values: position [x, y] offset from the layer centre as share of the layer (-2…2), size [w, h] as share of the layer (0…4), rotation in degrees, feather 0…1, roundness 0…1, invert true|false, mode add|subtract|intersect, target clip|color — color = color grading only inside the mask). Change it later with vx_set_params / vx_set_keyframes on the returned ref "core.mask#<id>".',
     inputSchema: S.obj(
       {
-        effect: S.str("Effect id, e.g. fx.glitch."),
-        clipIds: S.strList("Video/image clips (optional)."),
+        effect: S.str("Effect id, e.g. fx.glitch or core.mask."),
+        clipIds: S.strList("Video/image clips (optional; required for core.mask)."),
+        shape: S.str("core.mask only: mask shape (default rect)."),
+        values: S.any("core.mask only: initial parameter values."),
         start: S.num("Effect clip start, seconds (default playhead)."),
         duration: S.num("Effect clip length, seconds (default 3)."),
         group: S.group,
@@ -826,6 +838,7 @@ const graphicsTools: AiTool[] = [
     run: (args, ctx) => {
       const seq = ctx.seq();
       const effect = str(args, "effect");
+      if (effect === MASK_EFFECT) return addMasks(args, ctx);
       if (!effect.startsWith("fx.") || !(effect in EFFECT_MANIFESTS)) {
         throw new ToolError(`Unknown image effect "${effect}".`);
       }
@@ -851,6 +864,32 @@ const graphicsTools: AiTool[] = [
     },
   },
 ];
+
+/** `vx_add_effect {effect:"core.mask"}`: je Clip eine neue Maske, Antwort mit den Bezügen. */
+function addMasks(args: Args, ctx: ToolContext): unknown {
+  const seq = ctx.seq();
+  if (args.clipIds === undefined) throw new ToolError("core.mask needs clipIds.");
+  const shape = (optStr(args, "shape") ?? "rect") as MaskShape;
+  if (!MASK_SHAPES.includes(shape)) {
+    throw new ToolError(`shape must be one of ${MASK_SHAPES.join(", ")}.`);
+  }
+  const extra = args.values === undefined ? {} : obj(args, "values");
+  const target = extra.target === "color" ? "color" : "clip";
+  const refs: { clipId: string; ref: string }[] = [];
+  for (const id of strList(args, "clipIds")) {
+    const { clip } = findClip(seq, id);
+    if (clipMasks(clip, target).length >= MAX_MASKS) {
+      throw new ToolError(`${id} already has ${MAX_MASKS} masks.`);
+    }
+    const mask = newMask(shape, layerAspect(seq, clip, ctx.project().media), target);
+    for (const [name, v] of Object.entries(extra)) {
+      mask.params[name] = { value: checkValue(specOf(MASK_EFFECT, name), v) };
+    }
+    ctx.dispatch(addMask(seq.id, id, mask));
+    refs.push({ clipId: id, ref: `${MASK_EFFECT}#${mask.id}` });
+  }
+  return refs;
+}
 
 const controlTools: AiTool[] = [
   {

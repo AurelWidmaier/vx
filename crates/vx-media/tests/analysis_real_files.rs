@@ -56,3 +56,35 @@ fn finds_cut_and_pause_and_extracts_frames() {
     let bytes = std::fs::read(&jpg).unwrap();
     assert_eq!(&bytes[..2], &[0xFF, 0xD8], "JPEG");
 }
+
+/// Ohne einen einzigen Szenenwechsel (z. B. eine durchgehende Kameraeinstellung) lief ffmpeg früher
+/// mit Exit −22 auf, weil der Bildzweig gar kein Bild lieferte.
+#[test]
+fn file_without_scene_change() {
+    let Ok(ffmpeg) = locate(Tool::Ffmpeg) else {
+        eprintln!("ffmpeg nicht gefunden – Test übersprungen");
+        return;
+    };
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("still.mp4");
+    let ok = Command::new(&ffmpeg)
+        .args(["-hide_banner", "-loglevel", "error", "-y"])
+        .args(["-f", "lavfi", "-i", "color=c=gray:s=320x240:d=2:r=25"])
+        .args(["-f", "lavfi", "-i", "sine=f=440:d=2"])
+        .args([
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-shortest",
+        ])
+        .arg(&file)
+        .status()
+        .unwrap()
+        .success();
+    assert!(ok, "Testdatei erzeugen");
+    let a = analyze(&file, true, true, 2.0).unwrap();
+    assert!(a.scenes.is_empty(), "{a:?}");
+}

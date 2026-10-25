@@ -677,4 +677,14 @@ templates.rs` rendert jede über ihre Dauer (Kontaktbogen `target/vx-motion-temp
   Test-Hinweis: Läuft die installierte App, scheitert `tauri dev` an WebView2 (0x8007139F, gleicher Datenordner) –
   eigene Instanz mit `$env:WEBVIEW2_USER_DATA_FOLDER = "<scratchpad>\webview"` starten, Werkzeuge per CDP
   (`import('/src/ai/run.ts')` → `runTool`) aufrufen; Port 47800 gehört dann der installierten App.
+- **Motion Graphics v2** (Plan `docs/PLAN-motion-v2.md`, aus der Film-Spezifikation des Nutzers 2026-10-25).
+  MG1 erledigt (2026-10-25, Fehler aus dem Test): `vx_analyze_media` ohne Szenenwechsel (erstes Bild läuft immer
+  durch `eq(n,0)`, wird beim Parsen verworfen – sonst ffmpeg −22); Rhai-Ausdruckstiefe 128/96;
+  `vx_add_effect` mit `core.mask` (Form, Werte; Antwort `core.mask#<id>`); Glyphen: Inter-Symbolteil U+2000–2BFF
+  (`fonts/inter-symbols-*.ttf`, aus Inter 4.1 per pyftsubset) + Rückfall auf Inter für Zeichen, die der gewählten
+  Schrift fehlen (`TextRenderer::spans`). Hänger nach `vx_render_frames` (nicht reproduziert, Ursache vermutlich
+  GPU): EIN wgpu-Gerät je Prozess (`renderer::shared_gpu`, neu bei Geräteverlust/Zeitüberschreitung),
+  GPU-Warten max. 30 s; Vorschau startet bei WebGPU-Geräteverlust neu (`PreviewEngine.gpuLost`); Werkzeug-
+  Warteschlange mit Frist 580 s je Aufruf (`useAiBridge`), `vx_render_frames` max. 120 s. Gemessen: 3 Bilder ~0,8 s,
+  Wiedergabe läuft währenddessen weiter.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

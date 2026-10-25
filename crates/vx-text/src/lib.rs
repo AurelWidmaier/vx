@@ -23,11 +23,16 @@ use vx_core::text::{TextAlign, TextSpec, shown_text};
 /// Schrift, die immer da ist (auch ohne Internet) und als Ersatz dient.
 pub const DEFAULT_FONT: &str = "inter";
 
-const BUNDLED: [&[u8]; 4] = [
+/// Inter latin + latin-ext (Fontsource) und ein eigener Symbol-Teil (Inter 4.1, U+2000–2BFF per
+/// `pyftsubset --unicodes=U+2000-2BFF --layout-features='*' --no-hinting`): Pfeile, Mathe, ✓ ★ ▶ …
+/// fehlen in den Fontsource-Teilen. Er dient allen Schriften als Rückfall (`spans`).
+const BUNDLED: [&[u8]; 6] = [
     include_bytes!("../fonts/inter-latin-400-normal.ttf"),
     include_bytes!("../fonts/inter-latin-ext-400-normal.ttf"),
+    include_bytes!("../fonts/inter-symbols-400-normal.ttf"),
     include_bytes!("../fonts/inter-latin-700-normal.ttf"),
     include_bytes!("../fonts/inter-latin-ext-700-normal.ttf"),
+    include_bytes!("../fonts/inter-symbols-700-normal.ttf"),
 ];
 
 /// Gerasterter Text.
@@ -144,16 +149,21 @@ impl TextRenderer {
     }
 
     /// Text in Stücke je Zeichensatz-Teil zerlegen (Leerzeichen bleiben beim laufenden Teil).
-    /// Fehlt die Schrift, gilt Inter.
+    /// Fehlt die Schrift, gilt Inter. Zeichen, die keiner Teil der Schrift enthält (z. B. „→“),
+    /// kommen aus Inter – sonst stünde dort ein Ersatzkasten.
     fn spans<'t>(&self, font: &str, text: &'t str) -> Vec<(&'t str, String)> {
-        let Some(groups) = self
-            .groups
-            .get(font)
-            .or_else(|| self.groups.get(DEFAULT_FONT))
-            .filter(|g| !g.is_empty())
-        else {
-            return vec![(text, String::new())];
+        let fallback = self.groups.get(DEFAULT_FONT).map_or(&[][..], Vec::as_slice);
+        let own = self.groups.get(font).map_or(&[][..], Vec::as_slice);
+        let groups: Vec<&FaceGroup> = if own.is_empty() {
+            fallback.iter().collect()
+        } else if font == DEFAULT_FONT {
+            own.iter().collect()
+        } else {
+            own.iter().chain(fallback).collect()
         };
+        if groups.is_empty() {
+            return vec![(text, String::new())];
+        }
         let mut out = Vec::new();
         let mut start = 0;
         let mut current = 0;
@@ -739,8 +749,8 @@ mod tests {
     fn characters_use_the_subset_of_the_chosen_font() {
         let r = TextRenderer::new();
         let groups = &r.groups[DEFAULT_FONT];
-        assert_eq!(groups.len(), 2, "latin und latin-ext");
-        let text = "Gruß Łódź ok €";
+        assert_eq!(groups.len(), 3, "latin, latin-ext, Symbole");
+        let text = "Gruß Łódź ok € → ✓ ≤";
         let spans = r.spans(DEFAULT_FONT, text);
         // Jedes Zeichen kommt aus einem Teil, der es enthält.
         for (s, family) in &spans {
@@ -752,6 +762,25 @@ mod tests {
         assert_eq!(spans.iter().map(|(s, _)| *s).collect::<String>(), text);
         // Unbekannte Schrift → Inter
         assert_eq!(r.spans("gibt-es-nicht", "A")[0].1, groups[0].family);
+    }
+
+    #[test]
+    fn missing_characters_fall_back_to_inter() {
+        let mut r = TextRenderer::new();
+        // Schrift, die nur latin hat (wie die meisten Fontsource-Schriften ohne Pfeile)
+        r.add_font("nur-latin", BUNDLED[0].to_vec());
+        let own = r.groups["nur-latin"][0].family.clone();
+        let spans = r.spans("nur-latin", "Weiter → jetzt");
+        assert_eq!(spans.len(), 3, "{spans:?}");
+        assert_eq!(spans[0].1, own);
+        assert_eq!(spans[1].0, "→ ");
+        let symbols = &r.groups[DEFAULT_FONT];
+        assert!(
+            symbols
+                .iter()
+                .any(|g| g.family == spans[1].1 && g.chars.contains(&0x2192))
+        );
+        assert_eq!(spans[2].1, own);
     }
 
     fn spec(text: &str) -> TextSpec {

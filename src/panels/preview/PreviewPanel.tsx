@@ -36,6 +36,8 @@ export function PreviewPanel() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<PreviewEngine | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
+  // Zählt Neustarts der Vorschau nach GPU-Verlust (z. B. Treiber-Neustart): neuer Wert = neue Engine.
+  const [gpuEpoch, setGpuEpoch] = useState(0);
   // Eine LUT ist fertig geladen → aktuelles Bild neu zeichnen (vorher blieb der Effekt aus).
   useEffect(
     () => useLuts.subscribe(() => engineRef.current?.show(useTransport.getState().playhead)),
@@ -64,6 +66,11 @@ export function PreviewPanel() {
         engineRef.current = e;
         if (import.meta.env.DEV) Object.assign(window, { __vxPreview: e });
         e.onStatus = (id, status) => setStatuses((s) => ({ ...s, [id]: status }));
+        void e.gpuLost.then((message) => {
+          if (disposed) return;
+          console.warn("Vorschau: GPU verloren, neu starten –", message);
+          setGpuEpoch((n) => n + 1);
+        });
         e.setProject(useEditor.getState().project);
         e.show(useTransport.getState().playhead);
         unsubscribers.push(
@@ -98,7 +105,7 @@ export function PreviewPanel() {
       engine?.destroy();
       engineRef.current = null;
     };
-  }, [t]);
+  }, [t, gpuEpoch]);
 
   // Canvas-Auflösung = angezeigte Größe × Pixeldichte, höchstens die Sequenzauflösung.
   useEffect(() => {

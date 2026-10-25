@@ -137,6 +137,32 @@ describe("AI tools", () => {
     ).rejects.toThrow(/expects \[x, y\]/);
   });
 
+  it("adds masks through vx_add_effect and edits them by ref", async () => {
+    const { added } = await call("vx_add_clip", { mediaId: "a", duration: 3 });
+    const id = (added as { id: string }[])[0].id;
+    const refs = (await call("vx_add_effect", {
+      effect: "core.mask",
+      clipIds: [id],
+      shape: "circle",
+      values: { feather: 0.4, invert: true },
+    })) as unknown as { clipId: string; ref: string }[];
+    expect(refs).toHaveLength(1);
+    expect(refs[0].ref).toMatch(/^core\.mask#/);
+    const mask = mainClips()[0].effects.find((e) => e.effectId === "core.mask");
+    expect(mask?.params.shape.value).toBe("circle");
+    expect(mask?.params.feather.value).toBe(0.4);
+    expect(mask?.params.invert.value).toBe(true);
+    await call("vx_set_params", { clipId: id, effect: refs[0].ref, values: { feather: 0.1 } });
+    const after = mainClips()[0].effects.find((e) => e.effectId === "core.mask");
+    expect(after?.params.feather.value).toBe(0.1);
+    await expect(call("vx_add_effect", { effect: "core.mask", shape: "star" })).rejects.toThrow(
+      /clipIds/,
+    );
+    await expect(
+      call("vx_add_effect", { effect: "core.mask", clipIds: [id], shape: "star" }),
+    ).rejects.toThrow(/shape must be/);
+  });
+
   it("adds a text from a template with its animation", async () => {
     const text = await call("vx_add_text", {
       text: "Los *geht's*",

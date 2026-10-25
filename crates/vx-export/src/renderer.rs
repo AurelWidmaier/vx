@@ -102,6 +102,8 @@ pub struct LayerImage<'a> {
 pub struct Renderer {
     device: wgpu::Device,
     queue: wgpu::Queue,
+    /// Merker des gemeinsamen Geräts (`shared_gpu`): gesetzt = beim nächsten Mal neu anlegen.
+    lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
     input8: wgpu::RenderPipeline,
     input16: wgpu::RenderPipeline,
     compose: wgpu::RenderPipeline,
@@ -367,19 +369,71 @@ fn run_fullscreen_with(
     pass.draw(0..3, 0..1);
 }
 
+/// Längstes Warten auf die GPU je Bild. Ein Bild braucht Millisekunden; antwortet die GPU so lange
+/// nicht (Treiber-Neustart, Gerät verloren), gibt es einen Fehler statt eines Hängers für immer.
+const GPU_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// EIN GPU-Gerät je Prozess (Export, Titelbild, Standbild, Bilder für Claude).
+///
+/// Warum: ein neues Gerät je Aufruf kostet 150–700 ms und erzeugt jedes Mal eine wgpu-Instanz mit
+/// allen Backends – in der App neben WebView2 (die dieselbe GPU nutzt) führte das zu Hängern in
+/// Vorschau und Werkzeugen. Geht das Gerät verloren (oder antwortet nicht), wird es beim nächsten
+/// Renderer neu angelegt.
+struct SharedGpu {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+static GPU: std::sync::Mutex<Option<SharedGpu>> = std::sync::Mutex::new(None);
+
+fn shared_gpu() -> Result<
+    (
+        wgpu::Device,
+        wgpu::Queue,
+        std::sync::Arc<std::sync::atomic::AtomicBool>,
+    ),
+    RenderError,
+> {
+    use std::sync::atomic::Ordering;
+    let mut gpu = GPU
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(g) = gpu.as_ref()
+        && !g.lost.load(Ordering::Acquire)
+    {
+        return Ok((g.device.clone(), g.queue.clone(), g.lost.clone()));
+    }
+    // Altes (verlorenes) Gerät außerhalb der Sperre freigeben: sein Verlust-Rückruf darf nicht warten.
+    let old = gpu.take();
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        power_preference: wgpu::PowerPreference::HighPerformance,
+        ..Default::default()
+    }))
+    .map_err(|e| RenderError::NoAdapter(e.to_string()))?;
+    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        label: Some("vx-export"),
+        ..Default::default()
+    }))
+    .map_err(|e| RenderError::Device(e.to_string()))?;
+    let lost = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = lost.clone();
+    // Nur ein Merker: der Rückruf kann auf beliebigen Threads (auch beim Freigeben) kommen.
+    device.set_device_lost_callback(move |_, _| flag.store(true, Ordering::Release));
+    *gpu = Some(SharedGpu {
+        device: device.clone(),
+        queue: queue.clone(),
+        lost: lost.clone(),
+    });
+    drop(gpu);
+    drop(old);
+    Ok((device, queue, lost))
+}
+
 impl Renderer {
     pub fn new(width: u32, height: u32, depth: OutputDepth) -> Result<Renderer, RenderError> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            ..Default::default()
-        }))
-        .map_err(|e| RenderError::NoAdapter(e.to_string()))?;
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("vx-export"),
-            ..Default::default()
-        }))
-        .map_err(|e| RenderError::Device(e.to_string()))?;
+        let (device, queue, lost) = shared_gpu()?;
 
         let input8 = fullscreen_pipeline(
             &device,
@@ -528,6 +582,7 @@ impl Renderer {
         });
         Ok(Renderer {
             device,
+            lost,
             queue,
             input8,
             input16,
@@ -1352,13 +1407,15 @@ impl Renderer {
         slice.map_async(wgpu::MapMode::Read, move |r| {
             let _ = tx.send(r);
         });
-        self.device
-            .poll(wgpu::PollType::Wait {
-                submission_index: None,
-                timeout: None,
-            })
-            .map_err(|e| RenderError::Readback(e.to_string()))?;
-        rx.recv()
+        if let Err(e) = self.device.poll(wgpu::PollType::Wait {
+            submission_index: None,
+            timeout: Some(GPU_TIMEOUT),
+        }) {
+            // Gerät hängt: beim nächsten Renderer ein neues anlegen.
+            self.lost.store(true, std::sync::atomic::Ordering::Release);
+            return Err(RenderError::Readback(e.to_string()));
+        }
+        rx.recv_timeout(GPU_TIMEOUT)
             .map_err(|e| RenderError::Readback(e.to_string()))?
             .map_err(|e| RenderError::Readback(e.to_string()))?;
 

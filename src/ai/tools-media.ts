@@ -56,21 +56,13 @@ const round3 = (t: number) => Math.round(t * 1000) / 1000;
 const PATIENCE_MS = 540_000;
 
 /**
- * Wartet höchstens `PATIENCE_MS` auf eine lange Arbeit. Danach bekommt Claude die Bitte, es später
- * erneut zu versuchen – ein zweiter Aufruf hängt sich an denselben Lauf (Cache/Warteliste in Rust).
+ * Wartet höchstens `ms` auf eine lange Arbeit, danach `ToolError(message)`. Bei Jobs mit
+ * Warteliste in Rust (Transkript, Untertitel) hängt sich ein zweiter Aufruf an denselben Lauf.
  */
-async function withPatience<T>(work: Promise<T>, what: string): Promise<T> {
+async function withPatience<T>(work: Promise<T>, message: string, ms = PATIENCE_MS): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () =>
-        reject(
-          new ToolError(
-            `The ${what} is still running in VX Studio (first use downloads the speech model). Wait a minute and call the same tool again – it continues where it is.`,
-          ),
-        ),
-      PATIENCE_MS,
-    );
+    timer = setTimeout(() => reject(new ToolError(message)), ms);
   });
   try {
     return await Promise.race([work, timeout]);
@@ -78,6 +70,12 @@ async function withPatience<T>(work: Promise<T>, what: string): Promise<T> {
     clearTimeout(timer);
   }
 }
+
+const stillRunning = (what: string) =>
+  `The ${what} is still running in VX Studio (first use downloads the speech model). Wait a minute and call the same tool again – it continues where it is.`;
+
+/** Sequenzbilder brauchen Sekunden; länger heißt: GPU/Decoder hängt – dann nicht ewig warten. */
+const RENDER_FRAMES_MS = 120_000;
 
 function media(ctx: ToolContext, args: Args): MediaAsset {
   const id = str(args, "mediaId");
@@ -169,10 +167,10 @@ export const MEDIA_TOOLS: AiTool[] = [
       const ts = (times(args) ?? [useTransport.getState().playhead / 705_600_000]).map((t) =>
         round3(Math.min(Math.max(0, t), Math.max(0, duration - END_MARGIN))),
       );
-      const paths = await aiIpc.sequenceFrames(
-        JSON.stringify(ctx.project()),
-        ts,
-        optNum(args, "width") ?? 360,
+      const paths = await withPatience(
+        aiIpc.sequenceFrames(JSON.stringify(ctx.project()), ts, optNum(args, "width") ?? 360),
+        "Rendering the frames took too long (GPU or decoder busy). Try again with fewer times.",
+        RENDER_FRAMES_MS,
       );
       return new RichResult(framesContent({ duration: round3(duration) }, ts, paths));
     },
@@ -197,7 +195,7 @@ export const MEDIA_TOOLS: AiTool[] = [
       if (!asset.info.audio) throw new ToolError("This media has no audio.");
       const transcript = await withPatience(
         transcribeMedia(asset, optStr(args, "language")),
-        "transcription",
+        stillRunning("transcription"),
       );
       const duration = asset.info.duration / 705_600_000;
       const from = optNum(args, "from") ?? 0;
@@ -241,7 +239,7 @@ export const MEDIA_TOOLS: AiTool[] = [
           ...(maxChars !== undefined ? { cue: { maxChars: Math.max(8, maxChars) } } : {}),
           dispatch: ctx.dispatch,
         }),
-        "captioning",
+        stillRunning("captioning"),
       );
       if (result.clips === 0) throw new ToolError("No audible clips to caption.");
       return result;
