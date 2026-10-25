@@ -99,6 +99,15 @@ pub struct LayerImage<'a> {
     pub next: Option<&'a [u8]>,
 }
 
+/// Hintergrund-Unschärfe einer Motion-Ebene (Glas, `.backdrop(r)` im Skript): Maske im Format der
+/// Ebene (RGBA, Deckung im Alpha) und Standardabweichung in Pixeln der Sequenz.
+pub struct Backdrop<'a> {
+    /// Index der Ebene in `layers`.
+    pub layer: usize,
+    pub rgba: &'a [u8],
+    pub radius: f32,
+}
+
 pub struct Renderer {
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -113,6 +122,8 @@ pub struct Renderer {
     blend: wgpu::RenderPipeline,
     /// Anpassungsclip nur auf Medien: Farbe der Kette, Deckung von davor (`shaders/coverage.wgsl`).
     coverage: wgpu::RenderPipeline,
+    /// Dasselbe nur innerhalb einer Maske (Hintergrund-Unschärfe unter Glas-Flächen).
+    coverage_masked: wgpu::RenderPipeline,
     /// Effekt-Pässe: feste Bindungen (siehe `shaders/effect.wgsl`), Pipelines je „id/Einstieg“.
     effect_layout: wgpu::BindGroupLayout,
     effect_pipeline_layout: wgpu::PipelineLayout,
@@ -474,6 +485,13 @@ impl Renderer {
             "fs_coverage",
             WORK_FORMAT,
         );
+        let coverage_masked = fullscreen_pipeline(
+            &device,
+            "coverage-masked",
+            format!("{COMMON}{COVERAGE}"),
+            "fs_coverage_masked",
+            WORK_FORMAT,
+        );
         let output = fullscreen_pipeline(
             &device,
             "output",
@@ -596,6 +614,7 @@ impl Renderer {
             frame_to_linear,
             blend,
             coverage,
+            coverage_masked,
             effect_layout,
             effect_pipeline_layout,
             effect_pipelines: RefCell::new(HashMap::new()),
@@ -1206,6 +1225,31 @@ impl Renderer {
         frame_view: &wgpu::TextureView,
         keep: &mut Vec<wgpu::Texture>,
     ) {
+        let seconds = adj.time.0 as f64 / vx_core::time::FLICKS_PER_SECOND as f64;
+        self.apply_effects_on_frame(
+            encoder,
+            &adj.effects,
+            seconds,
+            adj.opacity as f32,
+            None,
+            frame_view,
+            keep,
+        );
+    }
+
+    /// Effekt-Kette auf das bis hierher zusammengesetzte Bild, mit Deckkraft zurück darüber – nur wo
+    /// Medien liegen und (falls `mask`) nur innerhalb der Maske.
+    #[allow(clippy::too_many_arguments)]
+    fn apply_effects_on_frame(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        effects: &[vx_core::resolve::LayerEffect],
+        seconds: f64,
+        opacity: f32,
+        mask: Option<&wgpu::TextureView>,
+        frame_view: &wgpu::TextureView,
+        keep: &mut Vec<wgpu::Texture>,
+    ) {
         let device = &self.device;
         let size = (self.width, self.height);
         let linear = texture(
@@ -1219,8 +1263,7 @@ impl Renderer {
         run_fullscreen(device, encoder, &self.frame_to_linear, frame_view, &current);
         keep.push(linear);
         let before = current.clone();
-        let seconds = adj.time.0 as f64 / vx_core::time::FLICKS_PER_SECOND as f64;
-        current = self.run_chain(encoder, size, seconds, &adj.effects, current, keep);
+        current = self.run_chain(encoder, size, seconds, effects, current, keep);
         // Nur wo darunter Medien liegen (Deckung von davor), nicht auf dem leeren Format.
         let covered = texture(
             device,
@@ -1230,15 +1273,24 @@ impl Renderer {
             wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
         );
         let covered_view = covered.create_view(&Default::default());
-        run_fullscreen_with(
-            device,
-            encoder,
-            &self.coverage,
-            &[&current, &before],
-            &covered_view,
-        );
+        match mask {
+            Some(m) => run_fullscreen_with(
+                device,
+                encoder,
+                &self.coverage_masked,
+                &[&current, &before, m],
+                &covered_view,
+            ),
+            None => run_fullscreen_with(
+                device,
+                encoder,
+                &self.coverage,
+                &[&current, &before],
+                &covered_view,
+            ),
+        }
         keep.push(covered);
-        let item = self.full_frame_item(&covered_view, adj.opacity as f32);
+        let item = self.full_frame_item(&covered_view, opacity);
         self.compose_pass(
             encoder,
             frame_view,
@@ -1265,8 +1317,23 @@ impl Renderer {
         adjustments: &[vx_core::resolve::AdjustmentLayer],
         transitions: &[vx_core::resolve::TransitionLayer],
     ) -> Result<Vec<u8>, RenderError> {
+        self.render_full(background, layers, adjustments, transitions, &[])
+    }
+
+    /// Wie `render_with_transitions`, dazu Hintergrund-Unschärfe unter Glas-Flächen von Motion-Ebenen.
+    pub fn render_full(
+        &self,
+        background: [f64; 4],
+        layers: &[LayerImage],
+        adjustments: &[vx_core::resolve::AdjustmentLayer],
+        transitions: &[vx_core::resolve::TransitionLayer],
+        backdrops: &[Backdrop],
+    ) -> Result<Vec<u8>, RenderError> {
         let device = &self.device;
         let mut encoder = device.create_command_encoder(&Default::default());
+        // Masken der Glas-Flächen (Index der Ebene → Maske im Bildformat, Radius).
+        let mut masks: HashMap<usize, (wgpu::TextureView, f32)> = HashMap::new();
+        let mut keep_masks: Vec<wgpu::Texture> = Vec::new();
 
         // 1. Eingang je Ebene: Quelle 1:1 → linear (Float16).
         let mut prepared = Vec::with_capacity(layers.len());
@@ -1307,6 +1374,54 @@ impl Renderer {
                 contents: bytemuck::cast_slice(&geometry.uniform),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
+            // Glas: Maske derselben Größe durch denselben Eingang und dieselbe Geometrie (Lage,
+            // Größe, Drehung, Deckkraft der Ebene) auf eine leere Fläche zeichnen.
+            let index = prepared.len();
+            if let Some(bd) = backdrops
+                .iter()
+                .find(|b| b.layer == index && b.rgba.len() == l.rgba.len() && !l.deep)
+            {
+                let mask_in = self.input_pass(&mut encoder, l, bd.rgba, &mut keep);
+                let target = texture(
+                    device,
+                    "backdrop-mask",
+                    (self.width, self.height),
+                    WORK_FORMAT,
+                    wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                );
+                let view = target.create_view(&Default::default());
+                let mask_vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("mask-quad"),
+                    contents: bytemuck::cast_slice(&geometry.vertices),
+                    usage: wgpu::BufferUsages::VERTEX,
+                });
+                let mask_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("mask"),
+                    layout: &self.compose.get_bind_group_layout(0),
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: wgpu::BindingResource::Sampler(&self.sampler),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::TextureView(&mask_in),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: uniform.as_entire_binding(),
+                        },
+                    ],
+                });
+                self.compose_pass(
+                    &mut encoder,
+                    &view,
+                    &[(mask_vertices, mask_bind)],
+                    wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                );
+                keep_masks.push(target);
+                masks.insert(index, (view, bd.radius));
+            }
             let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("compose"),
                 layout: &self.compose.get_bind_group_layout(0),
@@ -1352,9 +1467,19 @@ impl Renderer {
         let mut keep_frame: Vec<wgpu::Texture> = Vec::new();
         // Hintergrund
         self.compose_pass(&mut encoder, &frame_view, &[], clear);
+        // Schritte zwischen den Ebenen: Anpassungsclips und Glas (vor der Ebene mit Maske), nach
+        // Lage geordnet; bei gleicher Lage zuerst die Anpassungsclips.
+        let mut glass: Vec<&usize> = masks.keys().collect();
+        glass.sort();
+        let mut steps: Vec<(usize, Option<&vx_core::resolve::AdjustmentLayer>, usize)> =
+            adjustments
+                .iter()
+                .map(|a| (a.below.min(prepared.len()), Some(a), 0))
+                .chain(glass.into_iter().map(|&i| (i, None, i)))
+                .collect();
+        steps.sort_by_key(|s| (s.0, s.1.is_none()));
         let mut drawn = 0;
-        for adj in adjustments {
-            let upto = adj.below.min(prepared.len());
+        for (upto, adj, layer) in steps {
             self.compose_range(
                 &mut encoder,
                 &frame_view,
@@ -1365,7 +1490,26 @@ impl Renderer {
                 &mut keep_frame,
             );
             drawn = upto;
-            self.apply_adjustment(&mut encoder, adj, &frame_view, &mut keep_frame);
+            match adj {
+                Some(adj) => self.apply_adjustment(&mut encoder, adj, &frame_view, &mut keep_frame),
+                None => {
+                    if let Some((mask, radius)) = masks.get(&layer) {
+                        let effects = vx_core::resolve::backdrop_effects(
+                            f64::from(*radius),
+                            f64::from(self.height),
+                        );
+                        self.apply_effects_on_frame(
+                            &mut encoder,
+                            &effects,
+                            0.0,
+                            1.0,
+                            Some(mask),
+                            &frame_view,
+                            &mut keep_frame,
+                        );
+                    }
+                }
+            }
         }
         self.compose_range(
             &mut encoder,

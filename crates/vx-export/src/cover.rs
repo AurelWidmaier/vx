@@ -101,11 +101,12 @@ pub fn render_frame(
             })
         })
         .collect();
-    Ok(renderer.render_with_transitions(
+    Ok(renderer.render_full(
         graph.background,
         &images,
         &graph.adjustments,
         &graph.transitions,
+        &crate::text::backdrops(&texts, &images),
     )?)
 }
 

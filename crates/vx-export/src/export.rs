@@ -523,11 +523,12 @@ pub fn export_project_with(
                         })
                     })
                     .collect();
-                let rgba = renderer.render_with_transitions(
+                let rgba = renderer.render_full(
                     graph.background,
                     &images,
                     &graph.adjustments,
                     &graph.transitions,
+                    &crate::text::backdrops(&texts, &images),
                 )?;
                 stdin.write_all(&rgba).map_err(|e| {
                     ExportError::Encoder(format!("Encoder nimmt keine Daten an: {e}"))

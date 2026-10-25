@@ -66,3 +66,47 @@ fn doc_example_animates_in_and_out() {
         .join("../../target/vx-motion-filmstrip.png");
     strip.save_png(out).unwrap();
 }
+
+/// Glas-Fläche: `.backdrop(r)` liefert die Deckung als Maske (mit der Deckkraft der umgebenden
+/// Gruppe), nicht im Bild selbst; der Radius kommt unskaliert mit.
+#[test]
+fn backdrop_reports_a_mask_with_the_group_opacity() {
+    let src = r#"fn frame(c) {
+        group([
+            rect(100, 200, 400, 300, 20).fill(rgba(255, 255, 255, 0.1)).backdrop(24),
+            text("x").at(900, 900),
+        ]).opacity(0.5)
+    }"#;
+    let script = MotionScript::compile(src).unwrap();
+    let scene = script
+        .build(0.0, 1.0, 1080, 1920, &std::collections::HashMap::new())
+        .unwrap();
+    let mut r = Renderer::new();
+    for scale in [1.0f32, 0.5] {
+        let img = r.render_scaled(&scene, scale);
+        assert_eq!(img.backdrop_radius, 24.0);
+        let mask = img.backdrop.as_ref().expect("Maske");
+        assert_eq!(mask.len(), (img.width * img.height) as usize);
+        let at = |x: f32, y: f32| {
+            let (lx, ly) = ((x * scale) as i32 - img.x, (y * scale) as i32 - img.y);
+            mask[(ly * img.width as i32 + lx) as usize]
+        };
+        // innen: halbe Deckung (Gruppe 0,5), außen und beim Text: nichts
+        assert!(
+            (126..=129).contains(&at(300.0, 350.0)),
+            "{}",
+            at(300.0, 350.0)
+        );
+        assert_eq!(at(560.0, 350.0), 0);
+        assert_eq!(at(900.0, 900.0), 0);
+        // die Fläche selbst wird normal gezeichnet (kaum deckend)
+        let px = img.pixel((300.0 * scale) as u32, (350.0 * scale) as u32);
+        assert!(px[3] < 20, "{px:?}");
+    }
+    // ohne Glas keine Maske
+    let plain = MotionScript::compile("fn frame(c) { rect(0, 0, 10, 10) }").unwrap();
+    let scene = plain
+        .build(0.0, 1.0, 100, 100, &std::collections::HashMap::new())
+        .unwrap();
+    assert!(r.render(&scene).backdrop.is_none());
+}

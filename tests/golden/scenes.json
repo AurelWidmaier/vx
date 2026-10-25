@@ -1380,6 +1380,38 @@
       ]
     },
     {
+      "name": "motion-backdrop",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "bars",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "bars",
+          "width": 1,
+          "height": 1,
+          "transform": {
+            "position": [10, -6],
+            "scale": [0.95, 0.95],
+            "rotation": -4
+          },
+          "opacity": 0.85,
+          "motion": {
+            "script": "fn frame(c) {\n    group([\n        rect(40, 40, 200, 100, 18).fill(rgba(255, 255, 255, 0.14)).stroke(rgba(255, 255, 255, 0.3), 2).backdrop(5),\n        circle(250, 60, 26).fill(rgba(20, 30, 60, 0.2)).backdrop(3),\n        text(\"Glas\").size(30).weight(800).at(140, 90),\n    ])\n}",
+            "time": 0.5,
+            "duration": 2.0,
+            "values": {}
+          }
+        }
+      ]
+    },
+    {
       "name": "clip-style",
       "width": 320,
       "height": 180,

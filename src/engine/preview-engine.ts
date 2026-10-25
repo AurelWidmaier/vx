@@ -495,11 +495,13 @@ function motionFrame(
   try {
     const r = core.motionRender(JSON.stringify(spec), width, height, scale);
     const [cw, ch] = [r.canvasWidth, r.canvasHeight];
+    const backdrop = r.backdrop;
     const frame: RasterImage = {
       displayWidth: r.width,
       displayHeight: r.height,
       rgba: r.rgba,
       region: [r.x / cw, r.y / ch, (r.x + r.width) / cw, (r.y + r.height) / ch],
+      ...(backdrop.length > 0 ? { backdrop: { rgba: backdrop, radius: r.backdropRadius } } : {}),
       close() {},
     };
     r.free();

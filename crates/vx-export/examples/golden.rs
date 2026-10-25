@@ -9,7 +9,7 @@ use vx_core::resolve::{
     AdjustmentLayer, BlendNext, LayerEffect, Transform, TransitionLayer, VideoLayer,
 };
 use vx_core::time::Flicks;
-use vx_export::renderer::{LayerImage, OutputDepth, Renderer};
+use vx_export::renderer::{Backdrop, LayerImage, OutputDepth, Renderer};
 
 #[derive(Deserialize)]
 struct File {
@@ -284,6 +284,8 @@ fn main() {
     }
     let mut texts = vx_text::TextRenderer::new();
     for (name, scene, transition) in &scenes {
+        // Glas-Masken der Motion-Ebenen (Index der Ebene, Maske, Radius).
+        let backdrops = std::cell::RefCell::new(Vec::<(usize, Vec<u8>, f32)>::new());
         let layers: Vec<PreparedLayer> = scene
             .layers
             .iter()
@@ -351,6 +353,9 @@ fn main() {
                         )
                         .expect("Szene bauen");
                     let img = motion.render(&built);
+                    if let Some(mask) = img.backdrop_canvas() {
+                        backdrops.borrow_mut().push((i, mask, img.backdrop_radius));
+                    }
                     let mut layer = layer;
                     layer.kind = MediaKind::Motion;
                     layer.motion = Some(spec.clone());
@@ -400,8 +405,23 @@ fn main() {
             .iter()
             .map(|tr| transition_layer(scene, tr))
             .collect();
+        let backdrops = backdrops.into_inner();
+        let glass: Vec<Backdrop> = backdrops
+            .iter()
+            .map(|(i, mask, radius)| Backdrop {
+                layer: *i,
+                rgba: mask,
+                radius: *radius,
+            })
+            .collect();
         let rgba = renderer
-            .render_with_transitions(scene.background, &images, &adjustments, &transitions)
+            .render_full(
+                scene.background,
+                &images,
+                &adjustments,
+                &transitions,
+                &glass,
+            )
             .expect("rendern");
         std::fs::write(out.join(format!("{name}.rgba")), rgba).expect("schreiben");
         println!("{name}: {}×{}", scene.width, scene.height);

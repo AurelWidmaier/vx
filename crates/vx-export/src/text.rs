@@ -30,6 +30,8 @@ pub struct TextCache {
     scripts: HashMap<String, Result<vx_motion::MotionScript, String>>,
     /// Bildgröße der Sequenz (Fläche der Motion-Ebenen).
     canvas: (u32, u32),
+    /// Motion-Ebenen mit Glas-Flächen: Maske (RGBA, ganze Fläche) und Radius, je Schlüssel wie `images`.
+    backdrops: HashMap<String, (Vec<u8>, f32)>,
 }
 
 fn text_key(spec: &TextSpec) -> String {
@@ -106,6 +108,7 @@ impl TextCache {
         self.motion.add_font(id, data.clone());
         self.renderer.add_font(id, data);
         self.images.clear();
+        self.backdrops.clear();
     }
 
     /// SVG-Datei eines Stickers direkt bereitstellen (Tests, Golden).
@@ -118,6 +121,7 @@ impl TextCache {
     pub fn prepare(&mut self, layers: &[VideoLayer]) {
         if self.images.len() > MAX_CACHED {
             self.images.clear();
+            self.backdrops.clear();
         }
         for layer in layers {
             if let Some(spec) = &layer.text {
@@ -131,8 +135,11 @@ impl TextCache {
             if let Some(spec) = &layer.motion {
                 let k = motion_key(spec);
                 if !self.images.contains_key(&k)
-                    && let Some(img) = self.render_motion(spec)
+                    && let Some((img, backdrop)) = self.render_motion(spec)
                 {
+                    if let Some(b) = backdrop {
+                        self.backdrops.insert(k.clone(), b);
+                    }
                     self.images.insert(k, img);
                 }
             }
@@ -151,8 +158,10 @@ impl TextCache {
         }
     }
 
-    /// Motion-Ebene ausführen und als volle Fläche rastern; fehlerhafte Skripte liefern nichts.
-    fn render_motion(&mut self, spec: &MotionSpec) -> Option<TextImage> {
+    /// Motion-Ebene ausführen und als volle Fläche rastern (dazu die Maske der Glas-Flächen);
+    /// fehlerhafte Skripte liefern nichts.
+    #[allow(clippy::type_complexity)]
+    fn render_motion(&mut self, spec: &MotionSpec) -> Option<(TextImage, Option<(Vec<u8>, f32)>)> {
         let (w, h) = self.canvas;
         if w == 0 || h == 0 {
             return None;
@@ -177,11 +186,15 @@ impl TextCache {
             .build_with(spec.time, spec.duration, w, h, &values, &mut self.motion)
             .ok()?;
         let img = self.motion.render(&scene);
-        Some(TextImage {
-            width: w,
-            height: h,
-            rgba: img.to_canvas(),
-        })
+        let backdrop = img.backdrop_canvas().map(|m| (m, img.backdrop_radius));
+        Some((
+            TextImage {
+                width: w,
+                height: h,
+                rgba: img.to_canvas(),
+            },
+            backdrop,
+        ))
     }
 
     /// Gerastertes Bild einer Text-, Sticker- oder Motion-Ebene (nach `prepare`).
@@ -198,8 +211,35 @@ impl TextCache {
             .and_then(|spec| self.images.get(&sticker_key(spec)))
     }
 
+    /// Glas-Maske einer Motion-Ebene (nach `prepare`): RGBA im Format von `image`, Radius in Pixeln.
+    pub fn backdrop(&self, layer: &VideoLayer) -> Option<(&[u8], f32)> {
+        let spec = layer.motion.as_ref()?;
+        self.backdrops
+            .get(&motion_key(spec))
+            .map(|(m, r)| (m.as_slice(), *r))
+    }
+
     /// Text- oder Sticker-Ebene (Bild kommt aus diesem Cache, nicht aus einem Decoder)?
     pub fn is_raster(layer: &VideoLayer) -> bool {
         layer.text.is_some() || layer.sticker.is_some() || layer.motion.is_some()
     }
+}
+
+/// Glas-Masken der Motion-Ebenen unter `images` (Index = Lage in `images`).
+pub(crate) fn backdrops<'a>(
+    texts: &'a crate::text::TextCache,
+    images: &[crate::renderer::LayerImage],
+) -> Vec<crate::renderer::Backdrop<'a>> {
+    images
+        .iter()
+        .enumerate()
+        .filter_map(|(i, img)| {
+            let (rgba, radius) = texts.backdrop(img.layer)?;
+            Some(crate::renderer::Backdrop {
+                layer: i,
+                rgba,
+                radius,
+            })
+        })
+        .collect()
 }

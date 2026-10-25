@@ -11,3 +11,13 @@
   let p = vec2u(pos.xy);
   return vec4f(textureLoad(effected, p, 0).rgb, textureLoad(before, p, 0).a);
 }
+
+// Hintergrund-Unschärfe einer Motion-Ebene (Glas): wie oben, die Deckung zusätzlich nur dort, wo die
+// Glas-Flächen liegen (Maske = Deckung der Flächen, durch dieselbe Geometrie wie die Ebene gezeichnet).
+@group(0) @binding(2) var glass: texture_2d<f32>;
+
+@fragment fn fs_coverage_masked(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+  let p = vec2u(pos.xy);
+  let a = textureLoad(before, p, 0).a * textureLoad(glass, p, 0).a;
+  return vec4f(textureLoad(effected, p, 0).rgb, a);
+}

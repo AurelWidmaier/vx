@@ -111,6 +111,11 @@ pub struct Common {
     pub opacity: f32,
     pub blend: Blend,
     pub effects: Vec<Effect>,
+    /// Hintergrund-Unschärfe (Glas, wie CSS `backdrop-filter: blur()`): Standardabweichung in Pixeln,
+    /// 0 = keine. Das Element meldet seine Deckung als Maske; weichgezeichnet wird das Bild UNTER der
+    /// Motion-Ebene – das macht der GPU-Renderer (Vorschau und Export), nicht vx-motion.
+    #[serde(default)]
+    pub backdrop: f32,
 }
 
 impl Default for Common {
@@ -120,6 +125,7 @@ impl Default for Common {
             opacity: 1.0,
             blend: Blend::Normal,
             effects: Vec::new(),
+            backdrop: 0.0,
         }
     }
 }

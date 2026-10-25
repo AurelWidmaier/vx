@@ -141,10 +141,14 @@ export async function runGolden(): Promise<GoldenResult[]> {
       }
       if (l.motion) {
         const r = core.motionRender(JSON.stringify(l.motion), scene.width, scene.height, 1);
+        const backdrop = r.backdrop;
         const raster = {
           displayWidth: r.width,
           displayHeight: r.height,
           rgba: r.rgba,
+          ...(backdrop.length > 0
+            ? { backdrop: { rgba: backdrop, radius: r.backdropRadius } }
+            : {}),
           region: [
             r.x / r.canvasWidth,
             r.y / r.canvasHeight,

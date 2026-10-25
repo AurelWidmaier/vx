@@ -1080,6 +1080,10 @@ fn make_engine() -> Engine {
         };
         Ok(n)
     });
+    e.register_fn("backdrop", |mut n: N, r: Dynamic| -> Res<N> {
+        n.node.common_mut().backdrop = f(&r)?.clamp(0.0, 500.0);
+        Ok(n)
+    });
     e.register_fn("blur", |mut n: N, r: Dynamic| -> Res<N> {
         let r = f(&r)?.clamp(0.0, 500.0);
         n.node.common_mut().effects.push(Effect::Blur { radius: r });

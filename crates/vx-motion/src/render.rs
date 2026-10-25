@@ -29,6 +29,10 @@ pub struct MotionImage {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
+    /// Hintergrund-Unschärfe (`.backdrop(r)`): Deckung der Glas-Flächen im selben Ausschnitt
+    /// (ein Byte je Bildpunkt) und der größte Radius in Pixeln der Sequenz (unskaliert).
+    pub backdrop: Option<Vec<u8>>,
+    pub backdrop_radius: f32,
 }
 
 impl MotionImage {
@@ -42,7 +46,32 @@ impl MotionImage {
             width: 1,
             height: 1,
             rgba: vec![0; 4],
+            backdrop: None,
+            backdrop_radius: 0.0,
         }
+    }
+
+    /// Maske der Hintergrund-Unschärfe als ganzes Bild, RGBA Weiß mit Deckung (wie `to_canvas`).
+    pub fn backdrop_canvas(&self) -> Option<Vec<u8>> {
+        let mask = self.backdrop.as_ref()?;
+        let (cw, ch) = (self.canvas_width as usize, self.canvas_height as usize);
+        let mut out = vec![0u8; cw * ch * 4];
+        for ly in 0..self.height as usize {
+            let y = ly as i64 + i64::from(self.y);
+            if y < 0 || y >= ch as i64 {
+                continue;
+            }
+            for lx in 0..self.width as usize {
+                let x = lx as i64 + i64::from(self.x);
+                if x < 0 || x >= cw as i64 {
+                    continue;
+                }
+                let a = mask[ly * self.width as usize + lx];
+                let d = (y as usize * cw + x as usize) * 4;
+                out[d..d + 4].copy_from_slice(&[255, 255, 255, a]);
+            }
+        }
+        Some(out)
     }
 
     /// Bildpunkt im Koordinatensystem des ganzen Bildes (außerhalb des Ausschnitts durchsichtig).
@@ -123,6 +152,16 @@ pub struct Renderer {
     text_cache: HashMap<String, Pixmap>,
     /// Maßstab des laufenden Renderns (Vorschau verkleinert); Effektgrößen skalieren mit.
     scale: f32,
+    /// Hintergrund-Unschärfe des laufenden Renderns: Deckung der Glas-Flächen (Fläche der Ausgabe),
+    /// größter Radius; dazu Lage und Deckkraft der Ebene, in die gerade gezeichnet wird.
+    backdrop: Option<Pixmap>,
+    backdrop_radius: f32,
+    layer_offset: (f32, f32),
+    layer_alpha: f32,
+    /// Größe der Ausgabe (Ausschnitt) des laufenden Renderns.
+    output: (u32, u32),
+    /// Gerade wird die Maske gezeichnet.
+    recording: bool,
 }
 
 impl Default for Renderer {
@@ -219,6 +258,12 @@ impl Renderer {
             text: TextRenderer::new(),
             text_cache: HashMap::new(),
             scale: 1.0,
+            backdrop: None,
+            backdrop_radius: 0.0,
+            layer_offset: (0.0, 0.0),
+            layer_alpha: 1.0,
+            output: (0, 0),
+            recording: false,
         }
     }
 
@@ -279,9 +324,22 @@ impl Renderer {
             return MotionImage::empty(w, h);
         };
         let origin = concat([1.0, 0.0, 0.0, 1.0, -x0, -y0], root);
+        self.backdrop = None;
+        self.backdrop_radius = 0.0;
+        self.layer_offset = (0.0, 0.0);
+        self.layer_alpha = 1.0;
+        self.output = (canvas.width(), canvas.height());
         for node in &scene.nodes {
             self.draw(&mut canvas, node, origin);
         }
+        let backdrop = self.backdrop.take().map(|p| {
+            p.data()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|px| px[3])
+                .collect::<Vec<u8>>()
+        });
         MotionImage {
             canvas_width: w,
             canvas_height: h,
@@ -290,6 +348,12 @@ impl Renderer {
             width: canvas.width(),
             height: canvas.height(),
             rgba: unpremultiply(canvas.take()),
+            backdrop_radius: if backdrop.is_some() {
+                self.backdrop_radius
+            } else {
+                0.0
+            },
+            backdrop,
         }
     }
 
@@ -297,6 +361,10 @@ impl Renderer {
         let c = node.common();
         if c.opacity <= 0.0 {
             return;
+        }
+        // Beim Zeichnen der Maske selbst nicht erneut melden (Glas in Glas).
+        if c.backdrop > 0.0 && !self.recording {
+            self.record_backdrop(node, parent);
         }
         let m = concat(parent, c.matrix);
         let masked = matches!(node, Node::Group(g) if g.mask.is_some());
@@ -325,7 +393,12 @@ impl Renderer {
             return;
         };
         let lm = concat([1.0, 0.0, 0.0, 1.0, -x0, -y0], m);
+        // Glas-Flächen darin melden ihre Lage im ganzen Bild und die Deckkraft dieser Ebene mit.
+        let saved = (self.layer_offset, self.layer_alpha);
+        self.layer_offset = (saved.0.0 + x0, saved.0.1 + y0);
+        self.layer_alpha = saved.1 * c.opacity;
         self.draw_content(&mut layer, node, lm);
+        (self.layer_offset, self.layer_alpha) = saved;
         if let Node::Group(g) = node
             && let Some(mask_node) = &g.mask
         {
@@ -348,6 +421,53 @@ impl Renderer {
                 None,
             );
         }
+    }
+
+    /// Deckung eines Glas-Elements (ohne seine Effekte, mit seiner und der umgebenden Deckkraft) in
+    /// die Maske der Hintergrund-Unschärfe zeichnen. `parent` gilt in der aktuellen Ebene; die Maske
+    /// hat die Fläche der Ausgabe.
+    fn record_backdrop(&mut self, node: &Node, parent: Matrix) {
+        let mut shape = node.clone();
+        // Maske = Form ganz gedeckt; die Füllung des Glases ist nur seine Tönung.
+        opaque(&mut shape);
+        let opacity = shape.common().opacity * self.layer_alpha;
+        {
+            let c = shape.common_mut();
+            c.backdrop = 0.0;
+            c.effects.clear();
+            c.blend = Blend::Normal;
+            c.opacity = 1.0;
+        }
+        let wrapper = Node::Group(Group {
+            common: Common {
+                opacity,
+                ..Common::default()
+            },
+            children: vec![shape],
+            mask: None,
+            mask_mode: MaskMode::Alpha,
+        });
+        let (ox, oy) = self.layer_offset;
+        let at_root = concat([1.0, 0.0, 0.0, 1.0, ox, oy], parent);
+        // Die Maske hat die Größe der Ausgabe (beim ersten Glas-Element angelegt).
+        let mut mask = match self.backdrop.take() {
+            Some(m) => m,
+            None => {
+                let Some(p) = Pixmap::new(self.output.0, self.output.1) else {
+                    return;
+                };
+                p
+            }
+        };
+        let saved = (self.layer_offset, self.layer_alpha);
+        self.layer_offset = (0.0, 0.0);
+        self.layer_alpha = 1.0;
+        self.recording = true;
+        self.draw(&mut mask, &wrapper, at_root);
+        self.recording = false;
+        (self.layer_offset, self.layer_alpha) = saved;
+        self.backdrop = Some(mask);
+        self.backdrop_radius = self.backdrop_radius.max(node.common().backdrop);
     }
 
     /// Inhalt eines Knotens ohne seine eigene Deckkraft/Mischung/Effekte.
@@ -557,6 +677,25 @@ fn text_spec(t: &TextNode) -> TextSpec {
         glow_color: [0.0; 4],
         glow_radius: 0.0,
         curve: 0.0,
+    }
+}
+
+/// Alle Farben eines Knotens voll deckend (Weiß) – für die Maske der Hintergrund-Unschärfe.
+fn opaque(node: &mut Node) {
+    const WHITE: Paint = Paint::Solid {
+        color: [1.0, 1.0, 1.0, 1.0],
+    };
+    match node {
+        Node::Group(g) => g.children.iter_mut().for_each(opaque),
+        Node::Shape(s) => {
+            if s.fill.is_some() {
+                s.fill = Some(WHITE);
+            }
+            if let Some(st) = &mut s.stroke {
+                st.paint = WHITE;
+            }
+        }
+        Node::Text(t) => t.color = [1.0, 1.0, 1.0, 1.0],
     }
 }
 

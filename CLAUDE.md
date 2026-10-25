@@ -770,4 +770,12 @@ templates single_frame` → `target/vx-motion-frame.png`. Achtung Rhai: `as` ist
   (Anpassungsclip UNTER einer Spur, freie Spur dazwischen oder neue direkt darunter). Zweiter Aufruf ersetzt den
   Hintergrund. Label-Tab-Vorlage sitzt mit `y = 0` auf der Kartenkante. Schnitt-Anleitung: Standard-Stil
   (Akzente, Richtung links, kein Bounce, Lesedauer, Sound auf jede Bewegung) und Ablauf für Bildschirmaufnahmen.
+  MG10 erledigt (2026-10-25, Glas in Motion Graphics): Rhai `.backdrop(r)` (`Common.backdrop`, kein Effekt – sonst
+  würde jedes Element isoliert). vx-motion zeichnet die Form (voll deckend, mit Deckkraft der umgebenden Gruppen)
+  in eine Maske → `MotionImage.backdrop` + `backdrop_radius` (größter Radius je Ebene). Weichzeichnen macht die
+  GPU unter der Ebene: EINE Kette `vx_core::resolve::backdrop_effects` (fx.blur, σ = 0,0184·Radius·Höhe, bis 4
+  Durchgänge, WASM `backdropEffects`); beide Renderer setzen davor ab, zeichnen die Maske durch dieselbe
+  Geometrie wie die Ebene und mischen über `fs_coverage_masked` (shaders/coverage.wgsl). Export:
+  `Renderer::render_full(…, backdrops)`, `TextCache::backdrop`, `text::backdrops`; Vorschau: `RasterImage.backdrop`.
+  Golden „motion-backdrop“ max. 1. Plan Motion Graphics v2 damit abgeschlossen.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

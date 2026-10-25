@@ -516,10 +516,23 @@ pub struct MotionRaster {
     canvas_width: u32,
     canvas_height: u32,
     rgba: Vec<u8>,
+    /// Glas-Flächen (`.backdrop(r)`): Maske im selben Ausschnitt als RGBA (Weiß, Deckung im Alpha).
+    backdrop: Vec<u8>,
+    backdrop_radius: f32,
 }
 
 #[wasm_bindgen]
 impl MotionRaster {
+    /// Maske der Hintergrund-Unschärfe (leer = keine Glas-Flächen).
+    #[wasm_bindgen(getter)]
+    pub fn backdrop(&self) -> Vec<u8> {
+        self.backdrop.clone()
+    }
+    /// Radius der Hintergrund-Unschärfe in Pixeln der Sequenz.
+    #[wasm_bindgen(getter, js_name = backdropRadius)]
+    pub fn backdrop_radius(&self) -> f32 {
+        self.backdrop_radius
+    }
     #[wasm_bindgen(getter)]
     pub fn x(&self) -> i32 {
         self.x
@@ -578,8 +591,20 @@ pub fn motion_render(
         height: img.height,
         canvas_width: img.canvas_width,
         canvas_height: img.canvas_height,
+        backdrop: img
+            .backdrop
+            .map(|m| m.iter().flat_map(|&a| [255, 255, 255, a]).collect())
+            .unwrap_or_default(),
+        backdrop_radius: img.backdrop_radius,
         rgba: img.rgba,
     })
+}
+
+/// Effekt-Kette der Hintergrund-Unschärfe (`vx_core::resolve::backdrop_effects`) als JSON
+/// (`LayerEffect[]`): Radius in Pixeln einer Fläche der Höhe `height`.
+#[wasm_bindgen(js_name = backdropEffects)]
+pub fn backdrop_effects(radius: f64, height: f64) -> String {
+    serde_json::to_string(&vx_core::resolve::backdrop_effects(radius, height)).unwrap_or_default()
 }
 
 /// Beschreibung der Skript-Bausteine (für Claude: Werkzeug `vx_motion_api`).

@@ -82,7 +82,7 @@ same layout the text is drawn with (box of the lines, without outline/shadow). P
 anchor point of a text, origin of a group) · `.opacity(0…1)` ·
 `.blend("normal"|"multiply"|"screen"|"overlay"|"darken"|"lighten"|"colorDodge"|"colorBurn"|"hardLight"|"softLight"|"difference"|"exclusion"|"add")` ·
 `.blur(radius)` · `.glow(radius, colour)` / `.glow(radius, colour, strength 0…3)` ·
-`.shadow(dx, dy, blur, colour)` · `.mask(el)` / `.mask_invert(el)` / `.mask_luma(el)` — show only where
+`.shadow(dx, dy, blur, colour)` · `.backdrop(radius)` — frosted glass: blurs the video **behind** the element (like CSS `backdrop-filter: blur()`), e.g. `rect(…, 26).fill(rgba(255, 255, 255, 0.12)).backdrop(20)`; the fill becomes the tint, one radius per graphic (the largest wins) · `.mask(el)` / `.mask_invert(el)` / `.mask_luma(el)` — show only where
 `el` covers (invert: where it does not), e.g. text revealed by a moving rectangle.
 
 ## Colours

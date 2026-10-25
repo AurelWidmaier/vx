@@ -377,6 +377,37 @@ pub struct AudioSource {
     pub gain_db: f64,
 }
 
+/// Standardabweichung des `fx.blur`-Kernels je Radius 1, als Anteil der Bildhöhe (13 Abtastungen
+/// über ±4 % der Höhe, Gewichte aus `effects/fx.blur/blur.wgsl`).
+const FX_BLUR_SIGMA: f64 = 0.018_369;
+/// Höchstens so viele Durchgänge für große Radien.
+const BACKDROP_PASSES: usize = 4;
+
+/// Hintergrund-Unschärfe einer Motion-Ebene (`.backdrop(r)` im Skript): Effekt-Kette für das Bild
+/// UNTER der Ebene, Standardabweichung `sigma_px` in Pixeln einer Fläche der Höhe `height`. Über den
+/// Höchstwert eines `fx.blur` hinaus mehrere Durchgänge (Varianzen addieren sich), statt die
+/// Abtastung auszudünnen. EINE Rechnung für Vorschau und Export.
+pub fn backdrop_effects(sigma_px: f64, height: f64) -> Vec<LayerEffect> {
+    let Some(m) = crate::effects::manifest("fx.blur") else {
+        return Vec::new();
+    };
+    let one = FX_BLUR_SIGMA * height;
+    if sigma_px.is_nan() || sigma_px <= 0.0 || one <= 0.0 {
+        return Vec::new();
+    }
+    let passes = ((sigma_px / one).powi(2).ceil() as usize).clamp(1, BACKDROP_PASSES);
+    let radius = (sigma_px / (passes as f64).sqrt() / one).min(1.0);
+    let effect = LayerEffect {
+        effect_id: "fx.blur".into(),
+        uniforms: crate::effects::pack_uniforms(m, |name| {
+            (name == "radius").then_some(crate::model::ParamValue::Number(radius))
+        }),
+        resource: None,
+        snapshot: Snapshot::None,
+    };
+    vec![effect; passes]
+}
+
 /// Ist ein Tonclip stumm? Ja, wenn seine Spur stumm ist – oder wenn er im Videoclip eingebettet ist
 /// und dessen Videospur stumm geschaltet wurde (der Nutzer sieht nur den Videoclip und schaltet
 /// dort). Gilt gleich für Vorschau, Wiedergabe und Export.
@@ -1003,6 +1034,23 @@ pub fn cubic_bezier(x1: f64, y1: f64, x2: f64, y2: f64, x: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn backdrop_blur_chains_passes_for_large_radii() {
+        assert!(backdrop_effects(0.0, 1080.0).is_empty());
+        let small = backdrop_effects(10.0, 1080.0);
+        assert_eq!(small.len(), 1);
+        assert!((f64::from(small[0].uniforms[0]) - 10.0 / (FX_BLUR_SIGMA * 1080.0)).abs() < 1e-4);
+        // 30 px > Höchstwert (≈ 19,8 px) → 3 Durchgänge, zusammen wieder 30 px
+        let big = backdrop_effects(30.0, 1080.0);
+        assert_eq!(big.len(), 3);
+        let per = f64::from(big[0].uniforms[0]) * FX_BLUR_SIGMA * 1080.0;
+        assert!((per * 3f64.sqrt() - 30.0).abs() < 0.01, "{per}");
+        // Grenze: höchstens 4 Durchgänge mit Radius 1
+        let huge = backdrop_effects(500.0, 1080.0);
+        assert_eq!(huge.len(), 4);
+        assert_eq!(huge[0].uniforms[0], 1.0);
+    }
+
     use super::*;
     use crate::model::ProjectFile;
     use crate::model::TimeMap;

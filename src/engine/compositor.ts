@@ -58,6 +58,11 @@ export interface RasterImage {
    * liegt als Bild vor – Platz wie die volle Fläche (`composeGeometryRegion`).
    */
   readonly region?: readonly [number, number, number, number];
+  /**
+   * Motion Graphics mit Glas-Flächen (`.backdrop(r)`): Maske im selben Ausschnitt (RGBA, Deckung im
+   * Alpha) und Radius in Pixeln der Sequenz – das Bild darunter wird dort weichgezeichnet.
+   */
+  readonly backdrop?: { readonly rgba: Uint8Array; readonly radius: number };
   close(): void;
 }
 
@@ -101,6 +106,8 @@ interface Pipelines {
   frameToLinear: GPURenderPipeline;
   /** Anpassungsclip nur auf Medien (`shaders/coverage.wgsl`). */
   coverage: GPURenderPipeline;
+  /** Dasselbe nur innerhalb einer Maske (Hintergrund-Unschärfe unter Glas-Flächen). */
+  coverageMasked: GPURenderPipeline;
   blend: GPURenderPipeline;
 }
 
@@ -202,6 +209,9 @@ export class Compositor {
       }),
       output: fullscreen(commonWgsl + OUTPUT_PRELUDE, "fs_output", { format }),
       coverage: fullscreen(commonWgsl + coverageWgsl, "fs_coverage", { format: WORK_FORMAT }),
+      coverageMasked: fullscreen(commonWgsl + coverageWgsl, "fs_coverage_masked", {
+        format: WORK_FORMAT,
+      }),
       frameToLinear: fullscreen(commonWgsl + frameWgsl, "fs_frame_to_linear", {
         format: WORK_FORMAT,
       }),
@@ -434,14 +444,20 @@ export class Compositor {
 
   /** Zwischenbilder der Anpassungsclips (Bildgröße), wiederverwendet. */
   private adjustTextures: GPUTexture[] = [];
+  /** Glas-Masken je Ebene: Eingang (Ebenengröße) und Maske (Bildgröße), wiederverwendet. */
+  private maskTextures: [GPUTexture, GPUTexture][] = [];
   private fullQuad: GPUBuffer | null = null;
 
-  /** Anpassungsclip: Bild → linear, Effekte darauf, Ergebnis mit Deckkraft wieder darüber. */
+  /**
+   * Anpassungsclip bzw. Hintergrund-Unschärfe (`mask`): Bild → linear, Effekte darauf, Ergebnis mit
+   * Deckkraft wieder darüber – nur wo Medien liegen und (falls `mask`) nur innerhalb der Maske.
+   */
   private applyAdjustment(
     encoder: GPUCommandEncoder,
-    adj: AdjustmentLayer,
+    adj: Pick<AdjustmentLayer, "effects" | "time" | "opacity">,
     frame: GPUTexture,
     buffers: GPUBuffer[],
+    mask?: GPUTexture,
   ): void {
     const { device, pipelines } = this;
     const { width, height } = frame;
@@ -480,14 +496,16 @@ export class Compositor {
     const pass = encoder.beginRenderPass({
       colorAttachments: [{ view: covered.createView(), loadOp: "clear", storeOp: "store" }],
     });
-    pass.setPipeline(pipelines.coverage);
+    const coverage = mask ? pipelines.coverageMasked : pipelines.coverage;
+    pass.setPipeline(coverage);
     pass.setBindGroup(
       0,
       device.createBindGroup({
-        layout: pipelines.coverage.getBindGroupLayout(0),
+        layout: coverage.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: result.createView() },
           { binding: 1, resource: before.createView() },
+          ...(mask ? [{ binding: 2, resource: mask.createView() }] : []),
         ],
       }),
     );
@@ -864,14 +882,67 @@ export class Compositor {
         ],
       });
     });
+    // Glas-Flächen: Maske durch denselben Eingang und dieselbe Geometrie wie die Ebene (wie im
+    // Export), auf eine leere Fläche in Bildgröße.
+    const masks = new Map<number, { texture: GPUTexture; radius: number }>();
+    layers.forEach((lf, i) => {
+      const backdrop = "rgba" in lf.frame ? lf.frame.backdrop : undefined;
+      if (!backdrop || !("rgba" in lf.frame)) return;
+      const [w, h] = layerSize(lf);
+      const input = this.texture(this.maskTextures[i]?.[0], w, h);
+      const target = this.texture(
+        this.maskTextures[i]?.[1],
+        frameTexture.width,
+        frameTexture.height,
+      );
+      this.maskTextures[i] = [input, target];
+      inputPass({ ...lf.frame, rgba: backdrop.rgba }, input);
+      const bind = device.createBindGroup({
+        layout: pipelines.compose.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: this.sampler },
+          { binding: 1, resource: input.createView() },
+          { binding: 2, resource: { buffer: this.uniformBuffers[i] } },
+        ],
+      });
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [{ view: target.createView(), loadOp: "clear", storeOp: "store" }],
+      });
+      pass.setPipeline(pipelines.compose);
+      pass.setBindGroup(0, bind);
+      pass.setVertexBuffer(0, this.vertexBuffers[i]);
+      pass.draw(4);
+      pass.end();
+      masks.set(i, { texture: target, radius: backdrop.radius });
+    });
+    // Schritte zwischen den Ebenen: Anpassungsclips und Glas (vor der Ebene mit Maske), nach Lage
+    // geordnet; bei gleicher Lage zuerst die Anpassungsclips (wie im Export).
+    const steps = [
+      ...adjustments.map((adj) => ({ at: Math.min(adj.below, layers.length), adj, glass: -1 })),
+      ...[...masks.keys()].map((i) => ({ at: i, adj: null, glass: i })),
+    ].sort((a, b) => a.at - b.at || (a.adj ? 0 : 1) - (b.adj ? 0 : 1));
     let drawn = 0;
     let clear = true;
-    for (const adj of adjustments) {
-      const upto = Math.min(adj.below, layers.length);
-      composeRange(drawn, upto, clear);
+    for (const step of steps) {
+      composeRange(drawn, step.at, clear);
       clear = false;
-      drawn = upto;
-      this.applyAdjustment(encoder, adj, frameTexture, buffers);
+      drawn = step.at;
+      if (step.adj) {
+        this.applyAdjustment(encoder, step.adj, frameTexture, buffers);
+        continue;
+      }
+      const glass = masks.get(step.glass);
+      if (!glass) continue;
+      const effects = JSON.parse(
+        this.core.backdropEffects(glass.radius, seqHeight),
+      ) as AdjustmentLayer["effects"];
+      this.applyAdjustment(
+        encoder,
+        { effects, time: 0, opacity: 1 },
+        frameTexture,
+        buffers,
+        glass.texture,
+      );
     }
     composeRange(drawn, layers.length, clear);
 
@@ -901,6 +972,7 @@ export class Compositor {
       ...this.effectTextures.flat(),
       ...this.blendTextures.flat(),
       ...this.adjustTextures,
+      ...this.maskTextures.flat(),
       ...this.transitionTextures,
       ...this.snapshots.values(),
     ])
