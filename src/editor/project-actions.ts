@@ -79,9 +79,13 @@ export async function openProjectDialog(): Promise<void> {
   if (typeof path === "string") await openProjectAt(path, { skipConfirm: true });
 }
 
+/**
+ * Öffnet die Projektdatei `path`. `quiet` (Werkzeuge für Claude): Fehler werfen statt eines
+ * nativen Dialogs – der würde die Werkzeuge blockieren, bis jemand ihn wegklickt.
+ */
 export async function openProjectAt(
   path: string,
-  { skipConfirm = false }: { skipConfirm?: boolean } = {},
+  { skipConfirm = false, quiet = false }: { skipConfirm?: boolean; quiet?: boolean } = {},
 ): Promise<boolean> {
   if (!skipConfirm && !(await confirmDiscardChanges())) return false;
   try {
@@ -100,6 +104,7 @@ export async function openProjectAt(
     );
     return true;
   } catch (err) {
+    if (quiet) throw err;
     await showError("file.openFailed", err);
     return false;
   }
@@ -126,7 +131,20 @@ export async function saveProjectAs(): Promise<boolean> {
   return writeProject(path);
 }
 
-async function writeProject(path: string): Promise<boolean> {
+/**
+ * Speichert ohne Dialog nach `path` (Werkzeuge für Claude): wie „Speichern unter“ – der
+ * Projektname folgt dem Dateinamen. Fehler werden geworfen statt angezeigt.
+ */
+export async function saveProjectTo(path: string): Promise<void> {
+  const stem = fileStem(path);
+  if (stem !== useEditor.getState().project.name) {
+    useEditor.getState().dispatch(renameProject(stem));
+    useEditor.getState().endGesture();
+  }
+  await writeProject(path, true);
+}
+
+async function writeProject(path: string, quiet = false): Promise<boolean> {
   const project = useEditor.getState().project;
   const toSave: ProjectFile = { ...project, modifiedAt: new Date().toISOString() };
   try {
@@ -138,6 +156,7 @@ async function writeProject(path: string): Promise<boolean> {
     await projectIpc.touchRecent(path, project.name, toSave.modifiedAt, await recentInfo(project));
     return true;
   } catch (err) {
+    if (quiet) throw err;
     await showError("file.saveFailed", err);
     return false;
   }

@@ -25,6 +25,11 @@ export interface AiTool {
   inputSchema: JsonSchema;
   /** Braucht ein offenes Projekt im Editor (fast alle Werkzeuge). */
   needsEditor?: boolean;
+  /**
+   * Zeit-Argumente, die statt Sekunden auch ein gesprochenes Wort annehmen (`word-time.ts`):
+   * „timeline“ = Timeline-Sekunden, „clip“ = Sekunden ab dem Anfang von `clipId`.
+   */
+  timeArgs?: Record<string, "timeline" | "clip">;
   /** Ergebnis wird als JSON-Text an Claude gegeben. */
   run(args: Args, ctx: ToolContext): unknown;
 }
@@ -146,6 +151,25 @@ export const S = {
     type: "number",
     description,
     ...extra,
+  }),
+  /** Zeit in Sekunden – oder ein gesprochenes Wort (`timeArgs` des Werkzeugs, `word-time.ts`). */
+  time: (description: string): JsonSchema => ({
+    description: `${description} Or bind it to speech: {"word": "giraffe", "mediaId"?, "occurrence"?: 2, "after"?: 10, "edge"?: "start"|"end", "offset"?: -0.2} (timeline words of the cached transcript, see vx_transcribe).`,
+    anyOf: [
+      { type: "number" },
+      {
+        type: "object",
+        properties: {
+          word: { type: "string" },
+          mediaId: { type: "string" },
+          occurrence: { type: "number" },
+          after: { type: "number" },
+          edge: { type: "string", enum: ["start", "end"] },
+          offset: { type: "number" },
+        },
+        required: ["word"],
+      },
+    ],
   }),
   bool: (description: string): JsonSchema => ({ type: "boolean", description }),
   strList: (description: string): JsonSchema => ({

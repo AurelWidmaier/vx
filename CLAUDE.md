@@ -725,4 +725,15 @@ templates.rs` rendert jede über ihre Dauer (Kontaktbogen `target/vx-motion-temp
   über Blau), Golden „alpha-image“ (echte PNG, max. 1; Golden kann jetzt `image` aus `tests/golden/images/`).
   In der App geprüft: Vorschau = Export, Wiedergabe flüssig. Achtung Testdateien: `drawbox` auf transparenter
   Fläche setzt den Alphakanal nicht – `geq` mit `a=` nehmen.
+  MG6 erledigt (2026-10-25, Kamera + Projekt-Werkzeuge): Wortbindung `src/ai/word-time.ts` – Zeit-Argumente, die ein
+  Werkzeug in `AiTool.timeArgs` meldet („timeline“ bzw. „clip“ = ab Anfang von `clipId`), nehmen statt Sekunden
+  `{word, mediaId?, occurrence?, after?, edge?, offset?}` (Schema `S.time`); aufgelöst zentral in `runChecked`
+  (gilt auch in `vx_batch`) über das gecachte Transkript und `wordsOnTimeline` (herausgeschnittene Wörter zählen
+  nicht; ohne `mediaId` das einzige Medium mit Ton). `src/ai/tools-camera.ts`: `vx_punch_in` (Muster 1,0/1,13/1,0/1,08/
+  1,17/1,0/1,10 je Clip, Ursprung 50 %/38 % über `core.transform` scale + position, animierte Clips übersprungen),
+  `vx_shake` (Positions-Keyframes ±16 px auf 1080, 0,215 s, linear, auf vorhandene Animation addiert). Datei
+  `src/ai/tools-project.ts`: `vx_open_project`, `vx_save_project` (Pfad nötig bei neuem Projekt, Name folgt Datei),
+  `vx_export` (wartet bis 9 min, sonst `vx_export_status`); `openProjectAt(…, {quiet})`/`saveProjectTo` werfen
+  Fehler statt nativer Dialoge (die würden Claude blockieren). Schnitt-Anleitung kennt die neuen Werkzeuge.
+  In der App geprüft: Speichern, Export (Punch-in + Wackler sichtbar), Öffnen.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

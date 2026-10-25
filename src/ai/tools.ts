@@ -396,7 +396,7 @@ const timelineTools: AiTool[] = [
         duration: S.num(
           "Length on the timeline in seconds (alternative to sourceOut; images default 5 s).",
         ),
-        at: S.num(
+        at: S.time(
           "Timeline position in seconds (default: end of the main track, or the playhead for overlays).",
         ),
         trackId: S.str("Put it on this track if free there."),
@@ -406,6 +406,7 @@ const timelineTools: AiTool[] = [
       ["mediaId"],
     ),
     needsEditor: true,
+    timeArgs: { at: "timeline" },
     run: (args, ctx) => {
       const seq = ctx.seq();
       const rate = seq.format.frameRate;
@@ -494,10 +495,11 @@ const timelineTools: AiTool[] = [
     description:
       "Cut clips at a timeline time. Without clipIds the main-track clip under that time is cut. Linked/embedded audio is cut too. Returns the new right-hand pieces.",
     inputSchema: S.obj(
-      { time: S.num("Seconds."), clipIds: S.strList("Clips to cut (optional)."), group: S.group },
+      { time: S.time("Seconds."), clipIds: S.strList("Clips to cut (optional)."), group: S.group },
       ["time"],
     ),
     needsEditor: true,
+    timeArgs: { time: "timeline" },
     run: (args, ctx) => {
       const before = allClipIds(ctx);
       const ids = args.clipIds === undefined ? [] : strList(args, "clipIds");
@@ -520,13 +522,14 @@ const timelineTools: AiTool[] = [
     inputSchema: S.obj(
       {
         clipId: clipIdS,
-        start: S.num("New start, seconds."),
+        start: S.time("New start, seconds."),
         trackId: S.str("Target track (optional)."),
         group: S.group,
       },
       ["clipId", "start"],
     ),
     needsEditor: true,
+    timeArgs: { start: "timeline" },
     run: (args, ctx) => {
       const seq = ctx.seq();
       const clipId = str(args, "clipId");
@@ -604,7 +607,7 @@ const graphicsTools: AiTool[] = [
     inputSchema: S.obj(
       {
         text: S.str("The text (\\n for line breaks; *word* + highlightOn highlights)."),
-        start: S.num("Seconds (default playhead)."),
+        start: S.time("Seconds (default playhead)."),
         duration: S.num("Seconds (default 3, or the template length)."),
         style: S.str("Text style id (vx_catalog textStyles)."),
         template: S.str("Text template id (vx_catalog textTemplates); includes animation."),
@@ -614,6 +617,7 @@ const graphicsTools: AiTool[] = [
       ["text"],
     ),
     needsEditor: true,
+    timeArgs: { start: "timeline" },
     run: (args, ctx) => {
       const seq = ctx.seq();
       const rate = seq.format.frameRate;
@@ -838,13 +842,14 @@ const graphicsTools: AiTool[] = [
         clipIds: S.strList("Video/image clips (optional; required for core.mask)."),
         shape: S.str("core.mask only: mask shape (default rect)."),
         values: S.any("core.mask only: initial parameter values."),
-        start: S.num("Effect clip start, seconds (default playhead)."),
+        start: S.time("Effect clip start, seconds (default playhead)."),
         duration: S.num("Effect clip length, seconds (default 3)."),
         group: S.group,
       },
       ["effect"],
     ),
     needsEditor: true,
+    timeArgs: { start: "timeline" },
     run: (args, ctx) => {
       const seq = ctx.seq();
       const effect = str(args, "effect");
@@ -927,8 +932,9 @@ const controlTools: AiTool[] = [
   {
     name: "vx_seek",
     description: "Move the playhead (the user sees that frame in the player).",
-    inputSchema: S.obj({ time: S.num("Seconds.") }, ["time"]),
+    inputSchema: S.obj({ time: S.time("Seconds.") }, ["time"]),
     needsEditor: true,
+    timeArgs: { time: "timeline" },
     run: (args, ctx) => {
       useTransport
         .getState()

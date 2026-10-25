@@ -8,6 +8,9 @@ import { MEDIA_TOOLS } from "./tools-media";
 import { MOTION_TOOLS } from "./tools-motion";
 import { GUIDE_TOOLS } from "./tools-guide";
 import { ZOOM_TOOLS } from "./tools-zoom";
+import { CAMERA_TOOLS } from "./tools-camera";
+import { PROJECT_TOOLS } from "./tools-project";
+import { resolveWordTimes } from "./word-time";
 import { loadCore } from "../engine/core";
 
 /**
@@ -82,6 +85,8 @@ export const TOOLS: AiTool[] = [
   ...MEDIA_TOOLS,
   ...MOTION_TOOLS,
   ...ZOOM_TOOLS,
+  ...CAMERA_TOOLS,
+  ...PROJECT_TOOLS,
   batchTool,
 ];
 
@@ -96,7 +101,7 @@ async function runChecked(tool: AiTool, args: Args, ctx: ToolContext): Promise<u
   }
   // Der WASM-Kern prüft Skripte und kennt die Einstellungen von Motion Graphics (vx_set_params …).
   await loadCore().catch(() => null);
-  return await tool.run(args, ctx);
+  return await tool.run(await resolveWordTimes(tool, args, ctx), ctx);
 }
 
 /** Ein Aufruf von Claude → MCP-Ergebnis (Fehler als `isError`, damit Claude sie lesen kann). */

@@ -74,14 +74,14 @@ function regionShare(args: Args, size: [number, number]): Region {
 
 const ease = (name: string): EasingSpec => gsapEasing(name) ?? "easeInOut";
 
-const info = (ctx: ToolContext, clipId: string) =>
+export const info = (ctx: ToolContext, clipId: string) =>
   describeClip(findClip(ctx.seq(), clipId).clip, ctx.project(), ctx.seq());
 
 /** Keyframe: Sekunden ab Clipanfang, Wert, Kurve bis zum nächsten. */
-type Point = [number, ParamValue, EasingSpec];
+export type Point = [number, ParamValue, EasingSpec];
 
 /** Keyframes in Clip-Sekunden → Keyframes in Quellzeit (wie `vx_set_keyframes`). */
-function keys(ctx: ToolContext, clip: Clip, points: Point[]): Keyframe<ParamValue>[] {
+export function keys(ctx: ToolContext, clip: Clip, points: Point[]): Keyframe<ParamValue>[] {
   const rate = ctx.seq().format.frameRate;
   const end = sec(clip.duration);
   return points
@@ -103,7 +103,7 @@ export const ZOOM_TOOLS: AiTool[] = [
           description: "[x0, y0, x1, y1] in source pixels.",
         },
         scale: S.num("Zoom factor (default: fit the region with 10 % air, max 10)."),
-        at: S.num("Zoom starts, seconds from the clip start (default 0)."),
+        at: S.time("Zoom starts, seconds from the clip start (default 0)."),
         hold: S.num("Seconds fully zoomed in (default 2.4)."),
         zoomIn: S.num("Zoom-in duration (default 0.65, power3.inOut)."),
         zoomOut: S.num("Zoom-out duration (default 0.55, power3.inOut; 0 = stay zoomed)."),
@@ -118,6 +118,7 @@ export const ZOOM_TOOLS: AiTool[] = [
       ["clipId", "region"],
     ),
     needsEditor: true,
+    timeArgs: { at: "clip" },
     run: (args, ctx) => {
       const seq = ctx.seq();
       const clipId = str(args, "clipId");
@@ -189,14 +190,15 @@ export const ZOOM_TOOLS: AiTool[] = [
           items: { type: "number" },
           description: "[x0, y0, x1, y1] in source pixels.",
         },
-        from: S.num("Visible from, seconds from the clip start (default: whole clip)."),
-        to: S.num("Visible until, seconds from the clip start."),
+        from: S.time("Visible from, seconds from the clip start (default: whole clip)."),
+        to: S.time("Visible until, seconds from the clip start."),
         blur: S.num("Blur radius as share of the picture height (default 0.0065)."),
         group: S.group,
       },
       ["clipId", "region"],
     ),
     needsEditor: true,
+    timeArgs: { from: "clip", to: "clip" },
     run: (args, ctx) => {
       const seq = ctx.seq();
       const clipId = str(args, "clipId");

@@ -163,7 +163,7 @@ export const MOTION_TOOLS: AiTool[] = [
       {
         script: S.str("Rhai script with fn frame(c) and optionally fn params()."),
         template: S.str("Instead of script: template id from vx_motion_templates."),
-        start: S.num("Seconds (default playhead)."),
+        start: S.time("Seconds (default playhead)."),
         duration: S.num("Seconds (default 4)."),
         values: S.any('Values for settings declared in params(), e.g. {title: "Hi"}.'),
         group: S.group,
@@ -171,6 +171,7 @@ export const MOTION_TOOLS: AiTool[] = [
       [],
     ),
     needsEditor: true,
+    timeArgs: { start: "timeline" },
     run: async (args, ctx) => {
       const templateId = optStr(args, "template");
       const template = templateId ? findTemplate(templateId) : undefined;

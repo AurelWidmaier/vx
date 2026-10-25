@@ -23,12 +23,16 @@ normal, editable project: the user can change any cut, title or graphic afterwar
    `vx_delete_clips` (ripple). Keep breaths natural — don't make speech sound chopped.
 7. **Polish.** Transitions only where they add something (`vx_set_transition`, short: 0.2–0.5 s); titles
    (`vx_add_text` or a motion graphic); captions (`vx_auto_subtitles`); music/SFX levels (`vx_set_params`
-   core.volume gainDb, fades).
+   core.volume gainDb, fades). Talking head: `vx_punch_in` on pure camera cuts (not on screen recordings);
+   `vx_shake` on impacts. Screen recordings: `vx_zoom_region` on what you talk about, `vx_redact` for tokens,
+   e-mails, private data. Time a graphic, zoom or shake to speech by giving the time as
+   `{"word": "…"}` instead of seconds (`occurrence`, `after`, `offset` to pick the right moment).
 8. **Check your work.** `vx_render_frames` at key moments (start, every title/graphic, transitions, end).
    Look for: text outside the safe area, unreadable text, overlapping graphics, black frames, jump cuts that
    look accidental. Fix, then check again.
-9. **Report briefly:** what you made (length, structure), what you decided and why, what the user might want to
-   tweak. Leave the playhead at an interesting moment (`vx_seek`) and select what they'll likely adjust.
+9. **Deliver** only when asked: `vx_save_project` (path for a new project), `vx_export` (absolute .mp4 path).
+10. **Report briefly:** what you made (length, structure), what you decided and why, what the user might want to
+    tweak. Leave the playhead at an interesting moment (`vx_seek`) and select what they'll likely adjust.
 
 Use `group` (or `vx_batch`) so each logical step is one undo step for the user (rough cut, captions, graphics).
 
