@@ -176,7 +176,7 @@ function screenCard(args: Parameters<AiTool["run"]>[0], ctx: ToolContext) {
     const blur = newEffectInstance("fx.blur");
     blur.params.radius = { value: Math.min(1, blurPx / 22) };
     // Wie im Film: eq=brightness=-0.09:saturation=0.78.
-    const adjust = newEffectInstance("core.adjust");
+    const adjust = newEffectInstance("core.grade");
     adjust.params.brightness = { value: -0.09 };
     adjust.params.saturation = { value: -0.22 };
     const opacity: EffectInstance = opacityEffect();

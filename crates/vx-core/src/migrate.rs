@@ -36,7 +36,7 @@ type Migration = fn(&mut Map<String, Value>) -> Result<(), String>;
 /// `MIGRATIONS[n]` hebt eine Datei von Schema n auf n + 1.
 const MIGRATIONS: [Migration; PROJECT_SCHEMA_VERSION as usize] = [
     v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
-    v9_to_v10,
+    v9_to_v10, v10_to_v11,
 ];
 
 /// Lädt, migriert und validiert eine Projektdatei.
@@ -333,10 +333,105 @@ fn v9_to_v10(_obj: &mut Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// Schema 10 → 11: der Effekt „Anpassen“ (`core.adjust`) wird zur Grade-Ebene `core.grade` des
+/// Farb-Workspace. Werte bleiben erhalten; Verfahren `v1` rechnet exakt wie früher, das Bild ändert
+/// sich also nicht. Belichtung war ±1 = ±2 Blenden und ist jetzt in Blenden (EV) → ×2, auch in Keyframes.
+fn v10_to_v11(obj: &mut Map<String, Value>) -> Result<(), String> {
+    let Some(Value::Object(seqs)) = obj.get_mut("sequences") else {
+        return Ok(());
+    };
+    for seq in seqs.values_mut() {
+        let Some(Value::Array(tracks)) = seq.get_mut("tracks") else {
+            continue;
+        };
+        for track in tracks {
+            if let Some(Value::Array(effects)) = track.get_mut("effects") {
+                effects.iter_mut().for_each(adjust_to_grade);
+            }
+            let Some(Value::Array(clips)) = track.get_mut("clips") else {
+                continue;
+            };
+            for clip in clips {
+                if let Some(Value::Array(effects)) = clip.get_mut("effects") {
+                    effects.iter_mut().for_each(adjust_to_grade);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn adjust_to_grade(effect: &mut Value) {
+    let Value::Object(e) = effect else { return };
+    if e.get("effectId").and_then(Value::as_str) != Some("core.adjust") {
+        return;
+    }
+    e.insert("effectId".into(), "core.grade".into());
+    e.insert("effectVersion".into(), 1.into());
+    let Some(Value::Object(params)) = e.get_mut("params") else {
+        return;
+    };
+    if let Some(Value::Object(exposure)) = params.get_mut("exposure") {
+        let double = |v: &mut Value| {
+            if let Some(n) = v.as_f64() {
+                *v = (n * 2.0).into();
+            }
+        };
+        if let Some(v) = exposure.get_mut("value") {
+            double(v);
+        }
+        if let Some(Value::Array(keys)) = exposure.get_mut("keyframes") {
+            for k in keys {
+                if let Some(v) = k.get_mut("v") {
+                    double(v);
+                }
+            }
+        }
+    }
+    params.insert("process".into(), serde_json::json!({ "value": "v1" }));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::ColorRange;
+
+    const EXAMPLE_V10: &str = include_str!("../fixtures/example-project-v10.json");
+
+    #[test]
+    fn loads_v10_and_turns_adjust_into_grade() {
+        use crate::model::ParamValue;
+        let p = load_project(EXAMPLE_V10).unwrap();
+        let effect = p
+            .sequences
+            .values()
+            .flat_map(|s| &s.tracks)
+            .flat_map(|t| &t.clips)
+            .flat_map(|c| &c.base().effects)
+            .find(|e| e.id == "e_adj")
+            .unwrap();
+        assert_eq!(effect.effect_id, "core.grade");
+        assert_eq!(
+            effect.params["process"].value,
+            ParamValue::Text("v1".into())
+        );
+        assert_eq!(effect.params["temperature"].value, ParamValue::Number(0.3));
+        assert_eq!(effect.params["vignette"].value, ParamValue::Number(0.4));
+        let exposure = &effect.params["exposure"];
+        assert_eq!(exposure.value, ParamValue::Number(0.5));
+        let keys = exposure.keyframes.as_ref().unwrap();
+        assert_eq!(keys[0].v, ParamValue::Number(1.0));
+        assert_eq!(keys[1].v, ParamValue::Number(-0.5));
+        // Neue Parameter kommen mit Standardwert (Effekt-Migration).
+        assert!(
+            !p.sequences
+                .values()
+                .flat_map(|s| &s.tracks)
+                .flat_map(|t| &t.clips)
+                .flat_map(|c| &c.base().effects)
+                .any(|e| e.effect_id == "core.adjust")
+        );
+    }
 
     const EXAMPLE: &str = include_str!("../fixtures/example-project.json");
     const EXAMPLE_V2: &str = include_str!("../fixtures/example-project-v2.json");

@@ -10,12 +10,12 @@ describe("effect manifests", () => {
     expect(transitions.length).toBeGreaterThan(100);
     for (const id of transitions) expect(effectShader(id)).toContain("fn main");
     expect(ids.filter((id) => id.startsWith("core.")).sort()).toEqual([
-      "core.adjust",
       "core.adjustment",
       "core.animation",
       "core.colorspace",
       "core.curves",
       "core.fx",
+      "core.grade",
       "core.hsl",
       "core.lut",
       "core.mask",
@@ -33,8 +33,8 @@ describe("effect manifests", () => {
   });
 
   it("video effects bring their shader and passes", () => {
-    expect(effectShader("core.adjust")).toContain("fn fs_adjust");
-    expect(effectPasses("core.adjust")).toEqual(["fs_blur_h", "fs_blur_v", "fs_adjust"]);
+    expect(effectShader("core.grade")).toContain("fn fs_grade");
+    expect(effectPasses("core.grade")).toEqual(["fs_blur_h", "fs_blur_v", "fs_grade"]);
     expect(effectShader("core.opacity")).toBeUndefined();
   });
 

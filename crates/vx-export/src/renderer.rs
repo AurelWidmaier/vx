@@ -1712,14 +1712,112 @@ mod tests {
     }
 
     fn adjust(name: &str, value: f64) -> vx_core::resolve::LayerEffect {
-        let m = vx_core::effects::manifest("core.adjust").unwrap();
+        let m = vx_core::effects::manifest("core.grade").unwrap();
         vx_core::resolve::LayerEffect {
             snapshot: Default::default(),
-            effect_id: "core.adjust".into(),
+            effect_id: "core.grade".into(),
             resource: None,
-            uniforms: vx_core::effects::pack_uniforms(m, |n| {
+            uniforms: vx_core::grade::pack(m, |n| {
                 (n == name).then_some(vx_core::model::ParamValue::Number(value))
             }),
+        }
+    }
+
+    /// Farbkorrektur auf der GPU = CPU-Referenz (`vx_core::grade::apply`), je Farbfeld ≤ 1/255.
+    #[test]
+    fn grade_matches_cpu_reference() {
+        use vx_core::grade::{GradeValues, apply, linear_to_rec709, rec709_to_linear};
+        use vx_core::model::ParamValue as V;
+        let patches: [[f32; 3]; 8] = [
+            [0.02, 0.02, 0.02],
+            [0.18, 0.18, 0.18],
+            [0.9, 0.9, 0.9],
+            [0.7, 0.3, 0.2],
+            [0.2, 0.5, 0.8],
+            [0.4, 0.6, 0.1],
+            [0.05, 0.1, 0.3],
+            [0.95, 0.8, 0.6],
+        ];
+        let (w, h) = (8 * 8, 8);
+        let Some(r) = renderer(w, h) else { return };
+        // Feld i = Spalten 8i … 8i + 7, Werte codiert (wie eine Videodatei).
+        let mut rgba = Vec::with_capacity((w * h * 8) as usize);
+        for _y in 0..h {
+            for x in 0..w {
+                let c = patches[(x / 8) as usize];
+                for v in c.iter().copied().chain([1.0]) {
+                    let coded = if v < 1.0 { v } else { 1.0 };
+                    rgba.extend(((coded * 65535.0).round() as u16).to_le_bytes());
+                }
+            }
+        }
+        let cases: Vec<Vec<(&str, V)>> = vec![
+            vec![("temperature", V::Number(0.4)), ("tint", V::Number(-0.3))],
+            vec![
+                ("exposure", V::Number(0.7)),
+                ("contrast", V::Number(0.4)),
+                ("highlights", V::Number(-0.5)),
+                ("shadows", V::Number(0.6)),
+                ("whites", V::Number(0.3)),
+                ("blacks", V::Number(-0.4)),
+            ],
+            vec![
+                ("brightness", V::Number(0.3)),
+                ("saturation", V::Number(0.5)),
+                ("fade", V::Number(0.4)),
+                ("mix", V::Number(0.6)),
+            ],
+            vec![
+                ("blackPoint", V::Color([0.01, 0.02, 0.0, 1.0])),
+                ("whitePoint", V::Color([0.8, 0.85, 0.9, 1.0])),
+                ("temperature", V::Number(-0.5)),
+            ],
+            vec![
+                ("process", V::Text("v1".into())),
+                ("temperature", V::Number(0.4)),
+                ("exposure", V::Number(-0.6)),
+                ("contrast", V::Number(0.3)),
+                ("blacks", V::Number(0.5)),
+            ],
+        ];
+        let m = vx_core::effects::manifest("core.grade").unwrap();
+        for case in cases {
+            let value = |n: &str| case.iter().find(|(k, _)| *k == n).map(|(_, v)| v.clone());
+            let mut l = layer(1.0, 1.0);
+            l.effects = vec![vx_core::resolve::LayerEffect {
+                snapshot: Default::default(),
+                effect_id: "core.grade".into(),
+                resource: None,
+                uniforms: vx_core::grade::pack(m, value),
+            }];
+            let img = r
+                .render(
+                    [0.0, 0.0, 0.0, 1.0],
+                    &[LayerImage {
+                        layer: &l,
+                        rgba: &rgba,
+                        width: w,
+                        height: h,
+                        deep: true,
+                        next: None,
+                    }],
+                    &[],
+                )
+                .unwrap();
+            let values = GradeValues::from_fn(value);
+            for (i, coded) in patches.iter().enumerate() {
+                let lin = coded.map(rec709_to_linear);
+                let want = apply(&values, lin).map(|v| linear_to_rec709(v).clamp(0.0, 1.0));
+                let got = px16(&img, w, i as u32 * 8 + 4, 4);
+                for k in 0..3 {
+                    let g = f32::from(got[k]) / 65535.0;
+                    assert!(
+                        (g - want[k]).abs() <= 1.0 / 255.0,
+                        "{case:?} Feld {i} Kanal {k}: GPU {g} CPU {}",
+                        want[k]
+                    );
+                }
+            }
         }
     }
 
@@ -1758,7 +1856,8 @@ mod tests {
                 ((e + 0.099) / 1.099).powf(1.0 / 0.45)
             }
         };
-        let brighter = render(vec![adjust("exposure", 0.5)]);
+        // +1 EV = eine Blende: linear doppelt so hell
+        let brighter = render(vec![adjust("exposure", 1.0)]);
         let ratio = to_lin(brighter) / to_lin(plain);
         assert!((ratio - 2.0).abs() < 0.02, "Verhältnis {ratio}");
     }
@@ -1878,7 +1977,7 @@ mod tests {
         let grey = solid(64, 36, [105, 105, 105, 255]);
         let effects: Vec<vx_core::model::EffectInstance> =
             serde_json::from_value(serde_json::json!([
-                { "id": "a", "effectId": "core.adjust", "effectVersion": 1, "enabled": true,
+                { "id": "a", "effectId": "core.grade", "effectVersion": 1, "enabled": true,
                   "params": { "exposure": { "value": 1.0 } } },
                 { "id": "k", "effectId": "core.mask", "effectVersion": 2, "enabled": true,
                   "params": { "shape": { "value": "rect" }, "size": { "value": [0.5, 0.5] },
@@ -2206,12 +2305,12 @@ mod tests {
         let red = solid(160, 90, [200, 30, 30, 255]);
         let bottom = layer(1.0, 1.0);
         let top = layer(0.4, 1.0);
-        let m = vx_core::effects::manifest("core.adjust").unwrap();
+        let m = vx_core::effects::manifest("core.grade").unwrap();
         let adj = vx_core::resolve::AdjustmentLayer {
             below: 1,
             effects: vec![vx_core::resolve::LayerEffect {
                 snapshot: Default::default(),
-                effect_id: "core.adjust".into(),
+                effect_id: "core.grade".into(),
                 resource: None,
                 uniforms: vx_core::effects::pack_uniforms(m, |n| {
                     (n == "exposure").then_some(vx_core::model::ParamValue::Number(0.5))

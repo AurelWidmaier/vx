@@ -302,7 +302,20 @@ pub const MAX_UNIFORMS: usize = 1024;
 /// Parameterwerte in Manifest-Reihenfolge für den Shader: Zahl/Schalter = 1 Wert, vec2 = 2,
 /// Farbe = 4, Punktliste = `curves::CURVE_SAMPLES` abgetastete Werte, Text entfällt. `values`
 /// liefert den (ausgewerteten) Wert je Name.
-pub fn pack_uniforms(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue>) -> Vec<f32> {
+/// Grade-Ebenen (`core.grade`) bekommen dahinter abgeleitete Werte (`grade::pack`).
+pub fn pack_uniforms(
+    m: &EffectManifest,
+    value: impl Fn(&str) -> Option<ParamValue> + Copy,
+) -> Vec<f32> {
+    if m.id == crate::grade::GRADE_EFFECT {
+        crate::grade::pack(m, value)
+    } else {
+        pack_params(m, value)
+    }
+}
+
+/// Nur die Parameter in Manifest-Reihenfolge (ohne abgeleitete Werte).
+pub fn pack_params(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue>) -> Vec<f32> {
     let mut out = Vec::new();
     for p in &m.params {
         pack_value(
@@ -482,6 +495,12 @@ pub fn is_neutral(m: &EffectManifest, value: impl Fn(&str) -> Option<ParamValue>
     !m.defaults_active
         && m.params
             .iter()
+            // Freier Text (Name einer Ebene) wirkt nicht aufs Bild – außer er benennt die Datei.
+            .filter(|p| {
+                p.kind != ParamType::Text
+                    || p.options.is_some()
+                    || m.resource.as_deref() == Some(p.name.as_str())
+            })
             .all(|p| value(&p.name).is_none_or(|v| v == p.default))
 }
 
@@ -544,12 +563,12 @@ mod tests {
         assert_eq!(
             ids,
             [
-                "core.adjust",
                 "core.adjustment",
                 "core.animation",
                 "core.colorspace",
                 "core.curves",
                 "core.fx",
+                "core.grade",
                 "core.hsl",
                 "core.lut",
                 "core.mask",
@@ -620,15 +639,19 @@ mod tests {
 
     #[test]
     fn packs_parameters_in_manifest_order() {
-        let m = manifest("core.adjust").unwrap();
+        let m = manifest("core.hsl").unwrap();
         let packed = pack_uniforms(m, |name| {
-            (name == "exposure").then_some(ParamValue::Number(0.5))
+            (name == "redSat").then_some(ParamValue::Number(0.5))
         });
         assert_eq!(packed.len(), m.params.len());
-        let i = m.params.iter().position(|p| p.name == "exposure").unwrap();
+        let i = m.params.iter().position(|p| p.name == "redSat").unwrap();
         assert_eq!(packed[i], 0.5);
         assert!(is_neutral(m, |_| None));
-        assert!(!is_neutral(m, |n| (n == "exposure").then_some(ParamValue::Number(0.5))));
+        assert!(!is_neutral(m, |n| (n == "redSat").then_some(ParamValue::Number(0.5))));
+        // Der Name einer Grade-Ebene ändert nichts am Bild.
+        let grade = manifest("core.grade").unwrap();
+        assert!(is_neutral(grade, |n| (n == "name")
+            .then_some(ParamValue::Text("Look".into()))));
     }
 
     #[test]

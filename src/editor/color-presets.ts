@@ -60,11 +60,24 @@ export function parseColorPresets(json: unknown): ColorPreset[] | null {
   const { schemaVersion, presets } = json as Record<string, unknown>;
   if (typeof schemaVersion !== "number" || schemaVersion > COLOR_PRESET_FILE_VERSION) return null;
   if (!Array.isArray(presets)) return null;
-  return (presets as unknown[]).filter((p): p is ColorPreset => {
-    if (typeof p !== "object" || p === null) return false;
-    const { id, name, effects } = p as Record<string, unknown>;
-    return typeof id === "string" && typeof name === "string" && Array.isArray(effects);
-  });
+  return (presets as unknown[])
+    .filter((p): p is ColorPreset => {
+      if (typeof p !== "object" || p === null) return false;
+      const { id, name, effects } = p as Record<string, unknown>;
+      return typeof id === "string" && typeof name === "string" && Array.isArray(effects);
+    })
+    .map((p) => ({ ...p, effects: p.effects.map(upgradePresetEffect) }));
+}
+
+/**
+ * Ältere Voreinstellungen kennen noch „Anpassen“ (`core.adjust`): wie die Projekt-Migration (Schema 11)
+ * zur Grade-Ebene mit Verfahren „v1“, Belichtung von ±2 Blenden je Einheit in EV.
+ */
+export function upgradePresetEffect(fx: ColorPresetEffect): ColorPresetEffect {
+  if (fx.effectId !== "core.adjust") return fx;
+  const params: Record<string, ParamValue> = { ...fx.params, process: "v1" };
+  if (typeof params.exposure === "number") params.exposure *= 2;
+  return { ...fx, effectId: "core.grade", params };
 }
 
 export function serializeColorPresets(presets: readonly ColorPreset[]): string {

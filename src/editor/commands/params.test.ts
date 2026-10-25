@@ -212,12 +212,12 @@ describe("video effects (Anpassen)", () => {
     p.sequences[p.rootSequenceId].tracks
       .flatMap((t) => t.clips)
       .find((c) => c.id === clipId)
-      ?.effects.find((e) => e.effectId === "core.adjust");
+      ?.effects.find((e) => e.effectId === "core.grade");
 
   it("the first change adds the effect with defaults; undo removes it again", () => {
     const s = setup();
     expect(adjust(s.get().project, s.clipId)).toBeUndefined();
-    s.run(setClipParams(s.sid, s.clipId, "core.adjust", { exposure: 0.25 }));
+    s.run(setClipParams(s.sid, s.clipId, "core.grade", { exposure: 0.25 }));
     const fx = adjust(s.get().project, s.clipId);
     expect(fx?.params.exposure.value).toBe(0.25);
     expect(fx?.params.contrast.value).toBe(0);

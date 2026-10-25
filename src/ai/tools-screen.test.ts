@@ -87,7 +87,7 @@ describe("vx_screen_card", () => {
     expect(fx("fx.blur")?.params.radius.keyframes?.[0].v).toBe(1);
     const bg = videoTracks()[1].clips[0];
     expect(bg).toMatchObject({ start: 2 * SEC, duration: 4 * SEC, generatorId: "core.adjustment" });
-    expect(bg.effects.map((e) => e.effectId)).toEqual(["core.opacity", "core.adjust", "fx.blur"]);
+    expect(bg.effects.map((e) => e.effectId)).toEqual(["core.opacity", "core.grade", "fx.blur"]);
     expect(bg.effects[0].params.opacity.keyframes?.map((k) => k.v)).toEqual([0, 1, 1, 0]);
 
     // Nochmals: ersetzt den Hintergrund statt einen zweiten anzulegen.

@@ -6,6 +6,7 @@ pub mod audio;
 pub mod curves;
 pub mod effects;
 pub mod geometry;
+pub mod grade;
 pub mod lut;
 pub mod mask_path;
 pub mod migrate;
@@ -20,4 +21,4 @@ pub mod timemap;
 pub mod validate;
 
 /// Schema-Version des Projektformats. Erhöhen nur zusammen mit Migration + Test.
-pub const PROJECT_SCHEMA_VERSION: u32 = 10;
+pub const PROJECT_SCHEMA_VERSION: u32 = 11;

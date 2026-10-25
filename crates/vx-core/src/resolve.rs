@@ -1100,7 +1100,7 @@ mod tests {
     #[test]
     fn color_management_switch_controls_the_chain() {
         let effects: Vec<EffectInstance> = serde_json::from_value(serde_json::json!([
-            { "id": "a", "effectId": "core.adjust", "effectVersion": 1, "enabled": true,
+            { "id": "a", "effectId": "core.grade", "effectVersion": 1, "enabled": true,
               "params": { "exposure": { "value": 0.5 } } },
             { "id": "w", "effectId": "core.wheels", "effectVersion": 2, "enabled": true,
               "params": { "mode": { "value": "log" }, "intensity": { "value": 0.5 } } },
@@ -1113,13 +1113,13 @@ mod tests {
         let ids = |v: &[LayerEffect]| v.iter().map(|e| e.effect_id.clone()).collect::<Vec<_>>();
         // aus: kein Eingangsfarbraum, LUT als Look am Ende, Farbräder primär (Modus-Wert 0)
         let off = layer_effects(&effects, Flicks::ZERO, false);
-        assert_eq!(ids(&off), ["core.adjust", "core.wheels", "core.lut"]);
+        assert_eq!(ids(&off), ["core.grade", "core.wheels", "core.lut"]);
         assert_eq!(off[1].uniforms[17], 0.0);
         // an: Eingangsfarbraum zuerst, LUT als Umrechnung direkt danach, Farbräder im Log-Modus
         let on = layer_effects(&effects, Flicks::ZERO, true);
         assert_eq!(
             ids(&on),
-            ["core.colorspace", "core.lut", "core.adjust", "core.wheels"]
+            ["core.colorspace", "core.lut", "core.grade", "core.wheels"]
         );
         assert_eq!(on[0].uniforms[0], 1.0); // Index von S-Log3 / S-Gamut3.Cine
         assert_eq!(on[3].uniforms[17], 1.0);
@@ -1130,7 +1130,7 @@ mod tests {
         let effects: Vec<EffectInstance> = serde_json::from_value(serde_json::json!([
             { "id": "m1", "effectId": "core.mask", "effectVersion": 1, "enabled": true,
               "params": { "shape": { "value": "circle" } } },
-            { "id": "a", "effectId": "core.adjust", "effectVersion": 1, "enabled": true,
+            { "id": "a", "effectId": "core.grade", "effectVersion": 1, "enabled": true,
               "params": { "exposure": { "value": 0.5 } } },
             { "id": "off", "effectId": "core.mask", "effectVersion": 1, "enabled": false,
               "params": {} },
@@ -1144,7 +1144,7 @@ mod tests {
         let half = Flicks(352_800_000);
         let out = layer_effects(&effects, half, false);
         let ids: Vec<&str> = out.iter().map(|e| e.effect_id.as_str()).collect();
-        assert_eq!(ids, ["core.adjust", "core.mask"]);
+        assert_eq!(ids, ["core.grade", "core.mask"]);
         let u = &out[1].uniforms;
         // zwei aktive Masken in Anlege-Reihenfolge, Werte zur Zeit t ausgewertet
         assert_eq!(u[0], 2.0);
@@ -1161,7 +1161,7 @@ mod tests {
         let effects: Vec<EffectInstance> = serde_json::from_value(serde_json::json!([
             { "id": "k", "effectId": "core.mask", "effectVersion": 2, "enabled": true,
               "params": { "shape": { "value": "circle" }, "target": { "value": "color" } } },
-            { "id": "a", "effectId": "core.adjust", "effectVersion": 1, "enabled": true,
+            { "id": "a", "effectId": "core.grade", "effectVersion": 1, "enabled": true,
               "params": { "exposure": { "value": 0.5 } } },
             { "id": "h", "effectId": "core.hsl", "effectVersion": 1, "enabled": true,
               "params": { "redSat": { "value": -1.0 } } },
@@ -1182,7 +1182,7 @@ mod tests {
             ids,
             [
                 ("core.colorspace", Snapshot::None),
-                ("core.adjust", Snapshot::Save),
+                ("core.grade", Snapshot::Save),
                 ("core.hsl", Snapshot::None),
                 ("core.mask", Snapshot::Use),
                 ("core.mask", Snapshot::None),
@@ -1393,7 +1393,7 @@ mod tests {
         let clip: crate::model::Clip = serde_json::from_value(serde_json::json!({
             "type": "generator", "id": "adj", "start": start.0, "duration": duration.0,
             "enabled": true, "markers": [], "generatorId": ADJUSTMENT_GENERATOR, "params": {},
-            "effects": [{ "id": "e_adj", "effectId": "core.adjust", "effectVersion": 1, "enabled": true,
+            "effects": [{ "id": "e_adj", "effectId": "core.grade", "effectVersion": 1, "enabled": true,
                 "params": { "exposure": { "value": 0.5 } } }]
         }))
         .unwrap();
@@ -1405,7 +1405,7 @@ mod tests {
         let g = resolve(&p, &sid, start + Flicks(1)).unwrap();
         assert_eq!(g.adjustments.len(), 1);
         assert_eq!(g.adjustments[0].below, g.layers.len());
-        assert_eq!(g.adjustments[0].effects[0].effect_id, "core.adjust");
+        assert_eq!(g.adjustments[0].effects[0].effect_id, "core.grade");
         assert_eq!(g.adjustments[0].opacity, 1.0);
     }
 

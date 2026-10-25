@@ -14,7 +14,7 @@ import { createNewProject } from "./new-project";
 function projectWithClip(): { p: ProjectFile; sid: string; clip: Clip } {
   const p = createNewProject("T");
   const sid = p.rootSequenceId;
-  const adjust = newEffectInstance("core.adjust");
+  const adjust = newEffectInstance("core.grade");
   adjust.params.exposure = { value: 0.3 };
   const clip = {
     type: "media",
@@ -45,7 +45,7 @@ describe("color presets", () => {
       const e = clip.effects.find((x) => x.effectId === fx);
       return e?.params[name]?.value ?? 0;
     });
-    expect(preset.effects.map((e) => e.effectId)).toEqual(["core.adjust"]);
+    expect(preset.effects.map((e) => e.effectId)).toEqual(["core.grade"]);
     expect(preset.effects[0].params.exposure).toBe(0.3);
     expect(parseColorPresets(JSON.parse(serializeColorPresets([preset])))).toEqual([preset]);
     expect(parseColorPresets({ schemaVersion: 9, presets: [] })).toBeNull();
@@ -78,5 +78,28 @@ describe("color presets", () => {
     // Transform ist kein Farbeffekt: bleibt unverändert
     expect(effects[0].params.scale.value).toBe(1);
     expect(undo(state.project, state.history)?.project).toEqual(p);
+  });
+});
+
+describe("older color presets", () => {
+  it("turn Anpassen into a grade layer like the project migration", () => {
+    const [p] =
+      parseColorPresets({
+        schemaVersion: 1,
+        presets: [
+          {
+            id: "p",
+            name: "Alt",
+            effects: [
+              { effectId: "core.adjust", enabled: true, params: { exposure: 0.25, fade: 0.3 } },
+            ],
+          },
+        ],
+      }) ?? [];
+    expect(p.effects[0]).toEqual({
+      effectId: "core.grade",
+      enabled: true,
+      params: { exposure: 0.5, fade: 0.3, process: "v1" },
+    });
   });
 });

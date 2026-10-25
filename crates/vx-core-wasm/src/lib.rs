@@ -148,6 +148,48 @@ pub fn normalize_gain_db(lufs: f64, peak: f64, target: f64) -> f64 {
     vx_core::audio::normalize_gain_db(lufs, peak, target)
 }
 
+fn grade_values(params_json: &str) -> Result<vx_core::grade::GradeValues, JsError> {
+    let params: std::collections::BTreeMap<String, vx_core::model::ParamValue> =
+        serde_json::from_str(params_json).map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(vx_core::grade::GradeValues::from_fn(|n| {
+        params.get(n).cloned()
+    }))
+}
+
+/// Pipette „Weißabgleich“: Temperatur/Tönung, die den linearen Bildpunkt neutral machen
+/// (vorher Schwarz-/Weißpunkt der Ebene, Parameter als Name → ParamValue-JSON). Leer = nicht möglich.
+#[wasm_bindgen(js_name = gradeWhiteBalance)]
+pub fn grade_white_balance(params_json: &str, r: f32, g: f32, b: f32) -> Result<Vec<f32>, JsError> {
+    let v = grade_values(params_json)?;
+    let c = vx_core::grade::levels([r, g, b], v.black_point, v.white_point);
+    Ok(vx_core::grade::white_balance_for(c)
+        .map(|(t, n)| vec![t, n])
+        .unwrap_or_default())
+}
+
+/// „Auto“: Vorschlag [Temperatur, Tönung, Belichtung, Weiß, Schwarz] aus linearen RGB-Bildpunkten
+/// (je 3 Werte) vor der Ebene. Leer = kein Vorschlag.
+#[wasm_bindgen(js_name = gradeAuto)]
+pub fn grade_auto(params_json: &str, rgb: Vec<f32>) -> Result<Vec<f32>, JsError> {
+    let v = grade_values(params_json)?;
+    let samples: Vec<[f32; 3]> = rgb.as_chunks::<3>().0.to_vec();
+    Ok(vx_core::grade::auto_suggest(&samples, &v)
+        .map(|s| vec![s.temperature, s.tint, s.exposure, s.whites, s.blacks])
+        .unwrap_or_default())
+}
+
+/// Farbteil einer Grade-Ebene für lineare RGB-Bildpunkte (je 3 Werte) – CPU-Referenz.
+#[wasm_bindgen(js_name = gradeApply)]
+pub fn grade_apply(params_json: &str, rgb: Vec<f32>) -> Result<Vec<f32>, JsError> {
+    let v = grade_values(params_json)?;
+    Ok(rgb
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .flat_map(|c| vx_core::grade::apply(&v, *c))
+        .collect())
+}
+
 /// Uniform-Wörter eines Übergangs (wie `resolve()`), Parameter als Name → ParamValue-JSON.
 #[wasm_bindgen(js_name = packTransition)]
 pub fn pack_transition(
