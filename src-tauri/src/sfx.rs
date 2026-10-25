@@ -24,6 +24,12 @@ pub struct SfxEntry {
     pub duration: f64,
     pub source: String,
     pub license: String,
+    /// Deutscher Name, wo `label` englisch ist (eigene Sounds „VX“).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label_de: Option<String>,
+    /// Anteil der Länge, der auf dem Ereignis liegen soll (Whoosh: 0,55); fehlt = Anfang.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peak: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,6 +47,57 @@ pub fn sfx_dir(app: &AppHandle) -> Result<PathBuf, ProjectIoError> {
         .app_data_dir()
         .map_err(std::io::Error::other)?
         .join("sfx"))
+}
+
+/// Präfix der eigenen, synthetischen Sounds (`vx_core::sfx`).
+const VX_PREFIX: &str = "vx.";
+/// Ordner der erzeugten Dateien; neue Rezepte → neue Version (alte Projekte behalten ihre Datei).
+const VX_DIR: &str = "vx-v1";
+
+/// Liste der eigenen Sounds (Kategorie „vx“), immer verfügbar – auch ohne Netz.
+fn vx_sounds() -> Vec<SfxEntry> {
+    vx_core::sfx::SOUNDS
+        .iter()
+        .map(|s| SfxEntry {
+            id: format!("{VX_PREFIX}{}", s.id),
+            file: String::new(),
+            label: s.en.to_owned(),
+            label_de: Some(s.de.to_owned()),
+            category: "vx".into(),
+            duration: s.duration,
+            source: "VX Studio".into(),
+            license: "eigene Synthese".into(),
+            peak: (s.peak > 0.0).then_some(s.peak),
+        })
+        .collect()
+}
+
+/// Liste: eigene Sounds und die Kenney-Liste (einmal aus dem Netz, dann die Kopie). Ohne Netz und
+/// ohne Kopie bleiben die eigenen.
+pub fn full_catalog(dir: &Path) -> SfxCatalog {
+    let mut c = catalog(dir).unwrap_or_else(|_| SfxCatalog {
+        version: 1,
+        categories: BTreeMap::new(),
+        sounds: Vec::new(),
+    });
+    c.categories.insert(
+        "vx".into(),
+        BTreeMap::from([("de".into(), "VX".into()), ("en".into(), "VX".into())]),
+    );
+    c.sounds.splice(0..0, vx_sounds());
+    c
+}
+
+/// Eigenen Sound als WAV erzeugen (falls noch nicht da) → Pfad.
+fn ensure_vx(dir: &Path, name: &str) -> Result<PathBuf, FontError> {
+    let sound = vx_core::sfx::sound(name).ok_or(FontError::InvalidId)?;
+    let path = dir.join(VX_DIR).join(format!("{}.wav", sound.en));
+    if path.exists() {
+        return Ok(path);
+    }
+    let samples = vx_core::sfx::synth(name).ok_or(FontError::InvalidId)?;
+    write_atomic(&path, &vx_core::sfx::wav_bytes(&samples))?;
+    Ok(path)
 }
 
 /// Liste: einmal aus dem Netz (fester Tag, ändert sich nicht), dann die Kopie.
@@ -75,6 +132,9 @@ fn file_name(label: &str) -> String {
 
 /// Sound bereitstellen (laden, falls nötig) → Pfad. Nur Kennungen aus der Liste (keine fremden URLs).
 pub fn ensure(dir: &Path, id: &str) -> Result<PathBuf, FontError> {
+    if let Some(name) = id.strip_prefix(VX_PREFIX) {
+        return ensure_vx(dir, name);
+    }
     let c = catalog(dir)?;
     let entry = c
         .sounds
@@ -99,7 +159,7 @@ pub fn ensure(dir: &Path, id: &str) -> Result<PathBuf, FontError> {
 #[tauri::command]
 pub async fn sfx_catalog(app: AppHandle) -> Result<SfxCatalog, String> {
     let dir = sfx_dir(&app).map_err(|e| e.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || catalog(&dir).map_err(String::from))
+    tauri::async_runtime::spawn_blocking(move || Ok(full_catalog(&dir)))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -128,6 +188,30 @@ mod tests {
             "Impact glass heavy 3.ogg"
         );
         assert_eq!(file_name("a/b:c"), "a_b_c.ogg");
+    }
+
+    #[test]
+    fn own_sounds_work_offline() {
+        let dir = tempfile::tempdir().unwrap();
+        // Keine Kopie der Kenney-Liste, kein Netz nötig: die eigenen Sounds sind trotzdem da.
+        let c = vx_sounds();
+        assert_eq!(c.len(), vx_core::sfx::SOUNDS.len());
+        assert!(
+            c.iter()
+                .all(|e| e.id.starts_with(VX_PREFIX) && e.category == "vx")
+        );
+        let path = ensure(dir.path(), "vx.whoosh").unwrap();
+        let wav = std::fs::read(&path).unwrap();
+        assert!(wav.starts_with(b"RIFF"));
+        assert_eq!(path.file_name().unwrap(), "Whoosh.wav");
+        // zweiter Aufruf nimmt die Datei
+        assert_eq!(ensure(dir.path(), "vx.whoosh").unwrap(), path);
+        assert!(ensure(dir.path(), "vx.nope").is_err());
+        // Probe: ffmpeg liest die Datei als Ton mit richtiger Länge
+        if let Ok(p) = vx_media::probe(&path) {
+            let secs = p.info.duration.0 as f64 / vx_core::time::FLICKS_PER_SECOND as f64;
+            assert!((secs - 0.45).abs() < 0.01, "{secs}");
+        }
     }
 
     /// Braucht Netz: `cargo test -p vx sfx -- --ignored`.

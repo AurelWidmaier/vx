@@ -1,7 +1,21 @@
 import { Loader2, Pause, Play, Plus, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { addSfx, loadSfxCatalog, toggleSfxPreview, useSfx } from "../../editor/sfx-actions";
+import {
+  addSfx,
+  loadSfxCatalog,
+  toggleSfxPreview,
+  useSfx,
+  type SfxEntry,
+} from "../../editor/sfx-actions";
+
+/** Eigene Sounds („VX“) zuerst, dann die übrigen Kategorien wie geliefert. */
+const categoryOrder = (keys: string[]) => [
+  ...keys.filter((k) => k === "vx"),
+  ...keys.filter((k) => k !== "vx"),
+];
+
+const label = (s: SfxEntry, de: boolean) => (de && s.labelDe ? s.labelDe : s.label);
 
 /** Höchstens so viele Zeilen auf einmal. */
 const MAX_ROWS = 300;
@@ -27,14 +41,14 @@ export function SfxBrowser() {
       .filter(
         (s) =>
           (category === "all" || s.category === category) &&
-          (!q || s.label.toLowerCase().includes(q)),
+          (!q || label(s, de).toLowerCase().includes(q)),
       )
       .slice(0, MAX_ROWS);
-  }, [sounds, category, query]);
+  }, [sounds, category, query, de]);
   return (
     <div className="media-pool__main">
       <nav className="media-nav" aria-label={t("mediaPool.categories.audio")}>
-        {["all", ...Object.keys(categories)].map((c) => (
+        {["all", ...categoryOrder(Object.keys(categories))].map((c) => (
           <button
             key={c}
             type="button"
@@ -71,8 +85,11 @@ export function SfxBrowser() {
               >
                 {playing === s.id ? <Pause size={13} /> : <Play size={13} />}
               </button>
-              <span className="sfx-row__name" title={`${s.label} · ${s.source} (${s.license})`}>
-                {s.label}
+              <span
+                className="sfx-row__name"
+                title={`${label(s, de)} · ${s.source} (${s.license})`}
+              >
+                {label(s, de)}
               </span>
               <span className="sfx-row__duration">
                 {s.duration.toFixed(s.duration < 1 ? 2 : 1)} s
@@ -93,7 +110,7 @@ export function SfxBrowser() {
             </li>
           ))}
         </ul>
-        <p className="transition-source">Kenney (kenney.nl) · CC0</p>
+        <p className="transition-source">VX Studio · Kenney (kenney.nl) · CC0</p>
       </div>
     </div>
   );

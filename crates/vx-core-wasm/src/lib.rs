@@ -557,3 +557,10 @@ pub fn motion_render(
 pub fn motion_api_doc() -> String {
     vx_motion::script::API_DOC.to_owned()
 }
+
+/// Eigener Soundeffekt (`vx_core::sfx`) als Mono-Samples bei 48 kHz – zum Vorhören ohne Datei,
+/// dieselbe Rechnung wie die WAV-Datei. Unbekannt → leer.
+#[wasm_bindgen(js_name = sfxSynth)]
+pub fn sfx_synth(id: &str) -> Vec<f32> {
+    vx_core::sfx::synth(id).unwrap_or_default()
+}

@@ -736,4 +736,12 @@ templates.rs` rendert jede über ihre Dauer (Kontaktbogen `target/vx-motion-temp
   `vx_export` (wartet bis 9 min, sonst `vx_export_status`); `openProjectAt(…, {quiet})`/`saveProjectTo` werfen
   Fehler statt nativer Dialoge (die würden Claude blockieren). Schnitt-Anleitung kennt die neuen Werkzeuge.
   In der App geprüft: Speichern, Export (Punch-in + Wackler sichtbar), Öffnen.
+  MG7 erledigt (2026-10-25, Soundeffekte): eigene Sounds EINMAL in `vx_core::sfx` (whoosh, whoosh_s, pop, click,
+  ding, impact, riser nach Abschnitt 6 der Film-Spezifikation; 48 kHz, deterministischer Zufall je Sound,
+  Spitze = Film-Pegel, `peak` = Sitzpunkt 0,55 bei Whoosh/Riser; `wav_bytes` 24 bit Dual-Mono). Gegen das
+  Original `sfx.py` verglichen: Frequenzschwerpunkt und Lage der Spitze gleich. Tauri `sfx.rs`: Katalog = Kategorie
+  „vx“ (immer, auch offline) + Kenney; `ensure_sfx("vx.<name>")` schreibt nach
+  `%APPDATA%/dev.vx.editor/sfx/vx-v1/<Name>.wav` (neue Rezepte → neuer Ordner). Audio-Reiter:
+  „VX“ zuerst, deutsche Namen, Vorhören über WASM `sfxSynth` (AudioBuffer, keine Datei). Werkzeuge `src/ai/tools-sfx.ts`: `vx_sfx_list`, `vx_add_sfx` (Sitzpunkt
+  auf `at`, Wortbindung, vorne gekürzt am Timeline-Anfang, `gainDb`). In der App geprüft.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

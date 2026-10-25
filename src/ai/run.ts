@@ -10,6 +10,7 @@ import { GUIDE_TOOLS } from "./tools-guide";
 import { ZOOM_TOOLS } from "./tools-zoom";
 import { CAMERA_TOOLS } from "./tools-camera";
 import { PROJECT_TOOLS } from "./tools-project";
+import { SFX_TOOLS } from "./tools-sfx";
 import { resolveWordTimes } from "./word-time";
 import { loadCore } from "../engine/core";
 
@@ -87,6 +88,7 @@ export const TOOLS: AiTool[] = [
   ...ZOOM_TOOLS,
   ...CAMERA_TOOLS,
   ...PROJECT_TOOLS,
+  ...SFX_TOOLS,
   batchTool,
 ];
 

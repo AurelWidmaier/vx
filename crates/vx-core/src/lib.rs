@@ -12,6 +12,7 @@ pub mod migrate;
 pub mod model;
 pub mod motion;
 pub mod resolve;
+pub mod sfx;
 pub mod sticker;
 pub mod text;
 pub mod time;

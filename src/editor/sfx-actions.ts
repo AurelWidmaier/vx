@@ -1,6 +1,8 @@
+import type { MediaAsset } from "@vx/shared-types";
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { useUi } from "../app/ui-store";
+import { loadCore } from "../engine/core";
 import { insertMediaClip } from "./commands/timeline";
 import { importPaths } from "./media-import";
 import { useEditor } from "./store";
@@ -17,7 +19,14 @@ export interface SfxEntry {
   duration: number;
   source: string;
   license: string;
+  /** Deutscher Name der eigenen Sounds (`label` ist dann englisch). */
+  labelDe?: string;
+  /** Anteil der Länge, der auf dem Ereignis liegen soll (Whoosh 0,55); fehlt = Anfang. */
+  peak?: number;
 }
+
+/** Eigene, synthetische Sounds (`vx_core::sfx`) haben dieses Präfix. */
+export const VX_SFX_PREFIX = "vx.";
 
 interface SfxState {
   sounds: SfxEntry[];
@@ -40,7 +49,7 @@ export const useSfx = create<SfxState>()(() => ({
 export function loadSfxCatalog(): void {
   if (useSfx.getState().status !== "idle" || !("__TAURI_INTERNALS__" in window)) return;
   useSfx.setState({ status: "loading" });
-  invoke<{ categories: SfxState["categories"]; sounds: SfxEntry[] }>("sfx_catalog")
+  fetchSfxCatalog()
     .then((c) => useSfx.setState({ sounds: c.sounds, categories: c.categories, status: "ready" }))
     .catch((err: unknown) => {
       console.warn("Soundliste nicht verfügbar", err);
@@ -49,20 +58,73 @@ export function loadSfxCatalog(): void {
 }
 
 let audio: HTMLAudioElement | null = null;
+let synthCtx: AudioContext | null = null;
+let synthNode: AudioBufferSourceNode | null = null;
 
-/** Vorhören direkt vom CDN (zweiter Klick auf denselben Sound hält an). */
+function stopPreview(): void {
+  audio?.pause();
+  synthNode?.stop();
+  synthNode = null;
+}
+
+/** Eigener Sound: dieselben Samples wie die WAV-Datei, direkt aus vx-core (WASM). */
+async function playSynth(entry: SfxEntry): Promise<void> {
+  const core = await loadCore();
+  const samples = core.sfxSynth(entry.id.slice(VX_SFX_PREFIX.length));
+  if (samples.length === 0) throw new Error(`unbekannter Sound ${entry.id}`);
+  synthCtx ??= new AudioContext();
+  const buffer = synthCtx.createBuffer(1, samples.length, 48_000);
+  buffer.copyToChannel(new Float32Array(samples), 0);
+  const node = synthCtx.createBufferSource();
+  node.buffer = buffer;
+  node.connect(synthCtx.destination);
+  node.onended = () => {
+    if (synthNode === node) useSfx.setState({ playing: null });
+  };
+  synthNode = node;
+  node.start();
+}
+
+/** Vorhören: Kenney direkt vom CDN, eigene aus WASM (zweiter Klick auf denselben Sound hält an). */
 export function toggleSfxPreview(entry: SfxEntry): void {
   audio ??= new Audio();
   const same = useSfx.getState().playing === entry.id;
-  audio.pause();
+  stopPreview();
   if (same) {
     useSfx.setState({ playing: null });
+    return;
+  }
+  if (entry.id.startsWith(VX_SFX_PREFIX)) {
+    useSfx.setState({ playing: entry.id });
+    void playSynth(entry).catch(() => useSfx.setState({ playing: null }));
     return;
   }
   audio.src = `${CONTENT}/${entry.file}`;
   audio.onended = () => useSfx.setState({ playing: null });
   void audio.play().catch(() => useSfx.setState({ playing: null }));
   useSfx.setState({ playing: entry.id });
+}
+
+/** Soundliste (Rust: eigene „VX“-Sounds immer, Kenney aus dem Netz bzw. der Kopie). */
+export function fetchSfxCatalog(): Promise<{
+  categories: SfxState["categories"];
+  sounds: SfxEntry[];
+}> {
+  return invoke("sfx_catalog");
+}
+
+/**
+ * Sound als Medium: Rust lädt bzw. erzeugt die Datei im App-Ordner, dann wird sie wie jede Datei
+ * importiert (Medienpool; schon vorhanden → dasselbe Medium).
+ */
+export async function sfxMedia(id: string, opts: { quiet?: boolean } = {}): Promise<MediaAsset> {
+  const path = await invoke<string>("ensure_sfx", { id });
+  await importPaths([path], opts);
+  const asset = Object.values(useEditor.getState().project.media).find(
+    (m) => m.path.toLowerCase() === path.toLowerCase(),
+  );
+  if (!asset) throw new Error(`Sound ${id} ließ sich nicht importieren`);
+  return asset;
 }
 
 /**
@@ -72,13 +134,8 @@ export function toggleSfxPreview(entry: SfxEntry): void {
 export async function addSfx(entry: SfxEntry): Promise<void> {
   useSfx.setState((s) => ({ adding: [...s.adding, entry.id] }));
   try {
-    const path = await invoke<string>("ensure_sfx", { id: entry.id });
-    await importPaths([path]);
+    const asset = await sfxMedia(entry.id);
     const { project, dispatch } = useEditor.getState();
-    const asset = Object.values(project.media).find(
-      (m) => m.path.toLowerCase() === path.toLowerCase(),
-    );
-    if (!asset) return;
     dispatch(
       insertMediaClip({
         sequenceId: project.rootSequenceId,
