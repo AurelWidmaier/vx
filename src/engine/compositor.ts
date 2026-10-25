@@ -42,7 +42,7 @@ export interface RasterImage {
   readonly rgba: Uint8Array;
   /**
    * Motion Graphics: nur dieser Ausschnitt (u0, v0, u1, v1 als Anteile der Fläche in Sequenzgröße)
-   * liegt als Bild vor – Platz wie die volle Fläche (`layerQuadRegion`).
+   * liegt als Bild vor – Platz wie die volle Fläche (`composeGeometryRegion`).
    */
   readonly region?: readonly [number, number, number, number];
   close(): void;
@@ -150,10 +150,12 @@ export class Compositor {
           entryPoint: "vs",
           buffers: [
             {
-              arrayStride: 16,
+              // [x, y, u, v, lx, ly, 0, 0] – `geometry::compose_geometry`
+              arrayStride: 32,
               attributes: [
                 { shaderLocation: 0, offset: 0, format: "float32x2" },
                 { shaderLocation: 1, offset: 8, format: "float32x2" },
+                { shaderLocation: 2, offset: 16, format: "float32x2" },
               ],
             },
           ],
@@ -480,21 +482,29 @@ export class Compositor {
     const { device, pipelines } = this;
     this.fullQuad ??= (() => {
       const b = device.createBuffer({
-        size: 64,
+        size: 128,
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
       });
+      // Ecken wie `layer_quad`, im Eckformat von `compose_geometry` (ohne Stil).
       device.queue.writeBuffer(
         b,
         0,
-        new Float32Array([-1, 1, 0, 0, -1, -1, 0, 1, 1, 1, 1, 0, 1, -1, 1, 1]),
+        new Float32Array([
+          ...[-1, 1, 0, 0, 0, 0, 0, 0],
+          ...[-1, -1, 0, 1, 0, 0, 0, 0],
+          ...[1, 1, 1, 0, 0, 0, 0, 0],
+          ...[1, -1, 1, 1, 0, 0, 0, 0],
+        ]),
       );
       return b;
     })();
     const uniform = device.createBuffer({
-      size: 16,
+      size: COMPOSE_UNIFORM * 4,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(uniform, 0, new Float32Array([opacity, 0, 0, 0]));
+    const values = new Float32Array(COMPOSE_UNIFORM);
+    values[0] = opacity;
+    device.queue.writeBuffer(uniform, 0, values);
     buffers.push(uniform);
     const pass = encoder.beginRenderPass({
       colorAttachments: [{ view: frame.createView(), loadOp: "load", storeOp: "store" }],
@@ -642,10 +652,16 @@ export class Compositor {
     }
     while (this.vertexBuffers.length < layers.length) {
       this.vertexBuffers.push(
-        device.createBuffer({ size: 64, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }),
+        device.createBuffer({
+          size: COMPOSE_VERTICES * 4,
+          usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        }),
       );
       this.uniformBuffers.push(
-        device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+        device.createBuffer({
+          size: COMPOSE_UNIFORM * 4,
+          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        }),
       );
     }
     const target = this.context.getCurrentTexture();
@@ -807,9 +823,10 @@ export class Compositor {
     const layerBinds: GPUBindGroup[] = [];
     layers.forEach(({ layer, frame, preRotated }, i) => {
       const region = "region" in frame ? frame.region : undefined;
-      const quad = region
-        ? this.core.layerQuadRegion(JSON.stringify(layer), seqWidth, seqHeight, ...region)
-        : this.core.layerQuad(
+      // Ecken + Uniform (Deckkraft, Stil) aus vx-core – dieselbe Rechnung wie im Export.
+      const geometry = region
+        ? this.core.composeGeometryRegion(JSON.stringify(layer), seqWidth, seqHeight, ...region)
+        : this.core.composeGeometry(
             JSON.stringify(layer),
             frame.displayWidth,
             frame.displayHeight,
@@ -817,12 +834,8 @@ export class Compositor {
             seqHeight,
             preRotated,
           );
-      device.queue.writeBuffer(this.vertexBuffers[i], 0, quad);
-      device.queue.writeBuffer(
-        this.uniformBuffers[i],
-        0,
-        new Float32Array([layer.opacity, 0, 0, 0]),
-      );
+      device.queue.writeBuffer(this.vertexBuffers[i], 0, geometry.subarray(0, COMPOSE_VERTICES));
+      device.queue.writeBuffer(this.uniformBuffers[i], 0, geometry.subarray(COMPOSE_VERTICES));
       layerBinds[i] = device.createBindGroup({
         layout: pipelines.compose.getBindGroupLayout(0),
         entries: [
@@ -879,6 +892,10 @@ export class Compositor {
     this.device.destroy();
   }
 }
+
+/** Werte je Ebene fürs Zusammensetzen: Ecken (4 × 8) und Uniform `Layer` (16). */
+const COMPOSE_VERTICES = 32;
+const COMPOSE_UNIFORM = 16;
 
 /** f32 → f16-Bitmuster (gerundet), wie `f16_bits` im Export. */
 function f16Bits(v: number): number {

@@ -192,7 +192,7 @@ function checkEasing(v: unknown): EasingSpec {
 const clipIdS = S.str("Clip id from vx_get_project.");
 const effectS = S.str(
   'Which parameters: "generator" (own parameters of a text/sticker clip) or an effect ref such as ' +
-    '"core.transform", "core.opacity", "core.volume", "core.adjust", "core.mask#<instanceId>".',
+    '"core.transform", "core.opacity", "core.volume", "core.adjust", "core.style", "core.mask#<instanceId>".',
 );
 const easingS: JsonSchema = {
   description:
@@ -653,7 +653,7 @@ const graphicsTools: AiTool[] = [
   {
     name: "vx_set_params",
     description:
-      'Set fixed parameter values on a clip. effect "generator" = the clip\'s own parameters (text content, font, colors …); otherwise an effect ref (core.transform: position/scale/rotation/crop; core.opacity; core.volume: gainDb/fadeIn/fadeOut; core.adjust: color grading — created on first use). Animated parameters must be changed with vx_set_keyframes.',
+      'Set fixed parameter values on a clip. effect "generator" = the clip\'s own parameters (text content, font, colors …); otherwise an effect ref (core.transform: position/scale/rotation/crop; core.opacity; core.volume: gainDb/fadeIn/fadeOut; core.adjust: color grading — created on first use; core.style on video/image clips: radius, borderWidth, borderColor [r,g,b,a], shadowOpacity 0…1, shadowColor, shadowBlur, shadowOffset [x, y] — sizes in px of a 1080 px high frame, created on first use). Animated parameters must be changed with vx_set_keyframes.',
     inputSchema: S.obj(
       {
         clipId: clipIdS,

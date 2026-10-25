@@ -43,6 +43,34 @@ pub fn layer_quad(
     // Bereits gedrehte Quelle (Proxy, Export-Decoder): Metadaten-Rotation ignorieren.
     pre_rotated: bool,
 ) -> [f32; 16] {
+    let corners = quad_corners(
+        layer,
+        source_width,
+        source_height,
+        seq_width,
+        seq_height,
+        pre_rotated,
+        0.0,
+    );
+    let mut out = [0f32; 16];
+    for (i, c) in corners.iter().enumerate() {
+        out[i * 4..i * 4 + 4].copy_from_slice(&c[..4]);
+    }
+    out
+}
+
+/// Ecken `[x_ndc, y_ndc, u, v, lx, ly]` der Ebene, um `extend` Sequenz-Pixel nach außen erweitert
+/// (Texturkoordinaten laufen dabei linear über die Kante hinaus). `lx, ly` = Lage relativ zur Mitte
+/// des sichtbaren (zugeschnittenen) Kastens in Sequenz-Pixeln, entlang der Achsen der Ebene.
+fn quad_corners(
+    layer: &VideoLayer,
+    source_width: f64,
+    source_height: f64,
+    seq_width: f64,
+    seq_height: f64,
+    pre_rotated: bool,
+    extend: f64,
+) -> [[f32; 6]; 4] {
     let rotation = if pre_rotated {
         0
     } else {
@@ -66,18 +94,31 @@ pub fn layer_quad(
     let [cl, ct, cr, cb] = layer.transform.crop.map(|c| c.clamp(0.0, 0.99));
     let (u0, u1) = (cl.min(0.99 - cr), (1.0 - cr).max(cl + 0.01));
     let (v0, v1) = (ct.min(0.99 - cb), (1.0 - cb).max(ct + 0.01));
+    // Erweiterung in UV (je Achse über die Größe der Ebene; gespiegelte Ebenen haben negative
+    // Skalierung nicht – Spiegeln läuft über UV).
+    let (eu, ev) = (
+        extend / (2.0 * hw.abs()).max(1e-9),
+        extend / (2.0 * hh.abs()).max(1e-9),
+    );
+    let (cu, cv) = ((u0 + u1) / 2.0, (v0 + v1) / 2.0);
     let a = layer.transform.rotation.to_radians();
     let (sin, cos) = a.sin_cos();
     let [px, py] = layer.transform.position;
 
     // Ecke (Anzeige-UV) → Lage in der ungedrehten Ebene: u 0..1 entspricht x -hw..hw.
     let at = |u: f64, v: f64| (-hw + 2.0 * hw * u, -hh + 2.0 * hh * v, u, v);
-    let corners = [at(u0, v0), at(u0, v1), at(u1, v0), at(u1, v1)];
-    let mut out = [0f32; 16];
+    let corners = [
+        at(u0 - eu, v0 - ev),
+        at(u0 - eu, v1 + ev),
+        at(u1 + eu, v0 - ev),
+        at(u1 + eu, v1 + ev),
+    ];
+    let mut out = [[0f32; 6]; 4];
     for (i, (x, y, u, v)) in corners.into_iter().enumerate() {
         // Drehung im Uhrzeigersinn bei y nach unten.
         let rx = x * cos - y * sin + px;
         let ry = x * sin + y * cos + py;
+        let local = (2.0 * hw * (u - cu), 2.0 * hh * (v - cv));
         // Spiegeln = Bild in Anzeigerichtung umkehren (kein Shader nötig, gleich in Vorschau und Export).
         let u = if flip_x { 1.0 - u } else { u };
         let v = if flip_y { 1.0 - v } else { v };
@@ -88,10 +129,90 @@ pub fn layer_quad(
             270 => (1.0 - v, u),
             _ => (u, v),
         };
-        out[i * 4] = (rx / (seq_width / 2.0)) as f32;
-        out[i * 4 + 1] = (-ry / (seq_height / 2.0)) as f32;
-        out[i * 4 + 2] = su as f32;
-        out[i * 4 + 3] = sv as f32;
+        out[i] = [
+            (rx / (seq_width / 2.0)) as f32,
+            (-ry / (seq_height / 2.0)) as f32,
+            su as f32,
+            sv as f32,
+            local.0 as f32,
+            local.1 as f32,
+        ];
+    }
+    out
+}
+
+/// Geometrie für das Zusammensetzen (`shaders/compose.wgsl`), EINMAL für Vorschau und Export:
+/// 4 Ecken × `[x, y, u, v, lx, ly, 0, 0]` (32 Byte je Ecke) und die Werte des Uniforms `Layer`
+/// (16 × f32: Deckkraft, Radius, Rand, Weichheit | halbe Größe, Versatz | Randfarbe | Schattenfarbe).
+/// Mit Stil wird das Viereck um den Schatten erweitert; ohne Stil ist die halbe Größe 0 (der
+/// Shader setzt dann wie bisher ohne Kantenrechnung zusammen).
+pub struct ComposeGeometry {
+    pub vertices: [f32; 32],
+    pub uniform: [f32; 16],
+}
+
+pub fn compose_geometry(
+    layer: &VideoLayer,
+    source_width: f64,
+    source_height: f64,
+    seq_width: f64,
+    seq_height: f64,
+    pre_rotated: bool,
+) -> ComposeGeometry {
+    let extend = layer.style.as_ref().map_or(0.0, |s| {
+        if s.shadow_color[3] > 0.0 {
+            // Weicher Rand reicht `blur` über die Kante, dazu der Versatz und 1 px Kantenglättung.
+            s.shadow_blur + s.shadow_offset[0].abs().max(s.shadow_offset[1].abs()) + 1.0
+        } else {
+            0.0
+        }
+    });
+    let corners = quad_corners(
+        layer,
+        source_width,
+        source_height,
+        seq_width,
+        seq_height,
+        pre_rotated,
+        extend,
+    );
+    let mut vertices = [0f32; 32];
+    for (i, c) in corners.iter().enumerate() {
+        vertices[i * 8..i * 8 + 6].copy_from_slice(c);
+    }
+    let mut uniform = [0f32; 16];
+    uniform[0] = layer.opacity as f32;
+    if let Some(s) = &layer.style {
+        // Halbe Größe des sichtbaren Kastens = |lokale Lage| der Ecke minus Erweiterung.
+        let half = [
+            (corners[3][4].abs() - extend as f32).max(0.5),
+            (corners[3][5].abs() - extend as f32).max(0.5),
+        ];
+        uniform[1] = s.radius as f32;
+        uniform[2] = s.border_width as f32;
+        uniform[3] = s.shadow_blur as f32;
+        uniform[4] = half[0];
+        uniform[5] = half[1];
+        // Versatz auf dem Bildschirm → in die Achsen der Ebene (der Schatten fällt immer gleich).
+        let a = layer.transform.rotation.to_radians();
+        let (sin, cos) = a.sin_cos();
+        let [ox, oy] = s.shadow_offset;
+        uniform[6] = (ox * cos + oy * sin) as f32;
+        uniform[7] = (-ox * sin + oy * cos) as f32;
+        for k in 0..4 {
+            uniform[8 + k] = s.border_color[k] as f32;
+            uniform[12 + k] = s.shadow_color[k] as f32;
+        }
+    }
+    ComposeGeometry { vertices, uniform }
+}
+
+/// Fertiges Viereck (`[x, y, u, v]` × 4, z. B. aus `layer_quad_region` oder ein Vollbild) im
+/// Eckformat von `compose_geometry`, ohne Stil.
+pub fn compose_vertices(quad: &[f32; 16]) -> [f32; 32] {
+    let mut out = [0f32; 32];
+    for i in 0..4 {
+        out[i * 8..i * 8 + 4].copy_from_slice(&quad[i * 4..i * 4 + 4]);
     }
     out
 }
@@ -146,6 +267,7 @@ mod tests {
             text: None,
             sticker: None,
             motion: None,
+            style: None,
         }
     }
 
@@ -292,5 +414,48 @@ mod tests {
         l.transform.crop = [0.9, 0.0, 0.9, 0.0];
         let z = layer_quad(&l, 1000.0, 1000.0, 1000.0, 1000.0, false);
         assert!(z[8] > z[0]);
+    }
+
+    #[test]
+    fn styled_geometry_extends_by_the_shadow_and_keeps_the_texture_mapping() {
+        // 16:9-Quelle in 1920×1080, halbe Größe, gedreht 90°, Zuschnitt rechts 20 %.
+        let mut l = layer(0, [100.0, 50.0], 0.5, 90.0);
+        l.transform.crop = [0.0, 0.0, 0.2, 0.0];
+        let plain = compose_geometry(&l, 1920.0, 1080.0, 1920.0, 1080.0, true);
+        assert_eq!(plain.uniform[4], 0.0, "ohne Stil keine Kantenrechnung");
+        // Ohne Stil = `layer_quad` (nur im neuen Eckformat).
+        let quad = layer_quad(&l, 1920.0, 1080.0, 1920.0, 1080.0, true);
+        for i in 0..4 {
+            assert_eq!(plain.vertices[i * 8..i * 8 + 4], quad[i * 4..i * 4 + 4]);
+        }
+
+        l.style = Some(crate::resolve::LayerStyle {
+            radius: 20.0,
+            border_width: 0.0,
+            border_color: [1.0; 4],
+            shadow_color: [0.0, 0.0, 0.0, 0.5],
+            shadow_blur: 10.0,
+            shadow_offset: [0.0, 15.0],
+        });
+        let g = compose_geometry(&l, 1920.0, 1080.0, 1920.0, 1080.0, true);
+        // Sichtbarer Kasten: 960 × 0,8 breit, 540 hoch → halbe Größe 384 × 270.
+        assert!((g.uniform[4] - 384.0).abs() < 1e-3 && (g.uniform[5] - 270.0).abs() < 1e-3);
+        // Erweiterung = Weichheit + Versatz + 1 px = 26 px je Seite.
+        assert!(
+            (g.vertices[4] + 384.0 + 26.0).abs() < 1e-3,
+            "{}",
+            g.vertices[4]
+        );
+        // Schatten fällt auf dem Bildschirm nach unten: Ebene 90° im Uhrzeigersinn gedreht →
+        // „unten“ ist ihre +x-Achse.
+        assert!((g.uniform[6] - 15.0).abs() < 1e-6, "{}", g.uniform[6]);
+        assert!(g.uniform[7].abs() < 1e-6);
+        // Texturkoordinaten laufen linear weiter: Mitte des Vierecks = Mitte des Ausschnitts.
+        let mid_u = (g.vertices[2] + g.vertices[26]) / 2.0;
+        assert!((mid_u - 0.4).abs() < 1e-5, "{mid_u}");
+        // Positionen: Mitte des erweiterten Vierecks = Mitte des Ausschnitts wie ohne Stil.
+        let mid = |v: &[f32; 32]| ((v[0] + v[24]) / 2.0, (v[1] + v[25]) / 2.0);
+        let (a, b) = (mid(&g.vertices), mid(&plain.vertices));
+        assert!((a.0 - b.0).abs() < 1e-5 && (a.1 - b.1).abs() < 1e-5);
     }
 }

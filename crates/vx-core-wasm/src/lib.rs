@@ -325,6 +325,54 @@ pub fn layer_quad(
     .to_vec())
 }
 
+/// Geometrie fürs Zusammensetzen (`geometry::compose_geometry`, gleich wie der Export):
+/// 32 Werte Ecken (`[x, y, u, v, lx, ly, 0, 0]` × 4), danach 16 Werte Uniform `Layer`.
+#[wasm_bindgen(js_name = composeGeometry)]
+pub fn compose_geometry(
+    layer_json: &str,
+    source_width: f64,
+    source_height: f64,
+    seq_width: f64,
+    seq_height: f64,
+    pre_rotated: bool,
+) -> Result<Vec<f32>, JsError> {
+    let layer: vx_core::resolve::VideoLayer =
+        serde_json::from_str(layer_json).map_err(|e| JsError::new(&e.to_string()))?;
+    let g = vx_core::geometry::compose_geometry(
+        &layer,
+        source_width,
+        source_height,
+        seq_width,
+        seq_height,
+        pre_rotated,
+    );
+    Ok([g.vertices.as_slice(), g.uniform.as_slice()].concat())
+}
+
+/// Wie `composeGeometry` für eine Motion-Ebene, von der nur der Ausschnitt vorliegt (ohne Stil).
+#[wasm_bindgen(js_name = composeGeometryRegion)]
+pub fn compose_geometry_region(
+    layer_json: &str,
+    seq_width: f64,
+    seq_height: f64,
+    u0: f64,
+    v0: f64,
+    u1: f64,
+    v1: f64,
+) -> Result<Vec<f32>, JsError> {
+    let layer: vx_core::resolve::VideoLayer =
+        serde_json::from_str(layer_json).map_err(|e| JsError::new(&e.to_string()))?;
+    let quad =
+        vx_core::geometry::layer_quad_region(&layer, seq_width, seq_height, [u0, v0, u1, v1]);
+    let mut uniform = [0f32; 16];
+    uniform[0] = layer.opacity as f32;
+    Ok([
+        vx_core::geometry::compose_vertices(&quad).as_slice(),
+        uniform.as_slice(),
+    ]
+    .concat())
+}
+
 thread_local! {
     /// SVG-Dateien der Sticker (Kennung → Inhalt), per `stickerAdd` aus Rust/Tauri geliefert.
     static STICKERS: std::cell::RefCell<std::collections::HashMap<String, Vec<u8>>> =
@@ -502,25 +550,6 @@ pub fn motion_render(
         canvas_height: img.canvas_height,
         rgba: img.rgba,
     })
-}
-
-/// Wie `layerQuad` für eine Motion-Ebene, von der nur der Ausschnitt (u0, v0, u1, v1) vorliegt.
-#[wasm_bindgen(js_name = layerQuadRegion)]
-pub fn layer_quad_region(
-    layer_json: &str,
-    seq_width: f64,
-    seq_height: f64,
-    u0: f64,
-    v0: f64,
-    u1: f64,
-    v1: f64,
-) -> Result<Vec<f32>, JsError> {
-    let layer: vx_core::resolve::VideoLayer =
-        serde_json::from_str(layer_json).map_err(|e| JsError::new(&e.to_string()))?;
-    Ok(
-        vx_core::geometry::layer_quad_region(&layer, seq_width, seq_height, [u0, v0, u1, v1])
-            .to_vec(),
-    )
 }
 
 /// Beschreibung der Skript-Bausteine (für Claude: Werkzeug `vx_motion_api`).

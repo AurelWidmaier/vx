@@ -273,6 +273,18 @@ const TRANSFORM_ALL = ["scale", "scaleY", "uniformScale", "position", "rotation"
 /** Reset im Audio-Abschnitt: Lautstärke und Blenden. */
 const VOLUME_ALL = ["gainDb", "fadeIn", "fadeOut"];
 
+/** Clip-Stil (Ecken, Rand, Schatten): Effekt entsteht mit der ersten Änderung. */
+const STYLE = "core.style";
+const STYLE_PARAMS = [
+  "radius",
+  "borderWidth",
+  "borderColor",
+  "shadowOpacity",
+  "shadowColor",
+  "shadowBlur",
+  "shadowOffset",
+];
+
 /** Zuschneiden: Anteile links/oben/rechts/unten (im Manifest Teil von `core.transform`). */
 const CROP = ["cropLeft", "cropTop", "cropRight", "cropBottom"];
 
@@ -323,6 +335,8 @@ export function VideoBasic({ clip, crop = true }: { clip: Clip; crop?: boolean }
   const at = useClipTime(clip);
   const transform = useParamEditor(clip, "core.transform", at);
   const blend = useParamEditor(clip, "core.opacity", at);
+  const style = useParamEditor(clip, STYLE, at);
+  const st = effectOf(clip, STYLE);
   const keyframes = (effectId: string, names: string[]) => (
     <KeyframeControl clip={clip} effectId={effectId} names={names} at={at} />
   );
@@ -473,6 +487,35 @@ export function VideoBasic({ clip, crop = true }: { clip: Clip; crop?: boolean }
           trailing={keyframes("core.opacity", ["opacity"])}
         />
       </Section>
+      {crop && (
+        <Section
+          title={title(STYLE)}
+          enabled={st?.enabled ?? true}
+          onEnabledChange={style.setEnabled}
+          actions={
+            <>
+              <ResetButton
+                isDefault={isAtDefault(STYLE, st, STYLE_PARAMS)}
+                onReset={() => style.set(defaultsOf(STYLE, STYLE_PARAMS))}
+              />
+              {keyframes(STYLE, STYLE_PARAMS)}
+            </>
+          }
+        >
+          {STYLE_PARAMS.map((name) => (
+            <ParamRow
+              key={name}
+              effectId={STYLE}
+              name={name}
+              effect={st}
+              at={at}
+              onChange={(v, g) => style.set({ [name]: v }, g)}
+              onEnd={style.end}
+              trailing={keyframes(STYLE, [name])}
+            />
+          ))}
+        </Section>
+      )}
     </>
   );
 }

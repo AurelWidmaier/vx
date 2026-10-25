@@ -25,6 +25,7 @@ export type { GeneratorClip } from "./generated/GeneratorClip";
 export type { Interpolation } from "./generated/Interpolation";
 export type { Keyframe } from "./generated/Keyframe";
 export type { LayerEffect } from "./generated/LayerEffect";
+export type { LayerStyle } from "./generated/LayerStyle";
 export type { Localized } from "./generated/Localized";
 export type { Marker } from "./generated/Marker";
 export type { MarkerColor } from "./generated/MarkerColor";

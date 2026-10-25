@@ -137,6 +137,31 @@ describe("AI tools", () => {
     ).rejects.toThrow(/expects \[x, y\]/);
   });
 
+  it("styles a clip with corners, border and shadow", async () => {
+    const { added } = await call("vx_add_clip", { mediaId: "a", duration: 3 });
+    const id = (added as { id: string }[])[0].id;
+    await call("vx_set_params", {
+      clipId: id,
+      effect: "core.style",
+      values: { radius: 40, shadowOpacity: 0.5, shadowOffset: [0, 30] },
+    });
+    const style = mainClips()[0].effects.find((e) => e.effectId === "core.style");
+    expect(style?.params.radius.value).toBe(40);
+    expect(style?.params.shadowOffset.value).toEqual([0, 30]);
+    await call("vx_set_keyframes", {
+      clipId: id,
+      effect: "core.style",
+      param: "radius",
+      keyframes: [
+        { time: 0, value: 0 },
+        { time: 1, value: 60, easing: "power2.out" },
+      ],
+    });
+    expect(style?.params.radius.keyframes).toBeUndefined(); // alter Stand (Immer)
+    const after = mainClips()[0].effects.find((e) => e.effectId === "core.style");
+    expect(after?.params.radius.keyframes?.length).toBe(2);
+  });
+
   it("adds masks through vx_add_effect and edits them by ref", async () => {
     const { added } = await call("vx_add_clip", { mediaId: "a", duration: 3 });
     const id = (added as { id: string }[])[0].id;

@@ -2,6 +2,7 @@
 import type { BlendNext } from "./BlendNext";
 import type { Flicks } from "./Flicks";
 import type { LayerEffect } from "./LayerEffect";
+import type { LayerStyle } from "./LayerStyle";
 import type { MediaKind } from "./MediaKind";
 import type { MotionSpec } from "./MotionSpec";
 import type { StickerSpec } from "./StickerSpec";
@@ -36,4 +37,8 @@ sticker?: StickerSpec,
 /**
  * Motion-Graphics-Clip: Skript, Zeit und Werte (ausgeführt und gerastert von `vx-motion`).
  */
-motion?: MotionSpec, };
+motion?: MotionSpec, 
+/**
+ * Clip-Stil (`core.style`): Ecken, Rand, Schatten – nur Video/Bild, fehlt = keiner.
+ */
+style?: LayerStyle, };

@@ -83,6 +83,50 @@ pub struct VideoLayer {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub motion: Option<crate::motion::MotionSpec>,
+    /// Clip-Stil (`core.style`): Ecken, Rand, Schatten – nur Video/Bild, fehlt = keiner.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub style: Option<LayerStyle>,
+}
+
+/// Ecken, Rand und Schlagschatten einer Ebene, in Sequenz-Pixeln (aus Pixeln einer 1080 px hohen
+/// Fläche umgerechnet wie bei Text). Gezeichnet beim Zusammensetzen (`shaders/compose.wgsl`),
+/// Geometrie in `geometry::compose_geometry`. Farben codiert (wie Text), Rand liegt innen.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LayerStyle {
+    pub radius: f64,
+    pub border_width: f64,
+    pub border_color: [f64; 4],
+    /// Schattenfarbe mit der Deckkraft des Schattens im Alpha.
+    pub shadow_color: [f64; 4],
+    pub shadow_blur: f64,
+    pub shadow_offset: [f64; 2],
+}
+
+/// Stil zur Zeit `t`; `None`, wenn er nichts bewirkt.
+fn layer_style(effects: &[EffectInstance], t: Flicks, scale: f64) -> Option<LayerStyle> {
+    let e = find(effects, "core.style")?;
+    let col = |name: &str, default: [f64; 4]| match e.params.get(name).map(|p| evaluate(p, t)) {
+        Some(ParamValue::Color(c)) => c.map(|v| v.clamp(0.0, 1.0)),
+        _ => default,
+    };
+    let border_color = col("borderColor", [1.0, 1.0, 1.0, 1.0]);
+    let mut shadow_color = col("shadowColor", [0.0, 0.0, 0.0, 1.0]);
+    shadow_color[3] *= number(Some(e), "shadowOpacity", t, 0.0).clamp(0.0, 1.0);
+    let style = LayerStyle {
+        radius: number(Some(e), "radius", t, 0.0).max(0.0) * scale,
+        border_width: number(Some(e), "borderWidth", t, 0.0).max(0.0) * scale,
+        border_color,
+        shadow_color,
+        shadow_blur: number(Some(e), "shadowBlur", t, 40.0).max(0.0) * scale,
+        shadow_offset: vec2(Some(e), "shadowOffset", t, [0.0, 20.0]).map(|v| v * scale),
+    };
+    let visible = style.radius > 0.0
+        || (style.border_width > 0.0 && style.border_color[3] > 0.0)
+        || style.shadow_color[3] > 0.0;
+    visible.then_some(style)
 }
 
 /// Zwischenbild: `source_time` zeigt Quellbild i, `next_time` Quellbild i + 1, gemischt mit `weight`.
@@ -670,6 +714,16 @@ fn build_layer(
         opacity: opacity.clamp(0.0, 1.0),
         effects: layer_effects(effects, source_time, managed),
         blend,
+        // Stil nur für Bildmaterial: Text, Sticker und Grafiken haben eigene Formen.
+        style: matches!(source.kind, MediaKind::Video | MediaKind::Image)
+            .then(|| {
+                layer_style(
+                    effects,
+                    source_time,
+                    f64::from(seq.format.height) / crate::text::REFERENCE_HEIGHT,
+                )
+            })
+            .flatten(),
     };
     // Animationen (Ein/Aus/Kombi) in Clip-Zeit, obendrauf auf den Transform.
     let secs = |f: Flicks| f.0 as f64 / crate::time::FLICKS_PER_SECOND as f64;
@@ -958,6 +1012,41 @@ mod tests {
 
     fn project() -> ProjectFile {
         serde_json::from_str(EXAMPLE).unwrap()
+    }
+
+    #[test]
+    fn clip_style_is_scaled_and_dropped_when_it_does_nothing() {
+        let effects = |params: serde_json::Value| -> Vec<EffectInstance> {
+            serde_json::from_value(serde_json::json!([
+                { "id": "s", "effectId": "core.style", "effectVersion": 1, "enabled": true,
+                  "params": params }
+            ]))
+            .unwrap()
+        };
+        // Standard (Schatten 0 %, Radius 0) → kein Stil
+        assert_eq!(
+            layer_style(&effects(serde_json::json!({})), Flicks::ZERO, 1.0),
+            None
+        );
+        let s = layer_style(
+            &effects(serde_json::json!({
+                "radius": { "value": 30 },
+                "shadowOpacity": { "value": 0.5 },
+                "shadowColor": { "value": [0.2, 0.0, 0.0, 0.8] }
+            })),
+            Flicks::ZERO,
+            2.0,
+        )
+        .unwrap();
+        // Größen ×2 (Sequenz doppelt so hoch wie 1080), Schatten-Alpha = Farbe × Deckkraft
+        assert_eq!(s.radius, 60.0);
+        assert_eq!(s.shadow_blur, 80.0);
+        assert_eq!(s.shadow_offset, [0.0, 40.0]);
+        assert!((s.shadow_color[3] - 0.4).abs() < 1e-12);
+        // Ausgeschaltet → kein Stil
+        let mut off = effects(serde_json::json!({ "radius": { "value": 30 } }));
+        off[0].enabled = false;
+        assert_eq!(layer_style(&off, Flicks::ZERO, 1.0), None);
     }
 
     #[test]

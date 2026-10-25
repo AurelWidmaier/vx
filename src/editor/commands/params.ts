@@ -7,6 +7,12 @@ import type { EditCommand } from "../command";
  * nicht von Anfang an am Clip: die erste Änderung legt sie mit Standardwerten an (`create`) – nie bei
  * einem Bezug auf eine bestimmte Instanz (Maske).
  */
+/**
+ * Grund-Effekte, die erst mit der ersten Änderung entstehen. Alle anderen (Transform, Deckkraft,
+ * Lautstärke) hat ein Clip von Anfang an oder bewusst nicht (z. B. kein Ton an Bildern).
+ */
+const LAZY_BASE = new Set(["core.style"]);
+
 function findEffect(
   seq: Sequence,
   clipId: string,
@@ -18,7 +24,8 @@ function findEffect(
     if (!clip) continue;
     const found = findEffectByRef(clip.effects, effectId);
     const kind = EFFECT_MANIFESTS[effectId]?.kind;
-    if (found || !create || (kind !== "video-effect" && kind !== "animation")) return found;
+    const creatable = kind === "video-effect" || kind === "animation" || LAZY_BASE.has(effectId);
+    if (found || !create || !creatable) return found;
     clip.effects.push(newEffectInstance(effectId));
     return clip.effects[clip.effects.length - 1];
   }

@@ -1,5 +1,5 @@
 import { EFFECT_MANIFESTS } from "../engine/effects";
-import type { MotionSpec, StickerSpec, TextSpec, VideoLayer } from "@vx/shared-types";
+import type { LayerStyle, MotionSpec, StickerSpec, TextSpec, VideoLayer } from "@vx/shared-types";
 import scenesFile from "../../tests/golden/scenes.json";
 import { Compositor } from "../engine/compositor";
 import { loadCore } from "../engine/core";
@@ -37,6 +37,8 @@ interface SceneLayer {
   text?: TextSpec;
   /** Motion-Ebene: Skript (vx-motion per WASM), Ausschnitt wie in der Vorschau. */
   motion?: MotionSpec;
+  /** Clip-Stil in Szenen-Pixeln (wie `VideoLayer.style`). */
+  style?: LayerStyle;
 }
 
 interface SceneEffect {
@@ -212,6 +214,7 @@ export async function runGolden(): Promise<GoldenResult[]> {
               uniforms: [...core.packEffectUniforms(e.effectId, JSON.stringify(e.params))],
             })),
         ...(l.blend ? { blend: { nextTime: 0, weight: l.blend.weight } } : {}),
+        ...(l.style ? { style: l.style } : {}),
       };
       // Gedrehte Quelle: Renderer dreht selbst (wie bei Originalen ohne Proxy).
       return { layer, frame: frames[i], next: nexts[i], preRotated: !l.sourceRotation };

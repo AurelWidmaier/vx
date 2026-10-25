@@ -556,6 +556,7 @@ mod tests {
                 "core.motion",
                 "core.opacity",
                 "core.sticker",
+                "core.style",
                 "core.text",
                 "core.transform",
                 "core.volume",

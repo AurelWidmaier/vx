@@ -113,6 +113,9 @@ struct SceneLayer {
     /// Motion-Ebene: Skript (vx-motion), volle Fläche in Szenengröße wie der Export.
     #[serde(default)]
     motion: Option<vx_core::motion::MotionSpec>,
+    /// Clip-Stil in Szenen-Pixeln (wie `VideoLayer.style`).
+    #[serde(default)]
+    style: Option<vx_core::resolve::LayerStyle>,
 }
 
 #[derive(Deserialize)]
@@ -291,6 +294,7 @@ fn main() {
                     text: None,
                     sticker: None,
                     motion: None,
+                    style: l.style.clone(),
                 };
                 let next = l
                     .blend

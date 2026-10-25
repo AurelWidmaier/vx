@@ -1,13 +1,13 @@
 //! GPU-Compositor für den Export (wgpu, ohne Fenster).
 //!
 //! Gleiche Laufzeit wie die Vorschau (`shaders/`, dieselben WGSL-Dateien): Eingang je Ebene in
-//! lineares Rec.709 (Float16) → Zusammensetzen (Geometrie aus `vx_core::geometry::layer_quad`,
+//! lineares Rec.709 (Float16) → Zusammensetzen (Geometrie aus `vx_core::geometry::compose_geometry`,
 //! Überblendung wie in der Vorschau) → Ausgabe 16 bit je Kanal (`rgba64le` für ffmpeg).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use thiserror::Error;
-use vx_core::geometry::layer_quad;
+use vx_core::geometry::{compose_geometry, compose_vertices};
 use vx_core::resolve::VideoLayer;
 use wgpu::util::DeviceExt;
 
@@ -493,9 +493,14 @@ impl Renderer {
                 entry_point: Some("vs"),
                 compilation_options: Default::default(),
                 buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: 16,
+                    // [x, y, u, v, lx, ly, 0, 0] – `geometry::compose_geometry`
+                    array_stride: 32,
                     step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2],
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Float32x2,
+                        1 => Float32x2,
+                        2 => Float32x2
+                    ],
                 })],
             },
             primitive: wgpu::PrimitiveState {
@@ -1013,9 +1018,11 @@ impl Renderer {
     ) -> (wgpu::Buffer, wgpu::BindGroup) {
         let device = &self.device;
         // Ecken wie `layer_quad`: oben links, unten links, oben rechts, unten rechts.
-        let quad: [f32; 16] = [
+        let quad = compose_vertices(&[
             -1.0, 1.0, 0.0, 0.0, -1.0, -1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, -1.0, 1.0, 1.0,
-        ];
+        ]);
+        let mut layer = [0f32; 16];
+        layer[0] = opacity;
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("full-quad"),
             contents: bytemuck::cast_slice(&quad),
@@ -1023,7 +1030,7 @@ impl Renderer {
         });
         let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("full-quad"),
-            contents: bytemuck::cast_slice(&[opacity, 0.0, 0.0, 0.0]),
+            contents: bytemuck::cast_slice(&layer),
             usage: wgpu::BufferUsages::UNIFORM,
         });
         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1282,7 +1289,7 @@ impl Renderer {
             );
             let linear_view = current;
             // Quelle ist bereits gedreht (ffmpeg dreht beim Decodieren).
-            let quad = layer_quad(
+            let geometry = compose_geometry(
                 l.layer,
                 l.width as f64,
                 l.height as f64,
@@ -1292,12 +1299,12 @@ impl Renderer {
             );
             let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("quad"),
-                contents: bytemuck::cast_slice(&quad),
+                contents: bytemuck::cast_slice(&geometry.vertices),
                 usage: wgpu::BufferUsages::VERTEX,
             });
             let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("layer"),
-                contents: bytemuck::cast_slice(&[l.layer.opacity as f32, 0.0, 0.0, 0.0]),
+                contents: bytemuck::cast_slice(&geometry.uniform),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
             let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1462,6 +1469,7 @@ mod tests {
             text: None,
             sticker: None,
             motion: None,
+            style: None,
         }
     }
 

@@ -693,4 +693,13 @@ templates.rs` rendert jede über ihre Dauer (Kontaktbogen `target/vx-motion-temp
   GSAP-Kurven `ease::gsap` (`power3.inOut`, `back.out(1.7)`, `elastic.out(1, 0.3)`, `steps(5)` …), gegen GSAP 3.12.5
   auf 1e-6 geprüft; Keyframes nehmen GSAP-Namen als Bezier-Näherung (`gsapEasing` in `commands/params.ts`;
   elastic/bounce/steps → Fehler mit Hinweis auf Skript).
+  MG3 erledigt (2026-10-25, Clip-Stil): Effekt `core.style` (Grund-Effekt, entsteht erst mit der ersten Änderung –
+  `LAZY_BASE` in `commands/params.ts`): Eckenradius, Rand (innen) + Farbe, Schatten (Deckkraft, Farbe, Weichheit,
+  Versatz), Größen in px einer 1080er-Fläche, keyframefähig. `resolve()` → `VideoLayer.style` (`LayerStyle` in
+  Sequenz-Pixeln, nur Video/Bild, entfällt wenn wirkungslos). Geometrie EINMAL `geometry::compose_geometry`: Viereck
+  um den Schatten erweitert (UV laufen linear weiter), Ecken jetzt `[x, y, u, v, lx, ly, 0, 0]` (32 Byte) + Uniform
+  `Layer` 16 Werte; WASM `composeGeometry`/`composeGeometryRegion` (ersetzt `layerQuadRegion`). `compose.wgsl`:
+  Abstandsfeld `round_box`, Kantenglättung über `fwidth`, Rand, Schatten darunter (smoothstep über ±Weichheit);
+  ohne Stil unveränderter Weg. Inspector Video → Einfach Abschnitt „Stil“; KI über `vx_set_params`/`vx_set_keyframes`
+  `core.style`. Golden „clip-style“ max. 1, alle anderen Szenen unverändert.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

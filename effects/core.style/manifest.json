@@ -1,0 +1,83 @@
+{
+  "id": "core.style",
+  "version": 1,
+  "kind": "base",
+  "label": { "de": "Stil", "en": "Style" },
+  "params": [
+    {
+      "name": "radius",
+      "label": { "de": "Eckenradius", "en": "Corner radius" },
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 1000,
+      "step": 1,
+      "unit": "px",
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "borderWidth",
+      "label": { "de": "Rand", "en": "Border" },
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 200,
+      "step": 1,
+      "unit": "px",
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "borderColor",
+      "label": { "de": "Randfarbe", "en": "Border color" },
+      "type": "color",
+      "default": [1, 1, 1, 1],
+      "keyframable": true
+    },
+    {
+      "name": "shadowOpacity",
+      "label": { "de": "Schatten", "en": "Shadow" },
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "displayScale": 100,
+      "unit": "%",
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "shadowColor",
+      "label": { "de": "Schattenfarbe", "en": "Shadow color" },
+      "type": "color",
+      "default": [0, 0, 0, 1],
+      "keyframable": true
+    },
+    {
+      "name": "shadowBlur",
+      "label": { "de": "Weichheit", "en": "Softness" },
+      "type": "number",
+      "default": 40,
+      "min": 0,
+      "max": 300,
+      "step": 1,
+      "unit": "px",
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "shadowOffset",
+      "label": { "de": "Versatz", "en": "Offset" },
+      "type": "vec2",
+      "default": [0, 20],
+      "min": -500,
+      "max": 500,
+      "step": 1,
+      "unit": "px",
+      "control": "vec2",
+      "keyframable": true
+    }
+  ]
+}
