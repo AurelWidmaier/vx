@@ -12,8 +12,12 @@ import { useUi } from "./ui-store";
 import { viewMenuEntries } from "./view-menu";
 import { ExportDialog } from "./ExportDialog";
 import { SaveStatus } from "./SaveStatus";
+import { Tabs } from "../ui/Tabs";
 
-/** Kopfzeile (36 px): Menü + Speicherstatus | Projektname | Layout, Teilen, Exportieren. */
+/**
+ * Kopfzeile (36 px): Menü + Speicherstatus | Projektname + Arbeitsbereich (Schnitt/Farbe) | Layout,
+ * Teilen, Exportieren.
+ */
 export function TitleBar() {
   const { t } = useTranslation();
   const name = useEditor((s) => s.project.name);
@@ -31,7 +35,10 @@ export function TitleBar() {
         <AppMenu />
         <SaveStatus />
       </span>
-      <span className="title-bar__project">{name}</span>
+      <span className="title-bar__center">
+        <span className="title-bar__project">{name}</span>
+        <WorkspaceSwitch />
+      </span>
       <span className="title-bar__right">
         {jobCount > 0 && (
           <span className="job-indicator" title={t("app.backgroundJobs", { count: jobCount })}>
@@ -60,5 +67,25 @@ export function TitleBar() {
       </span>
       {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}
     </header>
+  );
+}
+
+/** Umschalter Schnitt | Farbe – beide Seiten sind Befehle (Tasten frei belegbar). */
+function WorkspaceSwitch() {
+  const { t } = useTranslation();
+  const workspace = useUi((s) => s.workspace);
+  const edit = useCommand("workspace.edit");
+  const color = useCommand("workspace.color");
+  return (
+    <Tabs
+      className="title-bar__workspace"
+      ariaLabel={t("workspace.switch")}
+      value={workspace}
+      onChange={(v) => (v === "color" ? color.run() : edit.run())}
+      items={[
+        { value: "edit", label: t("workspace.edit") },
+        { value: "color", label: t("workspace.color") },
+      ]}
+    />
   );
 }

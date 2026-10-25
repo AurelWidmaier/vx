@@ -30,7 +30,7 @@ function selectedVideoClips(): MediaClip[] {
 }
 
 /** Inhaltszeit des Kopfs im Clip (für animierte Werte), sonst `undefined`. */
-function clipTimeAtPlayhead(clip: Clip): number | undefined {
+export function clipTimeAtPlayhead(clip: Clip): number | undefined {
   const t = useTransport.getState().playhead;
   return t >= clip.start && t < clipEnd(clip) ? sequenceToClipMarker(clip, t) : undefined;
 }

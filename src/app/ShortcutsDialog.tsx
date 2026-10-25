@@ -41,6 +41,7 @@ const TABS: readonly { value: CommandCategory; key: string }[] = [
   { value: "timeline", key: "shortcuts.tabTimeline" },
   { value: "player", key: "shortcuts.tabPlayer" },
   { value: "basic", key: "shortcuts.tabBasic" },
+  { value: "color", key: "shortcuts.tabColor" },
   { value: "other", key: "shortcuts.tabOther" },
 ];
 

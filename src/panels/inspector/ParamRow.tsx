@@ -12,6 +12,7 @@ import { NumberField } from "../../ui/NumberField";
 import { PropertyRow } from "../../ui/PropertyRow";
 import { Slider } from "../../ui/Slider";
 import { Switch } from "../../ui/Switch";
+import { Tooltip } from "../../ui/Tooltip";
 import type { NumberSpec } from "../../ui/value";
 
 /** Grenzen/Schritt für die Anzeige (Modellwert × `displayScale`). */
@@ -50,6 +51,8 @@ export function ParamRow({
   label: labelOverride,
   gradient,
   spec: specOverride,
+  markEdited,
+  hint,
 }: {
   effectId: string;
   name: string;
@@ -65,6 +68,10 @@ export function ParamRow({
   gradient?: string;
   /** Beschreibung ohne Manifest (Einstellungen eines Motion-Skripts). */
   spec?: ParamSpec;
+  /** Farb-Workspace: Regler, deren Wert vom Standard abweicht, in der Akzentfarbe. */
+  markEdited?: boolean;
+  /** Tooltip am Regler (z. B. Bedienhinweise). */
+  hint?: string;
 }) {
   const { i18n } = useTranslation();
   const spec = specOverride ?? paramSpec(effectId, name);
@@ -164,20 +171,32 @@ export function ParamRow({
     );
   }
   if (spec.control === "slider") {
+    const animated = isAnimated(effect, name);
+    const edited = markEdited === true && (animated || n !== asNumber(spec.default, 0));
+    const slider = (
+      <Slider
+        value={n * k}
+        spec={ui}
+        defaultValue={asNumber(spec.default, 0) * k}
+        detents={spec.detents?.map((d) => d * k)}
+        origin={spec.origin === undefined ? undefined : spec.origin * k}
+        gradient={gradient ?? (spec.track ? `var(--track-${spec.track})` : undefined)}
+        edited={edited}
+        ariaLabel={label}
+        disabled={disabled}
+        onChange={(v) => set(v / k)}
+        onChangeEnd={onEnd}
+      />
+    );
     return (
       <PropertyRow label={label} layout="stacked" trailing={trailing}>
-        <Slider
-          value={n * k}
-          spec={ui}
-          defaultValue={asNumber(spec.default, 0) * k}
-          detents={spec.detents?.map((d) => d * k)}
-          origin={spec.origin === undefined ? undefined : spec.origin * k}
-          gradient={gradient ?? (spec.track ? `var(--track-${spec.track})` : undefined)}
-          ariaLabel={label}
-          disabled={disabled}
-          onChange={(v) => set(v / k)}
-          onChangeEnd={onEnd}
-        />
+        {hint ? (
+          <Tooltip label={`${label} · ${hint}`}>
+            <div className="property-row__hint">{slider}</div>
+          </Tooltip>
+        ) : (
+          slider
+        )}
         {field}
       </PropertyRow>
     );

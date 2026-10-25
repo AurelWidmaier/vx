@@ -190,6 +190,11 @@ pub struct LayerEffect {
     #[serde(default, skip_serializing_if = "Snapshot::is_none")]
     #[ts(as = "Option<Snapshot>", optional)]
     pub snapshot: Snapshot,
+    /// Effekt-Instanz am Clip (für Pipetten/Messungen „vor dieser Ebene“); fehlt bei
+    /// zusammengefassten Masken.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub instance: Option<String>,
 }
 
 /// Rolle eines Effekts beim gemerkten Zwischenbild (`LayerEffect::snapshot`).
@@ -287,6 +292,7 @@ pub fn layer_effects(effects: &[EffectInstance], t: Flicks, managed: bool) -> Ve
                     uniforms: crate::effects::pack_uniforms(m, value),
                     resource,
                     snapshot: Snapshot::None,
+                    instance: Some(e.id.clone()),
                 },
             ))
         })
@@ -319,6 +325,7 @@ pub fn layer_effects(effects: &[EffectInstance], t: Flicks, managed: bool) -> Ve
             (
                 mask_order,
                 LayerEffect {
+                    instance: None,
                     effect_id: m.id.clone(),
                     uniforms: crate::effects::pack_masks(&color, MaskKind::Color),
                     resource: None,
@@ -338,6 +345,7 @@ pub fn layer_effects(effects: &[EffectInstance], t: Flicks, managed: bool) -> Ve
             (
                 mask_order,
                 LayerEffect {
+                    instance: None,
                     effect_id: m.id.clone(),
                     uniforms: crate::effects::pack_masks(&clip, MaskKind::Clip),
                     resource: None,
@@ -398,6 +406,7 @@ pub fn backdrop_effects(sigma_px: f64, height: f64) -> Vec<LayerEffect> {
     let passes = ((sigma_px / one).powi(2).ceil() as usize).clamp(1, BACKDROP_PASSES);
     let radius = (sigma_px / (passes as f64).sqrt() / one).min(1.0);
     let effect = LayerEffect {
+        instance: None,
         effect_id: "fx.blur".into(),
         uniforms: crate::effects::pack_uniforms(m, |name| {
             (name == "radius").then_some(crate::model::ParamValue::Number(radius))

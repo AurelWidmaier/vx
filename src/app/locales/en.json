@@ -16,7 +16,11 @@
     "mediaPool": "Media",
     "preview": "Player",
     "inspector": "Properties",
-    "timeline": "Timeline"
+    "timeline": "Timeline",
+    "colorGrading": "Color grade",
+    "colorClips": "Clips",
+    "colorScopes": "Scopes",
+    "colorStills": "Reference stills"
   },
   "mediaPool": {
     "categories": {
@@ -318,7 +322,11 @@
     "insertSticker": "Insert sticker",
     "insertSubtitles": "Insert subtitles",
     "setKeyframes": "Change animation",
-    "insertMotion": "Insert motion graphic"
+    "insertMotion": "Insert motion graphic",
+    "addGradeLayer": "Add grade layer",
+    "removeGradeLayer": "Remove grade layer",
+    "moveGradeLayer": "Move grade layer",
+    "resetGradeLayer": "Reset grade layer"
   },
   "file": {
     "menu": "File",
@@ -518,7 +526,17 @@
       "pipette": "Eyedropper (pick color range)",
       "importLut": "Import LUT …",
       "savePreset": "Save color preset",
-      "toggleManagement": "Color management (pro) on/off"
+      "toggleManagement": "Color management (pro) on/off",
+      "openWorkspace": "Open in color workspace",
+      "auto": "Auto (one-time suggestion)",
+      "pipetteWhiteBalance": "Eyedropper: white balance",
+      "pipetteBlackPoint": "Eyedropper: black point",
+      "pipetteWhitePoint": "Eyedropper: white point",
+      "addLayer": "Add grade layer",
+      "removeLayer": "Remove grade layer",
+      "resetLayer": "Reset grade layer",
+      "upgradeProcess": "Switch to current process",
+      "toggleLayer": "Grade layer on/off"
     },
     "audio": {
       "normalizeLoudness": "Normalize loudness (EBU R128)",
@@ -542,6 +560,10 @@
     "motion": {
       "saveTemplate": "Save as template",
       "addSounds": "Add sounds"
+    },
+    "workspace": {
+      "edit": "Edit workspace",
+      "color": "Color workspace"
     }
   },
   "shortcuts": {
@@ -581,7 +603,8 @@
     "importFailed": "The file is not a valid shortcut profile.",
     "fileFailed": "Could not read/write the file: {{error}}",
     "fileFilter": "Shortcut profile",
-    "renameLabel": "Profile name"
+    "renameLabel": "Profile name",
+    "tabColor": "Color"
   },
   "markers": {
     "title": "Markers",
@@ -865,5 +888,37 @@
     "soundsAdded": "Added {{count}} sounds",
     "soundsMissing": "Unknown sounds: {{names}}",
     "soundsFailed": "Could not add the sounds"
+  },
+  "workspace": {
+    "switch": "Workspace",
+    "edit": "Edit",
+    "color": "Color"
+  },
+  "grade": {
+    "layer": "Layer {{n}}",
+    "layers": "Grade layers",
+    "noClip": "Select a clip",
+    "legacy": "Legacy process (Adjust)",
+    "legacyInfo": "This clip comes from an older project and renders exactly as before. The current process has a true white balance (Bradford), black/white point, and applies whites/blacks before the other tone controls.",
+    "whiteBalance": "White balance",
+    "tone": "Tone",
+    "levels": "Black/white point",
+    "resetLevels": "Reset black/white point",
+    "toneInfo": "Whites and blacks act internally before contrast, highlights and shadows – they set the levels the other controls refer to.",
+    "sliderHint": "Double-click: reset · Shift: fine · Alt: fast · Ctrl: snap",
+    "edited": "Edited",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "rename": "Rename",
+    "probeOnlyMedia": "Eyedroppers and Auto measure video and image clips only",
+    "pipetteAverage": "Ctrl-click averages {{n}} × {{n}} pixels",
+    "stillsEmpty": "Reference stills",
+    "scopesEmpty": "Scopes",
+    "clipsEmpty": "No clips in the sequence",
+    "graded": "Graded",
+    "mix": "Layer opacity",
+    "creativeInterim": "Creative",
+    "basic": "Basic correction",
+    "vignette": "Vignette"
   }
 }

@@ -13,4 +13,9 @@ resource?: string,
  * Zwischenbild der Kette: vor diesem Effekt merken bzw. statt `orig` binden (Masken der
  * Farbkorrektur mischen zwischen dem Bild vor und nach der Korrektur).
  */
-snapshot?: Snapshot, };
+snapshot?: Snapshot, 
+/**
+ * Effekt-Instanz am Clip (für Pipetten/Messungen „vor dieser Ebene“); fehlt bei
+ * zusammengefassten Masken.
+ */
+instance?: string, };

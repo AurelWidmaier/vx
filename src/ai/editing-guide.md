@@ -90,6 +90,22 @@ Show details with `vx_zoom_region` (region in source pixels, highlight frame), h
 name the area with the `label-tab` template below the card. To play a result full screen use
 `vx_screen_card {mode: "full"}`. Keep camera punch-ins (`vx_punch_in`) off the screen sections.
 
+## Color
+
+Grade with the color tools, never by guessing a look:
+
+1. Read first: `vx_color_get` (layers, edited values, parameter ranges). Legacy layers (process "v1")
+   come from old projects – convert with `vx_color_set {upgradeProcess: true}` before using the
+   white-balance eyedropper.
+2. Basic correction per clip on layer 1: `vx_color_auto` as a starting point, or `vx_color_pick`
+   (whiteBalance on something that should be neutral gray/white; blackPoint/whitePoint only on true
+   black/white). Then refine with `vx_color_set` – small steps (exposure ±0.3 EV, others ±0.1).
+3. Looks go on a separate layer (`newLayer: "Look"`) so the correction stays readable; whites/blacks
+   act before contrast/highlights/shadows.
+4. Matching shots: the same subject should look the same across cuts – compare with
+   `vx_render_frames` side by side, adjust temperature/tint/exposure per clip.
+5. Always check the result with `vx_render_frames`; keep skin natural, never clip faces to white.
+
 ## Working with the user
 
 - Respect their style notes below; when they tell you a preference ("no emojis", "faster cuts", "my brand colour

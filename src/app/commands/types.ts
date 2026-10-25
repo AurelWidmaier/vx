@@ -11,11 +11,11 @@ import type { EditorState } from "../../editor/store";
 export type CommandId = string;
 
 /** Reiter im Kurzbefehle-Dialog. */
-export type CommandCategory = "basic" | "timeline" | "player" | "other";
+export type CommandCategory = "basic" | "timeline" | "player" | "color" | "other";
 
 /** Wo eine Taste gilt. `global` gilt überall (und kollidiert deshalb mit jedem Kontext). */
 export type ShortcutContext =
-  "global" | "timeline" | "player" | "inspector" | "mediaPool" | "dialog";
+  "global" | "timeline" | "player" | "inspector" | "mediaPool" | "color" | "dialog";
 
 /**
  * Plattformneutrale Belegung. `chord` in fester Schreibweise: Modifier in der Reihenfolge

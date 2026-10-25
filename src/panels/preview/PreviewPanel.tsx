@@ -14,6 +14,7 @@ import { togglePlayback, usePlayback } from "../../engine/playback";
 import { useLuts } from "../../engine/luts";
 import { useProxies } from "../../engine/proxies";
 import { cacheKey } from "../../engine/thumbnails";
+import { setActivePreview } from "../../engine/preview-probe";
 import { PreviewEngine, type SourceStatus } from "../../engine/preview-engine";
 import { useCore } from "../../engine/useCore";
 import { formatAspect } from "../../ui/format";
@@ -64,6 +65,7 @@ export function PreviewPanel() {
         }
         engine = e;
         engineRef.current = e;
+        setActivePreview(e);
         if (import.meta.env.DEV) Object.assign(window, { __vxPreview: e });
         e.onStatus = (id, status) => setStatuses((s) => ({ ...s, [id]: status }));
         void e.gpuLost.then((message) => {
@@ -102,6 +104,7 @@ export function PreviewPanel() {
     return () => {
       disposed = true;
       for (const u of unsubscribers) u();
+      if (engine) setActivePreview(null);
       engine?.destroy();
       engineRef.current = null;
     };

@@ -2,6 +2,8 @@ import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
 import { applyPipette } from "../../editor/color-actions";
+import { applyGradePipette, isGradePipette } from "../../editor/grade-actions";
+import { selectRootSequence, useEditor } from "../../editor/store";
 
 /**
  * Pipette (Befehl `color.pipette`): liegt über dem Player-Bild, solange sie aktiv ist. Ein Klick liest
@@ -17,6 +19,17 @@ export function PipetteOverlay({ canvas }: { canvas: RefObject<HTMLCanvasElement
     const c = canvas.current;
     if (!c) return;
     const rect = c.getBoundingClientRect();
+    if (isGradePipette(active)) {
+      // Grade-Ebene: gemessen wird das Bild vor der Ebene (Sequenz-Pixel), Strg = Mittelwert.
+      const { width, height } = selectRootSequence(useEditor.getState()).format;
+      const point: [number, number] = [
+        ((e.clientX - rect.left) / rect.width) * width,
+        ((e.clientY - rect.top) / rect.height) * height,
+      ];
+      void applyGradePipette(active, point, e.ctrlKey || e.metaKey);
+      useUi.getState().setPipette(null);
+      return;
+    }
     const x = Math.floor(((e.clientX - rect.left) / rect.width) * c.width);
     const y = Math.floor(((e.clientY - rect.top) / rect.height) * c.height);
     // WebGPU-Canvas über ein 2D-Canvas auslesen (1 Bildpunkt).

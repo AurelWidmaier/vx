@@ -10,8 +10,24 @@ interface SectionProps {
   /** Rechts in der Kopfzeile (Zurücksetzen, Keyframe-Raute, Invertieren …). */
   actions?: ReactNode;
   defaultOpen?: boolean;
+  /** Werte weichen vom Standard ab: Punkt in der Akzentfarbe hinter dem Titel. */
+  edited?: boolean;
+  /** Beschriftung des Punkts (Screenreader/Tooltip). */
+  editedLabel?: string;
+  /** Auf-/Zugeklappt merken (localStorage, pro Gerät). */
+  persistKey?: string;
   children: ReactNode;
   className?: string;
+}
+
+function storedOpen(key: string | undefined, fallback: boolean): boolean {
+  if (!key) return fallback;
+  try {
+    const v = localStorage.getItem(`vx.section.${key}`);
+    return v === null ? fallback : v === "1";
+  } catch {
+    return fallback;
+  }
 }
 
 /** Einklappbarer Abschnitt im Eigenschaften-Panel („Verwandeln“, „Einfach“, „Maske“ …). */
@@ -21,10 +37,22 @@ export function Section({
   onEnabledChange,
   actions,
   defaultOpen = true,
+  edited,
+  editedLabel,
+  persistKey,
   children,
   className,
 }: SectionProps) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpenState] = useState(() => storedOpen(persistKey, defaultOpen));
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    if (!persistKey) return;
+    try {
+      localStorage.setItem(`vx.section.${persistKey}`, next ? "1" : "0");
+    } catch {
+      // nicht speicherbar – kein Problem
+    }
+  };
   const bodyId = useId();
   const toggleable = enabled !== undefined && onEnabledChange !== undefined;
   return (
@@ -44,6 +72,14 @@ export function Section({
           onClick={() => setOpen(!open)}
         >
           {title}
+          {edited && (
+            <span
+              className="section__edited"
+              role="img"
+              aria-label={editedLabel}
+              title={editedLabel}
+            />
+          )}
           <ChevronDown
             size={12}
             strokeWidth={2.5}

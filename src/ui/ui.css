@@ -401,6 +401,19 @@
   opacity: 0.4;
 }
 
+/* Tooltip-Anker um einen Slider (Bedienhinweise im Farb-Workspace). */
+.property-row__hint {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Bearbeitet (Wert ≠ Standard): Zustandsfarbe am Griff und an der Füllung. */
+.slider.is-edited .slider__thumb,
+.slider.is-edited .slider__fill {
+  background: var(--accent);
+}
+
 /* ---------- Zahlenfeld ---------- */
 
 .number-field {
@@ -778,6 +791,14 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+.section__edited {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .section__chevron {

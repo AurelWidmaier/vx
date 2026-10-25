@@ -10,6 +10,10 @@ const FOCUS: Record<string, ShortcutContext> = {
   preview: "player",
   inspector: "inspector",
   "media-pool": "mediaPool",
+  "color-grading": "color",
+  "color-clips": "color",
+  "color-scopes": "color",
+  "color-stills": "color",
 };
 
 /** Rahmen (Karte) um ein registriertes Panel; Titelzeile nur, wenn das Panel sie wünscht. */

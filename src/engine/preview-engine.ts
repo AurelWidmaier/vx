@@ -8,7 +8,7 @@ import type {
 } from "@vx/shared-types";
 import { mediaUrl } from "../ipc/media";
 import { forceProxy, hasAlpha, needsProxy, proxyPath } from "./proxies";
-import { Compositor, type LayerFrame } from "./compositor";
+import { Compositor, type LayerFrame, type ProbeRequest, type ProbeResult } from "./compositor";
 import { coreIfLoaded, loadCore } from "./core";
 import { ensureFontVariant, useFonts } from "./fonts";
 import { ensureSticker, useStickers } from "./stickers";
@@ -123,6 +123,8 @@ export class PreviewEngine {
   /** Medien, deren Vorschau aus einem Proxy kommt (Rotation ist dort schon eingerechnet). */
   private readonly proxied = new Set<string>();
   private wanted: number | null = null;
+  /** Zuletzt angeforderte Zeit (`show`). */
+  private requested: number | null = null;
   private playing = false;
   /** Bereits vorgewärmte Clips (pro Wiedergabe), damit nicht jedes Bild erneut vorgewärmt wird. */
   private readonly prewarmed = new Set<string>();
@@ -196,8 +198,21 @@ export class PreviewEngine {
     }
   }
 
+  /**
+   * Misst ein Zwischenbild einer Ebene (Pipetten, Auto): zeichnet das aktuelle Bild neu und nimmt die
+   * Ebene vor der gewünschten Effekt-Instanz auf. `null`, wenn sie nicht im Bild ist.
+   */
+  probe(req: ProbeRequest): Promise<ProbeResult | null> {
+    const result = this.compositor.probe(req);
+    // Zuletzt gewünschte Zeit (nicht die zuletzt gezeichnete): sonst überschriebe die Messung einen
+    // gerade angeforderten neuen Abspielkopf mit dem alten Bild.
+    if (this.requested !== null) this.show(this.requested);
+    return result;
+  }
+
   /** Fordert das Bild zum Zeitpunkt `t` (Flicks) an. */
   show(t: number): void {
+    this.requested = t;
     this.wanted = t;
     if (!this.rendering) void this.loop();
   }

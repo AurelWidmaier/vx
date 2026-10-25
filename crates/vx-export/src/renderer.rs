@@ -1714,6 +1714,7 @@ mod tests {
     fn adjust(name: &str, value: f64) -> vx_core::resolve::LayerEffect {
         let m = vx_core::effects::manifest("core.grade").unwrap();
         vx_core::resolve::LayerEffect {
+            instance: None,
             snapshot: Default::default(),
             effect_id: "core.grade".into(),
             resource: None,
@@ -1785,6 +1786,7 @@ mod tests {
             let value = |n: &str| case.iter().find(|(k, _)| *k == n).map(|(_, v)| v.clone());
             let mut l = layer(1.0, 1.0);
             l.effects = vec![vx_core::resolve::LayerEffect {
+                instance: None,
                 snapshot: Default::default(),
                 effect_id: "core.grade".into(),
                 resource: None,
@@ -2013,6 +2015,7 @@ mod tests {
         let Some(r) = renderer(64, 36) else { return };
         let m = vx_core::effects::manifest("core.hsl").unwrap();
         let hsl = vx_core::resolve::LayerEffect {
+            instance: None,
             snapshot: Default::default(),
             effect_id: "core.hsl".into(),
             resource: None,
@@ -2057,6 +2060,7 @@ mod tests {
         let Some(r) = renderer(64, 36) else { return };
         let m = vx_core::effects::manifest("core.wheels").unwrap();
         let wheels = |intensity: f64| vx_core::resolve::LayerEffect {
+            instance: None,
             snapshot: Default::default(),
             effect_id: "core.wheels".into(),
             resource: None,
@@ -2125,6 +2129,7 @@ mod tests {
         r.set_lut_dir(Some(dir.clone()));
         let m = vx_core::effects::manifest("core.lut").unwrap();
         let lut = |id: &str| vx_core::resolve::LayerEffect {
+            instance: None,
             snapshot: Default::default(),
             effect_id: "core.lut".into(),
             resource: Some(id.into()),
@@ -2259,6 +2264,7 @@ mod tests {
                 .collect();
             let mut l = layer(1.0, 1.0);
             l.effects = vec![vx_core::resolve::LayerEffect {
+                instance: None,
                 snapshot: Default::default(),
                 effect_id: "core.colorspace".into(),
                 resource: None,
@@ -2309,6 +2315,7 @@ mod tests {
         let adj = vx_core::resolve::AdjustmentLayer {
             below: 1,
             effects: vec![vx_core::resolve::LayerEffect {
+                instance: None,
                 snapshot: Default::default(),
                 effect_id: "core.grade".into(),
                 resource: None,

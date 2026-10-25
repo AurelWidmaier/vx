@@ -25,7 +25,7 @@ export type CurveChannel = (typeof CURVE_CHANNELS)[number];
 export const CURVE_MIN_GAP = 0.02;
 
 /** Ausgewählter Videoclip oder Anpassungsclip (Inspector „Anpassen“). */
-function colorTarget(): Clip | null {
+export function colorTarget(): Clip | null {
   const ids = new Set(liveSelection());
   return (
     selectRootSequence(useEditor.getState())

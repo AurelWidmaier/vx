@@ -1,7 +1,7 @@
 import { InfoTip } from "../../ui/InfoTip";
 import type { Clip } from "@vx/shared-types";
 import { useEffect, useState } from "react";
-import { LutControls } from "../inspector/ClipInspector";
+import { LutControls } from "../color/color-sections";
 import { useTranslation } from "react-i18next";
 import { FileInput } from "lucide-react";
 import { useCommand } from "../../app/commands/useCommand";

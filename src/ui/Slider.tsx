@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 import {
   clampValue,
+  dragFactor,
   modifierFactor,
   positionToValue,
   snapToDetents,
@@ -27,6 +28,8 @@ interface SliderProps extends ValueGestureProps {
   origin?: number;
   /** CSS-Hintergrund der Spur (Farbverlauf für Temperatur, Farbton …); ersetzt die Füllung. */
   gradient?: string;
+  /** Wert weicht vom Standard ab: Griff und Füllung in der Akzentfarbe (Farb-Workspace). */
+  edited?: boolean;
   ariaLabel: string;
   /** Lesbarer Wert für Screenreader („1,5 dB“). */
   valueText?: string;
@@ -36,7 +39,8 @@ interface SliderProps extends ValueGestureProps {
 
 /**
  * Schieberegler: dünne Spur, runder Griff. Doppelklick = Zurücksetzen; Pfeiltasten = Schritt,
- * Umschalt = fein, Strg = grob, Bild↑/↓ = 10 Schritte, Pos1/Ende = Grenzen.
+ * Umschalt = fein, Strg = grob, Bild↑/↓ = 10 Schritte, Pos1/Ende = Grenzen. Ziehen: Klick setzt den
+ * Wert, danach relativ – Umschalt fein, Alt schnell, Strg rastet auf 10 Schritte.
  */
 export function Slider({
   value,
@@ -45,6 +49,7 @@ export function Slider({
   detents = [],
   origin,
   gradient,
+  edited,
   ariaLabel,
   valueText,
   disabled,
@@ -54,12 +59,35 @@ export function Slider({
 }: SliderProps) {
   const track = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
+  // Bezugspunkt des relativen Ziehens; wechselt der Faktor (Umschalt/Alt), beginnt ein neuer.
+  const anchor = useRef<{ x: number; pos: number; factor: number } | null>(null);
 
-  const fromPointer = (clientX: number) => {
+  const snap = (raw: number, coarse: boolean) =>
+    coarse
+      ? snapToStep(raw, { ...spec, step: spec.step * 10 })
+      : snapToStep(snapToDetents(raw, spec, detents), spec);
+
+  const fromPointer = (e: {
+    clientX: number;
+    shiftKey: boolean;
+    altKey: boolean;
+    ctrlKey: boolean;
+    metaKey: boolean;
+  }) => {
     const rect = track.current?.getBoundingClientRect();
     if (!rect || rect.width === 0) return value;
-    const raw = positionToValue((clientX - rect.left) / rect.width, spec);
-    return snapToStep(snapToDetents(raw, spec, detents), spec);
+    const factor = dragFactor(e);
+    const a = anchor.current;
+    if (!a || a.factor !== factor) {
+      const pos = a
+        ? a.pos + ((e.clientX - a.x) / rect.width) * a.factor
+        : (e.clientX - rect.left) / rect.width;
+      anchor.current = { x: e.clientX, pos: Math.min(1, Math.max(0, pos)), factor };
+    }
+    const now = anchor.current;
+    if (!now) return value;
+    const pos = now.pos + ((e.clientX - now.x) / rect.width) * factor;
+    return snap(positionToValue(pos, spec), e.ctrlKey || e.metaKey);
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -67,14 +95,16 @@ export function Slider({
     e.currentTarget.setPointerCapture(e.pointerId);
     e.currentTarget.focus();
     dragging.current = true;
-    onChange(fromPointer(e.clientX));
+    anchor.current = null;
+    onChange(fromPointer(e));
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (dragging.current) onChange(fromPointer(e.clientX));
+    if (dragging.current) onChange(fromPointer(e));
   };
   const endDrag = () => {
     if (!dragging.current) return;
     dragging.current = false;
+    anchor.current = null;
     onChangeEnd?.();
   };
 
@@ -111,7 +141,12 @@ export function Slider({
       aria-valuenow={value}
       aria-valuetext={valueText}
       aria-disabled={disabled}
-      className={["slider", disabled ? "is-disabled" : "", className ?? ""]
+      className={[
+        "slider",
+        disabled ? "is-disabled" : "",
+        edited ? "is-edited" : "",
+        className ?? "",
+      ]
         .join(" ")
         .replace(/\s+/g, " ")
         .trim()}

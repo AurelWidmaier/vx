@@ -16,7 +16,11 @@
     "mediaPool": "Medien",
     "preview": "Player",
     "inspector": "Eigenschaften",
-    "timeline": "Timeline"
+    "timeline": "Timeline",
+    "colorGrading": "Farbkorrektur",
+    "colorClips": "Clips",
+    "colorScopes": "Scopes",
+    "colorStills": "Referenzbilder"
   },
   "mediaPool": {
     "categories": {
@@ -318,7 +322,11 @@
     "insertSticker": "Sticker einfügen",
     "insertSubtitles": "Untertitel einfügen",
     "setKeyframes": "Animation ändern",
-    "insertMotion": "Motion Graphic einfügen"
+    "insertMotion": "Motion Graphic einfügen",
+    "addGradeLayer": "Grade-Ebene hinzufügen",
+    "removeGradeLayer": "Grade-Ebene entfernen",
+    "moveGradeLayer": "Grade-Ebene verschieben",
+    "resetGradeLayer": "Grade-Ebene zurücksetzen"
   },
   "file": {
     "menu": "Datei",
@@ -518,7 +526,17 @@
       "pipette": "Pipette (Farbbereich wählen)",
       "importLut": "LUT importieren …",
       "savePreset": "Farb-Voreinstellung speichern",
-      "toggleManagement": "Farbmanagement (Profi) an/aus"
+      "toggleManagement": "Farbmanagement (Profi) an/aus",
+      "openWorkspace": "Im Farb-Workspace öffnen",
+      "auto": "Auto (einmaliger Vorschlag)",
+      "pipetteWhiteBalance": "Pipette: Weißabgleich",
+      "pipetteBlackPoint": "Pipette: Schwarzpunkt",
+      "pipetteWhitePoint": "Pipette: Weißpunkt",
+      "addLayer": "Grade-Ebene hinzufügen",
+      "removeLayer": "Grade-Ebene entfernen",
+      "resetLayer": "Grade-Ebene zurücksetzen",
+      "upgradeProcess": "Auf aktuelles Verfahren umstellen",
+      "toggleLayer": "Grade-Ebene an/aus"
     },
     "audio": {
       "normalizeLoudness": "Lautstärke anpassen (EBU R128)",
@@ -542,6 +560,10 @@
     "motion": {
       "saveTemplate": "Als Vorlage speichern",
       "addSounds": "Sounds hinzufügen"
+    },
+    "workspace": {
+      "edit": "Arbeitsbereich Schnitt",
+      "color": "Arbeitsbereich Farbe"
     }
   },
   "shortcuts": {
@@ -581,7 +603,8 @@
     "importFailed": "Die Datei ist kein gültiges Tastenprofil.",
     "fileFailed": "Datei konnte nicht gelesen/geschrieben werden: {{error}}",
     "fileFilter": "Tastenprofil",
-    "renameLabel": "Profilname"
+    "renameLabel": "Profilname",
+    "tabColor": "Farbe"
   },
   "markers": {
     "title": "Marker",
@@ -865,5 +888,37 @@
     "soundsAdded": "{{count}} Sounds hinzugefügt",
     "soundsMissing": "Unbekannte Sounds: {{names}}",
     "soundsFailed": "Sounds ließen sich nicht hinzufügen"
+  },
+  "workspace": {
+    "switch": "Arbeitsbereich",
+    "edit": "Schnitt",
+    "color": "Farbe"
+  },
+  "grade": {
+    "layer": "Ebene {{n}}",
+    "layers": "Grade-Ebenen",
+    "noClip": "Clip wählen",
+    "legacy": "Frühere Fassung (Anpassen)",
+    "legacyInfo": "Dieser Clip stammt aus einem älteren Projekt und wird genau wie früher gerechnet. Das aktuelle Verfahren hat einen echten Weißabgleich (Bradford), Schwarz-/Weißpunkt und wendet Weiß/Schwarz vor den übrigen Ton-Reglern an.",
+    "whiteBalance": "Weißabgleich",
+    "tone": "Ton",
+    "levels": "Schwarz-/Weißpunkt",
+    "resetLevels": "Schwarz-/Weißpunkt zurücksetzen",
+    "toneInfo": "Weiß und Schwarz wirken intern vor Kontrast, Lichtern und Schatten – sie setzen die Pegel, auf die sich die übrigen Regler beziehen.",
+    "sliderHint": "Doppelklick: zurücksetzen · Umschalt: fein · Alt: schnell · Strg: Raster",
+    "edited": "Bearbeitet",
+    "moveUp": "Nach vorn",
+    "moveDown": "Nach hinten",
+    "rename": "Umbenennen",
+    "probeOnlyMedia": "Pipetten und Auto messen nur an Video- und Bildclips",
+    "pipetteAverage": "Strg-Klick misst den Mittelwert über {{n}} × {{n}} Bildpunkte",
+    "stillsEmpty": "Referenzbilder",
+    "scopesEmpty": "Scopes",
+    "clipsEmpty": "Keine Clips in der Sequenz",
+    "graded": "Gegradet",
+    "mix": "Deckkraft der Ebene",
+    "creativeInterim": "Kreativ",
+    "basic": "Grundkorrektur",
+    "vignette": "Vignette"
   }
 }

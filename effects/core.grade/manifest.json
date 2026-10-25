@@ -7,11 +7,7 @@
     "en": "Color grade"
   },
   "shader": "grade.wgsl",
-  "passes": [
-    "fs_blur_h",
-    "fs_blur_v",
-    "fs_grade"
-  ],
+  "passes": ["fs_blur_h", "fs_blur_v", "fs_grade"],
   "order": 10,
   "params": [
     {
@@ -91,9 +87,7 @@
       "step": 0.01,
       "displayScale": 100,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "track": "temperature",
@@ -115,9 +109,7 @@
       "step": 0.01,
       "displayScale": 100,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "track": "tint",
@@ -139,9 +131,7 @@
       "step": 0.01,
       "displayScale": 1,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "group": {
@@ -163,9 +153,7 @@
       "step": 0.01,
       "displayScale": 100,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "group": {
@@ -176,7 +164,7 @@
     {
       "name": "highlights",
       "label": {
-        "de": "Hervorheben",
+        "de": "Lichter",
         "en": "Highlights"
       },
       "type": "number",
@@ -186,9 +174,7 @@
       "step": 0.01,
       "displayScale": 100,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "group": {
@@ -209,9 +195,7 @@
       "step": 0.01,
       "displayScale": 100,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "group": {
@@ -222,7 +206,7 @@
     {
       "name": "whites",
       "label": {
-        "de": "Lichter",
+        "de": "Weiß",
         "en": "Whites"
       },
       "type": "number",
@@ -232,9 +216,7 @@
       "step": 0.01,
       "displayScale": 100,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "group": {
@@ -245,7 +227,7 @@
     {
       "name": "blacks",
       "label": {
-        "de": "Tiefen",
+        "de": "Schwarz",
         "en": "Blacks"
       },
       "type": "number",
@@ -255,9 +237,7 @@
       "step": 0.01,
       "displayScale": 100,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "group": {
@@ -268,8 +248,8 @@
     {
       "name": "brightness",
       "label": {
-        "de": "Leuchtkraft",
-        "en": "Brightness"
+        "de": "Helligkeit (Gamma)",
+        "en": "Brightness (gamma)"
       },
       "type": "number",
       "default": 0,
@@ -278,9 +258,7 @@
       "step": 0.01,
       "displayScale": 100,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "group": {
@@ -301,9 +279,7 @@
       "step": 0.01,
       "displayScale": 100,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "track": "saturation",
@@ -339,9 +315,7 @@
       "step": 0.01,
       "displayScale": 100,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "group": {
@@ -362,9 +336,7 @@
       "step": 0.01,
       "displayScale": 100,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "group": {
@@ -385,9 +357,7 @@
       "step": 0.01,
       "displayScale": 100,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "group": {
@@ -408,9 +378,7 @@
       "step": 0.01,
       "displayScale": 100,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "group": {
@@ -445,9 +413,7 @@
       "step": 0.01,
       "displayScale": 100,
       "origin": 0,
-      "detents": [
-        0
-      ],
+      "detents": [0],
       "control": "slider",
       "keyframable": true,
       "group": {
@@ -462,12 +428,7 @@
         "en": "Black point"
       },
       "type": "color",
-      "default": [
-        0,
-        0,
-        0,
-        1
-      ],
+      "default": [0, 0, 0, 1],
       "keyframable": true,
       "group": {
         "de": "Grundkorrektur",
@@ -481,12 +442,7 @@
         "en": "White point"
       },
       "type": "color",
-      "default": [
-        1,
-        1,
-        1,
-        1
-      ],
+      "default": [1, 1, 1, 1],
       "keyframable": true,
       "group": {
         "de": "Grundkorrektur",

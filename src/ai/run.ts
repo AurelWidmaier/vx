@@ -12,6 +12,7 @@ import { CAMERA_TOOLS } from "./tools-camera";
 import { SCREEN_TOOLS } from "./tools-screen";
 import { PROJECT_TOOLS } from "./tools-project";
 import { SFX_TOOLS } from "./tools-sfx";
+import { COLOR_TOOLS } from "./tools-color";
 import { resolveWordTimes } from "./word-time";
 import { loadCore } from "../engine/core";
 
@@ -91,6 +92,7 @@ export const TOOLS: AiTool[] = [
   ...SCREEN_TOOLS,
   ...PROJECT_TOOLS,
   ...SFX_TOOLS,
+  ...COLOR_TOOLS,
   batchTool,
 ];
 

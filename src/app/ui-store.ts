@@ -6,8 +6,32 @@ import type { ShortcutContext } from "./commands/types";
 /** Zustand der Oberfläche, der NICHT ins Projekt gehört (kein Undo, nicht gespeichert). */
 export type TimelineTool = "select" | "blade";
 
-/** Wofür die Pipette misst: HSL-Farbbereich oder ein Punkt auf einer Tonkurve. */
-export type PipetteTarget = "hsl" | "curve-luma" | "curve-red" | "curve-green" | "curve-blue";
+/**
+ * Wofür die Pipette misst: HSL-Farbbereich, ein Punkt auf einer Tonkurve oder (Farb-Workspace,
+ * Grade-Ebene) Weißabgleich, Schwarz- bzw. Weißpunkt.
+ */
+export type PipetteTarget =
+  | "hsl"
+  | "curve-luma"
+  | "curve-red"
+  | "curve-green"
+  | "curve-blue"
+  | "grade-wb"
+  | "grade-black"
+  | "grade-white";
+
+/** Arbeitsbereich: Schnitt (Standard) oder Farbe (Farb-Workspace). */
+export type Workspace = "edit" | "color";
+
+const WORKSPACE_KEY = "vx.workspace";
+
+function storedWorkspace(): Workspace {
+  try {
+    return localStorage.getItem(WORKSPACE_KEY) === "color" ? "color" : "edit";
+  } catch {
+    return "edit";
+  }
+}
 
 interface UiState {
   /** „styleguide“ nur im Dev-Modus (src/app/StyleGuide.tsx). */
@@ -52,6 +76,15 @@ interface UiState {
   /** Ziel, das der Befehl `color.pipette` einschaltet (zuletzt benutzte Pipette). */
   pipetteTarget: PipetteTarget;
   setPipetteTarget(target: PipetteTarget): void;
+  /** Strg-Klick mit der Pipette: Mittel über (2r + 1)² Quellpixel (Standard 5 × 5). */
+  pipetteRadius: number;
+  setPipetteRadius(radius: number): void;
+  /** Arbeitsbereich (gemerkt pro Gerät, nicht im Projekt). */
+  workspace: Workspace;
+  setWorkspace(workspace: Workspace): void;
+  /** Gewählte Grade-Ebene im Farb-Workspace (Instanz-ID; fehlt/ungültig = erste Ebene). */
+  gradeLayer: string | null;
+  setGradeLayer(id: string | null): void;
   /** Player-Zoom relativ zu „Einpassen“ (1 = ganzes Bild sichtbar). */
   playerZoom: number;
   setPlayerZoom(zoom: number): void;
@@ -132,6 +165,20 @@ export const useUi = create<UiState>()((set) => ({
   setPipette: (pipette) => set({ pipette }),
   pipetteTarget: "hsl",
   setPipetteTarget: (pipetteTarget) => set({ pipetteTarget }),
+  pipetteRadius: 2,
+  setPipetteRadius: (pipetteRadius) =>
+    set({ pipetteRadius: Math.max(0, Math.min(10, pipetteRadius)) }),
+  workspace: storedWorkspace(),
+  setWorkspace: (workspace) => {
+    try {
+      localStorage.setItem(WORKSPACE_KEY, workspace);
+    } catch {
+      // nicht speicherbar – kein Problem
+    }
+    set({ workspace });
+  },
+  gradeLayer: null,
+  setGradeLayer: (gradeLayer) => set({ gradeLayer }),
   playerZoom: 1,
   setPlayerZoom: (playerZoom) => set({ playerZoom }),
   playerFullscreen: false,

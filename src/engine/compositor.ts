@@ -74,6 +74,45 @@ const OUTPUT_PRELUDE = /* wgsl */ `
 }
 `;
 
+/**
+ * Messung (Pipetten, Auto): Ausschnitt bzw. verkleinertes Bild eines Ebenen-Zwischenbilds, linear in
+ * Float32. Abgetastet wird mit dem bilinearen Sampler; beim Verkleinern 4 Abtastungen je Bildpunkt.
+ */
+const PROBE_WGSL = /* wgsl */ `
+@group(0) @binding(0) var samp: sampler;
+@group(0) @binding(1) var img: texture_2d<f32>;
+// [0] = Ursprung (u, v) und Größe (u, v) des Ausschnitts, [1].xy = Ausgabegröße in Bildpunkten
+@group(0) @binding(2) var<uniform> box: array<vec4f, 2>;
+@fragment fn fs_probe(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+  let out = box[1].xy;
+  var c = vec4f(0.0);
+  for (var i = 0; i < 4; i++) {
+    let o = vec2f(f32(i % 2), f32(i / 2)) * 0.5 - 0.25;
+    c += textureSampleLevel(img, samp, box[0].xy + (pos.xy + o) / out * box[0].zw, 0.0);
+  }
+  return c * 0.25;
+}
+`;
+
+/** Was gemessen wird: das Bild einer Ebene unmittelbar vor einer Effekt-Instanz. */
+export interface ProbeRequest {
+  clipId: string;
+  /** Instanzen, die in der Kette VOR der gemessenen liegen (alle übrigen und Masken: danach). */
+  before: readonly string[];
+  /** Ausschnitt um diesen Punkt (Anteile der Ebene in Anzeigerichtung), Radius in Quellpixeln. */
+  at?: readonly [number, number];
+  radius?: number;
+  /** Ohne `at`: ganzes Bild, längere Seite höchstens so groß. */
+  maxSize?: number;
+}
+
+export interface ProbeResult {
+  width: number;
+  height: number;
+  /** RGBA, linear (Rec.709). */
+  data: Float32Array;
+}
+
 /** Arbeitsformat aller Zwischenbilder. */
 const WORK_FORMAT: GPUTextureFormat = "rgba16float";
 /** Werte je Effekt im Shader (`array<vec4f, 256>`, wie `vx_core::effects::MAX_UNIFORMS`). */
@@ -109,6 +148,8 @@ interface Pipelines {
   /** Dasselbe nur innerhalb einer Maske (Hintergrund-Unschärfe unter Glas-Flächen). */
   coverageMasked: GPURenderPipeline;
   blend: GPURenderPipeline;
+  /** Messung eines Zwischenbilds (`PROBE_WGSL`). */
+  probe: GPURenderPipeline;
 }
 
 export class Compositor {
@@ -216,6 +257,7 @@ export class Compositor {
         format: WORK_FORMAT,
       }),
       blend: fullscreen(commonWgsl + blendWgsl, "fs_blend", { format: WORK_FORMAT }),
+      probe: fullscreen(commonWgsl + PROBE_WGSL, "fs_probe", { format: "rgba32float" }),
     };
     const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
     return new Compositor(core, device, context, format, pipelines, sampler);
@@ -235,6 +277,139 @@ export class Compositor {
         GPUTextureUsage.COPY_SRC |
         GPUTextureUsage.COPY_DST,
     });
+  }
+
+  private probeRequest: {
+    req: ProbeRequest;
+    resolve(result: ProbeResult | null): void;
+  } | null = null;
+  private probeCapture: {
+    buffer: GPUBuffer;
+    width: number;
+    height: number;
+    bytesPerRow: number;
+    texture: GPUTexture;
+    resolve(result: ProbeResult | null): void;
+  } | null = null;
+
+  /** Misst beim nächsten `render` (siehe `ProbeRequest`); `null`, wenn die Ebene nicht im Bild ist. */
+  probe(req: ProbeRequest): Promise<ProbeResult | null> {
+    this.probeRequest?.resolve(null);
+    return new Promise((resolve) => {
+      this.probeRequest = { req, resolve };
+    });
+  }
+
+  /** Nimmt `texture` (Zwischenbild der Ebene) auf, solange eine Messung aussteht. */
+  private capture(
+    encoder: GPUCommandEncoder,
+    texture: GPUTexture,
+    rotation: number,
+    buffers: GPUBuffer[],
+  ): void {
+    const pending = this.probeRequest;
+    if (!pending) return;
+    this.probeRequest = null;
+    const { req } = pending;
+    const { device } = this;
+    const tw = texture.width;
+    const th = texture.height;
+    let origin: [number, number] = [0, 0];
+    let size: [number, number] = [1, 1];
+    let w: number;
+    let h: number;
+    if (req.at) {
+      // Anzeigerichtung → Quelle: die Ebene liegt hier ungedreht vor (gedreht wird beim
+      // Zusammensetzen), `rotation` im Uhrzeigersinn.
+      const [u, v] = req.at;
+      const r = ((Math.round(rotation / 90) % 4) + 4) % 4;
+      const [su, sv] = (
+        [
+          [u, v],
+          [v, 1 - u],
+          [1 - u, 1 - v],
+          [1 - v, u],
+        ] as const
+      )[r];
+      const radius = Math.max(0, Math.round(req.radius ?? 0));
+      w = h = 2 * radius + 1;
+      const cx = Math.min(tw - 1, Math.max(0, Math.floor(su * tw)));
+      const cy = Math.min(th - 1, Math.max(0, Math.floor(sv * th)));
+      origin = [(cx - radius) / tw, (cy - radius) / th];
+      size = [w / tw, h / th];
+    } else {
+      const k = Math.min(1, (req.maxSize ?? 256) / Math.max(tw, th));
+      w = Math.max(1, Math.round(tw * k));
+      h = Math.max(1, Math.round(th * k));
+    }
+    const target = device.createTexture({
+      size: [w, h],
+      format: "rgba32float",
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    });
+    const box = device.createBuffer({
+      size: 32,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(box, 0, new Float32Array([...origin, ...size, w, h, 0, 0]));
+    buffers.push(box);
+    const pass = encoder.beginRenderPass({
+      colorAttachments: [{ view: target.createView(), loadOp: "clear", storeOp: "store" }],
+    });
+    pass.setPipeline(this.pipelines.probe);
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: this.pipelines.probe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: this.sampler },
+          { binding: 1, resource: texture.createView() },
+          { binding: 2, resource: { buffer: box } },
+        ],
+      }),
+    );
+    pass.draw(3);
+    pass.end();
+    const bytesPerRow = Math.ceil((w * 16) / 256) * 256;
+    const buffer = device.createBuffer({
+      size: bytesPerRow * h,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    encoder.copyTextureToBuffer({ texture: target }, { buffer, bytesPerRow }, [w, h]);
+    this.probeCapture = {
+      buffer,
+      width: w,
+      height: h,
+      bytesPerRow,
+      texture: target,
+      resolve: pending.resolve,
+    };
+  }
+
+  /** Nach dem Absenden: Messwerte lesen bzw. eine nicht erfüllte Messung beenden. */
+  private finishProbe(): void {
+    const cap = this.probeCapture;
+    this.probeCapture = null;
+    if (!cap) {
+      this.probeRequest?.resolve(null);
+      this.probeRequest = null;
+      return;
+    }
+    cap.buffer.mapAsync(GPUMapMode.READ).then(
+      () => {
+        const raw = new Float32Array(cap.buffer.getMappedRange());
+        const stride = cap.bytesPerRow / 4;
+        const data = new Float32Array(cap.width * cap.height * 4);
+        for (let y = 0; y < cap.height; y++) {
+          data.set(raw.subarray(y * stride, y * stride + cap.width * 4), y * cap.width * 4);
+        }
+        cap.buffer.unmap();
+        cap.buffer.destroy();
+        cap.texture.destroy();
+        cap.resolve({ width: cap.width, height: cap.height, data });
+      },
+      () => cap.resolve(null),
+    );
   }
 
   /** Gemerkte Zwischenbilder der Effekt-Ketten (`LayerEffect.snapshot`), je Ebenen-Platz. */
@@ -362,6 +537,7 @@ export class Compositor {
       layer.sourceTime / FLICKS_PER_SECOND,
       rotation,
       buffers,
+      layer.clipId,
     );
   }
 
@@ -382,11 +558,17 @@ export class Compositor {
     seconds: number,
     rotation: number,
     buffers: GPUBuffer[],
+    clipId?: string,
   ): GPUTexture {
     let input = pool[0];
     let saved: GPUTexture | null = null;
     const { device } = this;
+    const probe = clipId !== undefined && this.probeRequest?.req.clipId === clipId;
+    const before = new Set(probe ? this.probeRequest?.req.before : []);
     for (const effect of effects) {
+      if (probe && !(effect.instance !== undefined && before.has(effect.instance))) {
+        this.capture(encoder, input, rotation, buffers);
+      }
       if (effect.snapshot === "save") {
         saved = this.texture(this.snapshots.get(slot), width, height);
         this.snapshots.set(slot, saved);
@@ -439,6 +621,7 @@ export class Compositor {
       }
       input = src;
     }
+    if (probe) this.capture(encoder, input, rotation, buffers);
     return input;
   }
 
@@ -800,10 +983,15 @@ export class Compositor {
       } else {
         inputPass(frame, tex, stacked);
       }
-      results[i] =
-        layer.effects.length > 0
-          ? this.runEffects(encoder, i, layer, w, h, preRotated ? 0 : layer.sourceRotation, buffers)
-          : tex;
+      const rotation = preRotated ? 0 : layer.sourceRotation;
+      if (layer.effects.length > 0) {
+        results[i] = this.runEffects(encoder, i, layer, w, h, rotation, buffers);
+      } else {
+        results[i] = tex;
+        if (this.probeRequest?.req.clipId === layer.clipId) {
+          this.capture(encoder, tex, rotation, buffers);
+        }
+      }
     });
 
     // 2. Zusammensetzen auf das Bild (Hintergrund, dann Ebenen) – abschnittsweise: an der Grenze
@@ -963,6 +1151,7 @@ export class Compositor {
     device.queue.submit([encoder.finish()]);
     for (const b of buffers) b.destroy();
     for (const t of uploads) t.destroy();
+    this.finishProbe();
   }
 
   destroy(): void {

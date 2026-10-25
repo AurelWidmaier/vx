@@ -20,6 +20,7 @@ function isTextInput(target: EventTarget | null): boolean {
 const FALLBACK: Partial<Record<ShortcutContext, ShortcutContext>> = {
   player: "timeline",
   inspector: "timeline",
+  color: "timeline",
 };
 
 /**

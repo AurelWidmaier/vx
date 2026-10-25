@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  dragFactor,
   angleDelta,
   clampValue,
   dragToValue,
@@ -68,5 +69,13 @@ describe("value logic", () => {
     expect(angleDelta(350, 10)).toBe(20);
     expect(angleDelta(10, 350)).toBe(-20);
     expect(angleDelta(0, 180)).toBe(180);
+  });
+});
+
+describe("slider drag factor", () => {
+  it("is fine with Shift, fast with Alt, 1:1 otherwise", () => {
+    expect(dragFactor({ shiftKey: true, altKey: true })).toBe(0.1);
+    expect(dragFactor({ shiftKey: false, altKey: true })).toBe(4);
+    expect(dragFactor({ shiftKey: false, altKey: false })).toBe(1);
   });
 });

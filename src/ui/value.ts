@@ -109,6 +109,13 @@ export function modifierFactor(e: {
   return 1;
 }
 
+/** Slider ziehen: Umschalt = fein (×0,1), Alt = schnell (×4), sonst 1:1 zur Spur. */
+export function dragFactor(e: { shiftKey: boolean; altKey: boolean }): number {
+  if (e.shiftKey) return 0.1;
+  if (e.altKey) return 4;
+  return 1;
+}
+
 /**
  * Ziehen an einer Beschriftung oder am Drehrad: Pixel → Wert. Standard: ein Raster-Schritt pro
  * `pxPerStep` Pixel, mit Modifier-Faktor.

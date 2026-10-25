@@ -175,6 +175,7 @@ fn pattern(name: &str, w: u32, h: u32) -> Vec<u8> {
 fn layer_effect(e: &SceneEffect) -> LayerEffect {
     let m = vx_core::effects::manifest(&e.effect_id).expect("Effekt");
     LayerEffect {
+        instance: None,
         snapshot: Default::default(),
         effect_id: e.effect_id.clone(),
         resource: match e.params.get("lut") {
