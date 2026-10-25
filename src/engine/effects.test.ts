@@ -21,12 +21,14 @@ describe("effect manifests", () => {
       "core.mask",
       "core.motion",
       "core.opacity",
+      "core.redact",
       "core.sticker",
       "core.style",
       "core.text",
       "core.transform",
       "core.volume",
       "core.wheels",
+      "core.zoom",
     ]);
   });
 

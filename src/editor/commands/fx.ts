@@ -1,4 +1,4 @@
-import type { Clip } from "@vx/shared-types";
+import type { Clip, EffectInstance } from "@vx/shared-types";
 import { newEffectInstance } from "../../engine/effects";
 import type { EditCommand } from "../command";
 
@@ -24,6 +24,27 @@ export function addClipEffect(
             clip.effects.push(newEffectInstance(effectId));
           }
         }
+      }
+    },
+  };
+}
+
+/**
+ * Fertige Effekt-Instanz an einen Clip hängen (z. B. „Unkenntlich“ von Claude, dessen Kennung die
+ * Antwort braucht). Gesperrte Spuren bleiben unberührt.
+ */
+export function addEffectInstance(
+  sequenceId: string,
+  clipId: string,
+  instance: EffectInstance,
+): EditCommand {
+  return {
+    labelKey: "commands.addClipEffect",
+    apply(draft) {
+      for (const track of draft.sequences[sequenceId]?.tracks ?? []) {
+        if (track.locked) continue;
+        const clip = track.clips.find((c) => c.id === clipId);
+        if (clip && canHoldImageEffect(clip)) clip.effects.push(structuredClone(instance));
       }
     },
   };

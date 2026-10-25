@@ -555,12 +555,14 @@ mod tests {
                 "core.mask",
                 "core.motion",
                 "core.opacity",
+                "core.redact",
                 "core.sticker",
                 "core.style",
                 "core.text",
                 "core.transform",
                 "core.volume",
-                "core.wheels"
+                "core.wheels",
+                "core.zoom"
             ]
         );
         // Video-Effekte haben ihren Shader samt Pässen

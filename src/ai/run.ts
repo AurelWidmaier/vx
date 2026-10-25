@@ -7,6 +7,7 @@ import { BASE_TOOLS } from "./tools";
 import { MEDIA_TOOLS } from "./tools-media";
 import { MOTION_TOOLS } from "./tools-motion";
 import { GUIDE_TOOLS } from "./tools-guide";
+import { ZOOM_TOOLS } from "./tools-zoom";
 import { loadCore } from "../engine/core";
 
 /**
@@ -80,6 +81,7 @@ export const TOOLS: AiTool[] = [
   ...BASE_TOOLS,
   ...MEDIA_TOOLS,
   ...MOTION_TOOLS,
+  ...ZOOM_TOOLS,
   batchTool,
 ];
 

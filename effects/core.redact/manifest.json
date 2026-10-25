@@ -1,0 +1,69 @@
+{
+  "id": "core.redact",
+  "version": 1,
+  "kind": "video-effect",
+  "label": { "de": "Unkenntlich", "en": "Redact" },
+  "shader": "redact.wgsl",
+  "passes": ["fs_effect"],
+  "order": 60,
+  "defaultsActive": true,
+  "params": [
+    {
+      "name": "center",
+      "label": { "de": "Mitte", "en": "Center" },
+      "type": "vec2",
+      "default": [0.5, 0.5],
+      "min": 0,
+      "max": 1,
+      "step": 0.001,
+      "displayScale": 100,
+      "unit": "%",
+      "control": "vec2",
+      "keyframable": true
+    },
+    {
+      "name": "size",
+      "label": { "de": "Größe", "en": "Size" },
+      "type": "vec2",
+      "default": [0.3, 0.08],
+      "min": 0,
+      "max": 1,
+      "step": 0.001,
+      "displayScale": 100,
+      "unit": "%",
+      "control": "vec2",
+      "keyframable": true
+    },
+    {
+      "name": "blur",
+      "label": { "de": "Unschärfe", "en": "Blur" },
+      "type": "number",
+      "default": 0.0065,
+      "min": 0,
+      "max": 0.05,
+      "step": 0.0005,
+      "displayScale": 1000,
+      "control": "slider",
+      "keyframable": true
+    },
+    {
+      "name": "tint",
+      "label": { "de": "Fläche", "en": "Tint" },
+      "type": "color",
+      "default": [0.11, 0.114, 0.133, 0.55],
+      "keyframable": true
+    },
+    {
+      "name": "radius",
+      "label": { "de": "Ecken", "en": "Corners" },
+      "type": "number",
+      "default": 0.0056,
+      "min": 0,
+      "max": 0.1,
+      "step": 0.0005,
+      "displayScale": 1000,
+      "control": "slider",
+      "keyframable": true
+    }
+  ]
+}

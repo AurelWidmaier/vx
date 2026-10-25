@@ -702,4 +702,14 @@ templates.rs` rendert jede über ihre Dauer (Kontaktbogen `target/vx-motion-temp
   Abstandsfeld `round_box`, Kantenglättung über `fwidth`, Rand, Schatten darunter (smoothstep über ±Weichheit);
   ohne Stil unveränderter Weg. Inspector Video → Einfach Abschnitt „Stil“; KI über `vx_set_params`/`vx_set_keyframes`
   `core.style`. Golden „clip-style“ max. 1, alle anderen Szenen unverändert.
+  MG4 erledigt (2026-10-25, Bildschirmaufnahmen): Video-Effekte `core.redact` (Reihenfolge 60: weichgezeichnete,
+  getönte Fläche mit runden Ecken, Gauß-artig 12 × 12 Abtastpunkte, `defaultsActive`) und `core.zoom` (70: Zoom
+  `scale` um `center`, Fenster an den Bildrand geklemmt = Formel 5.11 der Film-Spezifikation; Hervorhebungsrahmen
+  `frameMin/Max`, zeichnet sich über `frameProgress` im Uhrzeigersinn ab oben Mitte, Strich in Anteilen der
+  Bildhöhe). Beide auf dem Quellbild in Anzeigerichtung (Handyvideos), der Kasten des Clips bleibt; Unkenntlich
+  zoomt mit. Werkzeuge `src/ai/tools-zoom.ts`: `vx_zoom_region` (Region in Quellpixeln, Standard-Zoom: Region mit
+  10 % Luft, rein 0,65 s / raus 0,55 s `power3.inOut`, Rahmen 0,5 s nach Start, blendet 0,6 s vor Ende aus),
+  `vx_redact` (eigene Instanz je Fläche über `addEffectInstance`, optional `from`/`to` per Größe mit „hold“).
+  Golden „zoom-redact“ und „zoom-redact-rotated“ max. 0. Offen: Bedienung im Inspector (heute nur über Claude bzw.
+  generische Parameter), Griffe im Player.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

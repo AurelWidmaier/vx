@@ -1432,6 +1432,81 @@
           }
         }
       ]
+    },
+    {
+      "name": "zoom-redact",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "bars",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1,
+          "chain": true,
+          "effects": [
+            {
+              "effectId": "core.redact",
+              "params": {
+                "center": [0.3, 0.4],
+                "size": [0.25, 0.12],
+                "blur": 0.01
+              }
+            },
+            {
+              "effectId": "core.zoom",
+              "params": {
+                "scale": 2.2,
+                "center": [0.25, 0.35],
+                "frameProgress": 0.7,
+                "frameMin": [0.15, 0.25],
+                "frameMax": [0.42, 0.5],
+                "frameWidth": 0.012
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "zoom-redact-rotated",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "bars",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1,
+          "chain": true,
+          "effects": [
+            {
+              "effectId": "core.redact",
+              "params": {
+                "center": [0.3, 0.4],
+                "size": [0.25, 0.12],
+                "blur": 0.01
+              }
+            },
+            {
+              "effectId": "core.zoom",
+              "params": {
+                "scale": 2.2,
+                "center": [0.25, 0.35],
+                "frameProgress": 0.7,
+                "frameMin": [0.15, 0.25],
+                "frameMax": [0.42, 0.5],
+                "frameWidth": 0.012
+              }
+            }
+          ],
+          "sourceRotation": 90
+        }
+      ]
     }
   ]
 }
