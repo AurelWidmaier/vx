@@ -575,3 +575,63 @@ export function insertAdjustmentClip(
     },
   };
 }
+
+/**
+ * Anpassungsclip direkt UNTER der Spur `aboveTrackId` (z. B. Hintergrund-Unschärfe unter einer
+ * Bildschirm-Karte – darüber würde er die Karte mit verändern): auf einer freien Videospur zwischen
+ * Hauptspur und dieser Spur, sonst auf einer neuen Spur unmittelbar darunter. `effects` = fertige
+ * Effekt-Instanzen (Deckkraft eingeschlossen).
+ */
+export function insertAdjustmentBelow(
+  sequenceId: string,
+  aboveTrackId: string,
+  at: number,
+  duration: number,
+  clipId: string,
+  effects: EffectInstance[],
+): EditCommand {
+  return {
+    labelKey: "commands.insertAdjustment",
+    apply(draft) {
+      const seq = draft.sequences[sequenceId];
+      if (!seq) return;
+      const above = seq.tracks.findIndex((t) => t.id === aboveTrackId);
+      const main = mainTrack(seq);
+      const mainIndex = main ? seq.tracks.indexOf(main) : -1;
+      if (above <= mainIndex) return;
+      const start = Math.max(0, snapToFrame(at, seq.format.frameRate));
+      const end = start + duration;
+      let track = seq.tracks
+        .slice(mainIndex + 1, above)
+        .reverse()
+        .find((t) => t.kind === "video" && !t.locked && isFree(t, start, end));
+      if (!track) {
+        const count = seq.tracks.filter((t) => t.kind === "video").length;
+        track = {
+          id: newId("t"),
+          kind: "video",
+          name: `Video ${count + 1}`,
+          muted: false,
+          locked: false,
+          hidden: false,
+          clips: [],
+          transitions: [],
+          effects: [],
+        };
+        seq.tracks.splice(above, 0, track);
+      }
+      track.clips.push({
+        type: "generator",
+        id: clipId,
+        start,
+        duration,
+        enabled: true,
+        effects,
+        markers: [],
+        generatorId: ADJUSTMENT_GENERATOR,
+        params: {},
+      });
+      sortClips(track);
+    },
+  };
+}

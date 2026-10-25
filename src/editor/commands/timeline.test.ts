@@ -11,6 +11,7 @@ import {
   pasteClips,
   sequenceDuration,
   insertAdjustmentClip,
+  insertAdjustmentBelow,
   isAdjustmentClip,
 } from "./timeline";
 
@@ -281,5 +282,31 @@ describe("adjustment clip", () => {
     // überlappend → neue Spur darüber
     p = run(p, insertAdjustmentClip(sid, 2 * SEC, 5 * SEC, "adj3"));
     expect(p.sequences[sid].tracks.filter((t) => t.kind === "video")).toHaveLength(3);
+  });
+
+  it("puts a background adjustment clip below the given track, not on top", () => {
+    const run = (p: ProjectFile, c: Parameters<typeof execute>[2]) => {
+      const next = execute(p, emptyHistory(), c);
+      if (!next) throw new Error("nichts geändert");
+      return next.project;
+    };
+    let p = createNewProject("T");
+    const sid = p.rootSequenceId;
+    p = run(p, insertAdjustmentClip(sid, 0, 5 * SEC, "card"));
+    const cardTrack = p.sequences[sid].tracks.filter((t) => t.kind === "video")[1].id;
+    p = run(p, insertAdjustmentBelow(sid, cardTrack, 0, 5 * SEC, "bg", []));
+    const ids = () =>
+      p.sequences[sid].tracks
+        .filter((t) => t.kind === "video")
+        .map((t) => t.clips.map((c) => c.id));
+    expect(ids()).toEqual([[], ["bg"], ["card"]]);
+    // freie Spur dazwischen wird weiterbenutzt
+    p = run(p, insertAdjustmentBelow(sid, cardTrack, 6 * SEC, 2 * SEC, "bg2", []));
+    expect(ids()).toEqual([[], ["bg", "bg2"], ["card"]]);
+    // nie auf oder unter die Hauptspur
+    const main = p.sequences[sid].tracks.find((t) => t.kind === "video")?.id ?? "";
+    expect(
+      execute(p, emptyHistory(), insertAdjustmentBelow(sid, main, 0, SEC, "x", [])),
+    ).toBeNull();
   });
 });

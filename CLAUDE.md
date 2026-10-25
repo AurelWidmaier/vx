@@ -762,4 +762,12 @@ templates single_frame` → `target/vx-motion-frame.png`. Achtung Rhai: `as` ist
   Weichzeichnen ab σ 6 verkleinert, Entmultiplizieren per Kehrwert-Tabelle, Schatten bei Wort-/Buchstaben-Aufbau
   einmal je Gruppe. WASM ½ Auflösung: Film-Vorlagen max. ~26 ms/Bild (vorher 33), alte Vorlagen −30–40 %.
   Messen: `cargo test --release -p vx-motion --test templates timing -- --ignored --nocapture`.
+  MG9 erledigt (2026-10-25, Stilregeln + Bildschirm-Karte): Werkzeug `vx_screen_card` (`src/ai/tools-screen.ts`):
+  Clip auf einer Überlagerungsspur → Karte (Größe 1660/1920, `core.style` Radius 22/Rand/Schatten), Ein-/Ausflug
+  über Keyframes (Position ±420/1920 der Breite, Deckkraft, `fx.blur`; 0,5 s expo.out / 0,3 s power3.in), Modus
+  „full“ (wächst aus 70 %). Darunter Anpassungsclip mit `fx.blur` (Radius 1 ≈ σ 22 px bei 1080) + `core.adjust`
+  (Leuchtkraft −0,09, Sättigung −0,22), Deckkraft 0,4 s ein / 0,35 s aus. Neuer Befehl `insertAdjustmentBelow`
+  (Anpassungsclip UNTER einer Spur, freie Spur dazwischen oder neue direkt darunter). Zweiter Aufruf ersetzt den
+  Hintergrund. Label-Tab-Vorlage sitzt mit `y = 0` auf der Kartenkante. Schnitt-Anleitung: Standard-Stil
+  (Akzente, Richtung links, kein Bounce, Lesedauer, Sound auf jede Bewegung) und Ablauf für Bildschirmaufnahmen.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

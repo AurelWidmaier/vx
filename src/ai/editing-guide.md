@@ -63,13 +63,32 @@ Read `vx_motion_api` before writing scripts; start from `vx_motion_templates` wh
 - Add them with `sfx: true`: the template places its own whooshes, pops and impacts in sync. Where its
   description says so, add `vx_shake` on the impact.
 
-- One clear idea per graphic; animate in (0.3–0.6 s, ease out), hold, animate out (0.2–0.4 s, ease in).
-- Consistent style across the video: 1–2 accent colours, one font family, same corner radius and easing.
-- Use `params()` for everything a user may change (texts, colours, numbers, timing) — that makes your
-  graphic editable without touching code.
-- Prefer springs/overshoot (`outBack`, `spring`) for playful content, `outCubic`/`inOutSine` for calm content.
+### Default style (unless the user's style notes say otherwise)
+
+- **Look:** two accents only – yellow #FFE14D (markers, kickers) and blue #3B82F6 (UI-related pills); red only
+  for strikes and LIVE, green only for checks. Inter Black (900) for key words, 700 for body text in cards. Text
+  that must be read is at least 28 px on a 1080 px frame; keep ~110 px side margins (9:16: the safe area, 250 px
+  top, 400 px bottom).
+- **Direction:** everything moves leftwards – in from the right, out to the left. Landed text stands still (no
+  breathing, pulsing or wobble). No bounce or elastic eases; use expo/power curves, `back.out(1.7)` only for small
+  pops (pills, chips, badges).
+- **Timing:** each graphic starts on the spoken word it illustrates (word-bound times). On screen at least
+  0.5 s + 0.3 s per word; the last graphic of the video at least 2 s. One clear idea per graphic.
+- **Sound:** every movement gets a sound (`sfx: true` on templates, otherwise `vx_add_sfx`): whoosh for fly-ins,
+  pop for pop-ins, click for strikes and typing, ding for checks, impact (+ `vx_shake`) for slams.
+- **Text on camera:** keep the readability scrim (template setting) when the background is busy.
+- Consistent across the video: same radius, same easing, same font. Use `params()` for everything a user may
+  change (texts, colours, numbers, timing) — that makes a graphic editable without touching code.
 - Always verify with `vx_render_frames` at the start, middle and end of the graphic.
 - If the user likes a graphic, offer to keep it with `vx_save_motion_template`.
+
+### Screen recordings
+
+Put the recording on an overlay track (`vx_add_clip` with `overlay: true`, word-bound `at`), then
+`vx_screen_card` turns it into a card (rounded corners, shadow, flies in/out) and blurs the camera behind it.
+Show details with `vx_zoom_region` (region in source pixels, highlight frame), hide secrets with `vx_redact`,
+name the area with the `label-tab` template below the card. To play a result full screen use
+`vx_screen_card {mode: "full"}`. Keep camera punch-ins (`vx_punch_in`) off the screen sections.
 
 ## Working with the user
 
