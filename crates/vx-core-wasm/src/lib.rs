@@ -470,6 +470,36 @@ pub fn motion_compile(script: &str) -> String {
     json.to_string()
 }
 
+/// Töne eines Skripts (`fn sfx(c)`) für einen Clip der Länge `duration` (Sekunden) mit den Werten
+/// `values_json` (Map Name → ParamValue): `{"ok": true, "sounds": [{at, sound, gainDb}]}` oder Fehler.
+#[wasm_bindgen(js_name = motionSounds)]
+pub fn motion_sounds(
+    script: &str,
+    duration: f64,
+    width: u32,
+    height: u32,
+    values_json: &str,
+) -> String {
+    let values: std::collections::HashMap<String, vx_core::model::ParamValue> =
+        match serde_json::from_str(values_json) {
+            Ok(v) => v,
+            Err(e) => {
+                return serde_json::json!({ "ok": false, "error": { "message": e.to_string(), "line": 0, "column": 0 } })
+                    .to_string();
+            }
+        };
+    let result = MOTION.with(|m| {
+        with_script(&mut m.borrow_mut(), script, |s, _| {
+            s.sounds(duration, width, height, &values)
+        })
+    });
+    let json = match result.and_then(|r| r) {
+        Ok(sounds) => serde_json::json!({ "ok": true, "sounds": sounds }),
+        Err(e) => serde_json::json!({ "ok": false, "error": e }),
+    };
+    json.to_string()
+}
+
 /// Schriften, die ein Skript per `font("…")` nutzt (vorab laden).
 #[wasm_bindgen(js_name = motionFonts)]
 pub fn motion_fonts(script: &str) -> Vec<String> {

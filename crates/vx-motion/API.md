@@ -113,6 +113,15 @@ Staggering: `for i in 0..n { let k = ease("outCubic", progress(c.t, i * 0.08, i 
 `"bool"`, `"vec2"`, `"choice"` with `options: ["a", "b"]`), `value` (start value), optional `label`,
 `min`, `max`, `step`. Expose what a user would want to change: texts, colours, sizes, timing.
 
+## Sounds
+
+Optional `fn sfx(c)` lists the sound effects that belong to the motion (same `c` as `frame`, `c.t` = 0):
+`[#{ at: 0.0, sound: "whoosh" }, #{ at: c.p.beat, sound: "pop", gain: -2 }]` – `at` = seconds since clip
+start of the **event** (a whoosh is placed so its loudest point lands on it), `sound` = `whoosh`, `whoosh_s`,
+`pop`, `click`, `ding`, `impact`, `riser` or an id from `vx_sfx_list`, `gain` in dB (default 0). Compute the
+times from the same values as the animation, so they stay in sync when settings or the clip length change.
+`vx_add_motion {sfx: true}` and the inspector place them.
+
 ## Rules
 
 Deterministic: same `c` → same picture (no clock, no files, no network). Limits per frame: 3 million script

@@ -26,13 +26,17 @@ pub const DEFAULT_FONT: &str = "inter";
 /// Inter latin + latin-ext (Fontsource) und ein eigener Symbol-Teil (Inter 4.1, U+2000–2BFF per
 /// `pyftsubset --unicodes=U+2000-2BFF --layout-features='*' --no-hinting`): Pfeile, Mathe, ✓ ★ ▶ …
 /// fehlen in den Fontsource-Teilen. Er dient allen Schriften als Rückfall (`spans`).
-const BUNDLED: [&[u8]; 6] = [
+/// Dazu Inter 900 (Black) latin + latin-ext für Schlagwörter in Motion Graphics (Film-Spezifikation);
+/// Symbole in 900 fallen auf den 700er-Teil zurück.
+const BUNDLED: [&[u8]; 8] = [
     include_bytes!("../fonts/inter-latin-400-normal.ttf"),
     include_bytes!("../fonts/inter-latin-ext-400-normal.ttf"),
     include_bytes!("../fonts/inter-symbols-400-normal.ttf"),
     include_bytes!("../fonts/inter-latin-700-normal.ttf"),
     include_bytes!("../fonts/inter-latin-ext-700-normal.ttf"),
     include_bytes!("../fonts/inter-symbols-700-normal.ttf"),
+    include_bytes!("../fonts/inter-latin-900-normal.ttf"),
+    include_bytes!("../fonts/inter-latin-ext-900-normal.ttf"),
 ];
 
 /// Gerasterter Text.
@@ -783,6 +787,19 @@ mod tests {
         assert_eq!(spans.iter().map(|(s, _)| *s).collect::<String>(), text);
         // Unbekannte Schrift → Inter
         assert_eq!(r.spans("gibt-es-nicht", "A")[0].1, groups[0].family);
+    }
+
+    #[test]
+    fn black_weight_is_bundled() {
+        let mut r = TextRenderer::new();
+        let mut s = spec("VIDEO-EDITOR");
+        let ink = |img: TextImage| img.rgba.chunks(4).map(|p| u64::from(p[3])).sum::<u64>();
+        s.weight = 700;
+        let bold = ink(r.rasterize(&s));
+        s.weight = 900;
+        let black = ink(r.rasterize(&s));
+        // Inter Black hat deutlich dickere Striche (sonst wäre 900 auf 700 zurückgefallen).
+        assert!(black * 10 > bold * 11, "{black} vs {bold}");
     }
 
     #[test]

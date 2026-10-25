@@ -9,4 +9,4 @@ pub mod script;
 
 pub use render::{MotionImage, Renderer};
 pub use scene::Scene;
-pub use script::{MotionScript, ParamDecl, ParamKind, ScriptError};
+pub use script::{MotionScript, ParamDecl, ParamKind, ScriptError, SoundCue};

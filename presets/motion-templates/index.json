@@ -1,0 +1,213 @@
+{
+  "_comment": "Quelle der Motion-Vorlagen: je Eintrag <id>.rhai. \"prelude\": true stellt _prelude.rhai (VX-Bausteine) voran. Danach: node scripts/build-motion-templates.mjs. \"description\" (Englisch) bekommt Claude in vx_motion_templates.",
+  "templates": [
+    {
+      "id": "lower-third",
+      "label": {
+        "de": "Bauchbinde",
+        "en": "Lower third"
+      },
+      "duration": 4
+    },
+    {
+      "id": "counter",
+      "label": {
+        "de": "Zähler",
+        "en": "Counter"
+      },
+      "duration": 5
+    },
+    {
+      "id": "progress-bar",
+      "label": {
+        "de": "Fortschrittsbalken",
+        "en": "Progress bar"
+      },
+      "duration": 10
+    },
+    {
+      "id": "subscribe",
+      "label": {
+        "de": "Abonnieren-Knopf",
+        "en": "Subscribe button"
+      },
+      "duration": 3.5
+    },
+    {
+      "id": "kinetic-title",
+      "label": {
+        "de": "Kinetischer Titel",
+        "en": "Kinetic title"
+      },
+      "duration": 4
+    },
+    {
+      "id": "highlight-circle",
+      "label": {
+        "de": "Markierungskreis",
+        "en": "Highlight circle"
+      },
+      "duration": 3
+    },
+    {
+      "id": "hook-marker",
+      "label": {
+        "de": "Großtext mit Marker",
+        "en": "Big text with marker"
+      },
+      "duration": 3.5,
+      "prelude": true,
+      "description": "Hook: kicker, a line word by word, then one word in a yellow marker whose letters slide up into it. Start the clip on the first spoken word; marker_at = seconds until the marked word is spoken."
+    },
+    {
+      "id": "big-number",
+      "label": {
+        "de": "Riesen-Zahl",
+        "en": "Giant number"
+      },
+      "duration": 3,
+      "prelude": true,
+      "description": "Huge number slams in rotated, a word whips in beside it, a sub line follows (sub_at). Right-aligned by default."
+    },
+    {
+      "id": "connection",
+      "label": {
+        "de": "Verbindung",
+        "en": "Connection"
+      },
+      "duration": 3.5,
+      "prelude": true,
+      "description": "Blue pill A → a line grows → white pill B (b_at) → sub line. For 'X connects to Y' statements."
+    },
+    {
+      "id": "price-sticker",
+      "label": {
+        "de": "Preis-Sticker",
+        "en": "Price sticker"
+      },
+      "duration": 2.5,
+      "prelude": true,
+      "description": "Round sticker slams in rotated and stays tilted (price, 'free', a number). Add vx_shake on its start."
+    },
+    {
+      "id": "struck-pills",
+      "label": {
+        "de": "Durchgestrichene Pillen",
+        "en": "Struck-through pills"
+      },
+      "duration": 4,
+      "prelude": true,
+      "description": "Dark pills arrive on their words (times = seconds after clip start, comma list), get struck through in red (strike_delay later), dim – then the counter statement slams in (answer_at). For listing what is bad/annoying before the better alternative."
+    },
+    {
+      "id": "checklist",
+      "label": {
+        "de": "Checkliste",
+        "en": "Checklist"
+      },
+      "duration": 4.5,
+      "prelude": true,
+      "description": "Dark card; each line slides in on its word (times) and a green check draws itself 0.25 s later. Lines separated by |."
+    },
+    {
+      "id": "comparison",
+      "label": {
+        "de": "Vergleich",
+        "en": "Comparison"
+      },
+      "duration": 3.5,
+      "prelude": true,
+      "description": "\"As simple as X\" → at turn_at X is struck through, the line dims and the answer appears in a yellow marker. Add vx_shake at turn_at + 0.15."
+    },
+    {
+      "id": "two-options",
+      "label": {
+        "de": "Zwei Optionen",
+        "en": "Two options"
+      },
+      "duration": 3.5,
+      "prelude": true,
+      "description": "Kicker, blue pill, \"or\", white pill – each on its word (times: kicker, A, or, B). Row in landscape, column in portrait."
+    },
+    {
+      "id": "chapter",
+      "label": {
+        "de": "Kapitel-Marker",
+        "en": "Chapter marker"
+      },
+      "duration": 3.4,
+      "prelude": true,
+      "description": "Top-left chapter tag: yellow number box whips in from the left, title word by word."
+    },
+    {
+      "id": "label-tab",
+      "label": {
+        "de": "Label-Tab",
+        "en": "Label tab"
+      },
+      "duration": 3,
+      "prelude": true,
+      "description": "Centered pill (white/blue/dark/yellow) under a screen card, pops in and shrinks out. y = vertical position."
+    },
+    {
+      "id": "live-badge",
+      "label": {
+        "de": "LIVE-Badge",
+        "en": "LIVE badge"
+      },
+      "duration": 3,
+      "prelude": true,
+      "description": "Red pill with a white dot, top right (static, no pulsing)."
+    },
+    {
+      "id": "chat-prompt",
+      "label": {
+        "de": "Getippter Prompt",
+        "en": "Typed prompt"
+      },
+      "duration": 6,
+      "prelude": true,
+      "description": "Chat bubble: the prompt types itself letter by letter (fits the clip length, max 0.045 s/char), then the send button is pressed and the bubble flies up-right out of frame. Make the clip long enough to read: ~0.05 s per character + 1.5 s."
+    },
+    {
+      "id": "step-list",
+      "label": {
+        "de": "Schritt-Liste",
+        "en": "Step list"
+      },
+      "duration": 5,
+      "prelude": true,
+      "description": "Dark card with numbered blue squares; each step appears on its word (times)."
+    },
+    {
+      "id": "big-title",
+      "label": {
+        "de": "Großer Titel",
+        "en": "Big title"
+      },
+      "duration": 2.5,
+      "prelude": true,
+      "description": "Chapter title built letter by letter from below; at the end it flies through the camera (scale up, blur) into the next shot. Add vx_shake when the letters land."
+    },
+    {
+      "id": "info-chips",
+      "label": {
+        "de": "Info-Chips",
+        "en": "Info chips"
+      },
+      "duration": 4,
+      "prelude": true,
+      "description": "Kicker and dark chips (separated by |) popping in at a steady beat (start, step), bottom left; wraps to more rows when needed."
+    },
+    {
+      "id": "end-credits",
+      "label": {
+        "de": "Abspann",
+        "en": "End credits"
+      },
+      "duration": 4,
+      "prelude": true,
+      "description": "Name letter by letter plus a line word by word; holds until the clip ends. Use as the last clip (≥ 2 s on screen)."
+    }
+  ]
+}

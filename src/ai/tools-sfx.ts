@@ -1,26 +1,18 @@
-import { insertMediaClip } from "../editor/commands/timeline";
-import { setClipParams } from "../editor/commands/params";
-import { fetchSfxCatalog, sfxMedia, VX_SFX_PREFIX, type SfxEntry } from "../editor/sfx-actions";
-import { describeClip } from "./describe";
 import {
-  num,
-  optNum,
-  optStr,
-  S,
-  str,
-  toFlicks,
-  ToolError,
-  type AiTool,
-  type ToolContext,
-} from "./tool";
+  fetchSfxCatalog,
+  sfxClipCommands,
+  sfxId,
+  sfxMedia,
+  type SfxEntry,
+} from "../editor/sfx-actions";
+import { describeClip } from "./describe";
+import { num, optNum, optStr, S, str, ToolError, type AiTool, type ToolContext } from "./tool";
 
 /**
  * Soundeffekte für Claude (docs/PLAN-motion-v2.md, MG7): eigene „VX“-Sounds (synthetisch,
  * `vx_core::sfx`, immer da) und die Kenney-Bibliothek. Platzierung wie im Film-Mix: Whoosh/Riser so,
  * dass ihr lautester Punkt auf dem Ereignis liegt.
  */
-
-const SEC = 705_600_000;
 
 async function catalog(): Promise<SfxEntry[]> {
   try {
@@ -83,42 +75,23 @@ export const SFX_TOOLS: AiTool[] = [
     timeArgs: { at: "timeline" },
     run: async (args, ctx) => {
       const name = str(args, "sound");
-      const id = name.includes(".") || name.includes("-") ? name : `${VX_SFX_PREFIX}${name}`;
-      const entry = (await catalog()).find((s) => s.id === id);
+      const entry = (await catalog()).find((s) => s.id === sfxId(name));
       if (!entry) throw new ToolError(`Unknown sound "${name}" – see vx_sfx_list.`);
       const asset = await sfxMedia(entry.id, { quiet: true });
-      const seq = ctx.seq();
-      const rate = seq.format.frameRate;
-      const length = asset.info.duration;
-      // Lautester Punkt auf das Ereignis; vor dem Timeline-Anfang wird vorne gekürzt.
-      const start = num(args, "at") * SEC - (entry.peak ?? 0) * length;
-      const cut = Math.max(0, -start);
       const before = allClipIds(ctx);
-      ctx.dispatch(
-        insertMediaClip({
-          sequenceId: seq.id,
-          mediaId: asset.id,
-          trackId: null,
-          at: Math.max(0, toFlicks(start / SEC, rate)),
-          magnetic: false,
-          ...(cut > 0 ? { sourceIn: Math.round(cut), duration: length - Math.round(cut) } : {}),
-        }),
+      const { commands } = sfxClipCommands(
+        ctx.seq(),
+        entry,
+        asset,
+        num(args, "at"),
+        optNum(args, "gainDb") ?? 0,
       );
+      for (const c of commands) ctx.dispatch(c);
       const added = ctx
         .seq()
         .tracks.flatMap((t) => t.clips)
         .filter((c) => !before.has(c.id));
       if (added.length === 0) throw new ToolError("The sound could not be placed.");
-      const gainDb = optNum(args, "gainDb");
-      if (gainDb !== undefined) {
-        for (const c of added) {
-          ctx.dispatch(
-            setClipParams(seq.id, c.id, "core.volume", {
-              gainDb: Math.min(Math.max(gainDb, -60), 24),
-            }),
-          );
-        }
-      }
       return {
         sound: brief(entry),
         added: added.map((c) => describeClip(c, ctx.project(), ctx.seq())),

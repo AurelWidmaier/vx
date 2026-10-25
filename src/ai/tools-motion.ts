@@ -10,6 +10,7 @@ import {
   useMotionTemplates,
   type MotionTemplate,
 } from "../editor/motion-templates";
+import { hasSoundCues, motionSoundCommands } from "../editor/motion-sounds";
 import { useTransport } from "../editor/transport";
 import { loadCore } from "../engine/core";
 import { describeClip } from "./describe";
@@ -106,7 +107,7 @@ export const MOTION_TOOLS: AiTool[] = [
   {
     name: "vx_motion_templates",
     description:
-      "List ready-made motion graphics (built-in: lower third, counter, progress bar, subscribe button, kinetic title, highlight circle; plus the user's own). Use one via vx_add_motion {template}, or read its script (withScript) as a starting point for your own.",
+      'List ready-made motion graphics (built-in: lower third, counter, progress bar, subscribe button, kinetic title, highlight circle, and the film kit: big text with marker, giant number, connection, price sticker, struck-through pills, checklist, comparison, two options, chapter marker, label tab, LIVE badge, typed prompt, step list, big title, info chips, end credits; plus the user\'s own). Use one via vx_add_motion {template, values, sfx: true}, or read its script (withScript) as a starting point for your own. Settings whose name ends in _at or is "times" are seconds after the clip start – bind them to spoken words (clip start = first word, then the offsets of the later words).',
     inputSchema: S.obj({ withScript: S.bool("Include the scripts (long).") }),
     run: async (args) => {
       await loadMotionTemplates();
@@ -120,7 +121,11 @@ export const MOTION_TOOLS: AiTool[] = [
             source,
             label: t.label.en === t.label.de ? t.label.en : `${t.label.en} / ${t.label.de}`,
             duration: t.duration,
-            settings: result.ok ? result.params.map((d) => ({ name: d.name, type: d.kind })) : [],
+            ...(t.description ? { description: t.description } : {}),
+            settings: result.ok
+              ? result.params.map((d) => ({ name: d.name, type: d.kind, default: d.default }))
+              : [],
+            ...(hasSoundCues(t.script) ? { sounds: true } : {}),
             ...(withScript ? { script: t.script } : {}),
           };
         });
@@ -166,6 +171,9 @@ export const MOTION_TOOLS: AiTool[] = [
         start: S.time("Seconds (default playhead)."),
         duration: S.num("Seconds (default 4)."),
         values: S.any('Values for settings declared in params(), e.g. {title: "Hi"}.'),
+        sfx: S.bool(
+          "Also place the sound effects the script declares in fn sfx(c) (whoosh, pop, impact … in sync with the motion). Templates with sounds: true have them.",
+        ),
         group: S.group,
       },
       [],
@@ -197,7 +205,18 @@ export const MOTION_TOOLS: AiTool[] = [
           values,
         ),
       );
-      return { ...clipSummary(ctx, id), settings: decls.map((d) => d.name) };
+      const summary = { ...clipSummary(ctx, id), settings: decls.map((d) => d.name) };
+      if (args.sfx !== true) return summary;
+      const clip = findClip(ctx.seq(), id).clip;
+      const { commands, placed, missing } = await motionSoundCommands(ctx.seq, [clip], {
+        quiet: true,
+      });
+      for (const c of commands) ctx.dispatch(c);
+      return {
+        ...summary,
+        sounds: placed.map((p) => ({ sound: p.sound, at: Math.round(p.at * 1000) / 1000 })),
+        ...(missing.length > 0 ? { unknownSounds: missing } : {}),
+      };
     },
   },
   {

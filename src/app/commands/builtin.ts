@@ -86,6 +86,7 @@ import {
 import { autoSubtitlesFromUi, useAutoSubtitles } from "../../editor/auto-subtitle-actions";
 import { addMotionClip } from "../../editor/motion-actions";
 import { canSaveMotionTemplate, useMotionTemplates } from "../../editor/motion-templates";
+import { addMotionSounds, canAddMotionSounds } from "../../editor/motion-sounds";
 import { removeSelectedTransition } from "../../editor/transition-actions";
 import {
   canRemoveCover,
@@ -545,6 +546,15 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
     icon: Save,
     enabled: () => inEditor() && canSaveMotionTemplate(),
     run: () => useMotionTemplates.setState({ dialog: true }),
+  },
+  {
+    id: "motion.addSounds",
+    titleKey: "cmd.motion.addSounds",
+    category: "other",
+    context: "global",
+    icon: AudioLines,
+    enabled: () => inEditor() && canAddMotionSounds(),
+    run: () => void addMotionSounds(),
   },
   {
     id: "subtitles.add",

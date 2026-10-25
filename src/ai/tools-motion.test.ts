@@ -119,6 +119,42 @@ describe("motion templates", () => {
     await expect(call("vx_add_motion", {})).rejects.toThrow(/script/);
   });
 
+  it("film kit templates describe themselves and declare their sounds", async () => {
+    const r = await runTool("vx_motion_templates", {});
+    const list = JSON.parse(r.content[0].type === "text" ? r.content[0].text : "[]") as {
+      id: string;
+      description?: string;
+      sounds?: boolean;
+    }[];
+    for (const id of ["hook-marker", "struck-pills", "chat-prompt", "end-credits"]) {
+      const tpl = list.find((t) => t.id === id);
+      expect(tpl?.description, id).toBeTruthy();
+      expect(tpl?.sounds, id).toBe(true);
+    }
+    expect(list.find((t) => t.id === "counter")?.sounds).toBeUndefined();
+  });
+
+  it("places a template's sounds relative to the clip start", async () => {
+    const { MOTION_TEMPLATES } = await import("../editor/motion-templates");
+    const { clipSoundCues } = await import("../editor/motion-sounds");
+    const { id } = await call("vx_add_motion", {
+      template: "struck-pills",
+      start: 2,
+      values: { items: "A | B", times: "0, 1", strike_delay: 0.5, answer_at: 2 },
+    });
+    const clip = clips().find((c) => c.id === id);
+    if (!clip) throw new Error("clip");
+    const cues = await clipSoundCues(selectRootSequence(useEditor.getState()), clip);
+    expect(cues.map((c) => [c.at, c.sound])).toEqual([
+      [2, "whoosh_s"],
+      [2.5, "click"],
+      [3, "whoosh_s"],
+      [3.5, "click"],
+      [4, "impact"],
+    ]);
+    expect(MOTION_TEMPLATES.find((t) => t.id === "struck-pills")?.script).toContain("fn vx_pill");
+  });
+
   it("saves a clip as the user's own template", async () => {
     const { id } = await call("vx_add_motion", { script: SCRIPT, values: { title: "Eigen" } });
     const saved = await call("vx_save_motion_template", { clipId: id, name: "Mein Titel" });

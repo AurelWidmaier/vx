@@ -540,7 +540,8 @@
       "savePreset": "Als Voreinstellung speichern"
     },
     "motion": {
-      "saveTemplate": "Als Vorlage speichern"
+      "saveTemplate": "Als Vorlage speichern",
+      "addSounds": "Sounds hinzufügen"
     }
   },
   "shortcuts": {
@@ -860,6 +861,9 @@
     "deleteTemplate": "Vorlage löschen",
     "saveTitle": "Als Motion-Vorlage speichern",
     "newName": "Meine Grafik",
-    "saveFailed": "Vorlage konnte nicht gespeichert werden"
+    "saveFailed": "Vorlage konnte nicht gespeichert werden",
+    "soundsAdded": "{{count}} Sounds hinzugefügt",
+    "soundsMissing": "Unbekannte Sounds: {{names}}",
+    "soundsFailed": "Sounds ließen sich nicht hinzufügen"
   }
 }

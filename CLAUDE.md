@@ -744,4 +744,22 @@ templates.rs` rendert jede über ihre Dauer (Kontaktbogen `target/vx-motion-temp
   `%APPDATA%/dev.vx.editor/sfx/vx-v1/<Name>.wav` (neue Rezepte → neuer Ordner). Audio-Reiter:
   „VX“ zuerst, deutsche Namen, Vorhören über WASM `sfxSynth` (AudioBuffer, keine Datei). Werkzeuge `src/ai/tools-sfx.ts`: `vx_sfx_list`, `vx_add_sfx` (Sitzpunkt
   auf `at`, Wortbindung, vorne gekürzt am Timeline-Anfang, `gainDb`). In der App geprüft.
+  MG8 erledigt (2026-10-25, Bausteine als Vorlagen): 16 Film-Bausteine (Abschnitt 5 der Spezifikation: Großtext mit
+  Marker, Riesen-Zahl, Verbindung, Preis-Sticker, durchgestrichene Pillen, Checkliste, Vergleich, Zwei Optionen,
+  Kapitel-Marker, Label-Tab, LIVE-Badge, getippter Prompt, Schritt-Liste, großer Titel, Info-Chips, Abspann).
+  Quelle der Vorlagen jetzt `presets/motion-templates/` (`index.json` + je Vorlage `<id>.rhai`, gemeinsamer Vorspann
+  `_prelude.rhai` = Design-Tokens + Bewegungs-Vokabular `vx_blur_in/slam/pop_in/whip_in/out/letters/words/
+marker_word`, Größen in px einer 1080er-Fläche); `scripts/build-motion-templates.mjs` erzeugt
+  `presets/motion-templates.json` (`--check` in `npm run check`). Rhai kann nichts importieren – der Vorspann steht
+  in jedem Skript. Zeit-Einstellungen `*_at`/`times` = Sekunden ab Clipanfang (Wortbindung durch Claude). Skripte
+  melden Töne in `fn sfx(c)` (`MotionScript::sounds` → `SoundCue{at, sound, gainDb}`, WASM `motionSounds`);
+  Platzierung EINMAL `sfx-actions.ts::sfxClipCommands` (Spitze auf dem Ereignis) für `vx_add_sfx`,
+  `vx_add_motion {sfx: true}` und Befehl `motion.addSounds` (Inspector, ein Undo-Schritt). Inter 900 (latin +
+  latin-ext) mitgeliefert. Gestalten: `VX_TEMPLATE_FRAME=<id>:<s>[:<b>x<h>] cargo test -p vx-motion --test
+templates single_frame` → `target/vx-motion-frame.png`. Achtung Rhai: `as` ist reserviert, keine Tupel.
+  Renderer schneller (gleich in Vorschau und Export): Ebenen per eigener Ganzzahl-Schleife zusammensetzen (`over`,
+  tiny-skias `draw_pixmap` kostete ~8 ns/Pixel), Schein/Schatten in ¼/½ Auflösung einfärben und separabel hochrechnen,
+  Weichzeichnen ab σ 6 verkleinert, Entmultiplizieren per Kehrwert-Tabelle, Schatten bei Wort-/Buchstaben-Aufbau
+  einmal je Gruppe. WASM ½ Auflösung: Film-Vorlagen max. ~26 ms/Bild (vorher 33), alte Vorlagen −30–40 %.
+  Messen: `cargo test --release -p vx-motion --test templates timing -- --ignored --nocapture`.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

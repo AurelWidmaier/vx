@@ -55,6 +55,14 @@ Use `group` (or `vx_batch`) so each logical step is one undo step for the user (
 
 Read `vx_motion_api` before writing scripts; start from `vx_motion_templates` when one fits.
 
+- **Film kit** (templates with a description): big text with marker, giant number, connection, price sticker,
+  struck-through pills, checklist, comparison, two options, chapter marker, label tab, LIVE badge, typed prompt,
+  step list, big title, info chips, end credits – one shared look (Inter Black, yellow marker #FFE14D, blue
+  #3B82F6, red strikes, dark cards). Start the clip on the first word it belongs to; settings ending in `_at`
+  and `times` are seconds after the clip start – take them from the transcript so each beat lands on its word.
+- Add them with `sfx: true`: the template places its own whooshes, pops and impacts in sync. Where its
+  description says so, add `vx_shake` on the impact.
+
 - One clear idea per graphic; animate in (0.3–0.6 s, ease out), hold, animate out (0.2–0.4 s, ease in).
 - Consistent style across the video: 1–2 accent colours, one font family, same corner radius and easing.
 - Use `params()` for everything a user may change (texts, colours, numbers, timing) — that makes your

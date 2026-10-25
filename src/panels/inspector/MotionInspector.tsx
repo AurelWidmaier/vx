@@ -10,6 +10,7 @@ import {
   MOTION_GENERATOR,
   SCRIPT_PARAM,
 } from "../../editor/motion";
+import { hasSoundCues } from "../../editor/motion-sounds";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { motionErrors } from "../../engine/preview-engine";
 import { useCore } from "../../engine/useCore";
@@ -147,6 +148,7 @@ function MotionTab({ clip }: { clip: GeneratorClip }) {
         )}
         <div className="motion-script__actions">
           <CommandButton id="motion.saveTemplate" />
+          {hasSoundCues(script) && <CommandButton id="motion.addSounds" />}
           <Button
             variant="primary"
             icon={Check}

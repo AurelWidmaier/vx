@@ -540,7 +540,8 @@
       "savePreset": "Save as preset"
     },
     "motion": {
-      "saveTemplate": "Save as template"
+      "saveTemplate": "Save as template",
+      "addSounds": "Add sounds"
     }
   },
   "shortcuts": {
@@ -860,6 +861,9 @@
     "deleteTemplate": "Delete template",
     "saveTitle": "Save as motion template",
     "newName": "My graphic",
-    "saveFailed": "Template could not be saved"
+    "saveFailed": "Template could not be saved",
+    "soundsAdded": "Added {{count}} sounds",
+    "soundsMissing": "Unknown sounds: {{names}}",
+    "soundsFailed": "Could not add the sounds"
   }
 }

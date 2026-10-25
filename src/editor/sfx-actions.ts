@@ -1,9 +1,13 @@
-import type { MediaAsset } from "@vx/shared-types";
+import type { MediaAsset, Sequence } from "@vx/shared-types";
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { useUi } from "../app/ui-store";
 import { loadCore } from "../engine/core";
+import type { EditCommand } from "./command";
+import { setClipParams } from "./commands/params";
 import { insertMediaClip } from "./commands/timeline";
+import { newId } from "./new-project";
+import { FLICKS_PER_SECOND, snapToFrame } from "./time";
 import { importPaths } from "./media-import";
 import { useEditor } from "./store";
 import { useTransport } from "./transport";
@@ -151,4 +155,44 @@ export async function addSfx(entry: SfxEntry): Promise<void> {
   } finally {
     useSfx.setState((s) => ({ adding: s.adding.filter((a) => a !== entry.id) }));
   }
+}
+
+/** Sound-Name („whoosh“) oder Kennung („vx.whoosh“, Kenney-Kennung) → Kennung. */
+export function sfxId(name: string): string {
+  return name.includes(".") || name.includes("-") ? name : `${VX_SFX_PREFIX}${name}`;
+}
+
+/**
+ * Befehle, die einen Sound zum Ereignis `at` (Sekunden auf der Timeline) auf eine freie Tonspur legen –
+ * wie im Film-Mix: Whoosh/Riser so, dass ihr lautester Punkt (`peak`) auf dem Ereignis liegt; was vor
+ * dem Timeline-Anfang läge, wird vorne gekürzt. `gainDb` ≠ 0 setzt die Lautstärke des Clips.
+ */
+export function sfxClipCommands(
+  seq: Sequence,
+  entry: SfxEntry,
+  asset: MediaAsset,
+  at: number,
+  gainDb = 0,
+): { commands: EditCommand[]; clipId: string } {
+  const length = asset.info.duration;
+  const start = at * FLICKS_PER_SECOND - (entry.peak ?? 0) * length;
+  const cut = Math.max(0, -start);
+  const clipId = newId("c");
+  const commands = [
+    insertMediaClip({
+      sequenceId: seq.id,
+      mediaId: asset.id,
+      trackId: null,
+      at: Math.max(0, snapToFrame(Math.round(start), seq.format.frameRate)),
+      magnetic: false,
+      ids: { audio: clipId },
+      ...(cut > 0 ? { sourceIn: Math.round(cut), duration: length - Math.round(cut) } : {}),
+    }),
+  ];
+  if (gainDb !== 0) {
+    commands.push(
+      setClipParams(seq.id, clipId, "core.volume", { gainDb: Math.min(Math.max(gainDb, -60), 24) }),
+    );
+  }
+  return { commands, clipId };
 }

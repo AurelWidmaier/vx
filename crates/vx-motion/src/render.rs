@@ -332,18 +332,22 @@ impl Renderer {
             self.apply_mask(&mut layer, mask_node, g.mask_mode, lm);
         }
         let layer = apply_effects(layer, &c.effects, self.scale);
-        target.draw_pixmap(
-            x0 as i32,
-            y0 as i32,
-            layer.as_ref(),
-            &PixmapPaint {
-                opacity: c.opacity.clamp(0.0, 1.0),
-                blend_mode: blend_mode(c.blend),
-                ..Default::default()
-            },
-            Transform::identity(),
-            None,
-        );
+        if c.blend == Blend::Normal {
+            over(target, &layer, x0 as i32, y0 as i32, c.opacity);
+        } else {
+            target.draw_pixmap(
+                x0 as i32,
+                y0 as i32,
+                layer.as_ref(),
+                &PixmapPaint {
+                    opacity: c.opacity.clamp(0.0, 1.0),
+                    blend_mode: blend_mode(c.blend),
+                    ..Default::default()
+                },
+                Transform::identity(),
+                None,
+            );
+        }
     }
 
     /// Inhalt eines Knotens ohne seine eigene Deckkraft/Mischung/Effekte.
@@ -568,14 +572,27 @@ fn pixmap_from_straight(w: u32, h: u32, rgba: &[u8]) -> Option<Pixmap> {
     Pixmap::from_vec(data, tiny_skia::IntSize::from_wh(w, h)?)
 }
 
+/// 255 / a in 16-Bit-Festkomma je Deckung: ganzzahlige Division je Kanal kostete bei weichen
+/// Flächen (Schatten, Verläufe – fast alles halbtransparent) den Großteil der Bildzeit.
+const UNPREMUL: [u32; 256] = {
+    let mut t = [0u32; 256];
+    let mut a = 1;
+    while a < 256 {
+        t[a] = ((255u32 << 16) + a as u32 / 2) / a as u32;
+        a += 1;
+    }
+    t
+};
+
 fn unpremultiply(mut data: Vec<u8>) -> Vec<u8> {
     for px in data.as_chunks_mut::<4>().0 {
-        let a = u32::from(px[3]);
+        let a = px[3];
         if a == 0 {
             px[..3].fill(0);
         } else if a < 255 {
+            let k = UNPREMUL[usize::from(a)];
             for v in &mut px[..3] {
-                *v = ((u32::from(*v) * 255 + a / 2) / a).min(255) as u8;
+                *v = ((u32::from(*v) * k + 0x8000) >> 16).min(255) as u8;
             }
         }
     }
@@ -626,8 +643,9 @@ fn effect_margin(effects: &[Effect], scale: f32) -> f32 {
 // ---- Effekte -------------------------------------------------------------------------
 
 fn apply_effects(mut layer: Pixmap, effects: &[Effect], scale: f32) -> Pixmap {
-    let (w, h) = (layer.width() as usize, layer.height() as usize);
-    let mut under: Vec<Pixmap> = Vec::new();
+    let (w, h) = (layer.width(), layer.height());
+    // Schein und Schatten liegen unter dem Inhalt: erst sie in `out`, dann die Ebene darüber.
+    let mut out: Option<Pixmap> = None;
     for e in effects {
         match e.scaled(scale) {
             Effect::Blur { radius } => blur(&mut layer, radius),
@@ -637,9 +655,19 @@ fn apply_effects(mut layer: Pixmap, effects: &[Effect], scale: f32) -> Pixmap {
                 color: c,
                 strength,
             } => {
-                let soft = soft_alpha(&alpha_plane(&layer), w, h, radius, 0.0, 0.0);
-                // Stärke > 1 macht den Schein dichter (heller), nicht breiter.
-                under.extend(colorize(&soft, w, h, c, strength.clamp(0.0, 3.0)));
+                if out.is_none() {
+                    out = Pixmap::new(w, h);
+                }
+                if let Some(o) = out.as_mut() {
+                    // Stärke > 1 macht den Schein dichter (heller), nicht breiter.
+                    SoftAlpha::new(&layer, radius).paint_over(
+                        o,
+                        c,
+                        strength.clamp(0.0, 3.0),
+                        0.0,
+                        0.0,
+                    );
+                }
             }
             Effect::Shadow {
                 dx,
@@ -647,109 +675,186 @@ fn apply_effects(mut layer: Pixmap, effects: &[Effect], scale: f32) -> Pixmap {
                 blur: r,
                 color: c,
             } => {
-                let soft = soft_alpha(&alpha_plane(&layer), w, h, r, dx, dy);
-                under.extend(colorize(&soft, w, h, c, 1.0));
+                if out.is_none() {
+                    out = Pixmap::new(w, h);
+                }
+                if let Some(o) = out.as_mut() {
+                    SoftAlpha::new(&layer, r).paint_over(o, c, 1.0, dx, dy);
+                }
             }
         }
     }
-    if under.is_empty() {
-        return layer;
+    match out {
+        Some(mut o) => {
+            over(&mut o, &layer, 0, 0, 1.0);
+            o
+        }
+        None => layer,
     }
-    let Some(mut out) = Pixmap::new(layer.width(), layer.height()) else {
-        return layer;
-    };
-    for u in &under {
-        out.draw_pixmap(
-            0,
-            0,
-            u.as_ref(),
-            &PixmapPaint::default(),
-            Transform::identity(),
-            None,
-        );
-    }
-    out.draw_pixmap(
-        0,
-        0,
-        layer.as_ref(),
-        &PixmapPaint::default(),
-        Transform::identity(),
-        None,
-    );
-    out
 }
 
-fn alpha_plane(p: &Pixmap) -> Vec<f32> {
-    p.data()
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|px| f32::from(px[3]) / 255.0)
+/// `src` über `dst` an (ox, oy) legen, beide vormultipliziert, mit Deckkraft `opacity` (wie
+/// tiny-skias SourceOver, aber als Ganzzahl-Schleife: dessen Muster-Pipeline rechnet in f32 und
+/// kostete ein Vielfaches, gemessen ~8 ns je Pixel).
+fn over(dst: &mut Pixmap, src: &Pixmap, ox: i32, oy: i32, opacity: f32) {
+    let op = (opacity.clamp(0.0, 1.0) * 255.0).round() as u32;
+    if op == 0 {
+        return;
+    }
+    let (dw, dh) = (dst.width() as i32, dst.height() as i32);
+    let (sw, sh) = (src.width() as i32, src.height() as i32);
+    let (x0, y0) = (ox.max(0), oy.max(0));
+    let (x1, y1) = ((ox + sw).min(dw), (oy + sh).min(dh));
+    if x1 <= x0 || y1 <= y0 {
+        return;
+    }
+    let n = (x1 - x0) as usize;
+    let sdata = src.data();
+    let ddata = dst.data_mut();
+    for y in y0..y1 {
+        let s0 = (((y - oy) * sw + (x0 - ox)) * 4) as usize;
+        let d0 = ((y * dw + x0) * 4) as usize;
+        let srow = &sdata[s0..s0 + n * 4];
+        let drow = &mut ddata[d0..d0 + n * 4];
+        for (sp, dp) in srow
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(drow.as_chunks_mut::<4>().0)
+        {
+            let sa = mul255(u32::from(sp[3]), op);
+            if sa == 0 {
+                continue;
+            }
+            let inv = 255 - sa;
+            for i in 0..4 {
+                let sv = mul255(u32::from(sp[i]), op);
+                dp[i] = (sv + mul255(u32::from(dp[i]), inv)).min(255) as u8;
+            }
+        }
+    }
+}
+
+/// a * b / 255, gerundet.
+#[inline]
+fn mul255(a: u32, b: u32) -> u32 {
+    let x = a * b + 128;
+    (x + (x >> 8)) >> 8
+}
+
+/// Abtastpunkte entlang einer Achse für das Hochrechnen aus 1/f Auflösung: (Index der linken bzw.
+/// oberen Zelle im Feld mit einem Rand aus Nullen, Anteil). Mitte der kleinen Zelle i liegt bei (i + 1/2) * f.
+fn sample_axis(n: usize, f: usize, shift: f32, cells: usize) -> Vec<(usize, f32)> {
+    (0..n)
+        .map(|i| {
+            let u = (i as f32 + 0.5 - shift) / f as f32 - 0.5 + 1.0;
+            let u0 = u.floor();
+            if u0 < 0.0 {
+                (0, 0.0)
+            } else if u0 as usize >= cells - 1 {
+                (cells - 2, 1.0)
+            } else {
+                (u0 as usize, u - u0)
+            }
+        })
         .collect()
 }
 
-/// Deckung um (dx, dy) verschoben und weichgezeichnet. Große Radien rechnen in reduzierter
-/// Auflösung (½ ab σ 6, ¼ ab σ 16) und werden bilinear zurückgerechnet – das Ergebnis ist ohnehin
-/// weich, der Aufwand sinkt auf ¼ bzw. 1/16.
-fn soft_alpha(a: &[f32], w: usize, h: usize, sigma: f32, dx: f32, dy: f32) -> Vec<f32> {
-    let f = if sigma >= 16.0 {
-        4
-    } else if sigma >= 6.0 {
-        2
-    } else {
-        1
-    };
-    let (sw, sh) = (w.div_ceil(f), h.div_ceil(f));
-    let mut small = vec![0f32; sw * sh];
-    for y in 0..h {
-        for x in 0..w {
-            small[(y / f) * sw + x / f] += a[y * w + x];
-        }
-    }
-    let norm = 1.0 / (f * f) as f32;
-    for v in &mut small {
-        *v *= norm;
-    }
-    box_blur_plane(&mut small, sw, sh, sigma / f as f32);
-    // Zurück auf volle Auflösung, dabei verschieben (Mitte der kleinen Zelle i liegt bei (i + ½)·f).
-    let sample = |u: f32, v: f32| -> f32 {
-        let (u, v) = (u - 0.5, v - 0.5);
-        let (x0, y0) = (u.floor(), v.floor());
-        let (fx, fy) = (u - x0, v - y0);
-        let get = |x: f32, y: f32| {
-            if x < 0.0 || y < 0.0 || x >= sw as f32 || y >= sh as f32 {
-                0.0
-            } else {
-                small[y as usize * sw + x as usize]
-            }
-        };
-        let top = get(x0, y0) * (1.0 - fx) + get(x0 + 1.0, y0) * fx;
-        let bottom = get(x0, y0 + 1.0) * (1.0 - fx) + get(x0 + 1.0, y0 + 1.0) * fx;
-        top * (1.0 - fy) + bottom * fy
-    };
-    let mut out = vec![0f32; w * h];
-    for y in 0..h {
-        for x in 0..w {
-            let u = (x as f32 + 0.5 - dx) / f as f32;
-            let v = (y as f32 + 0.5 - dy) / f as f32;
-            out[y * w + x] = sample(u, v);
-        }
-    }
-    out
+/// Weichgezeichnete Deckung einer Ebene. Große Radien rechnen in reduzierter Auflösung (1/2 ab
+/// sigma 6, 1/4 ab sigma 16) - das Ergebnis ist ohnehin weich, der Aufwand sinkt auf 1/4 bzw. 1/16;
+/// beim Malen wird bilinear hochgerechnet (Mitte der kleinen Zelle i liegt bei (i + 1/2) * f).
+struct SoftAlpha {
+    /// Mit einem Rand aus Nullen (je eine Zelle), damit das Abtasten keine Grenzen prüfen muss.
+    plane: Vec<f32>,
+    pw: usize,
+    ph: usize,
+    f: usize,
+    w: usize,
+    h: usize,
 }
 
-/// Einfarbige Ebene aus einer Deckung (vormultipliziert).
-fn colorize(a: &[f32], w: usize, h: usize, c: Color, strength: f32) -> Option<Pixmap> {
-    let mut p = Pixmap::new(w as u32, h as u32)?;
-    let [r, g, b, ca] = c.map(|v| v.clamp(0.0, 1.0));
-    for (px, &alpha) in p.data_mut().as_chunks_mut::<4>().0.iter_mut().zip(a) {
-        let al = (alpha * ca * strength).clamp(0.0, 1.0);
-        px[0] = (r * al * 255.0).round() as u8;
-        px[1] = (g * al * 255.0).round() as u8;
-        px[2] = (b * al * 255.0).round() as u8;
-        px[3] = (al * 255.0).round() as u8;
+impl SoftAlpha {
+    fn new(layer: &Pixmap, sigma: f32) -> Self {
+        let (w, h) = (layer.width() as usize, layer.height() as usize);
+        let f = if sigma >= 16.0 {
+            4
+        } else if sigma >= 6.0 {
+            2
+        } else {
+            1
+        };
+        let (sw, sh) = (w.div_ceil(f), h.div_ceil(f));
+        let mut small = vec![0f32; sw * sh];
+        let px = layer.data().as_chunks::<4>().0;
+        for y in 0..h {
+            let row = &mut small[(y / f) * sw..(y / f + 1) * sw];
+            for (x, p) in px[y * w..(y + 1) * w].iter().enumerate() {
+                row[x / f] += f32::from(p[3]);
+            }
+        }
+        let norm = 1.0 / (255.0 * (f * f) as f32);
+        for v in &mut small {
+            *v *= norm;
+        }
+        box_blur_plane(&mut small, sw, sh, sigma / f as f32);
+        let (pw, ph) = (sw + 2, sh + 2);
+        let mut plane = vec![0f32; pw * ph];
+        for y in 0..sh {
+            plane[(y + 1) * pw + 1..(y + 1) * pw + 1 + sw]
+                .copy_from_slice(&small[y * sw..(y + 1) * sw]);
+        }
+        SoftAlpha {
+            plane,
+            pw,
+            ph,
+            f,
+            w,
+            h,
+        }
     }
-    Some(p)
+
+    /// Einfarbig (Farbe `c`, Dichte `strength`) um (dx, dy) verschoben über `dst` malen.
+    fn paint_over(&self, dst: &mut Pixmap, c: Color, strength: f32, dx: f32, dy: f32) {
+        let xs = sample_axis(self.w, self.f, dx, self.pw);
+        let ys = sample_axis(self.h, self.f, dy, self.ph);
+        let [r, g, b, ca] = c.map(|v| v.clamp(0.0, 1.0));
+        let k = ca * strength;
+        let w = self.w;
+        if k <= 0.0 {
+            return;
+        }
+        let data = dst.data_mut();
+        // Senkrecht einmal je Zeile vorinterpolieren, dann je Pixel nur noch waagerecht.
+        let mut line = vec![0f32; self.pw];
+        for (y, &(y0, fy)) in ys.iter().enumerate() {
+            let r0 = &self.plane[y0 * self.pw..(y0 + 1) * self.pw];
+            let r1 = &self.plane[(y0 + 1) * self.pw..(y0 + 2) * self.pw];
+            let mut any = false;
+            for ((l, &a), &b) in line.iter_mut().zip(r0).zip(r1) {
+                *l = (a + (b - a) * fy) * k;
+                any |= *l > 0.0;
+            }
+            if !any {
+                continue;
+            }
+            let drow = &mut data[y * w * 4..(y + 1) * w * 4];
+            for (dp, &(x0, fx)) in drow.as_chunks_mut::<4>().0.iter_mut().zip(&xs) {
+                let (l0, l1) = (line[x0], line[x0 + 1]);
+                let a = (l0 + (l1 - l0) * fx).min(1.0);
+                // Unter 1/510 bliebe nach dem Runden ohnehin nichts.
+                if a < 0.002 {
+                    continue;
+                }
+                // `as u8` sättigt; +0,5 rundet (f32::round wäre auf x86 ohne SSE4.1 ein Aufruf).
+                let inv = 1.0 - a;
+                let a255 = a * 255.0;
+                dp[0] = (r * a255 + f32::from(dp[0]) * inv + 0.5) as u8;
+                dp[1] = (g * a255 + f32::from(dp[1]) * inv + 0.5) as u8;
+                dp[2] = (b * a255 + f32::from(dp[2]) * inv + 0.5) as u8;
+                dp[3] = (a255 + f32::from(dp[3]) * inv + 0.5) as u8;
+            }
+        }
+    }
 }
 
 /// Breiten der drei Kästen einer Gauß-Näherung (Kovesi, „Fast almost-Gaussian filtering“) als Radien.
@@ -812,6 +917,10 @@ fn blur(p: &mut Pixmap, sigma: f32) {
     if sigma < 0.5 {
         return;
     }
+    if sigma >= 6.0 {
+        blur_reduced(p, sigma, if sigma >= 16.0 { 4 } else { 2 });
+        return;
+    }
     let (w, h) = (p.width() as usize, p.height() as usize);
     let Some((x0, y0, x1, y1)) = content_bounds(p.data(), w, h) else {
         return;
@@ -833,6 +942,60 @@ fn blur(p: &mut Pixmap, sigma: f32) {
         }
         for x in bx0..=bx1 {
             box_line(data, (by0 * w + x) * 4, w * 4, by1 - by0 + 1, r, &mut line);
+        }
+    }
+}
+
+/// Große Radien in 1/f Auflösung weichzeichnen und bilinear zurückrechnen (wie Schein/Schatten):
+/// das Ergebnis ist ohnehin weich, der Aufwand sinkt auf 1/f².
+fn blur_reduced(p: &mut Pixmap, sigma: f32, f: usize) {
+    let (w, h) = (p.width() as usize, p.height() as usize);
+    let (sw, sh) = (w.div_ceil(f), h.div_ceil(f));
+    let (pw, ph) = (sw + 2, sh + 2);
+    // Vier Ebenen (vormultipliziert) mit einem Rand aus Nullen je Seite.
+    let mut planes = vec![vec![0f32; pw * ph]; 4];
+    {
+        let px = p.data().as_chunks::<4>().0;
+        let mut acc = vec![[0f32; 4]; sw * sh];
+        for y in 0..h {
+            let row = &mut acc[(y / f) * sw..(y / f + 1) * sw];
+            for (x, q) in px[y * w..(y + 1) * w].iter().enumerate() {
+                let a = &mut row[x / f];
+                for i in 0..4 {
+                    a[i] += f32::from(q[i]);
+                }
+            }
+        }
+        let norm = 1.0 / (f * f) as f32;
+        for (c, plane) in planes.iter_mut().enumerate() {
+            let mut small: Vec<f32> = acc.iter().map(|a| a[c] * norm).collect();
+            box_blur_plane(&mut small, sw, sh, sigma / f as f32);
+            for y in 0..sh {
+                plane[(y + 1) * pw + 1..(y + 1) * pw + 1 + sw]
+                    .copy_from_slice(&small[y * sw..(y + 1) * sw]);
+            }
+        }
+    }
+    let xs = sample_axis(w, f, 0.0, pw);
+    let ys = sample_axis(h, f, 0.0, ph);
+    let data = p.data_mut();
+    let mut line = vec![[0f32; 4]; pw];
+    for (y, &(y0, fy)) in ys.iter().enumerate() {
+        for (x, l) in line.iter_mut().enumerate() {
+            for (c, plane) in planes.iter().enumerate() {
+                let (a, b) = (plane[y0 * pw + x], plane[(y0 + 1) * pw + x]);
+                l[c] = a + (b - a) * fy;
+            }
+        }
+        let drow = &mut data[y * w * 4..(y + 1) * w * 4];
+        for (dp, &(x0, fx)) in drow.as_chunks_mut::<4>().0.iter_mut().zip(&xs) {
+            let (l0, l1) = (line[x0], line[x0 + 1]);
+            let a = (l0[3] + (l1[3] - l0[3]) * fx + 0.5) as u8;
+            for c in 0..3 {
+                // Vormultipliziert: Farbe nie über der Deckung (Rundung).
+                dp[c] = ((l0[c] + (l1[c] - l0[c]) * fx + 0.5) as u8).min(a);
+            }
+            dp[3] = a;
         }
     }
 }

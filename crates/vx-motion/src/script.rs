@@ -80,6 +80,21 @@ pub struct ParamDecl {
     pub options: Vec<String>,
 }
 
+/// Ein Ton, den das Skript zu seiner Bewegung meldet (`fn sfx(c)`): Zeitpunkt des Ereignisses in
+/// Sekunden ab Clipanfang, Sound-Kennung (`whoosh`, `pop` … oder eine Kennung aus der Sound-Liste),
+/// Pegel in dB. Wo genau der Sound liegt (Whoosh mit der Spitze auf dem Ereignis), entscheidet
+/// der, der ihn einsetzt.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundCue {
+    pub at: f64,
+    pub sound: String,
+    pub gain_db: f64,
+}
+
+/// Höchstzahl gemeldeter Töne je Clip.
+const MAX_SOUNDS: usize = 200;
+
 /// Übersetztes Skript mit eigener, fertig eingerichteter Rhai-Umgebung.
 pub struct MotionScript {
     engine: Engine,
@@ -160,14 +175,80 @@ impl MotionScript {
         renderer.lend_text(|| self.build_scene(t, duration, width, height, values))
     }
 
-    fn build_scene(
+    /// Hat das Skript `fn sfx(c)`?
+    pub fn has_sounds(&self) -> bool {
+        self.ast
+            .iter_functions()
+            .any(|f| f.name == "sfx" && f.params.len() == 1)
+    }
+
+    /// Töne zur Bewegung aus `fn sfx(c)` (gleicher Kontext wie `frame`, `c.t` = 0), nach Zeit
+    /// sortiert; ohne `sfx` leer. Einträge: `#{ at, sound, gain }` (gain in dB, fehlt = 0).
+    pub fn sounds(
+        &self,
+        duration: f64,
+        width: u32,
+        height: u32,
+        values: &HashMap<String, ParamValue>,
+    ) -> Result<Vec<SoundCue>, ScriptError> {
+        if !self.has_sounds() {
+            return Ok(Vec::new());
+        }
+        let c = self.context(0.0, duration, width, height, values);
+        let out: Dynamic = self
+            .engine
+            .call_fn(&mut Scope::new(), &self.ast, "sfx", (Dynamic::from_map(c),))
+            .map_err(|e| ScriptError::from_rhai(&e))?;
+        let err = |m: &str| ScriptError::plain(format!("sfx(): {m}"));
+        let list = if out.is_unit() {
+            Array::new()
+        } else {
+            out.try_cast::<Array>()
+                .ok_or_else(|| err("muss eine Liste von #{ at, sound, gain } liefern"))?
+        };
+        let mut cues = Vec::new();
+        for item in flatten(list) {
+            let map = item
+                .try_cast::<Map>()
+                .ok_or_else(|| err("jeder Eintrag ist eine Map #{ at, sound, gain }"))?;
+            let at = map
+                .get("at")
+                .and_then(|d| as_num(d).ok())
+                .filter(|x| x.is_finite())
+                .ok_or_else(|| err("`at` (Sekunden) fehlt"))?;
+            let sound = map
+                .get("sound")
+                .and_then(|d| d.clone().into_immutable_string().ok())
+                .map(|s| s.to_string())
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| err("`sound` fehlt"))?;
+            let gain_db = map
+                .get("gain")
+                .and_then(|d| as_num(d).ok())
+                .unwrap_or(0.0)
+                .clamp(-60.0, 24.0);
+            // Töne außerhalb des Clips gehören nicht zu ihm.
+            if at < 0.0 || at > duration {
+                continue;
+            }
+            cues.push(SoundCue { at, sound, gain_db });
+            if cues.len() > MAX_SOUNDS {
+                return Err(err(&format!("höchstens {MAX_SOUNDS} Töne")));
+            }
+        }
+        cues.sort_by(|a, b| a.at.total_cmp(&b.at));
+        Ok(cues)
+    }
+
+    /// Kontext `c` für `frame`/`sfx`.
+    fn context(
         &self,
         t: f64,
         duration: f64,
         width: u32,
         height: u32,
         values: &HashMap<String, ParamValue>,
-    ) -> Result<Scene, ScriptError> {
+    ) -> Map {
         let mut p = Map::new();
         for decl in &self.params {
             let v = values
@@ -188,6 +269,18 @@ impl MotionScript {
         };
         c.insert("progress".into(), Dynamic::from_float(progress));
         c.insert("p".into(), Dynamic::from_map(p));
+        c
+    }
+
+    fn build_scene(
+        &self,
+        t: f64,
+        duration: f64,
+        width: u32,
+        height: u32,
+        values: &HashMap<String, ParamValue>,
+    ) -> Result<Scene, ScriptError> {
+        let c = self.context(t, duration, width, height, values);
         let out: Dynamic = self
             .engine
             .call_fn(
@@ -210,6 +303,22 @@ impl MotionScript {
             nodes,
         })
     }
+}
+
+/// Verschachtelte Listen auflösen, `()` (aus `if` ohne `else`) auslassen.
+fn flatten(list: Array) -> Vec<Dynamic> {
+    let mut out = Vec::new();
+    for item in list {
+        if item.is_unit() {
+            continue;
+        }
+        if item.is_array() {
+            out.extend(flatten(item.cast::<Array>()));
+        } else {
+            out.push(item);
+        }
+    }
+    out
 }
 
 fn count_nodes(n: &Node) -> usize {
@@ -1181,6 +1290,57 @@ mod tests {
                 color: [1.0, 0.0, 0.0, 1.0]
             })
         );
+    }
+
+    #[test]
+    fn sounds_follow_params_and_duration() {
+        let src = r#"
+            fn params() { [#{ name: "beat", type: "number", value: 0.5 }] }
+            fn frame(c) { [] }
+            fn sfx(c) {
+                [
+                    #{ at: c.duration - 0.2, sound: "whoosh", gain: -3 },
+                    #{ at: c.p.beat, sound: "pop" },
+                    if c.p.beat > 1.0 { #{ at: 0.1, sound: "click" } },
+                    [#{ at: 9.0, sound: "impact" }],
+                ]
+            }
+        "#;
+        let s = MotionScript::compile(src).unwrap();
+        assert!(s.has_sounds());
+        let cues = s.sounds(2.0, 1080, 1920, &HashMap::new()).unwrap();
+        // Sortiert, ohne den Ton nach dem Clipende und ohne `()`.
+        assert_eq!(
+            cues,
+            vec![
+                SoundCue {
+                    at: 0.5,
+                    sound: "pop".into(),
+                    gain_db: 0.0
+                },
+                SoundCue {
+                    at: 1.8,
+                    sound: "whoosh".into(),
+                    gain_db: -3.0
+                },
+            ]
+        );
+        let mut v = HashMap::new();
+        v.insert("beat".to_owned(), ParamValue::Number(1.5));
+        let cues = s.sounds(2.0, 1080, 1920, &v).unwrap();
+        assert_eq!(cues.len(), 3);
+        assert_eq!(cues[0].sound, "click");
+        // Ohne sfx(): keine Töne; kaputte Einträge: Fehler.
+        let plain = MotionScript::compile("fn frame(c) { [] }").unwrap();
+        assert!(
+            plain
+                .sounds(2.0, 10, 10, &HashMap::new())
+                .unwrap()
+                .is_empty()
+        );
+        let bad = MotionScript::compile("fn frame(c) { [] } fn sfx(c) { [#{ sound: \"pop\" }] }")
+            .unwrap();
+        assert!(bad.sounds(2.0, 10, 10, &HashMap::new()).is_err());
     }
 
     #[test]

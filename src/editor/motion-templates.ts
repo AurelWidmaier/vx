@@ -26,6 +26,8 @@ export interface MotionTemplate {
   label: { de: string; en: string };
   /** Länge in Sekunden. */
   duration: number;
+  /** Mitgeliefert: Hinweis für Claude (Englisch), wann und wie die Vorlage passt. */
+  description?: string;
   script: string;
   /** Werte der Skript-Einstellungen (fehlend = Standard des Skripts). */
   values?: Record<string, ParamValue>;
