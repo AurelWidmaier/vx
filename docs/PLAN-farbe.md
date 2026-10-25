@@ -1,4 +1,8 @@
-# Plan „Farbe“ – Farb-Workspace (Entwurf 2026-10-25, wartet auf Freigabe)
+# Plan „Farbe“ – Farb-Workspace (freigegeben 2026-10-25)
+
+Stand: Phase 1 umgesetzt, wartet auf Abnahme. Entscheidungen aus Abschnitt 10: alle Empfehlungen angenommen
+(Grade als Effekt-Instanzen, feste Layouts, geänderte Reihenfolge, eigener Tracker, LUTs aus `presets/LUTs/`).
+Abweichung in Phase 1: Eingabe-LUT kommt mit Phase 3 (zweite Datei-Textur nötig).
 
 Ziel: ein eigener Arbeitsbereich **Farbe** neben **Schnitt**, der funktional das abdeckt, was man aus Lumetri
 (Premiere), dem Color-Modus in Premiere (Beta 2026) und der Color-Seite von Resolve kennt. Eigene Namen, eigene

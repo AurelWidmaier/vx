@@ -778,4 +778,23 @@ templates single_frame` → `target/vx-motion-frame.png`. Achtung Rhai: `as` ist
   Geometrie wie die Ebene und mischen über `fs_coverage_masked` (shaders/coverage.wgsl). Export:
   `Renderer::render_full(…, backdrops)`, `TextCache::backdrop`, `text::backdrops`; Vorschau: `RasterImage.backdrop`.
   Golden „motion-backdrop“ max. 1. Plan Motion Graphics v2 damit abgeschlossen.
+- **Farb-Workspace** (Plan `docs/PLAN-farbe.md`, freigegeben 2026-10-25; nach JEDER Phase stoppen und Abnahme abwarten).
+  Phase 1 erledigt (2026-10-25): **Schema 11** – `core.adjust` → Grade-Ebene `core.grade` (Migration: Verfahren
+  `process: "v1"` rechnet exakt wie früher, Belichtung jetzt in EV = alter Wert × 2; alte Farb-Voreinstellungen werden
+  beim Laden umgestellt). Grade = Effekt-Instanzen `core.grade` (Ebenen in Stapel-Reihenfolge, `mix`, `name`,
+  Abschnitts-Schalter `basicOn/creativeOn/vignetteOn`), Befehle `editor/commands/grade.ts`. Verfahren v2: Schwarz-/
+  Weißpunkt → Weißabgleich (Bradford, Planck-Kurve Kim et al., Matrix EINMAL in `vx_core::grade::pack` → Uniform
+  ab Wert 28) → Belichtung → Weiß/Schwarz VOR Kontrast/Lichter/Schatten. CPU-Referenz `vx_core::grade` (Test GPU =
+  CPU ≤ 1/255 in `renderer.rs`), WASM `gradeApply/gradeWhiteBalance/gradeAuto`. `effects::pack_uniforms` hängt die
+  abgeleiteten Werte selbst an (`pack_params` = nur Parameter). `LayerEffect.instance` = Instanz-ID. Messung „Bild vor
+  dieser Ebene“: `Compositor.probe` (Ausschnitt bzw. ≤ 256 px, Float32, Readback) über `engine/preview-probe.ts`;
+  Pipetten Weißabgleich/Schwarz-/Weißpunkt (Strg = 5×5) und „Auto“ in `editor/grade-actions.ts` (nur Mediaclips).
+  UI: Umschalter Schnitt | Farbe (Titelleiste, Alt+1/Alt+2, `useUi.workspace`), `app/ColorShell.tsx` (Referenzbilder- und
+  Scopes-Platzhalter, Player, Grading-Panel `panels/color/GradingPanel.tsx`, Clip-Streifen + kompakte Timeline
+  `ColorClipsPanel.tsx`), Tasten-Kontext/-Kategorie `color`. Bisherige Abschnitte (Eingangsfarbraum, Kurven, Räder,
+  HSL, LUT) in `panels/color/color-sections.tsx` bis zu ihren Phasen. Inspector-Reiter Anpassen = nur noch Knopf
+  „Im Farb-Workspace öffnen“. Slider: Umschalt fein, Alt schnell, Strg Raster, `edited` = Akzent; `Section` mit
+  `edited`-Punkt und `persistKey`. KI: `src/ai/tools-color.ts` (`vx_color_get/set/layer/auto/pick`), Anleitung
+  Abschnitt „Color“. In der App geprüft: Weißabgleich-Pipette macht den Punkt neutral (±0,001), Auto, Umstellen v1→v2.
+  Offen: halbe Auflösung beim Ziehen, Panels je Fach tauschen, Pipetten an Anpassungsclips, Eingabe-LUT (→ Phase 3).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.
