@@ -54,8 +54,103 @@ fn out_bounce(x: f64) -> f64 {
     }
 }
 
-/// Kurve `name` bei `x` (wird auf 0…1 begrenzt). Unbekannter Name → `None`.
+/// GSAP-Familien (`power3.out`, `back.inOut(2)` …), siehe `gsap`.
+pub const GSAP_FAMILIES: &[&str] = &[
+    "none", "power0", "power1", "power2", "power3", "power4", "quad", "cubic", "quart", "quint",
+    "strong", "sine", "expo", "circ", "back", "elastic", "bounce", "steps",
+];
+
+/// Kurve `name` bei `x` (wird auf 0…1 begrenzt): Namen aus `NAMES` oder GSAP-Schreibweise
+/// (`gsap`). Unbekannter Name → `None`.
 pub fn ease(name: &str, x: f64) -> Option<f64> {
+    penner(name, x).or_else(|| gsap(name, x))
+}
+
+/// GSAP-Schreibweise wie in GreenSock 3: `familie.richtung(parameter)`, Richtung `in`/`out`/`inOut`
+/// (fehlt = `out`, wie GSAP), z. B. `expo.out`, `power3.inOut`, `back.out(1.7)`,
+/// `elastic.out(1, 0.3)`, `steps(5)`, `none`.
+///
+/// Gerechnet wie GSAP: jede Familie hat eine Aus-Kurve, `in(x) = 1 − out(1 − x)`,
+/// `inOut` setzt beide Hälften zusammen. powerN = Potenz N + 1 (power1 = quad … power4 = quint).
+pub fn gsap(name: &str, x: f64) -> Option<f64> {
+    let x = x.clamp(0.0, 1.0);
+    let name = name.trim();
+    let (head, args) = match name.split_once('(') {
+        Some((h, rest)) => (h.trim(), rest.strip_suffix(')')?),
+        None => (name, ""),
+    };
+    let args: Vec<f64> = if args.trim().is_empty() {
+        Vec::new()
+    } else {
+        args.split(',')
+            .map(|a| a.trim().parse::<f64>().ok())
+            .collect::<Option<_>>()?
+    };
+    let (family, dir) = head.split_once('.').unwrap_or((head, "out"));
+    let family = family.to_ascii_lowercase();
+    let arg = |i: usize, default: f64| args.get(i).copied().unwrap_or(default);
+    let power = |n: i32| move |p: f64| 1.0 - (1.0 - p).powi(n);
+    let out: Box<dyn Fn(f64) -> f64> = match family.as_str() {
+        "none" | "linear" | "power0" => return Some(x),
+        "steps" => {
+            let n = arg(0, 1.0).max(1.0).round();
+            // Wie GSAP `steps(n)`: n + 1 gleich breite Stücke, das letzte steht schon auf 1.
+            return Some(((x.min(0.999_999_99) * (n + 1.0)).floor() / n).min(1.0));
+        }
+        "power1" | "quad" => Box::new(power(2)),
+        "power2" | "cubic" => Box::new(power(3)),
+        "power3" | "quart" => Box::new(power(4)),
+        "power4" | "quint" | "strong" => Box::new(power(5)),
+        "sine" => Box::new(|p: f64| (p * PI / 2.0).sin()),
+        "expo" => Box::new(|p: f64| {
+            if p >= 1.0 {
+                1.0
+            } else {
+                1.0 - 2f64.powf(-10.0 * p)
+            }
+        }),
+        "circ" => Box::new(|p: f64| (1.0 - (p - 1.0).powi(2)).max(0.0).sqrt()),
+        "back" => {
+            let s = arg(0, 1.70158);
+            Box::new(move |p: f64| {
+                let q = p - 1.0;
+                q * q * ((s + 1.0) * q + s) + 1.0
+            })
+        }
+        "elastic" => {
+            // GSAP `_configElastic`: Amplitude ≥ 1, Periode Standard 0,3 (inOut 0,45).
+            let amp = arg(0, 1.0);
+            let period = arg(1, if dir == "inOut" { 0.45 } else { 0.3 });
+            let p1 = amp.max(1.0);
+            let p2 = period / amp.clamp(f64::EPSILON, 1.0);
+            let p3 = p2 / (2.0 * PI) * (1.0 / p1).asin();
+            let w = 2.0 * PI / p2;
+            Box::new(move |p: f64| {
+                if p >= 1.0 {
+                    1.0
+                } else {
+                    p1 * 2f64.powf(-10.0 * p) * ((p - p3) * w).sin() + 1.0
+                }
+            })
+        }
+        "bounce" => Box::new(out_bounce),
+        _ => return None,
+    };
+    Some(match dir {
+        "out" => out(x),
+        "in" => 1.0 - out(1.0 - x),
+        "inOut" => {
+            if x < 0.5 {
+                (1.0 - out(1.0 - 2.0 * x)) / 2.0
+            } else {
+                0.5 + out(2.0 * x - 1.0) / 2.0
+            }
+        }
+        _ => return None,
+    })
+}
+
+fn penner(name: &str, x: f64) -> Option<f64> {
     let x = x.clamp(0.0, 1.0);
     let c1 = 1.70158;
     let c2 = c1 * 1.525;
@@ -207,6 +302,82 @@ mod tests {
         assert!((ease("outCubic", 0.5).unwrap() - 0.875).abs() < 1e-12);
         assert!(ease("outBack", 0.8).unwrap() > 1.0, "überschwingt");
         assert!((ease("inOutQuad", 0.5).unwrap() - 0.5).abs() < 1e-12);
+    }
+
+    /// Referenzwerte aus GSAP 3.12.5 (`gsap.parseEase(name)(x)`, auf 9 Stellen gerundet).
+    #[test]
+    fn gsap_names_match_gsap() {
+        let xs = [0.1, 0.33, 0.5, 0.77, 0.95];
+        let reference: &[(&str, [f64; 5])] = &[
+            ("power1.in", [0.01, 0.1089, 0.25, 0.5929, 0.9025]),
+            ("power2.out", [0.271, 0.699237, 0.875, 0.987833, 0.999875]),
+            (
+                "power3.inOut",
+                [0.0008, 0.09487368, 0.5, 0.97761272, 0.99995],
+            ),
+            (
+                "power4.out",
+                [0.40951, 0.864987489, 0.96875, 0.999356366, 0.999999688],
+            ),
+            (
+                "sine.inOut",
+                [0.024471742, 0.245479292, 0.5, 0.875055535, 0.99384417],
+            ),
+            (
+                "expo.out",
+                [0.5, 0.89846845, 0.96875, 0.995190842, 0.998618932],
+            ),
+            (
+                "expo.inOut",
+                [0.001953125, 0.047366143, 0.5, 0.988158464, 0.999023438],
+            ),
+            (
+                "circ.in",
+                [
+                    0.005012563,
+                    0.056019068,
+                    0.133974596,
+                    0.361956114,
+                    0.6877501,
+                ],
+            ),
+            (
+                "back.out(1.7)",
+                [0.4087, 0.9510699, 1.0875, 1.0570791, 1.0039125],
+            ),
+            (
+                "back.inOut",
+                [-0.02322528, 0.017742598, 0.5, 1.048546669, 1.00715711],
+            ),
+            (
+                "elastic.out(1, 0.3)",
+                [1.25, 0.917859251, 1.015625, 1.004393384, 0.999309466],
+            ),
+            (
+                "elastic.inOut",
+                [0.000339157, 0.001653055, 0.5, 0.996340764, 0.999023438],
+            ),
+            (
+                "elastic.out(1.5, 0.5)",
+                [1.377148258, 0.95855883, 0.96875, 1.003320913, 0.997975105],
+            ),
+            (
+                "bounce.out",
+                [0.075625, 0.82355625, 0.765625, 0.95505625, 0.98453125],
+            ),
+            ("bounce.inOut", [0.03, 0.0628875, 0.5, 0.8751125, 0.9940625]),
+            ("steps(4)", [0.0, 0.25, 0.5, 0.75, 1.0]),
+            ("power2", [0.271, 0.699237, 0.875, 0.987833, 0.999875]),
+            ("none", [0.1, 0.33, 0.5, 0.77, 0.95]),
+        ];
+        for (name, want) in reference {
+            for (x, w) in xs.iter().zip(want) {
+                let got = ease(name, *x).unwrap_or(f64::NAN);
+                assert!((got - w).abs() < 1e-6, "{name}({x}) = {got}, GSAP {w}");
+            }
+        }
+        assert_eq!(ease("power3.sideways", 0.5), None);
+        assert_eq!(ease("back.out(x)", 0.5), None);
     }
 
     #[test]

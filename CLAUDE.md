@@ -687,4 +687,10 @@ templates.rs` rendert jede über ihre Dauer (Kontaktbogen `target/vx-motion-temp
   GPU-Warten max. 30 s; Vorschau startet bei WebGPU-Geräteverlust neu (`PreviewEngine.gpuLost`); Werkzeug-
   Warteschlange mit Frist 580 s je Aufruf (`useAiBridge`), `vx_render_frames` max. 120 s. Gemessen: 3 Bilder ~0,8 s,
   Wiedergabe läuft währenddessen weiter.
+  MG2 erledigt (2026-10-25): `measure(text, size[, weight[, font]])` bzw. `measure(text(…)…)` → `#{w, h}` in
+  Skripten = `TextRenderer::measure` (gleiches Layout wie `rasterize`, Zeilenkasten). `MotionScript::build_with`
+  leiht dem Skriptlauf den Text-Renderer des zeichnenden `vx_motion::Renderer` (gleiche Schriften; ohne = nur Inter).
+  GSAP-Kurven `ease::gsap` (`power3.inOut`, `back.out(1.7)`, `elastic.out(1, 0.3)`, `steps(5)` …), gegen GSAP 3.12.5
+  auf 1e-6 geprüft; Keyframes nehmen GSAP-Namen als Bezier-Näherung (`gsapEasing` in `commands/params.ts`;
+  elastic/bounce/steps → Fehler mit Hinweis auf Skript).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

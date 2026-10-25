@@ -8,6 +8,7 @@
 
 use crate::path;
 use crate::scene::*;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use tiny_skia::{
     BlendMode, FillRule, GradientStop, LineCap, LineJoin, LinearGradient, Mask, MaskType, Pixmap,
@@ -86,6 +87,36 @@ impl MotionImage {
 pub const MAX_SIZE: u32 = 8192;
 /// So viele gerasterte Texte bleiben im Speicher (Titel ändern sich selten zwischen Bildern).
 const TEXT_CACHE: usize = 64;
+
+thread_local! {
+    /// Text-Renderer, den `Renderer::lend_text` für einen Skriptlauf hierher verleiht – damit
+    /// `measure()` im Skript mit denselben Schriften setzt, mit denen danach gezeichnet wird.
+    static LENT: RefCell<Option<TextRenderer>> = const { RefCell::new(None) };
+    /// Rückfall ohne verliehenen Renderer (z. B. `params()` beim Übersetzen): nur Inter.
+    static FALLBACK: RefCell<Option<TextRenderer>> = const { RefCell::new(None) };
+}
+
+/// Breite und Höhe des gesetzten Texts (Zeilenkasten, `TextRenderer::measure`).
+pub(crate) fn measure_text(node: &TextNode) -> (f32, f32) {
+    let spec = text_spec(node);
+    LENT.with_borrow_mut(|lent| match lent {
+        Some(r) => r.measure(&spec),
+        None => {
+            FALLBACK.with_borrow_mut(|f| f.get_or_insert_with(TextRenderer::new).measure(&spec))
+        }
+    })
+}
+
+/// Gibt den verliehenen Text-Renderer zurück – auch wenn das Skript abbricht.
+struct Lent<'a>(&'a mut TextRenderer);
+
+impl Drop for Lent<'_> {
+    fn drop(&mut self) {
+        if let Some(r) = LENT.with_borrow_mut(Option::take) {
+            *self.0 = r;
+        }
+    }
+}
 
 pub struct Renderer {
     text: TextRenderer,
@@ -192,6 +223,14 @@ impl Renderer {
     }
 
     /// Schriften (wie bei Text-Clips) für Texte in Szenen.
+    /// `f` läuft mit dem eigenen Text-Renderer als Maß für `measure()` (Skriptlauf).
+    pub(crate) fn lend_text<R>(&mut self, f: impl FnOnce() -> R) -> R {
+        let mine = std::mem::replace(&mut self.text, TextRenderer::empty());
+        LENT.with_borrow_mut(|l| *l = Some(mine));
+        let _back = Lent(&mut self.text);
+        f()
+    }
+
     pub fn add_font(&mut self, id: &str, data: Vec<u8>) {
         self.text.add_font(id, data);
         self.text_cache.clear();
@@ -468,6 +507,16 @@ fn draw_shape(target: &mut Pixmap, s: &Shape, m: Matrix) {
         };
         target.stroke_path(&p, &paint(&st.paint), &stroke, t, None);
     }
+}
+
+#[cfg(test)]
+pub(crate) fn text_spec_for_test(text: &str, size: f32, weight: u16) -> TextSpec {
+    text_spec(&TextNode {
+        text: text.into(),
+        size,
+        weight,
+        ..TextNode::default()
+    })
 }
 
 fn text_spec(t: &TextNode) -> TextSpec {

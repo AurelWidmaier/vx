@@ -5,6 +5,7 @@ import { createNewProject } from "../new-project";
 import { FLICKS_PER_SECOND as SEC } from "../time";
 import { importMedia } from "./media";
 import {
+  gsapEasing,
   addClipKeyframes,
   clipEasingAt,
   clipKeyframeTimes,
@@ -247,5 +248,21 @@ describe("setClipsLut (Filter)", () => {
     expect(fx?.params.intensity.value).toBe(0.4);
     const back = undo(s.get().project, s.get().history);
     expect(back && lut(back.project)?.enabled).toBe(false);
+  });
+});
+
+describe("gsapEasing", () => {
+  it("maps GSAP names onto keyframe curves", () => {
+    expect(gsapEasing("power3.out")).toEqual([0.25, 1, 0.5, 1]);
+    expect(gsapEasing("power2")).toEqual([0.33, 1, 0.68, 1]);
+    expect(gsapEasing("Expo.inOut")).toEqual([0.87, 0, 0.13, 1]);
+    expect(gsapEasing("none")).toBe("linear");
+    expect(gsapEasing("back.out")).toEqual([0.34, 1.56, 0.64, 1]);
+    // Doppeltes Überschwingen → doppelter Ausschlag über 1
+    const back = gsapEasing("back.out(3.40316)") as number[];
+    expect(back[1]).toBeCloseTo(2.12);
+    expect(gsapEasing("elastic.out(1, 0.3)")).toBeNull();
+    expect(gsapEasing("power3.sideways")).toBeNull();
+    expect(gsapEasing("power3.INOUT")).toBeNull();
   });
 });

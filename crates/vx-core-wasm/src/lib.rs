@@ -486,7 +486,7 @@ pub fn motion_render(
     let values: std::collections::HashMap<_, _> = spec.values.into_iter().collect();
     let img = MOTION.with(|m| {
         with_script(&mut m.borrow_mut(), &spec.script, |s, r| {
-            s.build(spec.time, spec.duration, width, height, &values)
+            s.build_with(spec.time, spec.duration, width, height, &values, r)
                 .map(|scene| r.render_scaled(&scene, scale))
         })
     });

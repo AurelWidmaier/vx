@@ -233,6 +233,55 @@ const BEZIER: Partial<Record<EasingPreset, [number, number, number, number]>> = 
   easeInOut: [0.42, 0, 0.58, 1],
 };
 
+/**
+ * GSAP-Namen (`power3.out`, `expo.inOut`, `back.out(1.7)` …) als cubic-bezier – Keyframes kennen nur
+ * Bezier-Kurven. Näherungen nach easings.net (power1 = quad … power4 = quint, wie GSAP); `back` mit
+ * eigenem Überschwingen skaliert die Ausschläge der Standardkurve (1,70158). Elastic, Bounce und
+ * Steps lassen sich nicht als eine Kurve schreiben → `null`. Skripte rechnen GSAP exakt
+ * (`vx_motion::ease::gsap`).
+ */
+const GSAP_BEZIER: Record<
+  string,
+  Record<"in" | "out" | "inOut", [number, number, number, number]>
+> = {
+  power1: { in: [0.11, 0, 0.5, 0], out: [0.5, 1, 0.89, 1], inOut: [0.45, 0, 0.55, 1] },
+  power2: { in: [0.32, 0, 0.67, 0], out: [0.33, 1, 0.68, 1], inOut: [0.65, 0, 0.35, 1] },
+  power3: { in: [0.5, 0, 0.75, 0], out: [0.25, 1, 0.5, 1], inOut: [0.76, 0, 0.24, 1] },
+  power4: { in: [0.64, 0, 0.78, 0], out: [0.22, 1, 0.36, 1], inOut: [0.83, 0, 0.17, 1] },
+  sine: { in: [0.12, 0, 0.39, 0], out: [0.61, 1, 0.88, 1], inOut: [0.37, 0, 0.63, 1] },
+  expo: { in: [0.7, 0, 0.84, 0], out: [0.16, 1, 0.3, 1], inOut: [0.87, 0, 0.13, 1] },
+  circ: { in: [0.55, 0, 1, 0.45], out: [0, 0.55, 0.45, 1], inOut: [0.85, 0, 0.15, 1] },
+  back: { in: [0.36, 0, 0.66, -0.56], out: [0.34, 1.56, 0.64, 1], inOut: [0.68, -0.6, 0.32, 1.6] },
+};
+const GSAP_ALIAS: Record<string, string> = {
+  quad: "power1",
+  cubic: "power2",
+  quart: "power3",
+  quint: "power4",
+  strong: "power4",
+};
+
+/** `"linear"` für none/linear, Bezier für darstellbare Kurven, sonst `null` (auch unbekannt). */
+export function gsapEasing(name: string): "linear" | [number, number, number, number] | null {
+  const m = /^\s*([A-Za-z0-9]+)(?:\.(in|out|inOut))?\s*(?:\(\s*([-\d.]+)?\s*\))?\s*$/.exec(name);
+  if (!m) return null;
+  const family = m[1].toLowerCase();
+  if (family === "none" || family === "linear" || family === "power0") return "linear";
+  const curves = GSAP_BEZIER[GSAP_ALIAS[family] ?? family] as
+    (typeof GSAP_BEZIER)[string] | undefined;
+  if (!curves) return null;
+  const dir = (m[2] ?? "out") as "in" | "out" | "inOut";
+  const bezier: [number, number, number, number] = [...curves[dir]];
+  if (family === "back" && m[3] !== undefined) {
+    const k = Number(m[3]) / 1.70158;
+    if (!Number.isFinite(k)) return null;
+    // Nur die Ausschläge über 0…1 hinaus wachsen mit dem Überschwingen.
+    bezier[1] = bezier[1] < 0 ? bezier[1] * k : bezier[1] > 1 ? 1 + (bezier[1] - 1) * k : bezier[1];
+    bezier[3] = bezier[3] < 0 ? bezier[3] * k : bezier[3] > 1 ? 1 + (bezier[3] - 1) * k : bezier[3];
+  }
+  return bezier;
+}
+
 /** Welches Preset hat dieser Keyframe? (für den Haken im Menü) */
 export function easingOf(k: Keyframe<ParamValue>): EasingPreset | null {
   if (k.interp === "linear" || k.interp === "hold") return k.interp;

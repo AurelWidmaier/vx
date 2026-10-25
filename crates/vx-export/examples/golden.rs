@@ -313,10 +313,18 @@ fn main() {
                         .iter()
                         .map(|(k, v)| (k.clone(), v.clone()))
                         .collect();
+                    let mut motion = vx_motion::Renderer::new();
                     let built = script
-                        .build(spec.time, spec.duration, scene.width, scene.height, &values)
+                        .build_with(
+                            spec.time,
+                            spec.duration,
+                            scene.width,
+                            scene.height,
+                            &values,
+                            &mut motion,
+                        )
                         .expect("Szene bauen");
-                    let img = vx_motion::Renderer::new().render(&built);
+                    let img = motion.render(&built);
                     let mut layer = layer;
                     layer.kind = MediaKind::Motion;
                     layer.motion = Some(spec.clone());

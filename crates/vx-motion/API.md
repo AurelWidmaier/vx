@@ -70,6 +70,11 @@ Shapes are filled white by default.
 position (0,0 = top-left, 0.5,0.5 = centre, 0,0.5 = left middle) · `.typed(n)` — show only the first n
 characters (typewriter: `.typed(c.t * 20)`). Use `\n` for line breaks.
 
+Measure instead of guessing: `measure("Preis", size)` / `measure(text, size, weight)` /
+`measure(text, size, weight, "font")` / `measure(text("…").size(48).spacing(0.05))` → `#{w, h}` in px, the
+same layout the text is drawn with (box of the lines, without outline/shadow). Pill around a label:
+`let m = measure(label, 40, 700); rect(-m.w / 2 - 24, -m.h / 2 - 10, m.w + 48, m.h + 20, 999)`.
+
 ## Any element
 
 `.at(x, y)` set position offset · `.translate(dx, dy)` · `.rotate(deg)` · `.scale(s)` / `.scale(sx, sy)` ·
@@ -90,7 +95,9 @@ in 0…1 (values above 1 are read as 0…255) · `rgb(r, g, b)` · `rgba(r, g, b
 
 `progress(t, start, end)` → 0…1 clamped (the workhorse for timing) · `ease(name, x)` with
 linear, in/out/inOut × Quad, Cubic, Quart, Quint, Sine, Expo, Circ, Back, Elastic, Bounce
-(e.g. `"outBack"` overshoots) · `spring(seconds)` / `spring(seconds, stiffness, damping)` → 0…1 with
+(e.g. `"outBack"` overshoots), or GSAP names, computed exactly like GSAP: `"power1…4.in|out|inOut"`,
+`"sine|expo|circ.…"`, `"back.out(1.7)"`, `"elastic.out(1, 0.3)"`, `"bounce.inOut"`, `"steps(5)"`, `"none"`
+(no direction = `out`) · `spring(seconds)` / `spring(seconds, stiffness, damping)` → 0…1 with
 natural overshoot · `lerp(a, b, t)` · `clamp(x, lo, hi)` · `rand(seed)` → 0…1, same every frame ·
 `noise(x)` → smooth −1…1 (wobble: `noise(c.t * 2) * 10`). Rhai built-ins: `sin`, `cos`, `sqrt`, `abs`,
 `floor`, `PI()`, loops (`for i in 0..10 { … }`), arrays, maps, functions.

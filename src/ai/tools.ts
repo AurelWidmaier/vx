@@ -30,6 +30,7 @@ import {
 import { usedMediaIds } from "../editor/commands/media";
 import {
   EASING_PRESETS,
+  gsapEasing,
   makeKeyframe,
   setClipParams,
   setGeneratorParams,
@@ -172,8 +173,17 @@ function checkEasing(v: unknown): EasingSpec {
     return v as EasingSpec;
   }
   if (isNums(v, 4)) return v as [number, number, number, number];
+  if (typeof v === "string") {
+    const gsap = gsapEasing(v);
+    if (gsap) return gsap;
+    if (/^\s*(elastic|bounce|steps)/i.test(v)) {
+      throw new ToolError(
+        `easing "${v}" cannot be one keyframe curve – use several keyframes or a motion graphic script (ease("${v}", x)).`,
+      );
+    }
+  }
   throw new ToolError(
-    `easing must be one of ${EASING_PRESETS.join(", ")} or a cubic-bezier [x1, y1, x2, y2].`,
+    `easing must be one of ${EASING_PRESETS.join(", ")}, a GSAP name like "power3.out", "expo.inOut", "back.out(1.7)", or a cubic-bezier [x1, y1, x2, y2].`,
   );
 }
 
@@ -186,7 +196,7 @@ const effectS = S.str(
 );
 const easingS: JsonSchema = {
   description:
-    'Easing from this keyframe to the next: "linear", "easeIn", "easeOut", "easeInOut", "hold" or a cubic-bezier [x1, y1, x2, y2]. Default "easeInOut".',
+    'Easing from this keyframe to the next: "linear", "easeIn", "easeOut", "easeInOut", "hold", a GSAP name ("power1…4.in|out|inOut", "sine", "expo", "circ", "back.out(1.7)") or a cubic-bezier [x1, y1, x2, y2]. Default "easeInOut".',
 };
 
 // ---- Werkzeuge ---------------------------------------------------------------------

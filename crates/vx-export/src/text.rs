@@ -173,7 +173,9 @@ impl TextCache {
             .iter()
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
-        let scene = script.build(spec.time, spec.duration, w, h, &values).ok()?;
+        let scene = script
+            .build_with(spec.time, spec.duration, w, h, &values, &mut self.motion)
+            .ok()?;
         let img = self.motion.render(&scene);
         Some(TextImage {
             width: w,

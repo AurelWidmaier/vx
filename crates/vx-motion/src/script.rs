@@ -134,7 +134,33 @@ impl MotionScript {
 
     /// Szene zur Zeit `t` (Sekunden ab Clipanfang) eines Clips der Länge `duration`, Bildgröße
     /// `width` × `height`, mit den aktuellen Werten (fehlende = Standard des Skripts).
+    /// `measure()` setzt dabei nur mit Inter – zum Zeichnen `build_with` nehmen.
     pub fn build(
+        &self,
+        t: f64,
+        duration: f64,
+        width: u32,
+        height: u32,
+        values: &HashMap<String, ParamValue>,
+    ) -> Result<Scene, ScriptError> {
+        self.build_scene(t, duration, width, height, values)
+    }
+
+    /// Wie `build`, aber `measure()` misst mit den Schriften von `renderer` (dem, der die Szene
+    /// danach zeichnet) – gemessen = gezeichnet.
+    pub fn build_with(
+        &self,
+        t: f64,
+        duration: f64,
+        width: u32,
+        height: u32,
+        values: &HashMap<String, ParamValue>,
+        renderer: &mut crate::Renderer,
+    ) -> Result<Scene, ScriptError> {
+        renderer.lend_text(|| self.build_scene(t, duration, width, height, values))
+    }
+
+    fn build_scene(
         &self,
         t: f64,
         duration: f64,
@@ -797,6 +823,47 @@ fn make_engine() -> Engine {
             ..TextNode::default()
         }))
     });
+    // Textmaß (gleiches Layout wie beim Zeichnen): #{w, h} des Zeilenkastens in Pixeln.
+    fn measured(t: &TextNode) -> Map {
+        let (w, h) = crate::render::measure_text(t);
+        let mut m = Map::new();
+        m.insert("w".into(), Dynamic::from_float(f64::from(w)));
+        m.insert("h".into(), Dynamic::from_float(f64::from(h)));
+        m
+    }
+    fn measure_args(s: &str, size: &Dynamic, weight: i64, font: &str) -> Res<Map> {
+        Ok(measured(&TextNode {
+            text: s.to_owned(),
+            size: f(size)?.clamp(1.0, 2000.0),
+            weight: weight.clamp(100, 900) as u16,
+            font: font.to_owned(),
+            ..TextNode::default()
+        }))
+    }
+    e.register_fn("measure", |s: &str, size: Dynamic| -> Res<Map> {
+        measure_args(
+            s,
+            &size,
+            i64::from(TextNode::default().weight),
+            vx_text::DEFAULT_FONT,
+        )
+    });
+    e.register_fn(
+        "measure",
+        |s: &str, size: Dynamic, weight: i64| -> Res<Map> {
+            measure_args(s, &size, weight, vx_text::DEFAULT_FONT)
+        },
+    );
+    e.register_fn(
+        "measure",
+        |s: &str, size: Dynamic, weight: i64, font: &str| -> Res<Map> {
+            measure_args(s, &size, weight, font)
+        },
+    );
+    // Ein fertiger Text-Knoten (mit Abstand, Zeilenhöhe … wie gezeichnet).
+    e.register_fn("measure", |mut n: N| -> Res<Map> {
+        Ok(measured(n.text_mut()?))
+    });
     e.register_fn("size", |mut n: N, v: Dynamic| -> Res<N> {
         n.text_mut()?.size = f(&v)?.clamp(1.0, 2000.0);
         Ok(n)
@@ -1034,7 +1101,9 @@ fn make_engine() -> Engine {
     e.register_fn("ease", |name: &str, x: Dynamic| -> Res<f64> {
         let x = as_num(&x)?;
         ease::ease(name, x).ok_or_else(|| {
-            format!("ease \"{name}\" unbekannt – z. B. \"outCubic\", \"inOutSine\", \"outBack\"")
+format!(
+                "ease \"{name}\" unbekannt – z. B. \"outCubic\", \"inOutSine\" oder GSAP \"power3.out\", \"back.out(1.7)\""
+            )
                 .into()
         })
     });
@@ -1231,6 +1300,34 @@ mod tests {
             (t.weight, t.visible_chars, t.stroke_width),
             (800, Some(1), 2.0)
         );
+    }
+
+    #[test]
+    fn measure_gives_the_drawn_text_box() {
+        let src = r#"
+            fn frame(c) {
+                let m = measure("Preis", 64, 700, "inter");
+                let n = measure(text("Preis").size(64).weight(700));
+                let a = measure("Preis", 64, 400);
+                rect(0, 0, m.w, m.h).at(n.w, a.w)
+            }
+        "#;
+        let script = MotionScript::compile(src).unwrap();
+        let mut renderer = crate::Renderer::new();
+        let scene = script
+            .build_with(0.0, 1.0, 1080, 1920, &HashMap::new(), &mut renderer)
+            .unwrap();
+        let Node::Shape(shape) = &scene.nodes[0] else {
+            panic!("Form erwartet")
+        };
+        let [.., x, y] = shape.common.matrix;
+        let mut tr = vx_text::TextRenderer::new();
+        let spec = crate::render::text_spec_for_test("Preis", 64.0, 700);
+        let (w, _) = tr.measure(&spec);
+        assert!((x - w).abs() < 0.01, "{x} vs {w}");
+        assert!(y > 0.0 && y < x, "400 ist schmaler als 700: {y} {x}");
+        // Danach zeichnet der Renderer wieder mit seinen eigenen Schriften.
+        assert!(renderer.render(&scene).width > 0);
     }
 
     #[test]

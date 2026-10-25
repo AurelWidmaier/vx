@@ -92,15 +92,21 @@ impl Default for TextRenderer {
 
 impl TextRenderer {
     pub fn new() -> Self {
-        let mut r = TextRenderer {
-            fonts: FontSystem::new_with_locale_and_db("en-US".into(), fontdb::Database::new()),
-            cache: SwashCache::new(),
-            groups: HashMap::new(),
-        };
+        let mut r = Self::empty();
         for data in BUNDLED {
             r.add_font(DEFAULT_FONT, data.to_vec());
         }
         r
+    }
+
+    /// Ohne jede Schrift (auch ohne Inter): billiger Platzhalter, z. B. solange ein Renderer
+    /// verliehen ist. Text darin setzt nichts.
+    pub fn empty() -> Self {
+        TextRenderer {
+            fonts: FontSystem::new_with_locale_and_db("en-US".into(), fontdb::Database::new()),
+            cache: SwashCache::new(),
+            groups: HashMap::new(),
+        }
     }
 
     /// Schriftdatei (TTF/OTF) unter der Kennung `id` hinzufügen (mehrere Dateien je Kennung:
@@ -186,10 +192,18 @@ impl TextRenderer {
         out
     }
 
-    /// Text setzen und rastern. Fehlt die Schrift, wird mit Inter gesetzt.
-    pub fn rasterize(&mut self, spec: &TextSpec) -> TextImage {
-        let (text, marked) = shown_text(&spec.text, spec.text_case, spec.highlight.is_some());
-        let spans = self.spans(&spec.font, &text);
+    /// Breite und Höhe des gesetzten Texts in Pixeln (Zeilenkasten ohne Kontur, Schatten und
+    /// Rand) – dasselbe Layout wie `rasterize`, z. B. für Pillen und Kästen um Text in Skripten.
+    pub fn measure(&mut self, spec: &TextSpec) -> (f32, f32) {
+        let (text, _) = shown_text(&spec.text, spec.text_case, spec.highlight.is_some());
+        let (_, w, h) = self.layout(spec, &text);
+        (w, h)
+    }
+
+    /// Setzt `text` (schon in Schreibweise) mit den Angaben aus `spec`: Puffer mit der Breite der
+    /// breitesten Zeile, Breite und Höhe (aufgerundet, mindestens 1).
+    fn layout(&mut self, spec: &TextSpec, text: &str) -> (Buffer, f32, f32) {
+        let spans = self.spans(&spec.font, text);
         let size = spec.size.max(1.0) as f32;
         let metrics = Metrics::new(size, size * spec.line_height.max(0.1) as f32);
         let attrs = Attrs::new()
@@ -226,7 +240,14 @@ impl TextRenderer {
         let text_w = text_w.ceil().max(1.0);
         buffer.set_size(Some(text_w), None);
         buffer.shape_until_scroll(&mut self.fonts, false);
-        let text_h = text_h.ceil().max(1.0);
+        (buffer, text_w, text_h.ceil().max(1.0))
+    }
+
+    /// Text setzen und rastern. Fehlt die Schrift, wird mit Inter gesetzt.
+    pub fn rasterize(&mut self, spec: &TextSpec) -> TextImage {
+        let (text, marked) = shown_text(&spec.text, spec.text_case, spec.highlight.is_some());
+        let (buffer, text_w, text_h) = self.layout(spec, &text);
+        let size = spec.size.max(1.0) as f32;
 
         // 1. Füllung gerade rastern (Abdeckung 0..1), mit Unterstrich je Zeile. Glyph für Glyph:
         //    die Schreibmaschine lässt Zeichen weg (Layout bleibt), hervorgehobene Zeichen kommen
@@ -762,6 +783,28 @@ mod tests {
         assert_eq!(spans.iter().map(|(s, _)| *s).collect::<String>(), text);
         // Unbekannte Schrift → Inter
         assert_eq!(r.spans("gibt-es-nicht", "A")[0].1, groups[0].family);
+    }
+
+    #[test]
+    fn measure_matches_the_rasterized_layout() {
+        let mut r = TextRenderer::new();
+        let mut s = spec("Preis");
+        let (w, h) = r.measure(&s);
+        let img = r.rasterize(&s);
+        // Raster = Zeilenkasten + fester Rand (ohne Kontur/Schatten), für jeden Text gleich.
+        let margin = (img.width - w as u32, img.height - h as u32);
+        assert!(
+            margin.0 > 0 && margin.0 <= 8 && margin == (margin.0, margin.0),
+            "{margin:?}"
+        );
+        s.text = "Preis Preis".into();
+        let (lw, lh) = r.measure(&s);
+        let long = r.rasterize(&s);
+        assert_eq!((long.width - lw as u32, long.height - lh as u32), margin);
+        assert!(lw > 1.9 * w);
+        s.size *= 2.0;
+        let (w2, h2) = r.measure(&s);
+        assert!(w2 > 3.8 * w && h2 > 1.9 * h, "{w2} {h2}");
     }
 
     #[test]
