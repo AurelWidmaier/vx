@@ -199,7 +199,39 @@ fn video_info(s: &Stream) -> Result<VideoInfo, ProbeError> {
         codec: s.codec_name.clone().unwrap_or_else(|| "unknown".into()),
         bit_depth: bit_depth(s),
         color: color_info(s, height),
+        alpha: has_alpha(s),
     })
+}
+
+/// Decoder-Wahl vor `-i` für Quellen mit Alphakanal: ffmpegs eingebauter VP9-Decoder verwirft
+/// den Alphakanal von WebM-VP9 (liegt als Zusatzdaten im Container), `libvpx-vp9` liefert ihn.
+/// ProRes 4444, QuickTime Animation und PNG behalten Alpha mit den Standard-Decodern.
+pub fn alpha_decoder(codec: &str, alpha: bool) -> &'static [&'static str] {
+    if alpha && codec == "vp9" {
+        &["-c:v", "libvpx-vp9"]
+    } else {
+        &[]
+    }
+}
+
+/// Alphakanal: Pixelformat mit Alpha (`rgba`, `argb`, `yuva444p12le`, `gbrap`, `ya8` …; `pal8`
+/// trägt Alpha in der Palette, z. B. PNG/GIF mit Transparenz) oder VP9 mit `alpha_mode=1` – dort
+/// meldet ffprobe `yuv420p`, der Alphakanal liegt als Zusatzdaten im Container.
+/// Hinweis: ProRes 4444 meldet `yuva…` auch ohne echte Transparenz – dann ist Alpha überall 1.
+fn has_alpha(s: &Stream) -> bool {
+    let pix = s.pix_fmt.as_deref().unwrap_or("");
+    let by_format = pix.starts_with("yuva")
+        || pix.starts_with("gbrap")
+        || pix.starts_with("ya")
+        || pix == "pal8"
+        || ["rgba", "bgra", "argb", "abgr"]
+            .iter()
+            .any(|f| pix.starts_with(f));
+    let vp9_alpha = s
+        .tags
+        .iter()
+        .any(|(k, v)| k.eq_ignore_ascii_case("alpha_mode") && v.trim() == "1");
+    by_format || vp9_alpha
 }
 
 fn audio_info(s: &Stream) -> Result<AudioInfo, ProbeError> {
@@ -455,6 +487,32 @@ mod tests {
         let v = parse(vec![video_stream(s)], MP4).info.video.unwrap();
         assert!(v.vfr);
         assert_eq!(v.frame_rate, FrameRate::FPS_30);
+    }
+
+    #[test]
+    fn detects_alpha() {
+        let alpha = |v: serde_json::Value| has_alpha(&serde_json::from_value::<Stream>(v).unwrap());
+        assert!(alpha(
+            serde_json::json!({"codec_name": "png", "pix_fmt": "rgba"})
+        ));
+        assert!(alpha(
+            serde_json::json!({"codec_name": "prores", "pix_fmt": "yuva444p12le"})
+        ));
+        assert!(alpha(
+            serde_json::json!({"codec_name": "qtrle", "pix_fmt": "argb"})
+        ));
+        assert!(alpha(
+            serde_json::json!({"codec_name": "vp9", "pix_fmt": "yuv420p", "tags": {"alpha_mode": "1"}})
+        ));
+        assert!(!alpha(
+            serde_json::json!({"codec_name": "h264", "pix_fmt": "yuv420p"})
+        ));
+        assert!(!alpha(
+            serde_json::json!({"codec_name": "png", "pix_fmt": "rgb24"})
+        ));
+        assert!(!alpha(
+            serde_json::json!({"codec_name": "hevc", "pix_fmt": "yuv420p10le"})
+        ));
     }
 
     #[test]

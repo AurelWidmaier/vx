@@ -3,6 +3,7 @@ import type { LayerStyle, MotionSpec, StickerSpec, TextSpec, VideoLayer } from "
 import scenesFile from "../../tests/golden/scenes.json";
 import { Compositor } from "../engine/compositor";
 import { loadCore } from "../engine/core";
+import { decodeStill } from "../engine/preview-engine";
 import { registerLut } from "../engine/luts";
 import { goldenPattern } from "./golden-patterns";
 
@@ -37,6 +38,8 @@ interface SceneLayer {
   text?: TextSpec;
   /** Motion-Ebene: Skript (vx-motion per WASM), Ausschnitt wie in der Vorschau. */
   motion?: MotionSpec;
+  /** Bilddatei aus `tests/golden/images/` statt des Musters, geladen wie in der App. */
+  image?: string;
   /** Clip-Stil in Szenen-Pixeln (wie `VideoLayer.style`). */
   style?: LayerStyle;
 }
@@ -114,7 +117,17 @@ export async function runGolden(): Promise<GoldenResult[]> {
     canvas.height = scene.height;
     document.body.appendChild(canvas);
     const compositor = await Compositor.create(canvas, core);
-    const frames = scene.layers.map((l) => {
+    // Bilddateien über denselben Weg wie die Vorschau (`decodeStill`).
+    const stills = await Promise.all(
+      scene.layers.map(async (l) =>
+        l.image
+          ? decodeStill(await (await fetch(`/tests/golden/images/${l.image}`)).blob(), true)
+          : undefined,
+      ),
+    );
+    const frames = scene.layers.map((l, i) => {
+      const still = stills[i];
+      if (still) return still;
       const sticker = l.sticker ? core.stickerRasterize(l.sticker.id, l.sticker.size) : undefined;
       if (sticker) {
         const raster = {

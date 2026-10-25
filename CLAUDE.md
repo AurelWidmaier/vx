@@ -712,4 +712,17 @@ templates.rs` rendert jede über ihre Dauer (Kontaktbogen `target/vx-motion-temp
   `vx_redact` (eigene Instanz je Fläche über `addEffectInstance`, optional `from`/`to` per Größe mit „hold“).
   Golden „zoom-redact“ und „zoom-redact-rotated“ max. 0. Offen: Bedienung im Inspector (heute nur über Claude bzw.
   generische Parameter), Griffe im Player.
+  MG5 erledigt (2026-10-25, Medien mit Transparenz): **Schema 10** `VideoInfo.alpha` (fehlt = deckend; Migration
+  v9→v10 ohne Datenänderung – vorhandene Medien gelten bis zur Neuanalyse als deckend). Probe `has_alpha`:
+  Pixelformat mit Alpha (`rgba`/`argb`/`yuva…`/`gbrap`/`ya…`/`pal8`) oder VP9 mit Tag `alpha_mode=1` (ProRes 4444
+  meldet `yuva` auch ohne Transparenz). Decoder-Wahl EINMAL `vx_media::probe::alpha_decoder` (VP9 mit Alpha →
+  `-c:v libvpx-vp9` vor `-i`, der eingebaute Decoder verwirft Alpha) – Export (`ClipFrames::open`) und Proxy.
+  Vorschau: Bilder mit Alpha als Rasterbild (`decodeStill`: `createImageBitmap` ohne Vormultiplizieren →
+  `VideoFrame.copyTo` RGBA → `textureLoad`; der Weg über `importExternalTexture` wich bis 41 Stufen ab), deckende
+  Bilder bleiben VideoFrame. Videos mit Alpha immer über Proxy „Farbe oben, Alpha unten“ (doppelt hoch, Cache
+  `<key>-alpha.mp4`), Eingangs-Vorspann `STACKED_PRELUDE` setzt beides zusammen (`LayerFrame.alphaStacked`, Ebene
+  halb so hoch). Kachel-Hinweis „Alpha“. Tests: Probe, Proxy (WebM → 320×480), Export (VP9/ProRes 4444/PNG je 50 %
+  über Blau), Golden „alpha-image“ (echte PNG, max. 1; Golden kann jetzt `image` aus `tests/golden/images/`).
+  In der App geprüft: Vorschau = Export, Wiedergabe flüssig. Achtung Testdateien: `drawbox` auf transparenter
+  Fläche setzt den Alphakanal nicht – `geq` mit `a=` nehmen.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

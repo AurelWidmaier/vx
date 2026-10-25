@@ -20,6 +20,11 @@ pub struct ProxyRequest<'a> {
     pub source: &'a Path,
     pub duration: Flicks,
     pub transfer: &'a str,
+    /// Quelle mit Alphakanal: Proxy doppelt so hoch, oben die Farbe, unten der Alphakanal als
+    /// Grauwert (WebCodecs decodiert keinen Alphakanal; der Eingangs-Pass setzt beides zusammen).
+    pub alpha: bool,
+    /// Codec der Quelle (Decoder-Wahl bei Alpha, siehe `probe::alpha_decoder`).
+    pub codec: &'a str,
 }
 
 const TONEMAP: &str = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,\
@@ -76,17 +81,44 @@ fn args(req: &ProxyRequest, tmp: &Path, encoder: &str) -> Vec<OsString> {
     } else {
         ""
     };
-    let filter = format!("{tonemap}{SCALE},format={pix}");
-    let mut a: Vec<OsString> = ["-hide_banner", "-loglevel", "error", "-nostats", "-y", "-i"]
+    let mut a: Vec<OsString> = ["-hide_banner", "-loglevel", "error", "-nostats", "-y"]
         .map(OsString::from)
         .to_vec();
-    a.push(req.source.as_os_str().to_owned());
     a.extend(
-        [
-            "-map", "0:v:0", "-an", "-sn", "-dn", "-vf", &filter, "-c:v", encoder,
-        ]
-        .map(OsString::from),
+        crate::probe::alpha_decoder(req.codec, req.alpha)
+            .iter()
+            .map(OsString::from),
     );
+    a.push("-i".into());
+    a.push(req.source.as_os_str().to_owned());
+    if req.alpha {
+        // Farbe (gerade, ohne Alpha) oben, Alphakanal als Grau darunter – beide gleich groß.
+        let graph = format!(
+            "[0:v:0]{SCALE},format=rgba,split[c][a];[c]format=rgb24[rgb];             [a]alphaextract,format=rgb24[al];[rgb][al]vstack,format={pix}[v]"
+        );
+        a.extend(
+            [
+                "-filter_complex",
+                &graph,
+                "-map",
+                "[v]",
+                "-an",
+                "-sn",
+                "-dn",
+                "-c:v",
+                encoder,
+            ]
+            .map(OsString::from),
+        );
+    } else {
+        let filter = format!("{tonemap}{SCALE},format={pix}");
+        a.extend(
+            [
+                "-map", "0:v:0", "-an", "-sn", "-dn", "-vf", &filter, "-c:v", encoder,
+            ]
+            .map(OsString::from),
+        );
+    }
     let quality: &[&str] = if encoder == "h264_qsv" {
         &["-preset", "veryfast", "-global_quality", "25"]
     } else {

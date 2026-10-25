@@ -440,6 +440,7 @@ pub async fn render_cover(
     })
 }
 
+#[allow(clippy::too_many_arguments)] // Tauri-Command: Parameter kommen einzeln aus dem Frontend
 #[tauri::command]
 pub async fn request_proxy(
     app: AppHandle,
@@ -448,12 +449,20 @@ pub async fn request_proxy(
     key: String,
     duration: f64,
     transfer: String,
+    alpha: bool,
+    codec: String,
 ) -> Result<String, String> {
     let key = sanitize_key(&key);
     if key.is_empty() {
         return Err("ungültiger Cache-Schlüssel".into());
     }
-    let out = cache_dir(&app, "proxies")?.join(format!("{key}.mp4"));
+    // Eigener Name: ein früherer Proxy derselben Datei (vor der Alpha-Erkennung) ist deckend.
+    let name = if alpha {
+        format!("{key}-alpha.mp4")
+    } else {
+        format!("{key}.mp4")
+    };
+    let out = cache_dir(&app, "proxies")?.join(name);
     if out.is_file() {
         return Ok(out.to_string_lossy().into_owned());
     }
@@ -473,6 +482,8 @@ pub async fn request_proxy(
                 source: Path::new(&path),
                 duration: Flicks(duration as i64),
                 transfer: &transfer,
+                alpha,
+                codec: &codec,
             };
             let cancel = ctx.cancel_flag();
             let result = create_proxy(&req, &target, &cancel, |p| ctx.progress(p))

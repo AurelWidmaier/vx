@@ -18,4 +18,9 @@ frameRate: FrameRate,
 /**
  * Variable Bildrate erkannt (typisch bei Handys) → Proxy mit konstanter Rate.
  */
-vfr: boolean, codec: string, bitDepth: number, color: ColorInfo, };
+vfr: boolean, codec: string, bitDepth: number, color: ColorInfo, 
+/**
+ * Bild hat einen Alphakanal (PNG mit Transparenz, WebM VP9 Alpha, ProRes 4444, QuickTime
+ * Animation). Seit Schema 10; fehlt, wenn `false`.
+ */
+alpha?: boolean, };

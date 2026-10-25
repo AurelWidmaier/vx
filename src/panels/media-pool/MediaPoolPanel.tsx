@@ -64,11 +64,13 @@ const KIND_ICON = {
 
 const HDR_TRANSFERS = ["smpte2084", "arib-std-b67"];
 
-/** Kurze Hinweise an der Kachel: HDR, 10-bit, VFR (relevant für Proxy und Farbe). */
+/** Kurze Hinweise an der Kachel: Alpha, HDR, 10-bit, VFR (relevant für Proxy und Farbe). */
 function badges(m: MediaAsset): string[] {
   const v = m.info.video;
-  if (!v || m.kind === "image") return [];
+  if (!v) return [];
+  if (m.kind === "image") return v.alpha === true ? ["Alpha"] : [];
   return [
+    v.alpha === true ? "Alpha" : null,
     HDR_TRANSFERS.includes(v.color.transfer) ? "HDR" : null,
     v.bitDepth > 8 ? `${v.bitDepth}-bit` : null,
     v.vfr ? "VFR" : null,

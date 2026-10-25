@@ -17,6 +17,15 @@ use vx_media::audio::{stereo_filter, tempo_filter};
 use vx_media::thumbnail::is_hdr_transfer;
 use vx_media::tools::{Tool, ToolError, locate};
 
+/// Decoder-Wahl für Quellen mit Alphakanal (`vx_media::probe::alpha_decoder`).
+fn alpha_decoder(asset: &MediaAsset) -> &'static [&'static str] {
+    asset
+        .info
+        .video
+        .as_ref()
+        .map_or(&[], |v| vx_media::probe::alpha_decoder(&v.codec, v.alpha))
+}
+
 /// 16 bit je Kanal decodieren: Quellen über 8 bit und HDR (Tonemapping in Float) – 8-bit-Material
 /// verliert in 8 bit nichts und braucht nur die halbe Datenmenge.
 pub fn deep_source(asset: &MediaAsset) -> bool {
@@ -279,12 +288,9 @@ impl ClipFrames {
             format!("scale={w}:{h}:flags=bicubic,format={pix_fmt}")
         } else {
             // -ss vor -i: schnell zum Keyframe, danach exakt bis zur gewünschten Stelle decodiert.
-            args.extend([
-                OsString::from("-ss"),
-                secs(src.source_in).into(),
-                OsString::from("-i"),
-                path,
-            ]);
+            args.extend([OsString::from("-ss"), secs(src.source_in).into()]);
+            args.extend(alpha_decoder(src.asset).iter().map(OsString::from));
+            args.extend([OsString::from("-i"), path]);
             // Konstantes Tempo: Ausgabezeit = Quellzeit / Tempo, ffmpeg liefert direkt im Sequenztakt.
             // Speed Ramp: Quelle im eigenen Takt (`rate` = Quellrate) – der Export wählt je Ausgabebild
             // das Bild zur Quellzeit aus `resolve()` (exakt dieselbe Abbildung wie die Vorschau).
@@ -483,6 +489,7 @@ mod tests {
                         matrix: "bt709".into(),
                         range: ColorRange::Limited,
                     },
+                    alpha: false,
                 }),
                 audio: None,
             },

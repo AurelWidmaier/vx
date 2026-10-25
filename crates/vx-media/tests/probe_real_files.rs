@@ -300,6 +300,8 @@ fn creates_playable_proxies_and_can_cancel() {
                 source: &source,
                 duration: info.duration,
                 transfer: "bt709",
+                alpha: false,
+                codec: "h264",
             },
             &out,
             &cancel,
@@ -327,6 +329,8 @@ fn creates_playable_proxies_and_can_cancel() {
             source: &d.join("prores.mov"),
             duration: Flicks::from_seconds(2),
             transfer: "bt709",
+            alpha: false,
+            codec: "prores",
         },
         &out,
         &cancel,
@@ -405,4 +409,60 @@ fn measures_loudness_of_a_source_range() {
     assert!((diff - 26.0).abs() < 0.5, "{quiet:?} {loud:?}");
     // `sine` von ffmpeg hat die Amplitude 1/8 → Spitze bei −18 dBTP
     assert!((loud.true_peak_db + 18.1).abs() < 0.5, "{loud:?}");
+}
+
+/// Video mit Alphakanal (WebM VP9): Proxy doppelt hoch, oben die Farbe, unten Alpha als Grau.
+#[test]
+fn alpha_proxy_stacks_color_over_alpha() {
+    use std::sync::atomic::AtomicBool;
+    use vx_media::proxy::{ProxyRequest, create_proxy};
+    if !tools_available() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    ffmpeg(
+        d,
+        "-f lavfi -i color=c=red@0.5:s=320x240:r=25,format=rgba -t 1 -c:v libvpx-vp9 \
+         -pix_fmt yuva420p -auto-alt-ref 0 a.webm",
+    );
+    let info = probe(&d.join("a.webm")).unwrap();
+    let v = info.info.video.as_ref().unwrap();
+    assert!(v.alpha, "Alpha erkannt");
+    let out = d.join("proxy.mp4");
+    create_proxy(
+        &ProxyRequest {
+            source: &d.join("a.webm"),
+            duration: info.info.duration,
+            transfer: "bt709",
+            alpha: true,
+            codec: &v.codec,
+        },
+        &out,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    let proxy = probe(&out).unwrap();
+    let pv = proxy.info.video.unwrap();
+    assert_eq!((pv.width, pv.height), (320, 480));
+    // Mitte der oberen Hälfte rot, Mitte der unteren Hälfte Grau ≈ 50 %.
+    let px = |y: u32| {
+        let o = Command::new(locate(Tool::Ffmpeg).unwrap())
+            .args(["-hide_banner", "-loglevel", "error", "-i"])
+            .arg(&out)
+            .args(["-frames:v", "1", "-vf"])
+            .arg(format!("crop=8:8:156:{y},scale=1:1:flags=area"))
+            .args(["-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+            .output()
+            .unwrap();
+        [o.stdout[0], o.stdout[1], o.stdout[2]]
+    };
+    let top = px(116);
+    let bottom = px(356);
+    assert!(top[0] > 220 && top[1] < 40 && top[2] < 40, "Farbe {top:?}");
+    assert!(
+        bottom.iter().all(|&c| (115..=140).contains(&c)),
+        "Alpha {bottom:?}"
+    );
 }

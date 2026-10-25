@@ -749,3 +749,103 @@ fn text_clips_are_rendered_over_video() {
     assert!(near(center, [0, 255, 0]), "Mitte (Text): {center:?}");
     assert!(near(corner, [255, 0, 0]), "Ecke (Video): {corner:?}");
 }
+
+/// Transparente Medien (WebM VP9 Alpha, ProRes 4444, PNG) liegen halbdurchsichtig über dem Video.
+#[test]
+fn alpha_media_blend_over_lower_tracks() {
+    if locate(Tool::Ffmpeg).is_err()
+        || vx_export::renderer::Renderer::new(16, 16, vx_export::renderer::OutputDepth::Eight)
+            .is_err()
+    {
+        eprintln!("ffmpeg oder GPU fehlt – übersprungen");
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    ffmpeg(
+        d,
+        "-f lavfi -i color=c=blue:s=320x180:r=30 -t 3 -c:v libx264 -pix_fmt yuv420p blue.mp4",
+    );
+    // Rot mit 50 % Deckkraft
+    let red = "color=c=red@0.5:s=320x180:r=30,format=rgba";
+    ffmpeg(
+        d,
+        &format!("-f lavfi -i {red} -t 1 -c:v libvpx-vp9 -pix_fmt yuva420p -auto-alt-ref 0 a.webm"),
+    );
+    ffmpeg(
+        d,
+        &format!(
+            "-f lavfi -i {red} -t 1 -c:v prores_ks -profile:v 4444 -pix_fmt yuva444p10le a.mov"
+        ),
+    );
+    ffmpeg(d, &format!("-f lavfi -i {red} -frames:v 1 a.png"));
+    let sec = 705_600_000i64;
+    let mut media = serde_json::Map::new();
+    for (id, file, kind) in [
+        ("b", "blue.mp4", "video"),
+        ("w", "a.webm", "video"),
+        ("m", "a.mov", "video"),
+        ("i", "a.png", "image"),
+    ] {
+        let info = probe(&d.join(file)).unwrap();
+        if id != "b" {
+            assert!(
+                info.info.video.as_ref().unwrap().alpha,
+                "{file}: Alpha erkannt"
+            );
+        }
+        media.insert(
+            id.into(),
+            serde_json::json!({
+                "id": id, "kind": kind, "name": id, "path": d.join(file).to_string_lossy(),
+                "fingerprint": { "size": 1, "mtime": "", "partialHash": id },
+                "info": serde_json::to_value(&info.info).unwrap()
+            }),
+        );
+    }
+    let fx = |n: &str| {
+        serde_json::json!([
+            { "id": format!("{n}t"), "effectId": "core.transform", "effectVersion": 3, "enabled": true, "params": {} },
+            { "id": format!("{n}o"), "effectId": "core.opacity", "effectVersion": 1, "enabled": true, "params": { "opacity": { "value": 1 } } }
+        ])
+    };
+    let clip = |id: &str, media: &str, start: i64| {
+        serde_json::json!({ "type": "media", "id": id, "mediaId": media, "stream": "video",
+            "start": start, "duration": sec, "sourceIn": 0, "enabled": true,
+            "timeMap": { "kind": "constant", "speed": 1 }, "effects": fx(id), "markers": [] })
+    };
+    let project = serde_json::json!({
+        "format": "vx-project", "schemaVersion": 10, "id": "p", "name": "T",
+        "createdAt": "", "modifiedAt": "", "colorManagement": false,
+        "media": media,
+        "rootSequenceId": "s",
+        "sequences": { "s": {
+            "id": "s", "name": "S",
+            "format": { "width": 320, "height": 180, "frameRate": { "num": 30, "den": 1 }, "sampleRate": 48000, "background": [0, 0, 0, 1] },
+            "markers": [],
+            "tracks": [
+                { "id": "v", "kind": "video", "name": "V", "muted": false, "locked": false, "hidden": false, "effects": [],
+                  "clips": [{ "type": "media", "id": "B", "mediaId": "b", "stream": "video", "start": 0, "duration": 3 * sec,
+                      "sourceIn": 0, "enabled": true, "timeMap": { "kind": "constant", "speed": 1 }, "effects": fx("B"), "markers": [] }], "transitions": [] },
+                { "id": "o", "kind": "video", "name": "O", "muted": false, "locked": false, "hidden": false, "effects": [],
+                  "clips": [clip("W", "w", 0), clip("M", "m", sec), clip("P", "i", 2 * sec)], "transitions": [] }
+            ]
+        } }
+    });
+    let project: ProjectFile = vx_core::migrate::migrate_to_current(project).unwrap();
+    vx_core::validate::validate(&project).unwrap();
+    let out = d.join("alpha.mp4");
+    export_project(
+        &project,
+        &out,
+        Quality::Standard,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    // Rot zu 50 % über Blau (gemischt in codierten Werten wie in der Vorschau) → etwa (128, 0, 128).
+    for t in [0.5, 1.5, 2.5] {
+        let p = pixel(&out, t, 156, 86);
+        assert!(near(p, [128, 0, 128]), "bei {t} s: {p:?}");
+    }
+}

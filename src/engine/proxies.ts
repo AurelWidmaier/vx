@@ -16,8 +16,13 @@ const PLAYABLE_CONTAINERS = ["mp4", "mov", "m4v"];
 /** Codecs, die WebCodecs auf der Zielplattform decodiert (WebView2, geprüft). */
 const PLAYABLE_CODECS = ["h264", "hevc", "vp9", "av1"];
 
+/** Video mit Alphakanal: WebCodecs decodiert ihn nicht → immer Proxy „Farbe oben, Alpha unten“. */
+export const hasAlpha = (asset: MediaAsset) =>
+  asset.kind === "video" && asset.info.video?.alpha === true;
+
 export function needsProxy(asset: MediaAsset): boolean {
   if (asset.kind !== "video" || !asset.info.video) return false;
+  if (hasAlpha(asset)) return true;
   if (useProxies.getState().forced.includes(cacheKey(asset.fingerprint))) return true;
   const ext = asset.path.split(".").pop()?.toLowerCase() ?? "";
   return !PLAYABLE_CONTAINERS.includes(ext) || !PLAYABLE_CODECS.includes(asset.info.video.codec);
@@ -62,7 +67,14 @@ function request(asset: MediaAsset): void {
     });
   }, 400);
   mediaIpc
-    .requestProxy(asset.path, key, asset.info.duration, asset.info.video?.color.transfer ?? "bt709")
+    .requestProxy(
+      asset.path,
+      key,
+      asset.info.duration,
+      asset.info.video?.color.transfer ?? "bt709",
+      hasAlpha(asset),
+      asset.info.video?.codec ?? "",
+    )
     .then(
       (path) => {
         window.clearTimeout(hint);

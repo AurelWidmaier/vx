@@ -36,6 +36,7 @@ type Migration = fn(&mut Map<String, Value>) -> Result<(), String>;
 /// `MIGRATIONS[n]` hebt eine Datei von Schema n auf n + 1.
 const MIGRATIONS: [Migration; PROJECT_SCHEMA_VERSION as usize] = [
     v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
+    v9_to_v10,
 ];
 
 /// Lädt, migriert und validiert eine Projektdatei.
@@ -325,6 +326,13 @@ fn v8_to_v9(_obj: &mut Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// Schema 9 → 10: Feld `alpha` an `VideoInfo` (fehlt = kein Alphakanal). Keine Datenänderung –
+/// vorhandene Medien gelten als deckend, bis sie neu analysiert werden; die Version verhindert, dass
+/// ältere VX-Versionen transparente Medien deckend zeigen.
+fn v9_to_v10(_obj: &mut Map<String, Value>) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -334,6 +342,19 @@ mod tests {
     const EXAMPLE_V2: &str = include_str!("../fixtures/example-project-v2.json");
     const EXAMPLE_V7: &str = include_str!("../fixtures/example-project-v7.json");
     const EXAMPLE_V8: &str = include_str!("../fixtures/example-project-v8.json");
+    const EXAMPLE_V9: &str = include_str!("../fixtures/example-project-v9.json");
+
+    #[test]
+    fn loads_v9_without_alpha() {
+        let p = load_project(EXAMPLE_V9).unwrap();
+        assert_eq!(p.schema_version, PROJECT_SCHEMA_VERSION);
+        assert!(
+            p.media
+                .values()
+                .filter_map(|m| m.info.video.as_ref())
+                .all(|v| !v.alpha)
+        );
+    }
 
     #[test]
     fn loads_v8_without_cover() {

@@ -118,6 +118,11 @@ pub struct VideoInfo {
     pub codec: String,
     pub bit_depth: u8,
     pub color: ColorInfo,
+    /// Bild hat einen Alphakanal (PNG mit Transparenz, WebM VP9 Alpha, ProRes 4444, QuickTime
+    /// Animation). Seit Schema 10; fehlt, wenn `false`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub alpha: bool,
 }
 
 /// Farbmetadaten der Quelle. Von Anfang an im Modell, damit Profi-Farbmanagement

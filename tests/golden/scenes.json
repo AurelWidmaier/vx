@@ -1507,6 +1507,31 @@
           "sourceRotation": 90
         }
       ]
+    },
+    {
+      "name": "alpha-image",
+      "width": 320,
+      "height": 180,
+      "background": [0, 0, 0, 1],
+      "layers": [
+        {
+          "pattern": "bars",
+          "width": 320,
+          "height": 180,
+          "transform": {},
+          "opacity": 1
+        },
+        {
+          "pattern": "bars",
+          "image": "alpha.png",
+          "width": 160,
+          "height": 90,
+          "transform": {
+            "scale": [0.8, 0.8]
+          },
+          "opacity": 1
+        }
+      ]
     }
   ]
 }

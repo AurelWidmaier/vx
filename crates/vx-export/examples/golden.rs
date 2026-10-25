@@ -113,6 +113,10 @@ struct SceneLayer {
     /// Motion-Ebene: Skript (vx-motion), volle Fläche in Szenengröße wie der Export.
     #[serde(default)]
     motion: Option<vx_core::motion::MotionSpec>,
+    /// Bilddatei aus `tests/golden/images/` statt des Musters (z. B. PNG mit Alpha), decodiert mit
+    /// ffmpeg wie im Export.
+    #[serde(default)]
+    image: Option<String>,
     /// Clip-Stil in Szenen-Pixeln (wie `VideoLayer.style`).
     #[serde(default)]
     style: Option<vx_core::resolve::LayerStyle>,
@@ -210,6 +214,24 @@ fn chain(effects: &[SceneEffect]) -> Vec<LayerEffect> {
 }
 
 /// RGBA-Bild um `degrees` (Vielfaches von 90) im Uhrzeigersinn drehen.
+/// Bilddatei → RGBA 8 bit (gerades Alpha) über ffmpeg, wie der Export-Decoder.
+fn decode_image(path: &std::path::Path, w: u32, h: u32) -> Vec<u8> {
+    let ffmpeg = vx_media::tools::locate(vx_media::tools::Tool::Ffmpeg).expect("ffmpeg");
+    let out = std::process::Command::new(ffmpeg)
+        .args(["-hide_banner", "-loglevel", "error", "-i"])
+        .arg(path)
+        .args(["-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-"])
+        .output()
+        .expect("ffmpeg starten");
+    assert_eq!(
+        out.stdout.len(),
+        (w * h * 4) as usize,
+        "Größe von {}",
+        path.display()
+    );
+    out.stdout
+}
+
 fn rotate_cw(rgba: Vec<u8>, w: u32, h: u32, degrees: u16) -> (Vec<u8>, u32, u32) {
     let mut img = (rgba, w, h);
     for _ in 0..(degrees / 90) % 4 {
@@ -342,12 +364,11 @@ fn main() {
                     return (layer, img.rgba, None, l, (img.width, img.height));
                 }
                 // Gedrehte Quelle: wie der Export-Decoder (autorotate) vorab drehen.
-                let (rgba, w, h) = rotate_cw(
-                    pattern(&l.pattern, l.width, l.height),
-                    l.width,
-                    l.height,
-                    l.source_rotation,
-                );
+                let source = match &l.image {
+                    Some(name) => decode_image(&root.join("images").join(name), l.width, l.height),
+                    None => pattern(&l.pattern, l.width, l.height),
+                };
+                let (rgba, w, h) = rotate_cw(source, l.width, l.height, l.source_rotation);
                 (layer, rgba, next, l, (w, h))
             })
             .collect();

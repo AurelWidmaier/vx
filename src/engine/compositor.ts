@@ -26,6 +26,19 @@ const INPUT_PRELUDE = /* wgsl */ `
 fn source_texel(p: vec2u) -> vec4f { return textureLoad(src, p); }
 `;
 
+/**
+ * Vorspann: Proxy eines Videos mit Alphakanal (`vx_media::proxy`, doppelt hoch): Farbe in der
+ * oberen Hälfte, Alphakanal als Grau in der unteren – WebCodecs decodiert keinen Alphakanal.
+ */
+const STACKED_PRELUDE = /* wgsl */ `
+@group(0) @binding(0) var src: texture_external;
+fn source_texel(p: vec2u) -> vec4f {
+  let half = textureDimensions(src).y / 2u;
+  let c = textureLoad(src, p);
+  return vec4f(c.rgb, textureLoad(src, vec2u(p.x, p.y + half)).r);
+}
+`;
+
 /** Vorspann: Rasterbild (Text) aus einer RGBA-8-Textur, byte-genau wie im Export. */
 const IMAGE_PRELUDE = /* wgsl */ `
 @group(0) @binding(0) var src: texture_2d<f32>;
@@ -68,11 +81,20 @@ export interface LayerFrame {
   next?: VideoFrame;
   /** Quelle ist schon gedreht (Proxy) → Metadaten-Rotation nicht noch einmal anwenden. */
   preRotated: boolean;
+  /** Proxy mit Alphakanal: Farbe oben, Alpha unten – die Ebene ist halb so hoch wie das Bild. */
+  alphaStacked?: boolean;
+}
+
+/** Größe der Ebene (bei Alpha-Proxys nur die obere Hälfte). */
+function layerSize({ frame, alphaStacked }: LayerFrame): [number, number] {
+  const h = frame.displayHeight;
+  return [frame.displayWidth, alphaStacked ? Math.floor(h / 2) : h];
 }
 
 interface Pipelines {
   input: GPURenderPipeline;
   inputImage: GPURenderPipeline;
+  inputStacked: GPURenderPipeline;
   compose: GPURenderPipeline;
   output: GPURenderPipeline;
   /** Anpassungsclips: zusammengesetztes Bild zurück in den linearen Raum. */
@@ -141,6 +163,9 @@ export class Compositor {
         format: WORK_FORMAT,
       }),
       inputImage: fullscreen(commonWgsl + IMAGE_PRELUDE + inputWgsl, "fs_input", {
+        format: WORK_FORMAT,
+      }),
+      inputStacked: fullscreen(commonWgsl + STACKED_PRELUDE + inputWgsl, "fs_input", {
         format: WORK_FORMAT,
       }),
       compose: device.createRenderPipeline({
@@ -671,7 +696,7 @@ export class Compositor {
     // 1. Eingang je Ebene: Quelle 1:1 → linear (Float16), dann ihre Effekte.
     const buffers: GPUBuffer[] = [];
     const results: GPUTexture[] = [];
-    const inputPass = (frame: VideoFrame | RasterImage, tex: GPUTexture) => {
+    const inputPass = (frame: VideoFrame | RasterImage, tex: GPUTexture, stacked = false) => {
       const pass = encoder.beginRenderPass({
         colorAttachments: [{ view: tex.createView(), loadOp: "clear", storeOp: "store" }],
       });
@@ -698,11 +723,12 @@ export class Compositor {
           }),
         );
       } else {
-        pass.setPipeline(pipelines.input);
+        const pipeline = stacked ? pipelines.inputStacked : pipelines.input;
+        pass.setPipeline(pipeline);
         pass.setBindGroup(
           0,
           device.createBindGroup({
-            layout: pipelines.input.getBindGroupLayout(0),
+            layout: pipeline.getBindGroupLayout(0),
             entries: [{ binding: 0, resource: device.importExternalTexture({ source: frame }) }],
           }),
         );
@@ -711,19 +737,25 @@ export class Compositor {
       pass.end();
     };
     const uploads: GPUTexture[] = [];
-    layers.forEach(({ frame, next, layer, preRotated }, i) => {
-      const w = frame.displayWidth;
-      const h = frame.displayHeight;
+    layers.forEach((lf, i) => {
+      const { frame, next, layer, preRotated } = lf;
+      const [w, h] = layerSize(lf);
+      const stacked = lf.alphaStacked === true;
       const tex = this.texture(this.layerTextures[i], w, h);
       this.layerTextures[i] = tex;
       // Mischen (Zeitlupe): beide Bilder linear, gemischt in das Ebenenbild.
-      if (next && layer.blend && next.displayWidth === w && next.displayHeight === h) {
+      if (
+        next &&
+        layer.blend &&
+        next.displayWidth === frame.displayWidth &&
+        next.displayHeight === frame.displayHeight
+      ) {
         const pair = this.blendTextures[i] ?? [];
         const a = this.texture(pair[0], w, h);
         const b = this.texture(pair[1], w, h);
         this.blendTextures[i] = [a, b];
-        inputPass(frame, a);
-        inputPass(next, b);
+        inputPass(frame, a, stacked);
+        inputPass(next, b, stacked);
         const weight = device.createBuffer({
           size: 16,
           usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -748,19 +780,11 @@ export class Compositor {
         pass.draw(3);
         pass.end();
       } else {
-        inputPass(frame, tex);
+        inputPass(frame, tex, stacked);
       }
       results[i] =
         layer.effects.length > 0
-          ? this.runEffects(
-              encoder,
-              i,
-              layer,
-              frame.displayWidth,
-              frame.displayHeight,
-              preRotated ? 0 : layer.sourceRotation,
-              buffers,
-            )
+          ? this.runEffects(encoder, i, layer, w, h, preRotated ? 0 : layer.sourceRotation, buffers)
           : tex;
     });
 
@@ -821,19 +845,14 @@ export class Compositor {
       composeRun(run, to, false);
     };
     const layerBinds: GPUBindGroup[] = [];
-    layers.forEach(({ layer, frame, preRotated }, i) => {
+    layers.forEach((lf, i) => {
+      const { layer, frame, preRotated } = lf;
+      const [w, h] = layerSize(lf);
       const region = "region" in frame ? frame.region : undefined;
       // Ecken + Uniform (Deckkraft, Stil) aus vx-core – dieselbe Rechnung wie im Export.
       const geometry = region
         ? this.core.composeGeometryRegion(JSON.stringify(layer), seqWidth, seqHeight, ...region)
-        : this.core.composeGeometry(
-            JSON.stringify(layer),
-            frame.displayWidth,
-            frame.displayHeight,
-            seqWidth,
-            seqHeight,
-            preRotated,
-          );
+        : this.core.composeGeometry(JSON.stringify(layer), w, h, seqWidth, seqHeight, preRotated);
       device.queue.writeBuffer(this.vertexBuffers[i], 0, geometry.subarray(0, COMPOSE_VERTICES));
       device.queue.writeBuffer(this.uniformBuffers[i], 0, geometry.subarray(COMPOSE_VERTICES));
       layerBinds[i] = device.createBindGroup({

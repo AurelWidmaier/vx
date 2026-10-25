@@ -7,7 +7,7 @@ import type {
   TextSpec,
 } from "@vx/shared-types";
 import { mediaUrl } from "../ipc/media";
-import { forceProxy, needsProxy, proxyPath } from "./proxies";
+import { forceProxy, hasAlpha, needsProxy, proxyPath } from "./proxies";
 import { Compositor, type LayerFrame } from "./compositor";
 import { coreIfLoaded, loadCore } from "./core";
 import { ensureFontVariant, useFonts } from "./fonts";
@@ -20,24 +20,52 @@ const FLICKS_PER_SECOND = 705_600_000;
 /** Wiedergabe: so weit voraus werden kommende Clips geöffnet und vordecodiert. */
 const PREWARM_FLICKS = FLICKS_PER_SECOND;
 
+/** Bild einer Quelle: decodiertes Video (GPU) oder Rasterbild (Standbild mit Alpha). */
+type SourceFrame = VideoFrame | RasterImage;
+
 /** Liefert Bilder einer Mediendatei (Video oder Standbild). */
 interface FrameSource {
-  frameAt(seconds: number): Promise<VideoFrame | null>;
+  frameAt(seconds: number): Promise<SourceFrame | null>;
   /** Fortlaufend für die Wiedergabe (Standbilder: wie `frameAt`). */
-  playFrame(seconds: number): Promise<VideoFrame | null>;
+  playFrame(seconds: number): Promise<SourceFrame | null>;
   /** Wiedergabe rückwärts (umgekehrte Clips; Standbilder: wie `frameAt`). */
-  reverseFrame(seconds: number): Promise<VideoFrame | null>;
+  reverseFrame(seconds: number): Promise<SourceFrame | null>;
   /** Zeitlupe mit Mischen: Nachbarbilder (Standbilder: wie `frameAt`). */
   blendFrame(seconds: number): Promise<VideoFrame | null>;
   stopPlayback(): void;
   close(): void;
 }
 
-/** Standbild: einmal laden, als VideoFrame bereitstellen (gleicher Weg in den Compositor). */
-class ImageSource implements FrameSource {
-  private constructor(private readonly frame: VideoFrame) {}
+/**
+ * Bilddatei → Bild für den Compositor (auch vom Golden-Test benutzt: gleicher Weg wie die App).
+ * Mit Alpha als Rasterbild (gerade RGBA-Bytes, wie der Export-Decoder): Der Weg über
+ * `importExternalTexture` verändert halbtransparente Bildpunkte (gemessen bis 41 Stufen).
+ * Deckende Bilder bleiben VideoFrame (liegt auf der GPU, kein Hochladen je Bild).
+ */
+export async function decodeStill(blob: Blob, alpha: boolean): Promise<VideoFrame | RasterImage> {
+  // Gerades Alpha und Originalfarben (wie der Export-Decoder); Standard wäre vormultipliziert.
+  const bitmap = await createImageBitmap(blob, {
+    premultiplyAlpha: "none",
+    colorSpaceConversion: "none",
+  });
+  const frame = new VideoFrame(bitmap, { timestamp: 0 });
+  bitmap.close();
+  if (!alpha) return frame;
+  try {
+    const { displayWidth: w, displayHeight: h } = frame;
+    const rgba = new Uint8Array(w * h * 4);
+    await frame.copyTo(rgba, { format: "RGBA", rect: { x: 0, y: 0, width: w, height: h } });
+    return { displayWidth: w, displayHeight: h, rgba, close() {} };
+  } finally {
+    frame.close();
+  }
+}
 
-  static async open(url: string): Promise<ImageSource> {
+/** Standbild: einmal laden und bereitstellen (gleicher Weg in den Compositor wie im Golden-Test). */
+class ImageSource implements FrameSource {
+  private constructor(private readonly frame: SourceFrame) {}
+
+  static async open(url: string, alpha: boolean): Promise<ImageSource> {
     const parts: ArrayBuffer[] = [];
     // Das Protokoll liefert höchstens 8 MB pro Antwort → in Stücken lesen.
     for (let pos = 0; ;) {
@@ -49,24 +77,22 @@ class ImageSource implements FrameSource {
       pos += buf.byteLength;
       if (buf.byteLength === 0 || pos >= total) break;
     }
-    const bitmap = await createImageBitmap(new Blob(parts));
-    const frame = new VideoFrame(bitmap, { timestamp: 0 });
-    bitmap.close();
-    return new ImageSource(frame);
+    return new ImageSource(await decodeStill(new Blob(parts), alpha));
   }
 
-  frameAt(): Promise<VideoFrame> {
-    return Promise.resolve(this.frame.clone());
+  frameAt(): Promise<SourceFrame> {
+    // Rasterbilder sind unveränderlich und brauchen kein Schließen – dasselbe Objekt genügt.
+    return Promise.resolve(this.frame instanceof VideoFrame ? this.frame.clone() : this.frame);
   }
 
-  playFrame(): Promise<VideoFrame> {
+  playFrame(): Promise<SourceFrame> {
     return this.frameAt();
   }
-  reverseFrame(): Promise<VideoFrame> {
+  reverseFrame(): Promise<SourceFrame> {
     return this.playFrame();
   }
-  blendFrame(): Promise<VideoFrame> {
-    return this.playFrame();
+  blendFrame(): Promise<VideoFrame | null> {
+    return Promise.resolve(null); // Standbilder werden nie gemischt
   }
 
   stopPlayback(): void {
@@ -273,15 +299,19 @@ export class PreviewEngine {
                   ? source.blendFrame(seconds)
                   : source.playFrame(seconds));
             if (!frame) return null;
-            const next = blend
+            const nextFrame = blend
               ? await (this.playing ? source.blendFrame : source.frameAt).call(
                   source,
                   blend.nextTime / FLICKS_PER_SECOND,
                 )
               : null;
+            // Mischen gibt es nur bei Videos (Bilder liefern dort nichts).
+            const next = nextFrame instanceof VideoFrame ? nextFrame : null;
             return {
               layer,
               preRotated: this.proxied.has(asset.id),
+              // Proxy eines Videos mit Alphakanal: Farbe oben, Alpha unten.
+              alphaStacked: this.proxied.has(asset.id) && hasAlpha(asset),
               frame,
               ...(next ? { next } : {}),
             };
@@ -381,7 +411,7 @@ export class PreviewEngine {
   private async openSource(asset: MediaAsset): Promise<FrameSource> {
     if (asset.kind === "image") {
       this.onStatus(asset.id, { state: "loading" });
-      return ImageSource.open(mediaUrl(asset.path));
+      return ImageSource.open(mediaUrl(asset.path), asset.info.video?.alpha === true);
     }
     if (!needsProxy(asset)) {
       this.onStatus(asset.id, { state: "loading" });
