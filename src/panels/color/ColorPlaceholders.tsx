@@ -1,4 +1,4 @@
-import { Activity, Images } from "lucide-react";
+import { Images } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "../../ui/Feedback";
 
@@ -6,10 +6,4 @@ import { EmptyState } from "../../ui/Feedback";
 export function ColorStillsPanel() {
   const { t } = useTranslation();
   return <EmptyState icon={Images} title={t("grade.stillsEmpty")} />;
-}
-
-/** Scopes – folgen mit Phase 2 (docs/PLAN-farbe.md). */
-export function ColorScopesPanel() {
-  const { t } = useTranslation();
-  return <EmptyState icon={Activity} title={t("grade.scopesEmpty")} />;
 }

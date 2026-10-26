@@ -12,6 +12,8 @@ import { Compositor, type LayerFrame, type ProbeRequest, type ProbeResult } from
 import { coreIfLoaded, loadCore } from "./core";
 import { ensureFontVariant, useFonts } from "./fonts";
 import { ensureSticker, useStickers } from "./stickers";
+import { useScopes } from "./scope-settings";
+import { onScopesInvalidated, scopesDue } from "./scopes";
 import type { RasterImage } from "./compositor";
 import type { Timeline } from "./core-wasm/vx_core_wasm";
 import { VideoSource } from "./video-source";
@@ -154,9 +156,15 @@ export class PreviewEngine {
         engine.show(engine.stats.lastTime);
       }
     });
+    // Scopes sichtbar geworden, Einstellung geändert oder Messung erbeten: aktuelles Bild neu.
+    const stopScopes = onScopesInvalidated(() => {
+      const t = engine.requested ?? engine.stats.lastTime;
+      if (t >= 0 && !engine.playing) engine.show(t);
+    });
     engine.stopFonts = () => {
       stopFonts();
       stopStickers();
+      stopScopes();
     };
     return engine;
   }
@@ -345,6 +353,12 @@ export class PreviewEngine {
       // verwerfen (das nächste folgt sofort). Beim Scrubben/Skimmen trotzdem zeigen – sonst bliebe
       // der Player leer, solange die Maus sich bewegt (jeder Sprung dauert länger als ein Bild).
       if (this.playing && this.wanted !== null) return;
+      // Scopes: „nachher“ zählt das gezeigte Bild, „vorher“ ein zweites ohne Farbkorrektur. Der
+      // Sampler liest dasselbe Bild wie die Scopes (sonst beim Pausieren das gezeigte).
+      const scopes = scopesDue(this.playing, t);
+      const point = useScopes.getState().sample;
+      const sample = point && (scopes || !this.playing) ? { u: point.u, v: point.v } : undefined;
+      const before = scopes?.source === "before";
       this.compositor.render(
         graph.width,
         graph.height,
@@ -352,7 +366,19 @@ export class PreviewEngine {
         layers,
         graph.adjustments,
         graph.transitions,
+        { scopes: before ? undefined : (scopes ?? undefined), sample: before ? undefined : sample },
       );
+      if (before) {
+        this.compositor.render(
+          graph.width,
+          graph.height,
+          graph.background,
+          layers,
+          graph.adjustments,
+          graph.transitions,
+          { scopes, bypassColor: true, scopesOnly: true, sample },
+        );
+      }
       this.stats.renders++;
       this.stats.lastTime = t;
       this.stats.lastClips = layers.map((l) => l.layer.clipId);

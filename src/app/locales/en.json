@@ -564,6 +564,60 @@
     "workspace": {
       "edit": "Edit workspace",
       "color": "Color workspace"
+    },
+    "scopes": {
+      "view": {
+        "waveform": "Waveform",
+        "parade": "Parade",
+        "vectorscope": "Vectorscope",
+        "histogram": "Histogram"
+      },
+      "waveform": {
+        "luma": "Waveform: luma",
+        "rgb": "Waveform: RGB overlay",
+        "ycbcr": "Waveform: YCbCr overlay"
+      },
+      "parade": {
+        "rgb": "Parade: RGB",
+        "ycbcr": "Parade: YCbCr"
+      },
+      "vectorscope": {
+        "yuv": "Vectorscope: YUV",
+        "hls": "Vectorscope: HLS"
+      },
+      "histogram": {
+        "rgb": "Histogram: RGB",
+        "luma": "Histogram: luma"
+      },
+      "scale": {
+        "ire": "Scale: IRE (0–100)",
+        "8bit": "Scale: 8-bit (0–255)",
+        "10bit": "Scale: 10-bit (0–1023)"
+      },
+      "matrix": {
+        "601": "Matrix: BT.601",
+        "709": "Matrix: BT.709",
+        "2020": "Matrix: BT.2020"
+      },
+      "resolution": {
+        "256": "Resolution: 256",
+        "512": "Resolution: 512",
+        "1024": "Resolution: 1024"
+      },
+      "legal": "Video levels (legal 16–235)",
+      "float": "Float (show values outside 0–100)",
+      "mono": "Monochrome",
+      "pausedOnly": "Update only when paused",
+      "brighter": "Brighter scopes",
+      "dimmer": "Dimmer scopes",
+      "before": "Scopes: before grading",
+      "sampler": "Pixel sampler",
+      "preset": {
+        "standard": "Preset: standard",
+        "parade": "Preset: parade",
+        "exposure": "Preset: exposure",
+        "all": "Preset: all"
+      }
     }
   },
   "shortcuts": {
@@ -913,12 +967,26 @@
     "probeOnlyMedia": "Eyedroppers and Auto measure video and image clips only",
     "pipetteAverage": "Ctrl-click averages {{n}} × {{n}} pixels",
     "stillsEmpty": "Reference stills",
-    "scopesEmpty": "Scopes",
     "clipsEmpty": "No clips in the sequence",
     "graded": "Graded",
     "mix": "Layer opacity",
     "creativeInterim": "Creative",
     "basic": "Basic correction",
     "vignette": "Vignette"
+  },
+  "scopes": {
+    "settings": "Scope settings",
+    "views": "Views",
+    "presets": "Presets",
+    "mode": "Mode",
+    "scale": "Scale",
+    "matrix": "Matrix",
+    "resolution": "Resolution",
+    "intensity": "Brightness {{pct}} %",
+    "empty": "No scope selected",
+    "before": "Before",
+    "skin": "Skin tone",
+    "samplerHint": "Click or drag: measure a pixel",
+    "sample": "Sample point"
   }
 }

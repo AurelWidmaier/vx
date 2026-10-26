@@ -1,8 +1,11 @@
 # Plan „Farbe“ – Farb-Workspace (freigegeben 2026-10-25)
 
-Stand: Phase 1 umgesetzt, wartet auf Abnahme. Entscheidungen aus Abschnitt 10: alle Empfehlungen angenommen
+Stand: Phase 1 abgenommen (2026-10-26), Phase 2 (Scopes + Pixel-Sampler) umgesetzt, wartet auf Abnahme. Entscheidungen aus Abschnitt 10: alle Empfehlungen angenommen
 (Grade als Effekt-Instanzen, feste Layouts, geänderte Reihenfolge, eigener Tracker, LUTs aus `presets/LUTs/`).
 Abweichung in Phase 1: Eingabe-LUT kommt mit Phase 3 (zweite Datei-Textur nötig).
+Abweichungen in Phase 2: Histogramm mit 512 Klassen (Workgroup-Speicher), Messwerte aus jedem vierten Bildpunkt;
+Vektorskop-Rand = Chroma 0,62 (100-%-Zielfelder passen hinein); Scope-Voreinstellungen nur mitgeliefert (eigene
+folgen); Scope-Bild für Claude noch nicht (`vx_scopes` liefert Zahlen).
 
 Ziel: ein eigener Arbeitsbereich **Farbe** neben **Schnitt**, der funktional das abdeckt, was man aus Lumetri
 (Premiere), dem Color-Modus in Premiere (Beta 2026) und der Color-Seite von Resolve kennt. Eigene Namen, eigene

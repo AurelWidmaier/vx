@@ -13,6 +13,8 @@ import { autoValues, gradeRefOf, pipetteValues, upgradeValues } from "../editor/
 import { newId } from "../editor/new-project";
 import { useTransport } from "../editor/transport";
 import { EFFECT_MANIFESTS, effectRef } from "../engine/effects";
+import { summarizeStats } from "../engine/scope-math";
+import { requestScopeStats } from "../engine/scopes";
 import {
   findClip,
   obj,
@@ -362,6 +364,39 @@ export const COLOR_TOOLS: AiTool[] = [
       if (!values) throw new ToolError(NOT_MEASURABLE);
       ctx.dispatch(setClipParams(ctx.seq().id, clip.id, gradeRefOf(layer), values));
       return { clipId: clip.id, values };
+    },
+  },
+  {
+    name: "vx_scopes",
+    description:
+      'Scope readings of the finished sequence picture (as it is output, Rec.709 encoded; levels in IRE 0–100, shares in %): luma mean and percentiles p1/p5/p50/p95/p99, clipped shadows/highlights per channel, values outside 0–100 before output clipping, R/G/B means overall and per tonal range (shadows < 33, midtones, highlights > 66 IRE) with balance R−G / B−G (positive B−G = too blue, negative R−G = too green), saturation (100 = vectorscope edge) and the hue of saturated pixels near the skin-tone line (123°; offsetDeg > 0 = toward yellow/green, < 0 = toward red/magenta). source "before" = without color correction (grade layers, wheels, curves, HSL, LUT). Moves the playhead. Guide values: blacks p1 ≥ 0, highlights p99 ≤ 100 for web, skin within ±5° of the line, neutral areas balance ≈ 0.',
+    inputSchema: S.obj(
+      {
+        at: S.time("Timeline seconds to measure (default: playhead)."),
+        clipId: S.str("Measure the middle of this clip instead (or `at` seconds from its start)."),
+        source: { type: "string", enum: ["after", "before"], description: "Default after." },
+      },
+      [],
+    ),
+    timeArgs: { at: "timeline" },
+    needsEditor: true,
+    run: async (args, ctx) => {
+      const clipId = optStr(args, "clipId");
+      const at = optNum(args, "at");
+      if (clipId) {
+        moveIntoClip(ctx, findClip(ctx.seq(), clipId).clip, at);
+      } else if (at !== undefined) {
+        useTransport.getState().setPlayhead(toFlicks(at, ctx.seq().format.frameRate));
+      }
+      const source = optStr(args, "source") === "before" ? "before" : "after";
+      const time = useTransport.getState().playhead;
+      const stats = await requestScopeStats({ source, time });
+      if (!stats) {
+        throw new ToolError(
+          "Could not measure: the player must be visible (VX window open, editor view, preview working).",
+        );
+      }
+      return { at: sec(time), source, ...summarizeStats(stats) };
     },
   },
 ];

@@ -10,6 +10,7 @@ import transitionVsWgsl from "../../shaders/transition_vs.wgsl?raw";
 import type { Core } from "./core";
 import { effectPasses, effectShader } from "./effects";
 import { lutData, type LutData } from "./luts";
+import { GRADING_EFFECTS, queueSample, ScopeRenderer, type ScopeJob } from "./scopes";
 import { FLICKS_PER_SECOND } from "../editor/time";
 
 /**
@@ -111,6 +112,18 @@ export interface ProbeResult {
   height: number;
   /** RGBA, linear (Rec.709). */
   data: Float32Array;
+}
+
+/** Zusätze eines Bildes: Scopes, Pixel-Sampler, Bild ohne Farbkorrektur. */
+export interface RenderOptions {
+  /** Scopes zählen und zeichnen (fertiges Bild) und Messanfragen bedienen. */
+  scopes?: ScopeJob;
+  /** Farbkorrektur auslassen (`GRADING_EFFECTS`) – Scopes „vorher“. */
+  bypassColor?: boolean;
+  /** Nur für Scopes/Sampler: nichts in den Canvas, Pipetten-Messungen bleiben offen. */
+  scopesOnly?: boolean;
+  /** Pixel-Sampler: diesen Punkt (Anteile des Bildes) auslesen. */
+  sample?: { u: number; v: number };
 }
 
 /** Arbeitsformat aller Zwischenbilder. */
@@ -563,11 +576,18 @@ export class Compositor {
     let input = pool[0];
     let saved: GPUTexture | null = null;
     const { device } = this;
-    const probe = clipId !== undefined && this.probeRequest?.req.clipId === clipId;
+    const probe =
+      !this.pass.scopesOnly && clipId !== undefined && this.probeRequest?.req.clipId === clipId;
     const before = new Set(probe ? this.probeRequest?.req.before : []);
     for (const effect of effects) {
       if (probe && !(effect.instance !== undefined && before.has(effect.instance))) {
         this.capture(encoder, input, rotation, buffers);
+      }
+      if (
+        this.pass.bypassColor &&
+        (GRADING_EFFECTS.has(effect.effectId) || effect.snapshot === "use")
+      ) {
+        continue;
       }
       if (effect.snapshot === "save") {
         saved = this.texture(this.snapshots.get(slot), width, height);
@@ -861,6 +881,10 @@ export class Compositor {
     this.drawFullFrame(encoder, linear, frame, 1, buffers);
   }
 
+  /** Optionen des gerade laufenden `render` (Effekt-Kette und Messungen lesen sie). */
+  private pass: RenderOptions = {};
+  private scopes: ScopeRenderer | null = null;
+
   /** Zeichnet ein Bild. `background` RGBA 0..1 (codiert); Ebenen von unten nach oben. */
   render(
     seqWidth: number,
@@ -869,8 +893,26 @@ export class Compositor {
     layers: LayerFrame[],
     adjustments: AdjustmentLayer[] = [],
     transitions: TransitionLayer[] = [],
+    options: RenderOptions = {},
+  ): void {
+    this.pass = options;
+    try {
+      this.renderFrame(seqWidth, seqHeight, background, layers, adjustments, transitions);
+    } finally {
+      this.pass = {};
+    }
+  }
+
+  private renderFrame(
+    seqWidth: number,
+    seqHeight: number,
+    background: number[],
+    layers: LayerFrame[],
+    adjustments: AdjustmentLayer[],
+    transitions: TransitionLayer[],
   ): void {
     const { device, pipelines } = this;
+    const options = this.pass;
     // Das Canvas kann zwischenzeitlich von einer anderen Engine konfiguriert worden sein
     // (z. B. doppeltes Mounten im React-Dev-Modus) → vor dem Zeichnen wieder übernehmen.
     if (this.context.getConfiguration()?.device !== device) {
@@ -890,8 +932,8 @@ export class Compositor {
         }),
       );
     }
-    const target = this.context.getCurrentTexture();
-    this.frameTexture = this.texture(this.frameTexture, target.width, target.height);
+    const { canvas } = this.context;
+    this.frameTexture = this.texture(this.frameTexture, canvas.width, canvas.height);
     const encoder = device.createCommandEncoder();
 
     // 1. Eingang je Ebene: Quelle 1:1 → linear (Float16), dann ihre Effekte.
@@ -988,7 +1030,7 @@ export class Compositor {
         results[i] = this.runEffects(encoder, i, layer, w, h, rotation, buffers);
       } else {
         results[i] = tex;
-        if (this.probeRequest?.req.clipId === layer.clipId) {
+        if (!options.scopesOnly && this.probeRequest?.req.clipId === layer.clipId) {
           this.capture(encoder, tex, rotation, buffers);
         }
       }
@@ -1134,24 +1176,43 @@ export class Compositor {
     }
     composeRange(drawn, layers.length, clear);
 
-    // 3. Ausgabe in den Canvas.
-    const out = encoder.beginRenderPass({
-      colorAttachments: [{ view: target.createView(), loadOp: "clear", storeOp: "store" }],
-    });
-    out.setPipeline(pipelines.output);
-    out.setBindGroup(
-      0,
-      device.createBindGroup({
-        layout: pipelines.output.getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: this.frameTexture.createView() }],
-      }),
-    );
-    out.draw(3);
-    out.end();
+    // 3. Scopes und Sampler lesen das fertige (codierte) Bild.
+    if (options.scopes) {
+      this.scopes ??= new ScopeRenderer(device);
+      this.scopes.run(encoder, frameTexture, options.scopes);
+    }
+    const sampled = options.sample
+      ? queueSample(device, encoder, frameTexture, options.sample.u, options.sample.v)
+      : null;
+
+    // 4. Ausgabe in den Canvas.
+    if (!options.scopesOnly) {
+      const out = encoder.beginRenderPass({
+        colorAttachments: [
+          {
+            view: this.context.getCurrentTexture().createView(),
+            loadOp: "clear",
+            storeOp: "store",
+          },
+        ],
+      });
+      out.setPipeline(pipelines.output);
+      out.setBindGroup(
+        0,
+        device.createBindGroup({
+          layout: pipelines.output.getBindGroupLayout(0),
+          entries: [{ binding: 0, resource: frameTexture.createView() }],
+        }),
+      );
+      out.draw(3);
+      out.end();
+    }
     device.queue.submit([encoder.finish()]);
     for (const b of buffers) b.destroy();
     for (const t of uploads) t.destroy();
-    this.finishProbe();
+    if (options.scopes) this.scopes?.finish();
+    sampled?.();
+    if (!options.scopesOnly) this.finishProbe();
   }
 
   destroy(): void {
@@ -1168,6 +1229,7 @@ export class Compositor {
       t.destroy();
     this.fullQuad?.destroy();
     this.frameTexture?.destroy();
+    this.scopes?.destroy();
     if (this.context.getConfiguration()?.device === this.device) this.context.unconfigure();
     this.device.destroy();
   }

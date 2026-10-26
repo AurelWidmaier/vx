@@ -564,6 +564,60 @@
     "workspace": {
       "edit": "Arbeitsbereich Schnitt",
       "color": "Arbeitsbereich Farbe"
+    },
+    "scopes": {
+      "view": {
+        "waveform": "Waveform",
+        "parade": "Parade",
+        "vectorscope": "Vektorskop",
+        "histogram": "Histogramm"
+      },
+      "waveform": {
+        "luma": "Waveform: Luma",
+        "rgb": "Waveform: RGB überlagert",
+        "ycbcr": "Waveform: YCbCr überlagert"
+      },
+      "parade": {
+        "rgb": "Parade: RGB",
+        "ycbcr": "Parade: YCbCr"
+      },
+      "vectorscope": {
+        "yuv": "Vektorskop: YUV",
+        "hls": "Vektorskop: HLS"
+      },
+      "histogram": {
+        "rgb": "Histogramm: RGB",
+        "luma": "Histogramm: Luma"
+      },
+      "scale": {
+        "ire": "Skala: IRE (0–100)",
+        "8bit": "Skala: 8 bit (0–255)",
+        "10bit": "Skala: 10 bit (0–1023)"
+      },
+      "matrix": {
+        "601": "Matrix: BT.601",
+        "709": "Matrix: BT.709",
+        "2020": "Matrix: BT.2020"
+      },
+      "resolution": {
+        "256": "Auflösung: 256",
+        "512": "Auflösung: 512",
+        "1024": "Auflösung: 1024"
+      },
+      "legal": "Video-Pegel (Legal 16–235)",
+      "float": "Float (Werte außerhalb 0–100 zeigen)",
+      "mono": "Einfarbig",
+      "pausedOnly": "Nur bei Pause aktualisieren",
+      "brighter": "Scopes heller",
+      "dimmer": "Scopes dunkler",
+      "before": "Scopes: vor dem Grading",
+      "sampler": "Pixel-Sampler",
+      "preset": {
+        "standard": "Voreinstellung: Standard",
+        "parade": "Voreinstellung: Parade",
+        "exposure": "Voreinstellung: Belichtung",
+        "all": "Voreinstellung: Alle"
+      }
     }
   },
   "shortcuts": {
@@ -913,12 +967,26 @@
     "probeOnlyMedia": "Pipetten und Auto messen nur an Video- und Bildclips",
     "pipetteAverage": "Strg-Klick misst den Mittelwert über {{n}} × {{n}} Bildpunkte",
     "stillsEmpty": "Referenzbilder",
-    "scopesEmpty": "Scopes",
     "clipsEmpty": "Keine Clips in der Sequenz",
     "graded": "Gegradet",
     "mix": "Deckkraft der Ebene",
     "creativeInterim": "Kreativ",
     "basic": "Grundkorrektur",
     "vignette": "Vignette"
+  },
+  "scopes": {
+    "settings": "Scope-Einstellungen",
+    "views": "Ansichten",
+    "presets": "Voreinstellungen",
+    "mode": "Modus",
+    "scale": "Skala",
+    "matrix": "Matrix",
+    "resolution": "Auflösung",
+    "intensity": "Helligkeit {{pct}} %",
+    "empty": "Kein Scope gewählt",
+    "before": "Vorher",
+    "skin": "Hautton",
+    "samplerHint": "Klicken oder ziehen: Bildpunkt messen",
+    "sample": "Messpunkt"
   }
 }

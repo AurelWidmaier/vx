@@ -797,4 +797,17 @@ templates single_frame` → `target/vx-motion-frame.png`. Achtung Rhai: `as` ist
   `edited`-Punkt und `persistKey`. KI: `src/ai/tools-color.ts` (`vx_color_get/set/layer/auto/pick`), Anleitung
   Abschnitt „Color“. In der App geprüft: Weißabgleich-Pipette macht den Punkt neutral (±0,001), Auto, Umstellen v1→v2.
   Offen: halbe Auflösung beim Ziehen, Panels je Fach tauschen, Pipetten an Anpassungsclips, Eingabe-LUT (→ Phase 3).
+  Phase 2 erledigt (2026-10-26, Scopes): `src/engine/scopes.ts` – Compute-Pass auf dem fertigen (codierten)
+  Bild im Compositor (`RenderOptions.scopes`), atomare Zähler: Waveform 6 Ebenen (R, G, B, Y, Cb, Cr) × Spalten
+  (256/512/1024) × 512 Pegel, Vektorskop YUV/HLS, Messzähler (Histogramm 4 × 512, Bereiche, Tonzonen, Sättigung,
+  Farbwinkel; Aufbau `scope-math.ts`) erst im Workgroup-Speicher, aus jedem 4. Bildpunkt. Anzeige zeichnet die GPU
+  der Vorschau direkt in die Scope-Canvas (`registerScopeCanvas`, eigenes `configure` je Gerät), Raster/Zielfelder/
+  Hautton-Linie 123°/Sampler-Marken als SVG (`panels/color/ScopesPanel.tsx`). Zählt nur, wenn ein Scope sichtbar
+  ist oder eine Messung aussteht (`scopesDue`), beim Abspielen ≈ 12 fps bzw. „nur bei Pause“. „Vorher“ = zweites
+  Render ohne `GRADING_EFFECTS` (`bypassColor`, `scopesOnly`). Einstellungen `engine/scope-settings.ts`
+  (localStorage `vx.scopes.v1`, Befehle `scopes.*` in `app/commands/scope-commands.ts`). Pixel-Sampler: Befehl
+  `scopes.sampler`, `SamplerOverlay` im Player, ein Texel per Kopie (`queueSample`). Claude: `vx_scopes`
+  (Messanfrage an die Bildzeit gebunden, `requestScopeStats({time})`). Gemessen (GPU-Zeitstempel, Intel Arc,
+  1080 × 1920): Zählen 0,85 ms, alle vier Scopes 1,5 ms. Achtung Messen: `onSubmittedWorkDone` hat in WebView2
+  ~3 ms Latenz – GPU-Zeit nur mit `timestamp-query` messen.
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

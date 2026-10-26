@@ -97,6 +97,9 @@ Grade with the color tools, never by guessing a look:
 1. Read first: `vx_color_get` (layers, edited values, parameter ranges). Legacy layers (process "v1")
    come from old projects – convert with `vx_color_set {upgradeProcess: true}` before using the
    white-balance eyedropper.
+   Measure with `vx_scopes` (numbers, not a look): blacks p1 near 0 IRE, web highlights p99 ≤ 100,
+   clipped shares small, balance R−G/B−G ≈ 0 in neutral scenes, skin hue within ±5° of the line.
+   `source: "before"` shows the uncorrected picture.
 2. Basic correction per clip on layer 1: `vx_color_auto` as a starting point, or `vx_color_pick`
    (whiteBalance on something that should be neutral gray/white; blackPoint/whitePoint only on true
    black/white). Then refine with `vx_color_set` – small steps (exposure ±0.3 EV, others ±0.1).
@@ -104,7 +107,8 @@ Grade with the color tools, never by guessing a look:
    act before contrast/highlights/shadows.
 4. Matching shots: the same subject should look the same across cuts – compare with
    `vx_render_frames` side by side, adjust temperature/tint/exposure per clip.
-5. Always check the result with `vx_render_frames`; keep skin natural, never clip faces to white.
+5. Always check the result with `vx_scopes` and `vx_render_frames`; keep skin natural, never clip
+   faces to white.
 
 ## Working with the user
 

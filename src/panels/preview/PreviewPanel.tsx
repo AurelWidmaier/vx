@@ -6,6 +6,7 @@ import { commandEntry } from "../../app/commands/menu";
 import { useUi } from "../../app/ui-store";
 import { openMenuAt } from "../../ui/menu-store";
 import { PipetteOverlay } from "./PipetteOverlay";
+import { SamplerOverlay } from "./SamplerOverlay";
 import { TransformOverlay } from "./TransformOverlay";
 import { sequenceDuration } from "../../editor/commands/timeline";
 import { selectRootSequence, useEditor } from "../../editor/store";
@@ -169,6 +170,7 @@ export function PreviewPanel() {
           />
           <TransformOverlay seqWidth={width} seqHeight={height} />
           <PipetteOverlay canvas={canvasRef} />
+          <SamplerOverlay canvas={canvasRef} />
         </div>
         {proxyWaits.length > 0 && (
           <div className="preview__notice preview__notice--info">

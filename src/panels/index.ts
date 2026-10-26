@@ -1,7 +1,8 @@
 // Meldet alle eingebauten Panels an. Neue Panels: Ordner anlegen und hier registrieren.
 import { registerPanel } from "../app/panel-registry";
 import { ColorClipsPanel } from "./color/ColorClipsPanel";
-import { ColorScopesPanel, ColorStillsPanel } from "./color/ColorPlaceholders";
+import { ColorStillsPanel } from "./color/ColorPlaceholders";
+import { ScopesPanel } from "./color/ScopesPanel";
 import { GradingPanel } from "./color/GradingPanel";
 import { InspectorPanel } from "./inspector/InspectorPanel";
 import { MediaPoolPanel } from "./media-pool/MediaPoolPanel";
@@ -18,8 +19,7 @@ registerPanel({ id: "color-clips", titleKey: "panels.colorClips", component: Col
 registerPanel({
   id: "color-scopes",
   titleKey: "panels.colorScopes",
-  component: ColorScopesPanel,
-  showTitle: true,
+  component: ScopesPanel,
 });
 registerPanel({
   id: "color-stills",

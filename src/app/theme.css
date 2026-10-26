@@ -161,6 +161,22 @@
 
   /* Tonlinie (unverändert) */
   /* Tonlinie (gemessen in timeline-ziel.png): Balken, Farbzonen ab 85 % / 93 %, Hilfslinie */
+  /* Scopes (Farb-Workspace): Spuren als Hex (die GPU liest sie einmal), Raster/Marken als CSS */
+  --scope-bg: #0d0d0d;
+  --scope-trace: #b8e0c2;
+  --scope-red: #f0504a;
+  --scope-green: #4bd36a;
+  --scope-blue: #4a8cf5;
+  --scope-luma: #d8d8d8;
+  --scope-cb: #4aa8f0;
+  --scope-cr: #f05a7a;
+  --scope-grid: rgb(255 255 255 / 0.1);
+  --scope-grid-major: rgb(255 255 255 / 0.2);
+  --scope-grid-limit: rgb(229 165 10 / 0.55);
+  --scope-label: rgb(255 255 255 / 0.45);
+  --scope-target: rgb(255 255 255 / 0.4);
+  --scope-skin: rgb(240 160 110 / 0.6);
+  --scope-sample: #ffffff;
   --wave-bar: #00777e;
   --wave-marker: #f08a34;
   --wave-marker-top: #ea3223;
@@ -4951,5 +4967,197 @@ button.media-nav__item:hover:not(.is-active) {
   bottom: 0;
   width: 1px;
   background: var(--playhead);
+  pointer-events: none;
+}
+
+/* ---------- Scopes (Farb-Workspace) ---------- */
+
+.scopes {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.scopes__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--inspector-bar-line);
+}
+
+.scopes__spacer {
+  flex: 1;
+}
+
+.scopes__views {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+}
+
+.scope-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: var(--scope-bg);
+}
+
+.scope-view__canvas,
+.scope-view__overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.scope-view__overlay {
+  pointer-events: none;
+}
+
+.scope-view__tags {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 4px;
+}
+
+.scope-view__tag {
+  height: 18px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: var(--overlay);
+  color: var(--text-2);
+  font-size: var(--fs-11);
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.scope-view__tag:hover {
+  color: var(--text-1);
+}
+
+.scope-view__tag.is-before {
+  color: var(--warn-text);
+  cursor: default;
+}
+
+.scope-grid {
+  stroke: var(--scope-grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.scope-grid.is-major {
+  stroke: var(--scope-grid-major);
+}
+
+.scope-grid.is-limit {
+  stroke: var(--scope-grid-limit);
+  stroke-dasharray: 3 3;
+}
+
+.scope-label {
+  fill: var(--scope-label);
+  font-size: var(--fs-10);
+  font-variant-numeric: tabular-nums;
+}
+
+.scope-target {
+  stroke: var(--scope-target);
+  stroke-width: 1;
+}
+
+.scope-target.is-75 {
+  stroke-dasharray: 2 2;
+}
+
+.scope-skin {
+  stroke: var(--scope-skin);
+  stroke-width: 1;
+}
+
+.scope-sample {
+  stroke: var(--scope-sample);
+  stroke-width: 1.5;
+}
+
+.scope-sample__line {
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  opacity: 0.5;
+}
+
+.scope-sample.is-red {
+  stroke: var(--scope-red);
+}
+
+.scope-sample.is-green {
+  stroke: var(--scope-green);
+}
+
+.scope-sample.is-blue {
+  stroke: var(--scope-blue);
+}
+
+.scope-sample.is-cb {
+  stroke: var(--scope-cb);
+}
+
+.scope-sample.is-cr {
+  stroke: var(--scope-cr);
+}
+
+.scopes__sample {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--inspector-bar-line);
+  color: var(--text-2);
+  font-size: var(--fs-11);
+  font-variant-numeric: tabular-nums;
+}
+
+.scopes__sample .is-red {
+  color: var(--scope-red);
+}
+
+.scopes__sample .is-green {
+  color: var(--scope-green);
+}
+
+.scopes__sample .is-blue {
+  color: var(--scope-blue);
+}
+
+/* Pixel-Sampler im Player: Fläche zum Klicken/Ziehen, Marke am Messpunkt */
+.sampler-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  cursor: crosshair;
+}
+
+.sampler-mark {
+  position: absolute;
+  z-index: 6;
+  width: 15px;
+  height: 15px;
+  margin: -7px 0 0 -7px;
+  border: 1px solid var(--scope-sample);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--scrim);
   pointer-events: none;
 }
