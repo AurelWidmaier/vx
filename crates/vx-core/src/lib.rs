@@ -7,6 +7,7 @@ pub mod curves;
 pub mod effects;
 pub mod geometry;
 pub mod grade;
+pub mod input_transform;
 pub mod lut;
 pub mod mask_path;
 pub mod migrate;
