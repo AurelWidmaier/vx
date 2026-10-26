@@ -162,20 +162,26 @@
   /* Tonlinie (unverändert) */
   /* Tonlinie (gemessen in timeline-ziel.png): Balken, Farbzonen ab 85 % / 93 %, Hilfslinie */
   /* Scopes (Farb-Workspace): Spuren als Hex (die GPU liest sie einmal), Raster/Marken als CSS */
-  --scope-bg: #0d0d0d;
-  --scope-trace: #b8e0c2;
-  --scope-red: #f0504a;
-  --scope-green: #4bd36a;
-  --scope-blue: #4a8cf5;
-  --scope-luma: #d8d8d8;
-  --scope-cb: #4aa8f0;
-  --scope-cr: #f05a7a;
-  --scope-grid: rgb(255 255 255 / 0.1);
-  --scope-grid-major: rgb(255 255 255 / 0.2);
-  --scope-grid-limit: rgb(229 165 10 / 0.55);
-  --scope-label: rgb(255 255 255 / 0.45);
-  --scope-target: rgb(255 255 255 / 0.4);
-  --scope-skin: rgb(240 160 110 / 0.6);
+  --scope-bg: #000000;
+  --scope-trace: #e6e6e6;
+  --scope-red: #ff2a2a;
+  --scope-green: #2aff3a;
+  --scope-blue: #2a3cff;
+  --scope-luma: #e6e6e6;
+  --scope-cb: #3aa0ff;
+  --scope-cr: #ff3a6a;
+  --scope-magenta: #c03ac0;
+  --scope-cyan: #2ab0b0;
+  --scope-yellow: #c0b02a;
+  --scope-target-red: #c02a2a;
+  --scope-target-green: #2a9a3a;
+  --scope-target-blue: #2a3ac0;
+  --scope-gutter: #232323;
+  --scope-grid: rgb(255 255 255 / 0.13);
+  --scope-grid-edge: rgb(255 255 255 / 0.28);
+  --scope-label: #8c8c8c;
+  --scope-hexagon: rgb(255 255 255 / 0.32);
+  --scope-skin: rgb(255 255 255 / 0.28);
   --scope-sample: #ffffff;
   --wave-bar: #00777e;
   --wave-marker: #f08a34;
@@ -5002,16 +5008,21 @@ button.media-nav__item:hover:not(.is-active) {
   padding: 4px;
 }
 
+/* Fach wie Lumetri: dunkelgrauer Rand mit Beschriftung, schwarze Zeichenfläche */
 .scope-view {
   position: relative;
   flex: 1;
   min-height: 0;
   border-radius: var(--r-sm);
   overflow: hidden;
+  background: var(--scope-gutter);
+}
+
+.scope-view__canvas {
+  position: absolute;
   background: var(--scope-bg);
 }
 
-.scope-view__canvas,
 .scope-view__overlay {
   position: absolute;
   inset: 0;
@@ -5025,10 +5036,19 @@ button.media-nav__item:hover:not(.is-active) {
 
 .scope-view__tags {
   position: absolute;
-  top: 4px;
-  right: 4px;
   display: flex;
   gap: 4px;
+}
+
+/* Modus-Schild nur beim Darüberfahren – die Fläche bleibt frei wie in Lumetri */
+.scope-view__mode {
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.scope-view:hover .scope-view__mode,
+.scope-view__mode:focus-visible {
+  opacity: 1;
 }
 
 .scope-view__tag {
@@ -5058,13 +5078,13 @@ button.media-nav__item:hover:not(.is-active) {
   shape-rendering: crispEdges;
 }
 
-.scope-grid.is-major {
-  stroke: var(--scope-grid-major);
+.scope-grid.is-edge {
+  stroke: var(--scope-grid-edge);
 }
 
-.scope-grid.is-limit {
-  stroke: var(--scope-grid-limit);
-  stroke-dasharray: 3 3;
+.scope-hexagon {
+  stroke: var(--scope-hexagon);
+  stroke-width: 1;
 }
 
 .scope-label {
@@ -5074,12 +5094,31 @@ button.media-nav__item:hover:not(.is-active) {
 }
 
 .scope-target {
-  stroke: var(--scope-target);
-  stroke-width: 1;
+  stroke-width: 1.5;
 }
 
-.scope-target.is-75 {
-  stroke-dasharray: 2 2;
+.scope-target.is-red {
+  stroke: var(--scope-target-red);
+}
+
+.scope-target.is-magenta {
+  stroke: var(--scope-magenta);
+}
+
+.scope-target.is-blue {
+  stroke: var(--scope-target-blue);
+}
+
+.scope-target.is-cyan {
+  stroke: var(--scope-cyan);
+}
+
+.scope-target.is-green {
+  stroke: var(--scope-target-green);
+}
+
+.scope-target.is-yellow {
+  stroke: var(--scope-yellow);
 }
 
 .scope-skin {

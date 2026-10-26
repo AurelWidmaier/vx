@@ -36,9 +36,9 @@ export function vectorAngle(cb: number, cr: number): number {
 
 /**
  * Chroma am Rand des Vektorskops. Cb/Cr reichen bis ±0,5, voll gesättigte Primärfarben liegen
- * aber weiter außen (Grün ≈ 0,6) – mit 0,62 passen auch die 100-%-Zielfelder ins Bild.
+ * aber weiter außen (Grün ≈ 0,6) – mit 0,66 passen auch die 100-%-Zielfelder mit Rand ins Bild.
  */
-export const VECTOR_RANGE = 0.62;
+export const VECTOR_RANGE = 0.66;
 
 /** Hautton-Linie (Grad), zwischen Rot und Gelb – übliche Lage in Profi-Scopes. */
 export const SKIN_LINE_DEG = 123;
@@ -108,34 +108,40 @@ export function vectorTargets(
   });
 }
 
-/** Linien und Beschriftung der Pegelachse: `at` = codierter Wert (0..1 entspricht 0–100 IRE). */
+/** Codewert (Beschriftung rechts) zu einem codierten Wert; `null` bei Skala IRE (nur links). */
+export function codeLabel(v: number, scale: ScopeScale, legal: boolean): string | null {
+  if (scale === "ire") return null;
+  const [lo, hi] =
+    scale === "8bit" ? (legal ? [16, 235] : [0, 255]) : legal ? [64, 940] : [0, 1023];
+  return String(Math.round(lo + v * (hi - lo)));
+}
+
+/**
+ * Linien der Pegelachse alle 10 IRE (wie Lumetri): links IRE, rechts Codewerte der Skala.
+ * Float reicht von −20 bis 120 IRE.
+ */
 export function levelTicks(
   scale: ScopeScale,
   legal: boolean,
   float: boolean,
-): { at: number; label: string; major: boolean }[] {
-  const ticks: { at: number; label: string; major: boolean }[] = [];
-  const code = (v: number): string => {
-    if (scale === "ire") return String(Math.round(v * 100));
-    const [lo, hi] =
-      scale === "8bit" ? (legal ? [16, 235] : [0, 255]) : legal ? [64, 940] : [0, 1023];
-    return String(Math.round(lo + v * (hi - lo)));
-  };
-  for (let i = 0; i <= 10; i++) {
+): { at: number; ire: string; code: string | null; edge: boolean }[] {
+  const ticks: { at: number; ire: string; code: string | null; edge: boolean }[] = [];
+  const [from, to] = float ? [-2, 12] : [0, 10];
+  for (let i = from; i <= to; i++) {
     const at = i / 10;
-    ticks.push({ at, label: code(at), major: i % 5 === 0 });
-  }
-  if (float) {
-    // Über- und Unterschwinger: Linie knapp außerhalb des gültigen Bereichs.
-    ticks.push({ at: -0.05, label: code(-0.05), major: false });
-    ticks.push({ at: 1.05, label: code(1.05), major: false });
+    ticks.push({
+      at,
+      ire: String(i * 10),
+      code: codeLabel(at, scale, legal),
+      edge: i === 0 || i === 10,
+    });
   }
   return ticks;
 }
 
-/** Sichtbarer Wertebereich der Pegelachse (Float zeigt etwas Rand außerhalb von 0..1). */
+/** Sichtbarer Wertebereich der Pegelachse (Float: −20 bis 120 IRE). */
 export function levelRange(float: boolean): [number, number] {
-  return float ? [-0.0625, 1.0625] : [0, 1];
+  return float ? [-0.2, 1.2] : [0, 1];
 }
 
 // ---------------------------------------------------------------------------------------------

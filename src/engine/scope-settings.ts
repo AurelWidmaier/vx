@@ -13,7 +13,10 @@ export type WaveformMode = "luma" | "rgb" | "ycbcr";
 export type ParadeMode = "rgb" | "ycbcr";
 export type VectorMode = "yuv" | "hls";
 export type HistogramMode = "rgb" | "luma";
-/** Beschriftung der Pegel: IRE 0–100, Codewerte 8 bit (0–255) bzw. 10 bit (0–1023). */
+/**
+ * Codewerte rechts der Pegelachse und im Sampler: 8 bit (0–255), 10 bit (0–1023) oder keine (nur IRE).
+ * Links steht immer IRE.
+ */
 export type ScopeScale = "ire" | "8bit" | "10bit";
 export type ScopeMatrix = "601" | "709" | "2020";
 export type ScopeResolution = 256 | 512 | 1024;
@@ -49,7 +52,7 @@ export const DEFAULT_SCOPE_SETTINGS: ScopeSettings = {
   parade: "rgb",
   vectorscope: "yuv",
   histogram: "rgb",
-  scale: "ire",
+  scale: "8bit",
   legal: false,
   float: false,
   matrix: "709",

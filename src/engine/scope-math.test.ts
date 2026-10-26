@@ -69,19 +69,20 @@ describe("YCbCr and vectorscope", () => {
 });
 
 describe("level ticks", () => {
-  it("labels IRE, 8-bit full and legal ranges", () => {
-    expect(levelTicks("ire", false, false).map((t) => t.label)).toContain("100");
+  it("labels IRE left and codes right, every 10 IRE", () => {
     const full = levelTicks("8bit", false, false);
-    expect(full[0].label).toBe("0");
-    expect(full[10].label).toBe("255");
+    expect(full).toHaveLength(11);
+    expect(full[10]).toMatchObject({ ire: "100", code: "255", edge: true });
     const legal = levelTicks("10bit", true, false);
-    expect(legal[0].label).toBe("64");
-    expect(legal[10].label).toBe("940");
+    expect(legal[0].code).toBe("64");
+    expect(legal[10].code).toBe("940");
+    expect(levelTicks("ire", false, false)[5].code).toBeNull();
   });
 
-  it("adds out-of-range lines in float mode", () => {
-    expect(levelTicks("ire", false, true).some((t) => t.at > 1)).toBe(true);
-    expect(levelTicks("ire", false, false).some((t) => t.at > 1)).toBe(false);
+  it("spans -20 to 120 IRE in float mode", () => {
+    const f = levelTicks("8bit", false, true);
+    expect(f[0]).toMatchObject({ ire: "-20", code: "-51" });
+    expect(f[f.length - 1]).toMatchObject({ ire: "120", code: "306" });
   });
 });
 

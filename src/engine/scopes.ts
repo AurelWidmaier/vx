@@ -340,13 +340,15 @@ fn wave_peak(plane: u32, x0: f32, x1: f32, py: f32) -> f32 {
   let levels = V.b.y;
   let c = span(x0, x1, cols);
   let l = span(1.0 - (py + 1.0) / V.a.y, 1.0 - py / V.a.y, levels);
-  var m = 0u;
+  // Dichte wie bei Lumetri: über die Pegel der Bildzeile summieren, über die Spalten mitteln –
+  // die Helligkeit hängt so nicht von der Größe des Fachs ab.
+  var sum = 0u;
   for (var i = c.x; i <= c.y; i++) {
     for (var k = l.x; k <= l.y; k++) {
-      m = max(m, wave[(plane * cols + i) * levels + k]);
+      sum += wave[(plane * cols + i) * levels + k];
     }
   }
-  return f32(m);
+  return f32(sum) / f32(c.y - c.x + 1u);
 }
 
 @fragment fn fs_waveform(@builtin(position) pos: vec4f) -> @location(0) vec4f {
@@ -398,11 +400,11 @@ fn wave_peak(plane: u32, x0: f32, x1: f32, py: f32) -> f32 {
   let bx = span(q0.x + 0.5, q1.x + 0.5, n);
   let by = span(0.5 - q1.y, 0.5 - q0.y, n);
   let base = V.planes.x * n * n;
-  var m = 0u;
+  var sum = 0u;
   for (var y = by.x; y <= by.y; y++) {
-    for (var x = bx.x; x <= bx.y; x++) { m = max(m, vscope[base + y * n + x]); }
+    for (var x = bx.x; x <= bx.y; x++) { sum += vscope[base + y * n + x]; }
   }
-  let b = glow(f32(m));
+  let b = glow(f32(sum));
   var trace = V.col[0].rgb;
   if (V.m.z > 0.5) {
     // Eingefärbt: Farbe des Orts (mittlere Helligkeit, Richtung verstärkt), zur Mitte hin weiß.
@@ -416,7 +418,8 @@ fn wave_peak(plane: u32, x0: f32, x1: f32, py: f32) -> f32 {
         / (1.0 - V.m.x - V.m.y),
       y + 2.0 * (1.0 - V.m.y) * dir.x,
     );
-    trace = mix(vec3f(0.9), clamp(rgb, vec3f(0.0), vec3f(1.0)), min(1.0, r * 6.0));
+    // Weißlich, nur leicht eingefärbt (Lumetri): Farbe höchstens zur Hälfte.
+    trace = mix(vec3f(0.92), clamp(rgb, vec3f(0.0), vec3f(1.0)), min(0.5, r * 3.0));
   }
   return vec4f(min(V.bg.rgb + trace * b, vec3f(1.0)), 1.0);
 }
@@ -715,17 +718,18 @@ export class ScopeRenderer {
       const { planes, colors } = viewPlanes(t.kind, settings, p);
       const w = t.canvas.width;
       const h = t.canvas.height;
-      // Helligkeit je Zählung: Anteil eines Bildpunkts an seiner Spalte bzw. am Raster.
+      // Helligkeit je Zählung: Anteil an der Spalte bzw. am Bild, bezogen auf die Fachgröße –
+      // gleichmäßig verteilte Werte ergeben mittleres Grau, Häufungen leuchten.
       const gain =
         t.kind === "vectorscope"
-          ? (settings.intensity * 0.25 * this.vbins * this.vbins) / total
+          ? (settings.intensity * 0.05 * Math.min(w, h) ** 2) / total
           : t.kind === "histogram"
             ? 0
-            : (settings.intensity * 0.4 * LEVELS) / (total / this.waveCols);
+            : (settings.intensity * 0.4 * h) / (total / this.waveCols);
       const raw = new ArrayBuffer(128);
       const f = new Float32Array(raw);
       const u = new Uint32Array(raw);
-      f.set([w, h, gain, Math.max(2, Math.round(4 * devicePixelRatio))], 0);
+      f.set([w, h, gain, Math.max(2, Math.round(2 * devicePixelRatio))], 0);
       u.set([this.waveCols, LEVELS, this.vbins, planes.length], 4);
       u.set([...planes, 0, 0, 0, 0].slice(0, 4), 8);
       f.set([kr, kb, settings.mono ? 0 : 1, 0], 12);
