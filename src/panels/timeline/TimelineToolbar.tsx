@@ -1,6 +1,5 @@
 import {
   AudioWaveform,
-  ChevronDown,
   Expand,
   Magnet,
   Mic,
@@ -19,11 +18,9 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CommandButton } from "../../app/commands/CommandButton";
-import { commandEntry } from "../../app/commands/menu";
 import { useUi } from "../../app/ui-store";
 import { useEditor } from "../../editor/store";
 import { IconButton } from "../../ui/IconButton";
-import { openMenuAt } from "../../ui/menu-store";
 import { Slider } from "../../ui/Slider";
 import { MAX_ZOOM, MIN_ZOOM, useTimelineView } from "./view-store";
 
@@ -55,26 +52,12 @@ export function TimelineToolbar({
   return (
     <div className="timeline__toolbar" role="toolbar" aria-label={t("panels.timeline")}>
       <CommandButton id="media.import" icon={Plus} label={t("timeline.add")} />
-      <span className="toolbar-tool">
-        <ToolButton />
-        <button
-          type="button"
-          className="toolbar-tool__more"
-          aria-label={t("timeline.tools")}
-          aria-haspopup="menu"
-          onClick={(e) =>
-            openMenuAt(e.currentTarget, [
-              commandEntry("timeline.toolSelect", t, { label: t("timeline.select") }),
-              commandEntry("timeline.toolBlade", t, { label: t("timeline.bladeTool") }),
-              { kind: "separator" },
-              commandEntry("timeline.selectLeft", t),
-              commandEntry("timeline.selectRight", t),
-            ])
-          }
-        >
-          <ChevronDown size={12} strokeWidth={2} />
-        </button>
-      </span>
+      <span className="toolbar-divider" />
+      <CommandButton id="timeline.toolSelect" icon={MousePointer2} label={t("timeline.select")} />
+      <CommandButton id="timeline.toolTrim" />
+      <CommandButton id="timeline.toolBlade" icon={Scissors} label={t("timeline.bladeTool")} />
+      <CommandButton id="timeline.toolHand" />
+      <CommandButton id="timeline.toolZoom" />
       <span className="toolbar-divider" />
       <CommandButton
         id="edit.undo"
@@ -122,17 +105,6 @@ export function TimelineToolbar({
       </span>
       <CommandButton id="timeline.zoomIn" icon={ZoomIn} />
     </div>
-  );
-}
-
-/** Aktives Werkzeug: im Teilen-Modus hervorgehoben, ein Klick schaltet zurück auf Auswählen. */
-function ToolButton() {
-  const { t } = useTranslation();
-  const tool = useUi((s) => s.tool);
-  return tool === "blade" ? (
-    <CommandButton id="timeline.toolBlade" icon={Scissors} label={t("timeline.bladeTool")} />
-  ) : (
-    <CommandButton id="timeline.toolSelect" icon={MousePointer2} label={t("timeline.select")} />
   );
 }
 

@@ -6,10 +6,9 @@ import type {
   SpeedPoint,
   TimeMap,
   Track,
-  TrackKind,
   FrameBlend,
 } from "@vx/shared-types";
-import { current, isDraft } from "immer";
+import { current, isDraft, original } from "immer";
 import type { EditCommand } from "../command";
 import { newId } from "../new-project";
 import { FLICKS_PER_SECOND, floorToFrame, frameToFlicks, snapToFrame } from "../time";
@@ -24,7 +23,7 @@ import {
   splitCurve,
   withSourceSpan,
 } from "../timemap";
-import { clipEnd, isSourceless, mainTrack, rippleAll } from "./timeline";
+import { addTrack, clipEnd, isSourceless, mainTrack, rippleAll } from "./timeline";
 
 // Bearbeitungsbefehle für vorhandene Clips: verschieben, trimmen, teilen, löschen.
 //
@@ -43,7 +42,7 @@ function locate(seq: Sequence, clipId: string): Located | undefined {
   return undefined;
 }
 
-const isEmbedded = (c: Clip) => c.type === "media" && c.embedded === true;
+export const isEmbedded = (c: Clip) => c.type === "media" && c.embedded === true;
 
 /**
  * Verknüpfte Partner eines Clips. `linked = false` („Verknüpfen“ aus): nur eingebetteter Ton bzw.
@@ -73,24 +72,6 @@ export function withLinked(seq: Sequence, ids: string[], linked = true): string[
 
 const sortTrack = (t: Track) => t.clips.sort((a, b) => a.start - b.start);
 
-function newTrack(seq: Sequence, kind: TrackKind): Track {
-  const count = seq.tracks.filter((t) => t.kind === kind).length;
-  const track: Track = {
-    id: newId("t"),
-    kind,
-    name: `${kind === "video" ? "Video" : "Audio"} ${count + 1}`,
-    muted: false,
-    locked: false,
-    hidden: false,
-    clips: [],
-    transitions: [],
-    effects: [],
-  };
-  const last = seq.tracks.map((t) => t.kind).lastIndexOf(kind);
-  seq.tracks.splice(last === -1 ? seq.tracks.length : last + 1, 0, track);
-  return track;
-}
-
 const fits = (t: Track, start: number, end: number, except?: string) =>
   t.clips.every((c) => c.id === except || clipEnd(c) <= start || c.start >= end);
 
@@ -111,8 +92,9 @@ export function compactMain(seq: Sequence): void {
 }
 
 /**
- * Beseitigt Überlappungen außerhalb der Hauptspur: Clips aus `moved` (sonst der spätere) weichen
- * auf eine freie oder neue Spur gleicher Art aus.
+ * Beseitigt Überlappungen außerhalb der Hauptspur: Clips aus `moved` (sonst der spätere) weichen auf
+ * die nächste freie Spur gleicher Art aus (Video: zuerst darüber), sonst auf eine neue direkt daneben –
+ * so bleibt die Ebenen-Reihenfolge so nah wie möglich am Gewollten.
  */
 export function resolveOverlaps(seq: Sequence, moved: Set<string>, skip?: Track): void {
   const main = mainTrack(seq);
@@ -136,13 +118,13 @@ export function resolveOverlaps(seq: Sequence, moved: Set<string>, skip?: Track)
             : cur;
       track.clips.splice(track.clips.indexOf(evict), 1);
       const target =
-        seq.tracks.find(
+        [...seq.tracks.slice(ti + 1), ...seq.tracks.slice(0, ti).reverse()].find(
           (t) =>
             t !== main &&
             t.kind === track.kind &&
             !t.locked &&
             fits(t, evict.start, clipEnd(evict)),
-        ) ?? newTrack(seq, track.kind);
+        ) ?? addTrack(seq, track.kind, ti + 1);
       target.clips.push(evict);
       sortTrack(target);
       i = 0; // Spur neu prüfen
@@ -155,9 +137,12 @@ function normalize(seq: Sequence, magnetic: boolean, moved: Set<string>): void {
   // Ohne Magnet ist die Hauptspur eine normale Spur und muss ebenfalls überlappungsfrei werden.
   resolveOverlaps(seq, moved, magnetic ? mainTrack(seq) : undefined);
   for (const t of seq.tracks) sortTrack(t);
-  // Leer gewordene Spuren verschwinden (wie in CapCut); die Hauptspur bleibt immer.
+  // Durch diese Bearbeitung leer gewordene Spuren verschwinden; die Hauptspur und Spuren, die schon
+  // vorher leer waren (bewusst angelegt), bleiben.
+  const before = isDraft(seq) ? original(seq) : undefined;
+  const keep = new Set(before?.tracks.filter((t) => t.clips.length === 0).map((t) => t.id));
   const main = mainTrack(seq);
-  seq.tracks = seq.tracks.filter((t) => t === main || t.clips.length > 0);
+  seq.tracks = seq.tracks.filter((t) => t === main || t.clips.length > 0 || keep.has(t.id));
 }
 
 // ---------------------------------------------------------------------------
@@ -174,6 +159,13 @@ export interface MoveParams {
   delta: number;
   /** Zielspur für den angefassten Clip (gleiche Art); `null` = bleibt. */
   targetTrackId: string | null;
+  /** Statt `targetTrackId`: neue Spur an dieser Stelle in `sequence.tracks`. */
+  newTrackAt?: number;
+  /**
+   * Zeit unter dem Mauszeiger: auf der magnetischen Hauptspur wird dort einsortiert (vor bzw. hinter
+   * die Mitte des Nachbarn). Fehlt sie, zählt die neue linke Kante.
+   */
+  insertAt?: number;
   magnetic: boolean;
 }
 
@@ -186,23 +178,49 @@ export function moveClips(p: MoveParams): EditCommand {
       const rate = seq.format.frameRate;
       const main = mainTrack(seq);
       const primary = locate(seq, p.primaryId);
-      if (!primary) return;
-      const target = seq.tracks.find(
-        (t) => t.id === p.targetTrackId && t.kind === primary.track.kind,
-      );
-      const moved = new Set(p.clipIds);
+      if (!primary || primary.track.locked) return;
+      const kind = primary.track.kind;
+      // Clips auf gesperrten Spuren bleiben liegen, auch wenn sie mit ausgewählt sind.
+      const items = p.clipIds
+        .map((id) => locate(seq, id))
+        .filter((f): f is Located => f !== undefined && !f.track.locked);
+      const moved = new Set(items.map((f) => f.clip.id));
 
       // Neue Startzeiten (bildgenau, nicht vor 0). Die Gruppe bewegt sich als Ganzes.
-      const minStart = Math.min(...p.clipIds.map((id) => locate(seq, id)?.clip.start ?? Infinity));
+      const minStart = Math.min(...items.map((f) => f.clip.start));
       const delta = Math.max(-minStart, snapToFrame(p.delta, rate));
 
-      // Angefassten Clip ggf. auf eine andere Spur legen.
-      // Anpassungsclips wirken auf alles darunter und gehören nie auf die Hauptspur.
-      const allowed = target && !(target === main && isSourceless(primary.clip));
-      const destination = allowed && !target.locked ? target : primary.track;
-      if (destination !== primary.track) {
-        primary.track.clips.splice(primary.track.clips.indexOf(primary.clip), 1);
-        destination.clips.push(primary.clip);
+      const lift = (f: Located, to: Track) => {
+        if (to === f.track) return;
+        f.track.clips.splice(f.track.clips.indexOf(f.clip), 1);
+        to.clips.push(f.clip);
+      };
+      // Clips ohne Quelle (Text, Effekte) wirken auf alles darunter und gehören nie auf die Hauptspur.
+      const target = seq.tracks.find(
+        (t) =>
+          t.id === p.targetTrackId &&
+          t.kind === kind &&
+          !t.locked &&
+          !(t === main && isSourceless(primary.clip)),
+      );
+      let destination = primary.track;
+      if (p.newTrackAt !== undefined) {
+        destination = addTrack(seq, kind, p.newTrackAt);
+        for (const f of items) if (f.track === primary.track) lift(f, destination);
+      } else if (target && target !== primary.track) {
+        destination = target;
+        // Mehrfachauswahl: alle Clips derselben Art wechseln um gleich viele Spuren.
+        const lanes = seq.tracks.filter((t) => t.kind === kind);
+        const shift = lanes.indexOf(target) - lanes.indexOf(primary.track);
+        for (const f of items) {
+          if (f.track.kind !== kind || isEmbedded(f.clip)) continue;
+          const lowest = kind === "video" && isSourceless(f.clip) ? 1 : 0;
+          const index = Math.min(
+            lanes.length - 1,
+            Math.max(lowest, lanes.indexOf(f.track) + shift),
+          );
+          if (!lanes[index].locked) lift(f, lanes[index]);
+        }
       }
       const toMain = p.magnetic && main !== undefined && destination === main;
 
@@ -215,19 +233,17 @@ export function moveClips(p: MoveParams): EditCommand {
           for (const pt of partners(seq, c)) reordered.add(pt.clip.id);
         }
       }
-      for (const id of p.clipIds) {
-        const found = locate(seq, id);
-        if (found && !reordered.has(id)) found.clip.start += delta;
-      }
+      for (const { clip } of items) if (!reordered.has(clip.id)) clip.start += delta;
 
       if (toMain) {
-        const moving = primary.clip;
-        // Einsortieren nach der neuen linken Kante: Sie muss die Mitte eines Nachbarn überqueren.
-        const newStart = moving.start + delta;
-        const others = main.clips.filter((c) => c !== moving);
-        let index = others.findIndex((c) => c.start + c.duration / 2 > newStart);
+        sortTrack(main);
+        const block = main.clips.filter((c) => moved.has(c.id));
+        const others = main.clips.filter((c) => !moved.has(c.id));
+        // Ohne Mausposition nach der neuen linken Kante einsortieren.
+        const at = p.insertAt ?? block[0].start + delta;
+        let index = others.findIndex((c) => c.start + c.duration / 2 > at);
         if (index === -1) index = others.length;
-        others.splice(index, 0, moving);
+        others.splice(index, 0, ...block);
         // Positionen in der neuen Reihenfolge setzen (Partner wandern mit); späteres Sortieren
         // nach Startzeit bestätigt dann nur noch diese Reihenfolge.
         let cursor = 0;
@@ -265,6 +281,55 @@ const mapOf = (c: Clip): { map: TimeMap; sourceIn: number } =>
     : { map: { kind: "constant", speed: 1 }, sourceIn: 0 };
 
 /**
+ * Wie weit ein Clip an einer Kante höchstens wachsen darf: bis zum Quellende bzw. bis Quelle 0. Welche
+ * Grenze gilt, hängt an der Richtung – umgekehrt holt die rechte Kante frühere Quelle.
+ */
+function maxGrowth(project: ProjectFile, clip: Clip, edge: Edge): number {
+  if (clip.type !== "media") return Infinity; // Anpassung, Text: kein Quellanfang, der begrenzt
+  const { map, sourceIn } = mapOf(clip);
+  const limit = sourceDurationLimit(project, clip);
+  const growsSourceEnd = (edge === "end") !== (clip.reversed === true);
+  if (growsSourceEnd) {
+    return Number.isFinite(limit)
+      ? durationForSpan(map, clip.duration, limit - sourceIn) - clip.duration
+      : Infinity;
+  }
+  if (map.kind === "freeze") return Infinity;
+  // Das andere Quellende bleibt fest (bei Speed Ramp skaliert die Kurve mit).
+  const sourceEnd = sourceIn + sourceSpan(map, clip.duration);
+  return durationForSpan(map, clip.duration, sourceEnd) - clip.duration;
+}
+
+/** Richtung 0 auf ganze Bilder runden: so bleibt jede Grenze eingehalten. */
+const towardZero = (d: number, rate: Sequence["format"]["frameRate"]) =>
+  d >= 0 ? floorToFrame(d, rate) : -floorToFrame(-d, rate);
+
+/** Kante eines Clips im Entwurf um `d` versetzen (ohne Prüfung, ohne Nachbarn). */
+function trimInDraft(clip: Clip, edge: Edge, d: number): void {
+  // Speed Ramp: die Kurve skaliert mit (Quellstrecke im Verhältnis der Längen).
+  const before = clip.duration;
+  const span = clip.type === "media" ? sourceSpan(clip.timeMap, before) : 0;
+  if (edge === "end") {
+    clip.duration += d;
+  } else {
+    clip.start += d;
+    clip.duration -= d;
+  }
+  if (clip.type !== "media") return;
+  // Umgekehrt: die linke Kante ist das Quellende, die rechte der Quellanfang.
+  const sourceStartMoves = (edge === "start") !== (clip.reversed === true);
+  if (clip.timeMap.kind === "curve" && before > 0) {
+    const next = (span * clip.duration) / before;
+    if (sourceStartMoves) clip.sourceIn = Math.max(0, clip.sourceIn + span - Math.round(next));
+    clip.timeMap = withSourceSpan(clip.timeMap, next);
+  } else if (sourceStartMoves) {
+    // Quellende bleibt; neuer Quellanfang = Ende minus Quellstrecke der neuen Länge.
+    const sourceEnd = clip.sourceIn + span;
+    clip.sourceIn = Math.max(0, sourceEnd - sourceSpan(clip.timeMap, clip.duration));
+  }
+}
+
+/**
  * Begrenzt einen Trim-Versatz so, dass Clip und Partner gültig bleiben: mindestens ein Frame lang,
  * nicht über Quellanfang/-ende hinaus, auf freien Spuren nicht in den Nachbarn hinein.
  * Wird auch von der Timeline-Vorschau benutzt.
@@ -289,26 +354,12 @@ export function clampTrim(
   const group = [found, ...partners(seq, found.clip, linked)];
   const groupRipples = magnetic && group.some((g) => g.track === main);
   for (const { clip, track } of group) {
-    const { map, sourceIn } = mapOf(clip);
-    const limit = sourceDurationLimit(project, clip);
     // Eingebetteter Ton: Nachbarn auf seiner (unsichtbaren) Spur begrenzen nicht, er weicht aus.
     // Anpassungsclips lassen sich frei verlängern; ein überdeckter Nachbar weicht auf eine andere Spur.
     const free = isSourceless(clip);
     const rippling = groupRipples || isEmbedded(clip) || free;
     const index = track.clips.indexOf(clip);
-    // Wie weit der Clip höchstens wachsen darf: bis zum Quellende bzw. bis Quelle 0. Welche
-    // Grenze gilt, hängt an der Richtung – umgekehrt holt die rechte Kante frühere Quelle.
-    const reversed = clip.type === "media" && clip.reversed === true;
-    const growsSourceEnd = (edge === "end") !== reversed;
-    let maxGrow = Infinity;
-    if (growsSourceEnd && Number.isFinite(limit)) {
-      maxGrow = durationForSpan(map, clip.duration, limit - sourceIn) - clip.duration;
-    } else if (!growsSourceEnd && map.kind !== "freeze" && clip.type === "media") {
-      // (Clips ohne Quelle – Anpassung, Text – haben keinen Quellanfang, der begrenzt.)
-      // Das andere Quellende bleibt fest (bei Speed Ramp skaliert die Kurve mit).
-      const sourceEnd = sourceIn + sourceSpan(map, clip.duration);
-      maxGrow = durationForSpan(map, clip.duration, sourceEnd) - clip.duration;
-    }
+    const maxGrow = maxGrowth(project, clip, edge);
     if (edge === "end") {
       d = Math.max(d, frame - clip.duration); // min. 1 Frame
       d = Math.min(d, maxGrow);
@@ -323,8 +374,7 @@ export function clampTrim(
       if (free) d = Math.max(d, -clip.start);
     }
   }
-  // Richtung 0 auf ganze Frames runden: so bleibt jede Grenze eingehalten.
-  return d >= 0 ? floorToFrame(d, rate) : -floorToFrame(-d, rate);
+  return towardZero(d, rate);
 }
 
 export interface TrimParams {
@@ -349,28 +399,7 @@ export function trimClip(p: TrimParams): EditCommand {
       const found = locate(seq, p.clipId);
       if (d === 0 || !found) return;
       for (const { clip } of [found, ...partners(seq, found.clip, linked)]) {
-        // Speed Ramp: die Kurve skaliert mit (Quellstrecke im Verhältnis der Längen).
-        const before = clip.duration;
-        const span = clip.type === "media" ? sourceSpan(clip.timeMap, before) : 0;
-        if (p.edge === "end") {
-          clip.duration += d;
-        } else {
-          clip.start += d;
-          clip.duration -= d;
-        }
-        // Umgekehrt: die linke Kante ist das Quellende, die rechte der Quellanfang.
-        const sourceStartMoves =
-          clip.type === "media" && (p.edge === "start") !== (clip.reversed === true);
-        if (clip.type === "media" && clip.timeMap.kind === "curve" && before > 0) {
-          const next = (span * clip.duration) / before;
-          if (sourceStartMoves)
-            clip.sourceIn = Math.max(0, clip.sourceIn + span - Math.round(next));
-          clip.timeMap = withSourceSpan(clip.timeMap, next);
-        } else if (clip.type === "media" && sourceStartMoves) {
-          // Quellende bleibt; neuer Quellanfang = Ende minus Quellstrecke der neuen Länge.
-          const sourceEnd = clip.sourceIn + span;
-          clip.sourceIn = Math.max(0, sourceEnd - sourceSpan(clip.timeMap, clip.duration));
-        }
+        trimInDraft(clip, p.edge, d);
       }
       // Ein verlängerter Anpassungsclip bleibt liegen; was er überdeckt, weicht aus („bewegt“ =
       // die anderen Clips seiner Spur, die bei Überlappung den Platz räumen).
@@ -378,6 +407,197 @@ export function trimClip(p: TrimParams): EditCommand {
         ? new Set(found.track.clips.filter((c) => c !== found.clip).map((c) => c.id))
         : new Set<string>();
       normalize(seq, p.magnetic, others);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Rollen, Slip, Slide (Profi-Trimmen: die Gesamtlänge bleibt)
+// ---------------------------------------------------------------------------
+
+const groupOf = (seq: Sequence, f: Located, linked: boolean) => [
+  f,
+  ...partners(seq, f.clip, linked),
+];
+
+/** Kante ± `d`, sodass jeder Clip der Gruppe gültig bleibt (Quelle, mindestens ein Bild). */
+function clampEdge(
+  project: ProjectFile,
+  seq: Sequence,
+  group: Located[],
+  edge: Edge,
+  d: number,
+): number {
+  const frame = frameToFlicks(1, seq.format.frameRate);
+  for (const { clip } of group) {
+    const grow = maxGrowth(project, clip, edge);
+    d =
+      edge === "end"
+        ? Math.min(Math.max(d, frame - clip.duration), grow)
+        : Math.max(Math.min(d, clip.duration - frame), -grow);
+  }
+  return d;
+}
+
+/** Direkter Nachbar (ohne Lücke) auf derselben Spur. */
+export function neighborOf(seq: Sequence, clipId: string, side: Edge): Clip | undefined {
+  const f = locate(seq, clipId);
+  if (!f) return undefined;
+  return f.track.clips.find((c) =>
+    side === "end" ? c.start === clipEnd(f.clip) : clipEnd(c) === f.clip.start,
+  );
+}
+
+/** Erlaubter Versatz beim Rollen des Schnitts zwischen `leftId` und seinem rechten Nachbarn. */
+export function clampRoll(
+  project: ProjectFile,
+  seq: Sequence,
+  leftId: string,
+  delta: number,
+  linked = true,
+): number {
+  const left = locate(seq, leftId);
+  const next = left && neighborOf(seq, leftId, "end");
+  const right = next && locate(seq, next.id);
+  if (!left || !right || left.track.locked) return 0;
+  const rate = seq.format.frameRate;
+  let d = snapToFrame(delta, rate);
+  d = clampEdge(project, seq, groupOf(seq, left, linked), "end", d);
+  d = clampEdge(project, seq, groupOf(seq, right, linked), "start", d);
+  return towardZero(d, rate);
+}
+
+export interface RollParams {
+  sequenceId: string;
+  /** Clip links vom Schnitt; der rechte ist sein direkter Nachbar. */
+  leftId: string;
+  delta: number;
+  linked?: boolean;
+}
+
+/** Rollen: der Schnitt zwischen zwei Clips wandert, alles andere bleibt liegen. */
+export function rollEdit(p: RollParams): EditCommand {
+  return {
+    labelKey: "commands.rollEdit",
+    apply(draft) {
+      const seq = draft.sequences[p.sequenceId];
+      if (!seq) return;
+      const linked = p.linked ?? true;
+      const d = clampRoll(draft, seq, p.leftId, p.delta, linked);
+      const left = locate(seq, p.leftId);
+      const next = neighborOf(seq, p.leftId, "end");
+      const right = next && locate(seq, next.id);
+      if (d === 0 || !left || !right) return;
+      const [a, b] = [groupOf(seq, left, linked), groupOf(seq, right, linked)];
+      for (const { clip } of a) trimInDraft(clip, "end", d);
+      for (const { clip } of b) trimInDraft(clip, "start", d);
+      // Extrahierter Ton kann auf seiner Spur andere Nachbarn haben als das Bild.
+      resolveOverlaps(seq, new Set([...a, ...b].map((f) => f.clip.id)), left.track);
+    },
+  };
+}
+
+/**
+ * Erlaubter Slip in Quellzeit (Flicks, positiv = späterer Ausschnitt) für Clip und Partner. Standbilder,
+ * Fotos und Clips ohne Quelle haben nichts zu verschieben (0).
+ */
+export function clampSlip(
+  project: ProjectFile,
+  seq: Sequence,
+  clipId: string,
+  delta: number,
+  linked = true,
+): number {
+  const found = locate(seq, clipId);
+  if (!found || found.track.locked) return 0;
+  let d = Math.round(delta);
+  for (const { clip } of groupOf(seq, found, linked)) {
+    const limit = sourceDurationLimit(project, clip);
+    if (clip.type !== "media" || !Number.isFinite(limit)) return 0;
+    const room = limit - clip.sourceIn - sourceSpan(clip.timeMap, clip.duration);
+    d = Math.max(-clip.sourceIn, Math.min(d, Math.max(0, Math.floor(room))));
+  }
+  return d === 0 ? 0 : d; // kein −0
+}
+
+/** Slip: anderer Ausschnitt der Quelle, Lage und Länge des Clips bleiben. */
+export function slipClip(p: {
+  sequenceId: string;
+  clipId: string;
+  /** Versatz in Quellzeit (Flicks), positiv = späterer Ausschnitt. */
+  delta: number;
+  linked?: boolean;
+}): EditCommand {
+  return {
+    labelKey: "commands.slipClip",
+    apply(draft) {
+      const seq = draft.sequences[p.sequenceId];
+      const found = seq && locate(seq, p.clipId);
+      if (!seq || !found) return;
+      const linked = p.linked ?? true;
+      const d = clampSlip(draft, seq, p.clipId, p.delta, linked);
+      if (d === 0) return;
+      for (const { clip } of groupOf(seq, found, linked)) {
+        if (clip.type === "media") clip.sourceIn += d;
+      }
+    },
+  };
+}
+
+/** Erlaubter Slide-Versatz: die Nachbarn müssen die Bewegung ausgleichen können. */
+export function clampSlide(
+  project: ProjectFile,
+  seq: Sequence,
+  clipId: string,
+  delta: number,
+  linked = true,
+): number {
+  const found = locate(seq, clipId);
+  const prev = neighborOf(seq, clipId, "start");
+  const next = neighborOf(seq, clipId, "end");
+  const left = prev && locate(seq, prev.id);
+  const right = next && locate(seq, next.id);
+  if (!found || found.track.locked || !left || !right) return 0;
+  const rate = seq.format.frameRate;
+  let d = snapToFrame(delta, rate);
+  d = clampEdge(project, seq, groupOf(seq, left, linked), "end", d);
+  d = clampEdge(project, seq, groupOf(seq, right, linked), "start", d);
+  return towardZero(d, rate);
+}
+
+/**
+ * Slide: der Clip wandert zwischen seinen Nachbarn; der linke wird länger bzw. kürzer, der rechte
+ * gleicht aus. Braucht auf beiden Seiten einen direkt anliegenden Clip.
+ */
+export function slideClip(p: {
+  sequenceId: string;
+  clipId: string;
+  delta: number;
+  linked?: boolean;
+}): EditCommand {
+  return {
+    labelKey: "commands.slideClip",
+    apply(draft) {
+      const seq = draft.sequences[p.sequenceId];
+      const found = seq && locate(seq, p.clipId);
+      if (!seq || !found) return;
+      const linked = p.linked ?? true;
+      const d = clampSlide(draft, seq, p.clipId, p.delta, linked);
+      const prev = neighborOf(seq, p.clipId, "start");
+      const next = neighborOf(seq, p.clipId, "end");
+      const left = prev && locate(seq, prev.id);
+      const right = next && locate(seq, next.id);
+      if (d === 0 || !left || !right) return;
+      const groups = {
+        left: groupOf(seq, left, linked),
+        clip: groupOf(seq, found, linked),
+        right: groupOf(seq, right, linked),
+      };
+      for (const { clip } of groups.left) trimInDraft(clip, "end", d);
+      for (const { clip } of groups.clip) clip.start += d;
+      for (const { clip } of groups.right) trimInDraft(clip, "start", d);
+      const moved = [...groups.left, ...groups.clip, ...groups.right].map((f) => f.clip.id);
+      resolveOverlaps(seq, new Set(moved), found.track);
     },
   };
 }

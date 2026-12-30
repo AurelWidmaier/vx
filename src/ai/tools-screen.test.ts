@@ -48,7 +48,11 @@ const videoTracks = () =>
   selectRootSequence(useEditor.getState()).tracks.filter((t) => t.kind === "video");
 
 beforeEach(() => {
-  useEditor.getState().replaceProject(createNewProject("T"));
+  useEditor
+    .getState()
+    .replaceProject(
+      createNewProject("T", { width: 1080, height: 1920, frameRate: { num: 30, den: 1 } }),
+    );
   useEditor.getState().dispatch(importMedia([video("cam"), video("screen")]));
   useUi.setState({ view: "editor", magnetic: true, linked: true, selectedClips: [] });
 });

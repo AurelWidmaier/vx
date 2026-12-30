@@ -7,13 +7,13 @@ import {
   LifeBuoy,
   Plus,
   Search,
+  SlidersHorizontal,
   TriangleAlert,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { discardAutosave } from "../editor/autosave";
-import { ASPECT_PRESETS, type AspectPreset } from "../editor/new-project";
 import {
   newProject,
   openProjectAt,
@@ -22,31 +22,18 @@ import {
 } from "../editor/project-actions";
 import { projectIpc, type AutosaveInfo, type RecentProject } from "../ipc/project";
 import { formatBytes, formatDuration } from "../ui/format";
-import { Tabs } from "../ui/Tabs";
+import { useUi } from "./ui-store";
 
-const FORMAT_KEY = "vx.home.format";
 const FLICKS_PER_SECOND = 705_600_000;
 
-/** Zuletzt gewähltes Format für neue Projekte (nur Bequemlichkeit, fällt sonst auf 9:16 zurück). */
-function loadFormat(): AspectPreset {
-  try {
-    const v = localStorage.getItem(FORMAT_KEY);
-    if (v && v in ASPECT_PRESETS) return v as AspectPreset;
-  } catch {
-    // Speicher nicht verfügbar → Standard
-  }
-  return "9:16";
-}
-
 /**
- * Startseite (Vorlage 174646.png): Navigation links, großes Banner „Neues Projekt“ mit Formatwahl,
+ * Startseite (Vorlage 174646.png): Navigation links, großes Banner „Neues Projekt“ (das Format kommt vom ersten Clip oder aus den Einstellungen),
  * Sicherungen nach einem Absturz und die Projekte als Kacheln mit Vorschaubild, Größe und Dauer.
  */
 export function HomeScreen() {
   const { t, i18n } = useTranslation();
   const [recent, setRecent] = useState<RecentProject[]>([]);
   const [autosaves, setAutosaves] = useState<AutosaveInfo[]>([]);
-  const [format, setFormat] = useState<AspectPreset>(loadFormat);
   const [query, setQuery] = useState("");
 
   const reload = useCallback(() => {
@@ -55,14 +42,6 @@ export function HomeScreen() {
   }, []);
   useEffect(reload, [reload]);
 
-  const chooseFormat = (f: AspectPreset) => {
-    setFormat(f);
-    try {
-      localStorage.setItem(FORMAT_KEY, f);
-    } catch {
-      // egal: dann gilt beim nächsten Start wieder 9:16
-    }
-  };
   const discard = async (projectId: string) => {
     await discardAutosave(projectId);
     reload();
@@ -93,26 +72,22 @@ export function HomeScreen() {
       </aside>
 
       <div className="home__main">
-        <button type="button" className="home__banner" onClick={() => void newProject(format)}>
+        <button type="button" className="home__banner" onClick={() => void newProject()}>
           <span className="home__banner-plus">
             <Plus size={16} strokeWidth={2.5} />
           </span>
           {t("home.newProject")}
         </button>
         <div className="home__options">
-          <span className="home__options-label">{t("home.formatFor")}</span>
-          <Tabs
-            className="home__format"
-            ariaLabel={t("home.formatFor")}
-            value={format}
-            onChange={chooseFormat}
-            items={(Object.keys(ASPECT_PRESETS) as AspectPreset[]).map((p) => ({
-              value: p,
-              label: p,
-            }))}
-          />
-          {/* „:“ ist in i18next der Namespace-Trenner, daher 9x16 als Schlüssel. */}
-          <span className="home__options-hint">{t(`home.preset.${format.replace(":", "x")}`)}</span>
+          <span className="home__options-hint">{t("home.formatHint")}</span>
+          <button
+            type="button"
+            className="home__open"
+            onClick={() => useUi.getState().setProjectSettings("new")}
+          >
+            <SlidersHorizontal size={14} strokeWidth={2} />
+            {t("home.newWithSettings")}
+          </button>
           <button type="button" className="home__open" onClick={() => void openProjectDialog()}>
             <FolderOpen size={14} strokeWidth={2} />
             {t("home.open")}

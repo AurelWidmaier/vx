@@ -3,7 +3,7 @@ import { mediaIpc } from "../ipc/media";
 import type { RecentInfo } from "../ipc/project";
 import { cacheKey } from "../engine/thumbnails";
 import { mainTrack, sequenceDuration } from "./commands/timeline";
-import { presetForSize } from "./new-project";
+import { aspectName } from "./new-project";
 import { FLICKS_PER_SECOND } from "./time";
 
 /** Das Medium, dessen Posterbild die Projektkachel zeigt: erster Clip der Hauptspur (sonst erstes Bild/Video). */
@@ -24,7 +24,7 @@ export function recentBasics(project: ProjectFile): Omit<RecentInfo, "thumbnail"
   return {
     duration: sequenceDuration(seq) / FLICKS_PER_SECOND,
     mediaSize: Object.values(project.media).reduce((sum, m) => sum + m.fingerprint.size, 0),
-    aspect: presetForSize(width, height) ?? `${width}×${height}`,
+    aspect: aspectName(width, height) ?? `${width}×${height}`,
   };
 }
 

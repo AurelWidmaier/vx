@@ -256,7 +256,14 @@
     "textClip": "Text",
     "effectClip": "Effekt",
     "stickerClip": "Sticker",
-    "motionClip": "Motion Graphic"
+    "motionClip": "Motion Graphic",
+    "newTrack": "Neue Spur",
+    "trackSize": "Spurhöhe",
+    "gesture": {
+      "roll": "Schnitt rollen",
+      "slip": "Slip (Ausschnitt)",
+      "slide": "Slide (verschieben)"
+    }
   },
   "commands": {
     "renameProject": "Projekt umbenennen",
@@ -326,7 +333,10 @@
     "addGradeLayer": "Grade-Ebene hinzufügen",
     "removeGradeLayer": "Grade-Ebene entfernen",
     "moveGradeLayer": "Grade-Ebene verschieben",
-    "resetGradeLayer": "Grade-Ebene zurücksetzen"
+    "resetGradeLayer": "Grade-Ebene zurücksetzen",
+    "rollEdit": "Schnitt rollen",
+    "slipClip": "Ausschnitt verschieben (Slip)",
+    "slideClip": "Clip zwischen Nachbarn verschieben (Slide)"
   },
   "file": {
     "menu": "Datei",
@@ -349,20 +359,16 @@
     "noRecent": "Noch keine Projekte. Leg oben ein neues an.",
     "missing": "Datei nicht gefunden",
     "removeRecent": "Aus der Liste entfernen",
-    "preset": {
-      "9x16": "Hochkant · TikTok, Reels, Shorts",
-      "16x9": "Querformat · YouTube",
-      "1x1": "Quadrat · Feed"
-    },
     "recovery": "Nicht gespeicherte Änderungen wiederherstellen",
     "recoveryHint": "VX wurde nicht normal beendet. Diese Stände wurden automatisch gesichert.",
     "neverSaved": "Noch nie gespeichert",
     "restore": "Wiederherstellen",
     "discard": "Verwerfen",
     "start": "Startseite",
-    "formatFor": "Format",
     "projects": "Projekte",
-    "searchProjects": "Projekte suchen"
+    "searchProjects": "Projekte suchen",
+    "formatHint": "Größe und Bildrate übernimmt VX vom ersten Videoclip.",
+    "newWithSettings": "Neu mit Einstellungen …"
   },
   "export": {
     "title": "Exportieren",
@@ -414,7 +420,8 @@
       "save": "Speichern",
       "saveAs": "Speichern unter …",
       "export": "Exportieren …",
-      "exportStill": "Standbild exportieren …"
+      "exportStill": "Standbild exportieren …",
+      "new": "Neues Projekt …"
     },
     "media": {
       "import": "Medien importieren",
@@ -439,7 +446,9 @@
       "back1s": "Eine Sekunde zurück",
       "forward1s": "Eine Sekunde vor",
       "start": "Zum Anfang",
-      "end": "Zum Ende"
+      "end": "Zum Ende",
+      "prevCut": "Zum vorigen Schnitt",
+      "nextCut": "Zum nächsten Schnitt"
     },
     "timeline": {
       "split": "Teilen am Abspielkopf",
@@ -471,7 +480,14 @@
       "toggleKeyframes": "Keyframes auf Clips zeigen",
       "addAdjustment": "Anpassungsclip hinzufügen",
       "addText": "Text hinzufügen",
-      "addMotion": "Motion Graphic hinzufügen"
+      "addMotion": "Motion Graphic hinzufügen",
+      "toolTrim": "Trimmen-Werkzeug (Rollen, Slip, Slide)",
+      "toolHand": "Hand-Werkzeug",
+      "toolZoom": "Zoom-Werkzeug (Alt = verkleinern)",
+      "selectAll": "Alle Clips auswählen",
+      "trackSmall": "Spurhöhe klein",
+      "trackMedium": "Spurhöhe mittel",
+      "trackLarge": "Spurhöhe groß"
     },
     "view": {
       "toggleMediaPool": "Medien",
@@ -501,7 +517,10 @@
       "rotate90": "Um 90° drehen",
       "crop": "Zuschneiden",
       "freezeFrame": "Einfrieren (Standbild)",
-      "reverse": "Umkehren"
+      "reverse": "Umkehren",
+      "nudgeLeft": "Clip ein Bild nach links",
+      "nudgeRight": "Clip ein Bild nach rechts",
+      "duplicate": "Duplizieren"
     },
     "player": {
       "escape": "Zuschneiden/Vollbild beenden",
@@ -618,6 +637,9 @@
         "exposure": "Voreinstellung: Belichtung",
         "all": "Voreinstellung: Alle"
       }
+    },
+    "project": {
+      "settings": "Projekteinstellungen …"
     }
   },
   "shortcuts": {
@@ -988,5 +1010,40 @@
     "skin": "Hautton",
     "samplerHint": "Klicken oder ziehen: Bildpunkt messen",
     "sample": "Messpunkt"
+  },
+  "projectSettings": {
+    "title": "Projekteinstellungen",
+    "newTitle": "Neues Projekt",
+    "create": "Projekt anlegen",
+    "apply": "Übernehmen",
+    "preset": "Voreinstellung",
+    "width": "Breite",
+    "height": "Höhe",
+    "widthShort": "B",
+    "heightShort": "H",
+    "swap": "Hoch- und Querformat tauschen",
+    "auto": "folgt dem ersten Clip",
+    "fromClip": "Wie Clip: {{format}}",
+    "matched": "Sequenz an den ersten Clip angepasst",
+    "keepBefore": "{{format}} behalten",
+    "group": {
+      "wide": "Querformat",
+      "vertical": "Hochformat",
+      "other": "Weitere"
+    },
+    "size": {
+      "hd720": "HD 720p",
+      "hd1080": "Full HD 1080p",
+      "qhd": "QHD 1440p",
+      "uhd4k": "4K UHD",
+      "dci2k": "DCI 2K",
+      "dci4k": "DCI 4K",
+      "vertical1080": "Hochkant HD 9:16",
+      "vertical4k": "Hochkant 4K 9:16",
+      "portrait45": "Hochformat 4:5",
+      "square": "Quadrat 1:1",
+      "classic43": "Klassisch 4:3",
+      "ultrawide": "Ultrabreit 21:9"
+    }
   }
 }

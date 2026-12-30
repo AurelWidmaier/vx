@@ -113,7 +113,7 @@ describe("insertMediaClip", () => {
     );
   });
 
-  it("puts an overlay on a new video track with newTrack", () => {
+  it("puts an overlay on a new video track with overlay", () => {
     let p = setup(asset("a", 4), asset("b", 2, "video", false));
     p = insert(p, "a", 0);
     const r = execute(
@@ -125,7 +125,7 @@ describe("insertMediaClip", () => {
         trackId: null,
         at: SEC,
         magnetic: true,
-        newTrack: true,
+        overlay: true,
       }),
     );
     if (!r) throw new Error("insert");

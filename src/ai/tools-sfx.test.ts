@@ -90,7 +90,7 @@ const audioClips = () =>
     .flatMap((t) => t.clips);
 
 beforeEach(() => {
-  useEditor.getState().replaceProject(createNewProject("T", "16:9"));
+  useEditor.getState().replaceProject(createNewProject("T"));
   useUi.setState({ view: "editor", magnetic: true, linked: true, selectedClips: [] });
 });
 

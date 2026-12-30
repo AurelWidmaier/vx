@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { EditCommand } from "./command";
 import { renameProject, setSequenceSize } from "./commands/project";
 import { emptyHistory, execute, HISTORY_LIMIT, redo, seal, undo, type History } from "./history";
-import { createNewProject } from "./new-project";
+import { createNewProject, DEFAULT_SETTINGS } from "./new-project";
 
 function setup() {
-  const project = createNewProject("Test");
+  const project = createNewProject("Test", { ...DEFAULT_SETTINGS, width: 1080, height: 1920 });
   return { project, history: emptyHistory(), seq: project.rootSequenceId };
 }
 

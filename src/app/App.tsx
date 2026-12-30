@@ -10,6 +10,7 @@ import { DragGhost } from "./DragGhost";
 import { HomeScreen } from "./HomeScreen";
 import { MarkerDialog } from "./MarkerDialog";
 import { NameDialog } from "./NameDialog";
+import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
 import { saveTextPreset, useTextPresets } from "../editor/text-presets";
 import { saveMotionTemplate, useMotionTemplates } from "../editor/motion-templates";
 import { SpeedPresetNameDialog } from "./SpeedPresetNameDialog";
@@ -41,6 +42,7 @@ export function App() {
   const shortcutsOpen = useUi((s) => s.shortcutsOpen);
   const aiBridgeOpen = useUi((s) => s.aiBridgeOpen);
   const markerDialog = useUi((s) => s.markerDialog);
+  const projectSettings = useUi((s) => s.projectSettings);
   const presetDialog = useUserSpeedPresets((s) => s.dialog);
   const colorDialog = useColorPresets((s) => s.dialog);
   const textPresetDialog = useTextPresets((s) => s.dialog);
@@ -52,6 +54,13 @@ export function App() {
         <MarkerDialog
           focus={markerDialog.focus}
           onClose={() => useUi.getState().setMarkerDialog(null)}
+        />
+      )}
+      {projectSettings && (
+        <ProjectSettingsDialog
+          key={projectSettings}
+          mode={projectSettings}
+          onClose={() => useUi.getState().setProjectSettings(null)}
         />
       )}
       {presetDialog && (

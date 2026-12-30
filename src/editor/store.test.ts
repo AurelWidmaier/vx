@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { setSequenceSize } from "./commands/project";
-import { createNewProject } from "./new-project";
+import { createNewProject, DEFAULT_SETTINGS } from "./new-project";
 import { selectIsDirty, selectRootSequence, useEditor } from "./store";
 
 const store = useEditor;
 
 describe("editor store", () => {
-  beforeEach(() => store.getState().replaceProject(createNewProject("Test")));
+  beforeEach(() =>
+    store
+      .getState()
+      .replaceProject(createNewProject("Test", { ...DEFAULT_SETTINGS, width: 1080, height: 1920 })),
+  );
 
   it("changes the project only through dispatch and tracks the dirty flag", () => {
     const seqId = store.getState().project.rootSequenceId;

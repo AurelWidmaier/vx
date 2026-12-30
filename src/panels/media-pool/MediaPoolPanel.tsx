@@ -28,7 +28,7 @@ import {
 import { useEffect, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useUi } from "../../app/ui-store";
-import { insertMediaClip } from "../../editor/commands/timeline";
+import { appendMedia } from "../../editor/media-insert";
 import { beginMediaDrag } from "../../editor/media-drag";
 import { importDialog, useImport } from "../../editor/media-import";
 import { useEditor } from "../../editor/store";
@@ -262,16 +262,7 @@ function MediaCard({
   // „+“ hängt ans Ende der Hauptspur an (wie in CapCut).
   const append = (e: MouseEvent) => {
     e.stopPropagation();
-    const { project, dispatch } = useEditor.getState();
-    dispatch(
-      insertMediaClip({
-        sequenceId: project.rootSequenceId,
-        mediaId: asset.id,
-        trackId: null,
-        at: Infinity,
-        magnetic: useUi.getState().magnetic,
-      }),
-    );
+    appendMedia(asset.id);
   };
   return (
     <div

@@ -67,7 +67,8 @@
 
   /* ---- Timeline ---- */
   --tl-area: #262626;
-  --tl-lane-main: #292929; /* Hauptspur-Band, etwas heller als die Fläche */
+  --tl-lane: #222222; /* Spur-Band: jede Spur ist als eigene Zeile erkennbar */
+  --tl-lane-main: #2e2e2e; /* Hauptspur-Band, etwas heller als die Fläche */
   --tl-header: #2a2a2a; /* Spurkopf-Spalte */
   --tl-divider: #141414; /* Linie Spurkopf | Spuren */
   --tl-tick: #555;
@@ -133,11 +134,37 @@
   --wheel-r: #e02424;
   --clip-adjustment: #4b3a72; /* Anpassungsclip: eigene Farbe, klar von Medien unterschieden */
   --clip-grip: rgb(255 255 255 / 0.75); /* Griffstriche an Anfang/Ende schmaler Clips */
-  /* Trimm-Zeiger: senkrechter Strich mit Pfeilen nach links/rechts (⟨|⟩), Mitte = Hotspot */
-  --cursor-trim:
-    url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='black' stroke-width='4' d='M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4'/%3E%3Cpath stroke='white' stroke-width='2' d='M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4'/%3E%3C/g%3E%3C/svg%3E")
+  /* Mauszeiger der Timeline: je Werkzeug und Greifzone ein eigener (weiß mit schwarzem Rand). */
+  --cursor-trim-start:
+    url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='black' stroke-width='4' d='M15 4h-4v16h4M6 9l-3 3 3 3M18 9l3 3-3 3'/%3E%3Cpath stroke='white' stroke-width='1.8' d='M15 4h-4v16h4M6 9l-3 3 3 3M18 9l3 3-3 3'/%3E%3C/g%3E%3C/svg%3E")
+      11 12,
+    ew-resize;
+  --cursor-trim-end:
+    url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='black' stroke-width='4' d='M9 4h4v16H9M6 9l-3 3 3 3M18 9l3 3-3 3'/%3E%3Cpath stroke='white' stroke-width='1.8' d='M9 4h4v16H9M6 9l-3 3 3 3M18 9l3 3-3 3'/%3E%3C/g%3E%3C/svg%3E")
+      13 12,
+    ew-resize;
+  --cursor-roll:
+    url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='black' stroke-width='4' d='M10 4v16M14 4v16M6 9l-3 3 3 3M18 9l3 3-3 3'/%3E%3Cpath stroke='white' stroke-width='1.8' d='M10 4v16M14 4v16M6 9l-3 3 3 3M18 9l3 3-3 3'/%3E%3C/g%3E%3C/svg%3E")
+      12 12,
+    col-resize;
+  --cursor-slip:
+    url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='black' stroke-width='4' d='M4 5v14M20 5v14M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3'/%3E%3Cpath stroke='white' stroke-width='1.8' d='M4 5v14M20 5v14M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3'/%3E%3C/g%3E%3C/svg%3E")
       12 12,
     ew-resize;
+  --cursor-slide:
+    url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='black' stroke-width='4' d='M8 6h8v12H8zM4 9l-3 3 3 3M20 9l3 3-3 3'/%3E%3Cpath stroke='white' stroke-width='1.8' d='M8 6h8v12H8zM4 9l-3 3 3 3M20 9l3 3-3 3'/%3E%3C/g%3E%3C/svg%3E")
+      12 12,
+    ew-resize;
+  --cursor-playhead:
+    url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='black' stroke-width='4' d='M12 3v18M7 8l-4 4 4 4M17 8l4 4-4 4'/%3E%3Cpath stroke='white' stroke-width='1.8' d='M12 3v18M7 8l-4 4 4 4M17 8l4 4-4 4'/%3E%3C/g%3E%3C/svg%3E")
+      12 12,
+    ew-resize;
+  --cursor-blade:
+    url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='black' stroke-width='4' d='M5 3l12 12-3 3L5 9zM15 19l4-4 3 3-4 4z'/%3E%3Cpath stroke='white' stroke-width='1.8' d='M5 3l12 12-3 3L5 9zM15 19l4-4 3 3-4 4z'/%3E%3C/g%3E%3C/svg%3E")
+      5 3,
+    crosshair;
+  --cursor-grabbing: grabbing;
+  --cursor-copy: copy;
   --wheel-g: #22c55e;
   --wheel-b: #2f6bff;
   --curve-bg: #07070a;
@@ -247,15 +274,17 @@
   --title-bar-height: 36px;
   --card-gap: 6px;
   --toolbar-height: 32px;
-  --ruler-height: 20px;
-  --track-header-width: 124px;
-  --lane-main: 76px;
+  --ruler-height: 24px;
+  --track-header-width: 136px;
+  --lane-gap: 4px;
   --clip-head: 17px;
   --clip-thumbs: 40px;
   --clip-audio-strip: 16px;
-  --lane-overlay: 26px;
-  --lane-compact: 24px; /* Spur nur mit Anpassungsclips (Clip 23 px + 1 px) */
-  --lane-audio: 32px;
+  /* Spurhöhen folgen aus den Zonen des Clips (+ 1 px Rand oben und unten): nie höher als die Spur. */
+  --lane-main: calc(var(--clip-head) + var(--clip-thumbs) + var(--clip-audio-strip) + 2px);
+  --lane-overlay: calc(var(--clip-head) + var(--clip-thumbs) + 3px);
+  --lane-compact: 28px; /* Spur nur mit Text, Effekten, Anpassung … */
+  --lane-audio: 42px;
   --cover-width: 38px;
   /* bisherige Namen (Timeline vor R3) */
   --track-height: var(--lane-overlay);
@@ -1268,6 +1297,16 @@ button.media-nav__item:hover:not(.is-active) {
   gap: var(--sp-3) var(--sp-4);
 }
 
+.details-form__size {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.details-form__hint {
+  color: var(--text-3);
+}
+
 /* ---------- Timeline (Maße aus docs/ui-reference/MEASUREMENTS.md) ---------- */
 
 .timeline {
@@ -1278,6 +1317,26 @@ button.media-nav__item:hover:not(.is-active) {
 }
 
 /* Werkzeugleiste 32 px, nackte Icons, 1-px-Linie darunter */
+/* Spurhöhe klein/groß (Befehle timeline.track…): Bildband und Tonspuren wachsen, der Rest folgt. */
+.timeline[data-track-size] {
+  --lane-main: calc(var(--clip-head) + var(--clip-thumbs) + var(--clip-audio-strip) + 2px);
+  --lane-overlay: calc(var(--clip-head) + var(--clip-thumbs) + 3px);
+}
+
+.timeline[data-track-size="small"] {
+  --clip-thumbs: 24px;
+  --clip-audio-strip: 12px;
+  --lane-audio: 30px;
+  --lane-compact: 24px;
+}
+
+.timeline[data-track-size="large"] {
+  --clip-thumbs: 72px;
+  --clip-audio-strip: 28px;
+  --lane-audio: 68px;
+  --lane-compact: 32px;
+}
+
 .timeline__toolbar {
   flex: none;
   display: flex;
@@ -1310,29 +1369,6 @@ button.media-nav__item:hover:not(.is-active) {
 
 .toolbar-spacer {
   flex: 1;
-}
-
-/* Auswahlwerkzeug mit kleinem Pfeil für das Werkzeugmenü */
-.toolbar-tool {
-  display: inline-flex;
-  align-items: center;
-}
-
-.toolbar-tool__more {
-  display: grid;
-  place-items: center;
-  width: 14px;
-  height: var(--h-control);
-  padding: 0;
-  border: none;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--text-2);
-  cursor: pointer;
-}
-
-.toolbar-tool__more:hover {
-  color: var(--text-1);
 }
 
 .toolbar-zoom {
@@ -1379,14 +1415,15 @@ button.media-nav__item:hover:not(.is-active) {
   position: relative;
   flex: none;
   height: var(--ruler-height);
-  cursor: pointer;
+  cursor: var(--cursor-playhead);
 }
 
 .ruler__major {
   position: absolute;
-  top: 3px;
-  height: 11px;
-  padding-left: 3px;
+  top: 5px;
+  height: 14px;
+  /* Beschriftung rechts neben dem Kopf (11 px breit), damit er sie nicht verdeckt */
+  padding-left: 8px;
   border-left: 1px solid var(--tl-tick-major);
   color: var(--tl-label);
   font-family: var(--font-ui);
@@ -1399,7 +1436,7 @@ button.media-nav__item:hover:not(.is-active) {
 
 .ruler__minor {
   position: absolute;
-  top: 10px;
+  top: 15px;
   width: 1px;
   height: 4px;
   background: var(--tl-tick);
@@ -1450,12 +1487,13 @@ button.media-nav__item:hover:not(.is-active) {
   flex: none;
 }
 
-.track-row--main {
-  height: var(--lane-main);
+.track-row--video {
+  height: var(--lane-overlay);
 }
 
-.track-row--overlay {
-  height: 56px;
+/* Videoclips mit eingebettetem Ton sind um das Tonband höher. */
+.track-row--video.has-sound {
+  height: var(--lane-main);
 }
 
 .track-row--audio {
@@ -1467,7 +1505,7 @@ button.media-nav__item:hover:not(.is-active) {
 }
 
 .track-row + .track-row {
-  margin-top: 2px;
+  margin-top: var(--lane-gap);
 }
 
 /* Linke Spalte bleibt beim waagerechten Scrollen stehen: Spurkopf | Linie | Vorlauf (Cover) */
@@ -1493,9 +1531,13 @@ button.media-nav__item:hover:not(.is-active) {
 
 .track-head__icons {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  align-content: center;
   gap: 2px;
-  padding-left: var(--sp-2);
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 6px;
   background: var(--tl-header);
   color: var(--text-1);
 }
@@ -1506,11 +1548,43 @@ button.media-nav__item:hover:not(.is-active) {
   cursor: default;
 }
 
-.track-head__type {
-  display: grid;
-  place-items: center;
-  width: 20px;
+/* Kurzzeichen der Spur (V1, A1); Doppelklick benennt um */
+.track-head__label {
+  flex: none;
+  width: 24px;
+  color: var(--text-1);
+  font-size: var(--fs-11);
+  font-weight: 600;
+  text-align: center;
+}
+
+.track-row--main .track-head__label {
+  border-radius: var(--r-xs);
+  background: var(--surface-active);
+  line-height: 18px;
+}
+
+.track-head__name {
+  display: none;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 6px 0 5px;
   color: var(--text-2);
+  font-size: var(--fs-10);
+}
+
+.track-head__name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Nur wo Platz für eine zweite Zeile ist. */
+.track-row--video:not(.track-row--compact) .track-head__name,
+[data-track-size="large"] .track-row--audio .track-head__name {
+  display: flex;
 }
 
 .track-head__divider {
@@ -1572,6 +1646,10 @@ button.media-nav__item:hover:not(.is-active) {
   pointer-events: none;
 }
 
+.track-lane:not(.track-lane--new) {
+  background: var(--tl-lane);
+}
+
 .track-lane.is-locked .clip {
   pointer-events: none;
 }
@@ -1613,11 +1691,6 @@ button.media-nav__item:hover:not(.is-active) {
   min-height: 100%;
 }
 
-.track-lane.is-drop-target {
-  outline: 1px solid var(--hover-ring);
-  outline-offset: -1px;
-}
-
 .track-lane__hint {
   position: absolute;
   inset: 0;
@@ -1643,12 +1716,16 @@ button.media-nav__item:hover:not(.is-active) {
   /* Wie die Vorlage: Pfeil auf dem Clip, Hand erst beim Ziehen, ↔ an den Trimmkanten. */
   cursor: default;
   touch-action: none;
+  z-index: 1; /* über dem Griff des Abspielkopfs */
+  container-type: inline-size;
 }
 
 /* Videoclip wie timeline-ziel.png: Höhe ergibt sich aus den Zonen (Kopf 17 + Bilder 40 + Ton 16 =
    73 px, ohne Ton 57 px), oben 1 px Abstand zur Spurkante – nicht auf die Spurhöhe gestreckt. */
 .clip--video {
   bottom: auto;
+  /* Ein Clip ragt nie in die Nachbarspur, auch wenn er kurz auf einer niedrigeren Spur liegt. */
+  max-height: calc(100% - 1px);
   background-color: var(--clip-video);
 }
 
@@ -1721,10 +1798,160 @@ button.media-nav__item:hover:not(.is-active) {
   border-color: var(--selection-ring);
 }
 
-/* Beim Ziehen nur nach vorn holen: die Bildzone sieht in jedem Zustand gleich aus. */
-.clip.is-dragging {
-  z-index: 4;
-  cursor: grabbing;
+/* Landeplatz: hier liegt der Clip nach dem Loslassen */
+.clip.is-landing {
+  opacity: 0.4;
+}
+
+.clip.is-landing::after {
+  border: 1px dashed var(--selection-ring);
+}
+
+.clip.is-editing::after {
+  border-color: var(--accent);
+}
+
+/* Gezogener Clip unter der Maus */
+.floating-clip {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.clip.is-floating {
+  opacity: 0.92;
+}
+
+/* Trimmen-Werkzeug: Bilder = Slip, Kopfzeile = Slide */
+.timeline[data-tool="trim"] .clip {
+  cursor: var(--cursor-slip);
+}
+
+.timeline[data-tool="trim"] .clip__head {
+  cursor: var(--cursor-slide);
+  pointer-events: auto;
+}
+
+.timeline[data-tool="blade"] .track-lane {
+  cursor: var(--cursor-blade);
+}
+
+.timeline[data-tool="hand"] .timeline__rows,
+.timeline[data-tool="hand"] .timeline__rows :is(.clip, .edge-zone, .clip__keyframe) {
+  cursor: grab;
+}
+
+.timeline[data-tool="zoom"] .timeline__rows,
+.timeline[data-tool="zoom"] .timeline__rows :is(.clip, .edge-zone, .clip__keyframe) {
+  cursor: zoom-in;
+}
+
+/* Greifzonen an den Clipkanten (EdgeHandles.tsx); beim Überfahren zeigt ein Strich die Kante */
+/* Schmale Clips: erst fällt die Dauer weg, der Name bleibt lesbar. */
+@container (max-width: 200px) {
+  .clip__head .clip__speed {
+    display: none;
+  }
+}
+
+@container (max-width: 80px) {
+  .clip__head .clip__icon {
+    display: none;
+  }
+}
+
+@container (max-width: 130px) {
+  .clip__head .clip__duration {
+    display: none;
+  }
+}
+
+.edge-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  touch-action: none;
+}
+
+.edge-zone::after {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 3px;
+  border-radius: var(--r-xs);
+  background: transparent;
+  content: "";
+}
+
+.edge-zone:hover::after {
+  background: var(--selection-ring);
+}
+
+.edge-zone--trim-start {
+  cursor: var(--cursor-trim-start);
+}
+
+.edge-zone--trim-start::after {
+  right: 7px;
+}
+
+.edge-zone--trim-end {
+  cursor: var(--cursor-trim-end);
+}
+
+.edge-zone--trim-end::after {
+  left: 7px;
+}
+
+.edge-zone--roll {
+  z-index: 3;
+  cursor: var(--cursor-roll);
+}
+
+.edge-zone--roll::after {
+  left: calc(50% - 2px);
+}
+
+/* Zeiger bleibt während der ganzen Geste gleich (ui/drag-cursor.ts). */
+:root[data-drag-cursor] * {
+  cursor: var(--drag-cursor) !important;
+}
+
+/* Einfügelinie: hier entsteht eine neue Spur */
+.new-track-line {
+  position: absolute;
+  right: 0;
+  z-index: 5;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.new-track-line span {
+  position: sticky;
+  left: calc(var(--track-header-width) + 56px);
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: var(--r-xs);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: var(--fs-10);
+  line-height: 15px;
+  vertical-align: top;
+}
+
+/* Abspielkopf auf den Spuren greifen: liegt unter den Clips, über der leeren Spur */
+.playhead-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  width: 9px;
+  margin-left: -4px;
+  cursor: var(--cursor-playhead);
+  touch-action: none;
 }
 
 .clip__head {
@@ -1816,17 +2043,16 @@ button.media-nav__item:hover:not(.is-active) {
   background: var(--clip-audio);
 }
 
+/* Griffstriche schmaler Clips (nur Anzeige; gegriffen wird in `.edge-zone`) */
 .clip__handle {
   position: absolute;
   z-index: 2;
   top: 0;
   bottom: 0;
-  /* gleich wie EDGE_PX in clip-drag.ts (bei schmalen Clips ein Drittel) */
-  width: min(12px, 33%);
-  cursor: var(--cursor-trim);
+  width: 8px;
+  pointer-events: none;
 }
 
-/* Greifzonen zum Trimmen (↔). Bewusst ohne sichtbare Striche: die Bildzone bleibt in jedem Zustand gleich. */
 .clip__handle--start {
   left: 0;
 }
@@ -2070,10 +2296,6 @@ button.media-nav__item:hover:not(.is-active) {
   margin: 14px 0 36px;
   color: var(--text-2);
   font-size: var(--fs-11);
-}
-
-.home__format {
-  width: 200px;
 }
 
 .home__options-hint {
@@ -3581,7 +3803,10 @@ button.media-nav__item:hover:not(.is-active) {
 .clip.clip--sticker,
 .clip.clip--motion {
   --clip-fill: var(--clip-adjustment);
-  top: 0;
+  /* Chips in der Clipfarbe statt im Petrol der Medienclips */
+  --clip-video-chip: transparent;
+  --clip-chip-text: var(--text-1);
+  top: 1px;
   bottom: 1px;
   background: var(--clip-fill);
 }

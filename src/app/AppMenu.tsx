@@ -15,12 +15,15 @@ export function AppMenu() {
       onClick={(e) =>
         openMenuAt(e.currentTarget, [
           commandEntry("file.home", t),
+          commandEntry("file.new", t),
           commandEntry("file.open", t),
           { kind: "separator" },
           commandEntry("file.save", t),
           commandEntry("file.saveAs", t),
           commandEntry("file.export", t),
           commandEntry("file.exportStill", t),
+          { kind: "separator" },
+          commandEntry("project.settings", t),
           { kind: "separator" },
           { kind: "submenu", label: t("view.menu"), items: viewMenuEntries(t) },
           { kind: "separator" },

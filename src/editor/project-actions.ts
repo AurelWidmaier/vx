@@ -9,7 +9,7 @@ import { discardAutosave } from "./autosave";
 import { recentInfo } from "./recent-info";
 import { reportSaved, resetSaveStatus } from "./save-status";
 import { renameProject } from "./commands/project";
-import { createNewProject, type AspectPreset } from "./new-project";
+import { createNewProject, type SequenceSettings } from "./new-project";
 import { selectIsDirty, useEditor } from "./store";
 
 // Datei-Aktionen (Neu, Öffnen, Speichern …). Sie verbinden Store, Dialoge und Rust-IO.
@@ -54,22 +54,24 @@ export async function confirmDiscardChanges(): Promise<boolean> {
 
 /** Hintergrundjobs des alten Projekts sind beim Wechsel überflüssig. */
 function cancelProjectJobs(): void {
-  if (!("__TAURI_INTERNALS__" in window)) return;
+  if (!("__TAURI_INTERNALS__" in globalThis)) return;
   for (const kind of ["thumbnail", "filmstrip", "proxy", "audio"]) void mediaIpc.cancelJobs(kind);
 }
 
-export async function newProject(preset: AspectPreset): Promise<void> {
+/** Neues Projekt. Ohne `settings` bestimmt der erste Videoclip Größe und Bildrate. */
+export async function newProject(settings?: SequenceSettings, name?: string): Promise<void> {
   if (!(await confirmDiscardChanges())) return;
-  startNewProject(preset);
+  startNewProject(settings, name);
 }
 
-/** Neues Projekt ohne Rückfrage – der Aufrufer hat ungespeicherte Änderungen schon geklärt. */
-export function startNewProject(preset: AspectPreset, name?: string): void {
+/** Wie `newProject`, ohne Rückfrage – der Aufrufer hat ungespeicherte Änderungen schon geklärt. */
+export function startNewProject(settings?: SequenceSettings, name?: string): void {
   cancelProjectJobs();
   resetSaveStatus();
   useEditor
     .getState()
-    .replaceProject(createNewProject(name ?? i18n.t("app.untitledProject"), preset));
+    .replaceProject(createNewProject(name ?? i18n.t("app.untitledProject"), settings));
+  useUi.getState().setAutoFormat(settings === undefined);
   useUi.getState().setView("editor");
 }
 
@@ -95,6 +97,7 @@ export async function openProjectAt(
     resetSaveStatus();
     useEditor.getState().replaceProject(project, path);
     useEditor.getState().markSaved(path);
+    useUi.getState().setAutoFormat(false);
     useUi.getState().setView("editor");
     await projectIpc.touchRecent(
       path,
@@ -174,6 +177,7 @@ export async function restoreAutosave(info: AutosaveInfo): Promise<boolean> {
     resetSaveStatus();
     resetSaveStatus();
     useEditor.getState().replaceProject(project, info.originalPath, { dirty: true });
+    useUi.getState().setAutoFormat(false);
     useUi.getState().setView("editor");
     return true;
   } catch (err) {

@@ -4,7 +4,21 @@ import { create } from "zustand";
 import type { ShortcutContext } from "./commands/types";
 
 /** Zustand der Oberfläche, der NICHT ins Projekt gehört (kein Undo, nicht gespeichert). */
-export type TimelineTool = "select" | "blade";
+export type TimelineTool = "select" | "trim" | "blade" | "hand" | "zoom";
+
+/** Spurhöhe der Timeline. */
+export type TrackSize = "small" | "medium" | "large";
+
+const TRACK_SIZE_KEY = "vx.timeline.trackSize";
+
+function storedTrackSize(): TrackSize {
+  try {
+    const v = localStorage.getItem(TRACK_SIZE_KEY);
+    return v === "small" || v === "large" ? v : "medium";
+  } catch {
+    return "medium";
+  }
+}
 
 /**
  * Wofür die Pipette misst: HSL-Farbbereich, ein Punkt auf einer Tonkurve oder (Farb-Workspace,
@@ -97,7 +111,19 @@ interface UiState {
   /** Farbe für neue Marker (Alt+M wechselt zur nächsten). */
   markerColor: MarkerColor;
   setMarkerColor(color: MarkerColor): void;
-  /** Timeline-Werkzeug: Auswählen (A) oder Teilen (B, Klick schneidet). */
+  /** Spurhöhe (gemerkt pro Gerät). */
+  trackSize: TrackSize;
+  setTrackSize(size: TrackSize): void;
+  /**
+   * Neue Sequenz ohne gewähltes Format: der erste Videoclip bestimmt Größe und Bildrate. Endet mit dem
+   * ersten Videoclip oder sobald jemand das Format selbst einstellt.
+   */
+  autoFormat: boolean;
+  setAutoFormat(on: boolean): void;
+  /** Projekteinstellungen offen: für ein neues Projekt oder die offene Sequenz. */
+  projectSettings: "new" | "edit" | null;
+  setProjectSettings(mode: "new" | "edit" | null): void;
+  /** Timeline-Werkzeug: Auswählen (A), Trimmen (T), Teilen (B), Hand (H), Zoom (Z). */
   tool: TimelineTool;
   setTool(tool: TimelineTool): void;
   /** Bereich mit dem Fokus (zuletzt angeklicktes Panel): bestimmt, welche Tasten gelten. */
@@ -187,6 +213,19 @@ export const useUi = create<UiState>()((set) => ({
   setShowKeyframes: (showKeyframes) => set({ showKeyframes }),
   markerColor: "orange",
   setMarkerColor: (markerColor) => set({ markerColor }),
+  trackSize: storedTrackSize(),
+  setTrackSize: (trackSize) => {
+    try {
+      localStorage.setItem(TRACK_SIZE_KEY, trackSize);
+    } catch {
+      // nicht speicherbar – gilt dann nur für diese Sitzung
+    }
+    set({ trackSize });
+  },
+  autoFormat: false,
+  setAutoFormat: (autoFormat) => set({ autoFormat }),
+  projectSettings: null,
+  setProjectSettings: (projectSettings) => set({ projectSettings }),
   tool: "select",
   setTool: (tool) => set({ tool }),
   focusArea: "timeline",

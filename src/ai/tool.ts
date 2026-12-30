@@ -184,3 +184,15 @@ export const S = {
       "Optional undo group: consecutive calls with the same group become ONE undo step for the user.",
   } as JsonSchema,
 };
+
+/** Index für eine neue Spur direkt über bzw. unter `trackId` (Video wächst nach oben). */
+export function newTrackIndex(
+  project: ProjectFile,
+  trackId: string,
+  place: "above" | "below",
+): number {
+  const seq = project.sequences[project.rootSequenceId];
+  const track = findTrack(seq, trackId);
+  const index = seq.tracks.indexOf(track);
+  return index + ((place === "above") === (track.kind === "video") ? 1 : 0);
+}

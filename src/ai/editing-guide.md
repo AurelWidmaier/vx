@@ -36,6 +36,19 @@ normal, editable project: the user can change any cut, title or graphic afterwar
 
 Use `group` (or `vx_batch`) so each logical step is one undo step for the user (rough cut, captions, graphics).
 
+### Timeline tools
+
+- **Format:** `vx_new_project` without a format follows the first video clip (size and frame rate). Give
+  `aspect` or `width` + `height` + `fps` when the delivery format is known; `vx_set_format` changes it later.
+- **Fine cutting without shifting the rest:** `vx_roll` moves a cut, `vx_slip` picks other source material inside
+  a clip, `vx_slide` moves a clip between its neighbours. `vx_trim_clip` on the magnetic main track ripples.
+- **Layers:** `overlay: true` reuses a free overlay track. `vx_move_clip` with `newTrack: "above" | "below"` puts a
+  clip on its own new track. Clips never overlap: if a place is taken, the clip lands on a free track, so read
+  `trackId` in the result.
+- **Tracks:** `vx_track` adds, renames, locks, hides, mutes and deletes. Name tracks you add. Leave locked tracks alone.
+- **Try without:** `vx_enable_clips` switches clips off instead of deleting them.
+- **Switches:** `vx_timeline_settings` reads magnetic/linked/snapping. Restore what you change.
+
 ## Short-form (9:16) craft
 
 - **Hook in the first 1–2 seconds:** the strongest visual or line first; no slow intros, no logos at the start.

@@ -13,6 +13,7 @@ import { SCREEN_TOOLS } from "./tools-screen";
 import { PROJECT_TOOLS } from "./tools-project";
 import { SFX_TOOLS } from "./tools-sfx";
 import { COLOR_TOOLS } from "./tools-color";
+import { EDIT_TOOLS } from "./tools-edit";
 import { resolveWordTimes } from "./word-time";
 import { loadCore } from "../engine/core";
 
@@ -85,6 +86,7 @@ const batchTool: AiTool = {
 export const TOOLS: AiTool[] = [
   ...GUIDE_TOOLS,
   ...BASE_TOOLS,
+  ...EDIT_TOOLS,
   ...MEDIA_TOOLS,
   ...MOTION_TOOLS,
   ...ZOOM_TOOLS,

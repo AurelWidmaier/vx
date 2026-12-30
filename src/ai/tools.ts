@@ -37,7 +37,7 @@ import {
   setParamKeyframes,
   type EasingSpec,
 } from "../editor/commands/params";
-import { FRAME_RATES, setSequenceFrameRate, setSequenceSize } from "../editor/commands/project";
+import { setSequenceSettings } from "../editor/commands/project";
 import {
   insertEffectClip,
   insertMediaClip,
@@ -46,7 +46,16 @@ import {
 } from "../editor/commands/timeline";
 import { removeTransition, setTransition } from "../editor/commands/transitions";
 import { importPaths } from "../editor/media-import";
-import { ASPECT_PRESETS, newId, type AspectPreset } from "../editor/new-project";
+import {
+  ASPECT_PRESETS,
+  DEFAULT_SETTINGS,
+  FRAME_RATES,
+  MAX_FRAME_EDGE,
+  MIN_FRAME_EDGE,
+  newId,
+  type AspectPreset,
+  type SequenceSettings,
+} from "../editor/new-project";
 import { startNewProject } from "../editor/project-actions";
 import { selectIsDirty, useEditor } from "../editor/store";
 import { TEXT_STYLES, TEXT_TEMPLATES } from "../editor/text-actions";
@@ -58,6 +67,7 @@ import { describeClip, describeMedia, describeProject } from "./describe";
 import {
   findClip,
   findTrack,
+  newTrackIndex,
   num,
   obj,
   optBool,
@@ -92,7 +102,7 @@ function newClips(ctx: ToolContext, before: Set<string>): Record<string, unknown
   );
 }
 
-function clipInfo(ctx: ToolContext, clipId: string): Record<string, unknown> {
+export function clipInfo(ctx: ToolContext, clipId: string): Record<string, unknown> {
   return describeClip(findClip(ctx.seq(), clipId).clip, ctx.project(), ctx.seq());
 }
 
@@ -315,54 +325,85 @@ function catalog(args: Args): unknown {
   }
 }
 
+const formatSchema = {
+  aspect: S.str("Common frame format (1080p class).", { enum: Object.keys(ASPECT_PRESETS) }),
+  width: S.num("Exact width in pixels (even; with height, instead of aspect)."),
+  height: S.num("Exact height in pixels (even), e.g. 3840 × 2160 for 4K UHD."),
+  fps: S.num("Frame rate: 23.976, 24, 25, 29.97, 30, 50, 59.94 or 60."),
+};
+
+/** Format aus den Argumenten auf Basis von `base`; `null`, wenn nichts angegeben ist. */
+function formatArgs(args: Args, base: SequenceSettings): SequenceSettings | null {
+  const aspect = optStr(args, "aspect");
+  const width = optNum(args, "width");
+  const height = optNum(args, "height");
+  const rate = optNum(args, "fps");
+  if (aspect === undefined && width === undefined && height === undefined && rate === undefined) {
+    return null;
+  }
+  let size = { width: base.width, height: base.height };
+  if (aspect !== undefined) {
+    if (width !== undefined || height !== undefined) {
+      throw new ToolError("Give either aspect or width + height, not both.");
+    }
+    if (!(aspect in ASPECT_PRESETS)) throw new ToolError(`Unknown aspect "${aspect}".`);
+    size = { ...ASPECT_PRESETS[aspect as AspectPreset] };
+  } else if (width !== undefined || height !== undefined) {
+    if (width === undefined || height === undefined) {
+      throw new ToolError("width and height belong together.");
+    }
+    for (const v of [width, height]) {
+      if (!Number.isInteger(v) || v % 2 !== 0 || v < MIN_FRAME_EDGE || v > MAX_FRAME_EDGE) {
+        throw new ToolError(
+          `width/height must be even whole numbers from ${MIN_FRAME_EDGE} to ${MAX_FRAME_EDGE}.`,
+        );
+      }
+    }
+    size = { width, height };
+  }
+  let frameRate = base.frameRate;
+  if (rate !== undefined) {
+    const match = FRAME_RATES.find((r) => Math.abs(r.num / r.den - rate) < 0.01);
+    if (!match) throw new ToolError(`Unsupported frame rate ${rate}.`);
+    frameRate = match;
+  }
+  return { ...size, frameRate };
+}
+
 const projectTools: AiTool[] = [
   {
     name: "vx_new_project",
     description:
-      "Create a new empty project and open it. Fails if the open project has unsaved changes (ask the user to save first).",
-    inputSchema: S.obj(
-      {
-        aspect: S.str("Frame format.", { enum: Object.keys(ASPECT_PRESETS) }),
-        name: S.str("Project name."),
-      },
-      ["aspect"],
-    ),
+      "Create a new empty project and open it. Without a format the sequence takes size and frame rate from the first video clip you add; give aspect or width/height (and fps) when the delivery format is known. Fails if the open project has unsaved changes (ask the user to save first).",
+    inputSchema: S.obj({ ...formatSchema, name: S.str("Project name.") }),
     run: (args) => {
-      const aspect = str(args, "aspect");
-      if (!(aspect in ASPECT_PRESETS)) throw new ToolError(`Unknown aspect "${aspect}".`);
+      const settings = formatArgs(args, DEFAULT_SETTINGS);
       const inEditor = useUi.getState().view === "editor";
       if (inEditor && selectIsDirty(useEditor.getState())) {
         throw new ToolError("The open project has unsaved changes. Ask the user to save it first.");
       }
-      startNewProject(aspect as AspectPreset, optStr(args, "name"));
-      return { ok: true, projectId: useEditor.getState().project.id };
+      startNewProject(settings ?? undefined, optStr(args, "name"));
+      const { project } = useEditor.getState();
+      return {
+        ok: true,
+        projectId: project.id,
+        format: project.sequences[project.rootSequenceId].format,
+        ...(settings ? {} : { note: "Format follows the first video clip." }),
+      };
     },
   },
   {
     name: "vx_set_format",
     description:
-      "Change the sequence format (aspect) and/or frame rate. Clip boundaries snap to the new frame grid.",
-    inputSchema: S.obj({
-      aspect: S.str("Frame format.", { enum: Object.keys(ASPECT_PRESETS) }),
-      fps: S.num("Frame rate: 23.976, 24, 25, 29.97, 30, 50, 59.94 or 60."),
-      group: S.group,
-    }),
+      "Change the sequence size (aspect, or exact width + height) and/or frame rate. Clip boundaries snap to the new frame grid.",
+    inputSchema: S.obj({ ...formatSchema, group: S.group }),
     needsEditor: true,
     run: (args, ctx) => {
       const seq = ctx.seq();
-      const aspect = optStr(args, "aspect");
-      if (aspect !== undefined) {
-        const size = ASPECT_PRESETS[aspect as AspectPreset] as
-          { width: number; height: number } | undefined;
-        if (!size) throw new ToolError(`Unknown aspect "${aspect}".`);
-        ctx.dispatch(setSequenceSize(seq.id, size.width, size.height));
-      }
-      const rate = optNum(args, "fps");
-      if (rate !== undefined) {
-        const match = FRAME_RATES.find((r) => Math.abs(r.num / r.den - rate) < 0.01);
-        if (!match) throw new ToolError(`Unsupported frame rate ${rate}.`);
-        ctx.dispatch(setSequenceFrameRate(seq.id, match));
-      }
+      const settings = formatArgs(args, seq.format);
+      if (!settings) throw new ToolError("Give aspect, width + height or fps.");
+      ctx.dispatch(setSequenceSettings(seq.id, settings));
+      useUi.getState().setAutoFormat(false);
       return { format: ctx.seq().format };
     },
   },
@@ -387,7 +428,7 @@ const timelineTools: AiTool[] = [
   {
     name: "vx_add_clip",
     description:
-      "Place a media file (or a part of it) on the timeline. Without trackId/overlay, video goes to the magnetic main track (inserted at the nearest clip boundary to `at`, later clips ripple; without `at` it is appended at the end). overlay:true puts it on a new video track above at exactly `at` (B-roll, picture-in-picture). Audio files go to an audio track at `at`. A video's own sound is embedded and moves with it.",
+      "Place a media file (or a part of it) on the timeline. Without trackId/overlay, video goes to the magnetic main track (inserted at the nearest clip boundary to `at`, later clips ripple; without `at` it is appended at the end). overlay:true puts it above everything at exactly `at` (B-roll, picture-in-picture), reusing a free overlay track or adding one. Audio files go to an audio track at `at`. A video's own sound is embedded and moves with it.",
     inputSchema: S.obj(
       {
         mediaId: S.str("Media id from vx_list_media."),
@@ -400,7 +441,7 @@ const timelineTools: AiTool[] = [
           "Timeline position in seconds (default: end of the main track, or the playhead for overlays).",
         ),
         trackId: S.str("Put it on this track if free there."),
-        overlay: S.bool("Put video on a new track above everything (default false)."),
+        overlay: S.bool("Put video on a track above everything (default false)."),
         group: S.group,
       },
       ["mediaId"],
@@ -443,9 +484,11 @@ const timelineTools: AiTool[] = [
           magnetic: useUi.getState().magnetic,
           ...(sourceIn !== undefined ? { sourceIn: Math.round(sourceIn * 705_600_000) } : {}),
           ...(duration !== undefined ? { duration } : {}),
-          newTrack: overlay,
+          overlay,
+          matchFormat: useUi.getState().autoFormat,
         }),
       );
+      if (ctx.project().media[mediaId]?.kind === "video") useUi.getState().setAutoFormat(false);
       const added = newClips(ctx, before);
       if (added.length === 0) throw new ToolError("Nothing was inserted (empty range?).");
       return { added };
@@ -518,12 +561,15 @@ const timelineTools: AiTool[] = [
   {
     name: "vx_move_clip",
     description:
-      "Move a clip (with its linked audio) to a new start time and optionally another track of the same kind. On the magnetic main track only the order matters (clips stay gap-free).",
+      "Move a clip (with its linked audio) to a new start time and optionally another track of the same kind, or onto a NEW track directly above/below a given one. On the magnetic main track only the order matters (clips stay gap-free). If the target is occupied at that time, the clip lands on the next free track – check trackId in the result.",
     inputSchema: S.obj(
       {
         clipId: clipIdS,
         start: S.time("New start, seconds."),
         trackId: S.str("Target track (optional)."),
+        newTrack: S.str("Create a new track above/below trackId (default: the clip's track).", {
+          enum: ["above", "below"],
+        }),
         group: S.group,
       },
       ["clipId", "start"],
@@ -536,13 +582,21 @@ const timelineTools: AiTool[] = [
       const { clip } = findClip(seq, clipId);
       const trackId = optStr(args, "trackId") ?? null;
       if (trackId) findTrack(seq, trackId);
+      const place = optStr(args, "newTrack");
+      if (place !== undefined && place !== "above" && place !== "below") {
+        throw new ToolError('"newTrack" must be "above" or "below".');
+      }
+      const ownTrack = findClip(seq, clipId).track;
       ctx.dispatch(
         moveClips({
           sequenceId: seq.id,
           clipIds: withLinked(seq, [clipId], useUi.getState().linked),
           primaryId: clipId,
           delta: toFlicks(num(args, "start"), seq.format.frameRate) - clip.start,
-          targetTrackId: trackId,
+          targetTrackId: place ? null : trackId,
+          newTrackAt: place
+            ? newTrackIndex(ctx.project(), trackId ?? ownTrack.id, place)
+            : undefined,
           magnetic: useUi.getState().magnetic,
         }),
       );

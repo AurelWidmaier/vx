@@ -155,6 +155,7 @@ import { useUi } from "../ui-store";
 import type { AppCommand, Binding } from "./types";
 import { COLOR_COMMANDS } from "./color-commands";
 import { SCOPE_COMMANDS } from "./scope-commands";
+import { TIMELINE_COMMANDS } from "./timeline-commands";
 
 const key = (...chords: string[]): Binding[] => chords.map((chord) => ({ kind: "key", chord }));
 const inEditor = () => useUi.getState().view === "editor";
@@ -1163,6 +1164,7 @@ export const BUILTIN_COMMANDS: AppCommand[] = [
   },
   ...COLOR_COMMANDS,
   ...SCOPE_COMMANDS,
+  ...TIMELINE_COMMANDS,
 ];
 
 /** Nur im Dev-Modus: Style-Guide ein/aus. */

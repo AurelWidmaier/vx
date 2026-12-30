@@ -74,7 +74,7 @@ const main = () => seq().tracks[0].clips;
 const transform = (i: number) => main()[i].effects.find((e) => e.effectId === "core.transform");
 
 beforeEach(() => {
-  useEditor.getState().replaceProject(createNewProject("T", "16:9"));
+  useEditor.getState().replaceProject(createNewProject("T"));
   useEditor.getState().dispatch(importMedia([video("a", 10)]));
   useUi.setState({ view: "editor", magnetic: true, linked: true, selectedClips: [] });
 });

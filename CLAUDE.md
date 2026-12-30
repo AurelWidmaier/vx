@@ -810,4 +810,24 @@ templates single_frame` → `target/vx-motion-frame.png`. Achtung Rhai: `as` ist
   (Messanfrage an die Bildzeit gebunden, `requestScopeStats({time})`). Gemessen (GPU-Zeitstempel, Intel Arc,
   1080 × 1920): Zählen 0,85 ms, alle vier Scopes 1,5 ms. Achtung Messen: `onSubmittedWorkDone` hat in WebView2
   ~3 ms Latenz – GPU-Zeit nur mit `timestamp-query` messen.
+- **Timeline-Überarbeitung** (2026-12-30). Vorschau = Ergebnis: Gesten rechnen den Befehl mit
+  `editor/preview-command.ts` (gleicher Weg wie `history.execute`), die Timeline zeichnet `ClipPreview.result`; nichts
+  liegt mehr übereinander, Nachbarn rücken live. `clip-drag.ts`: `runDrag` (Bildtakt, Auto-Scroll, Esc, Zeiger) mit
+  `beginMove/Trim/Roll/Slip/Slide`; gezogene Clips schweben als Kopie (`FloatingClips`), der Landeplatz ist gestrichelt.
+  Nur `TrackContent.tsx` hört auf die Vorschau, nicht das Panel (sonst rendern Werkzeugleiste und Spurköpfe pro Bild mit).
+  Zielspur EINMAL `editor/track-hit.ts` (Mitte = Spur, Rand 7 px/darüber/darunter = neue Spur mit Einfügelinie), auch für
+  den Medienpool. Greifzonen `edge-zones.ts` (reine Rechnung) + `EdgeHandles.tsx`: 10 px innen, 6 px außen, Rollen am
+  Schnitt; Zonen müssen `e.stopPropagation()` am React-Ereignis rufen, sonst startet der Auswahlrahmen mit.
+  Werkzeuge A/T/B/H/Z (`app/commands/timeline-commands.ts`), Zeiger als Tokens `--cursor-*`, während der Geste
+  festgehalten (`ui/drag-cursor.ts`). Weitere Tasten: ↑/↓ Schnitt, `,`/`.` ein Bild, Strg+D, Strg+A, Strg+Komma.
+  Spurhöhen folgen aus den Clip-Zonen (`--lane-*`, klein/mittel/groß per `data-track-size`); Spuren mit Ton im Clip haben
+  `has-sound` – vorher ragten sie 17 px in die Nachbarspur. Befehle: `rollEdit`, `slipClip`, `slideClip`,
+  `moveClips {newTrackAt, insertAt}`, `overlayTrack`; leere Spuren, die jemand angelegt hat, bleiben.
+- **Projektstart/-einstellungen** (2026-12-30): keine Formatwahl mehr am Anfang. „Neues Projekt“ = 1080p30, das erste
+  Video bestimmt Größe und Bildrate (`useUi.autoFormat`, `insertMediaClip {matchFormat}`, Hinweis mit Rückweg in
+  `media-insert.ts`). `ProjectSettingsDialog.tsx`: Voreinstellungen bis DCI 4K, freie Größe, Bildrate, „Wie Clip“
+  (`setSequenceSettings` = ein Undo-Schritt). `createNewProject(name, settings)`.
+- **MCP** (2026-12-30): `src/ai/tools-edit.ts` – `vx_roll`, `vx_slip`, `vx_slide`, `vx_track`, `vx_enable_clips`,
+  `vx_timeline_settings`; `vx_new_project`/`vx_set_format` mit freier Größe und fps, `vx_move_clip {newTrack}`.
+  `scripts/build-wasm.mjs` beachtet `CARGO_TARGET_DIR` (Build-Ordner außerhalb von OneDrive möglich).
 - Ergänzungen aus der UI-Referenz: Startseite mit „Neues Projekt“ + Projektliste (in Aufgabe 10), Inspector zeigt ohne Auswahl die Projekteinstellungen (in Aufgabe 27), Medienpool als Asset-Browser mit Kategorien.

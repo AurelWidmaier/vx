@@ -2,7 +2,12 @@
 // Node-Typen nur hier: der Test liest die .wasm-Datei direkt von der Platte.
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { SCHEMA_VERSION, createNewProject } from "../editor/new-project";
+import {
+  createNewProject,
+  DEFAULT_SETTINGS,
+  SCHEMA_VERSION,
+  SIZE_PRESETS,
+} from "../editor/new-project";
 import {
   clipGainCurve,
   evaluateParam,
@@ -50,8 +55,10 @@ describe("vx-core via WASM", () => {
   });
 
   it("accepts a freshly created project as valid", () => {
-    for (const preset of ["9:16", "16:9", "1:1"] as const) {
-      expect(validateProject(JSON.stringify(createNewProject("Neu", preset)))).toEqual([]);
+    expect(validateProject(JSON.stringify(createNewProject("Neu")))).toEqual([]);
+    for (const { size } of SIZE_PRESETS) {
+      const project = createNewProject("Neu", { ...DEFAULT_SETTINGS, ...size });
+      expect(validateProject(JSON.stringify(project))).toEqual([]);
     }
   });
 

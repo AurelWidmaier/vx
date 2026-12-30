@@ -256,7 +256,14 @@
     "textClip": "Text",
     "effectClip": "Effect",
     "stickerClip": "Sticker",
-    "motionClip": "Motion graphic"
+    "motionClip": "Motion graphic",
+    "newTrack": "New track",
+    "trackSize": "Track height",
+    "gesture": {
+      "roll": "Roll edit",
+      "slip": "Slip (source range)",
+      "slide": "Slide"
+    }
   },
   "commands": {
     "renameProject": "Rename project",
@@ -326,7 +333,10 @@
     "addGradeLayer": "Add grade layer",
     "removeGradeLayer": "Remove grade layer",
     "moveGradeLayer": "Move grade layer",
-    "resetGradeLayer": "Reset grade layer"
+    "resetGradeLayer": "Reset grade layer",
+    "rollEdit": "Roll edit",
+    "slipClip": "Slip clip",
+    "slideClip": "Slide clip"
   },
   "file": {
     "menu": "File",
@@ -349,20 +359,16 @@
     "noRecent": "No projects yet. Create one above.",
     "missing": "File not found",
     "removeRecent": "Remove from list",
-    "preset": {
-      "9x16": "Vertical · TikTok, Reels, Shorts",
-      "16x9": "Landscape · YouTube",
-      "1x1": "Square · Feed"
-    },
     "recovery": "Recover unsaved changes",
     "recoveryHint": "VX did not close normally. These versions were saved automatically.",
     "neverSaved": "Never saved",
     "restore": "Restore",
     "discard": "Discard",
     "start": "Home",
-    "formatFor": "Format",
     "projects": "Projects",
-    "searchProjects": "Search projects"
+    "searchProjects": "Search projects",
+    "formatHint": "VX takes size and frame rate from the first video clip.",
+    "newWithSettings": "New with settings …"
   },
   "export": {
     "title": "Export",
@@ -414,7 +420,8 @@
       "save": "Save",
       "saveAs": "Save as …",
       "export": "Export …",
-      "exportStill": "Export still frame …"
+      "exportStill": "Export still frame …",
+      "new": "New project …"
     },
     "media": {
       "import": "Import media",
@@ -439,7 +446,9 @@
       "back1s": "One second back",
       "forward1s": "One second forward",
       "start": "Go to start",
-      "end": "Go to end"
+      "end": "Go to end",
+      "prevCut": "Go to previous cut",
+      "nextCut": "Go to next cut"
     },
     "timeline": {
       "split": "Split at playhead",
@@ -471,7 +480,14 @@
       "toggleKeyframes": "Show keyframes on clips",
       "addAdjustment": "Add adjustment clip",
       "addText": "Add text",
-      "addMotion": "Add motion graphic"
+      "addMotion": "Add motion graphic",
+      "toolTrim": "Trim tool (roll, slip, slide)",
+      "toolHand": "Hand tool",
+      "toolZoom": "Zoom tool (Alt = zoom out)",
+      "selectAll": "Select all clips",
+      "trackSmall": "Small track height",
+      "trackMedium": "Medium track height",
+      "trackLarge": "Large track height"
     },
     "view": {
       "toggleMediaPool": "Media",
@@ -501,7 +517,10 @@
       "rotate90": "Rotate 90°",
       "crop": "Crop",
       "freezeFrame": "Freeze frame",
-      "reverse": "Reverse"
+      "reverse": "Reverse",
+      "nudgeLeft": "Nudge clip one frame left",
+      "nudgeRight": "Nudge clip one frame right",
+      "duplicate": "Duplicate"
     },
     "player": {
       "escape": "End crop/full screen",
@@ -618,6 +637,9 @@
         "exposure": "Preset: exposure",
         "all": "Preset: all"
       }
+    },
+    "project": {
+      "settings": "Project settings …"
     }
   },
   "shortcuts": {
@@ -988,5 +1010,40 @@
     "skin": "Skin tone",
     "samplerHint": "Click or drag: measure a pixel",
     "sample": "Sample point"
+  },
+  "projectSettings": {
+    "title": "Project settings",
+    "newTitle": "New project",
+    "create": "Create project",
+    "apply": "Apply",
+    "preset": "Preset",
+    "width": "Width",
+    "height": "Height",
+    "widthShort": "W",
+    "heightShort": "H",
+    "swap": "Swap landscape and portrait",
+    "auto": "follows the first clip",
+    "fromClip": "Match clip: {{format}}",
+    "matched": "Sequence matched to the first clip",
+    "keepBefore": "Keep {{format}}",
+    "group": {
+      "wide": "Landscape",
+      "vertical": "Vertical",
+      "other": "More"
+    },
+    "size": {
+      "hd720": "HD 720p",
+      "hd1080": "Full HD 1080p",
+      "qhd": "QHD 1440p",
+      "uhd4k": "4K UHD",
+      "dci2k": "DCI 2K",
+      "dci4k": "DCI 4K",
+      "vertical1080": "Vertical HD 9:16",
+      "vertical4k": "Vertical 4K 9:16",
+      "portrait45": "Portrait 4:5",
+      "square": "Square 1:1",
+      "classic43": "Classic 4:3",
+      "ultrawide": "Ultrawide 21:9"
+    }
   }
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { emptyHistory, execute } from "./history";
 import { importMedia } from "./commands/media";
 import { insertMediaClip } from "./commands/timeline";
-import { createNewProject } from "./new-project";
+import { createNewProject, DEFAULT_SETTINGS } from "./new-project";
 import { coverMedia, recentBasics } from "./recent-info";
 import { FLICKS_PER_SECOND as SEC } from "./time";
 
@@ -40,7 +40,10 @@ const asset = (
 
 describe("start page tile info", () => {
   it("sums media sizes, reads duration and format, picks the first main-track clip as cover", () => {
-    let state = { project: createNewProject("T", "9:16"), history: emptyHistory() };
+    let state = {
+      project: createNewProject("T", { ...DEFAULT_SETTINGS, width: 1080, height: 1920 }),
+      history: emptyHistory(),
+    };
     const run = (c: Parameters<typeof execute>[2]) => {
       const next = execute(state.project, state.history, c);
       if (next) state = next;
@@ -76,7 +79,7 @@ describe("start page tile info", () => {
   });
 
   it("falls back to the first picture/video, never to audio", () => {
-    let project = createNewProject("T", "16:9");
+    let project = createNewProject("T");
     project =
       execute(
         project,

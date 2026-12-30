@@ -8,9 +8,9 @@ import {
 import { stickerChar } from "../../engine/stickers";
 import { effectManifest } from "../../engine/effects";
 import { clipText } from "../../editor/text-actions";
-import type { Clip, MediaAsset } from "@vx/shared-types";
+import type { Clip, MediaAsset, TrackKind } from "@vx/shared-types";
 import { ChevronRight, Layers, Rewind, Snowflake, Type, Sparkles } from "lucide-react";
-import { useMemo, useRef } from "react";
+import { memo, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { isMotionClip } from "../../editor/motion";
 import { commandEntry } from "../../app/commands/menu";
@@ -24,7 +24,7 @@ import { FLICKS_PER_SECOND, formatClipDuration, snapToFrame } from "../../editor
 import { averageSpeed, clipSourceAt } from "../../editor/timemap";
 import { cacheKey, useThumbnails } from "../../engine/thumbnails";
 import { openContextMenu } from "../../ui/menu-store";
-import { beginClipPointer, useClipPreview } from "./clip-drag";
+import { beginMove, beginSlide, beginSlip, useClipPreview } from "./clip-drag";
 import { AnimationBands } from "./AnimationBands";
 import { ClipFilmstrip } from "./ClipFilmstrip";
 import { ClipKeyframes } from "./ClipKeyframes";
@@ -48,17 +48,23 @@ const effectLabel = (effectId: string, language: string) => {
   return language.startsWith("de") ? label.de : label.en;
 };
 
-export function ClipView({
+/** Clip-ID der Landestelle beim Ziehen aus dem Medienpool (`media-drag.ts`). */
+export const DROP_GHOST_ID = "drag-preview";
+
+export const ClipView = memo(function ClipView({
   clip,
   trackKind,
   toX,
   embeddedAudio,
+  floating = false,
 }: {
   clip: Clip;
-  trackKind: string;
+  trackKind: TrackKind;
   toX: (flicks: number) => number;
   /** Im Videoclip angezeigter, verknüpfter Ton (Schema 2 `embedded`). */
   embeddedAudio?: MediaClip;
+  /** Kopie, die beim Ziehen unter der Maus schwebt (nur Anzeige). */
+  floating?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const asset = useEditor((s) =>
@@ -72,22 +78,21 @@ export function ClipView({
   const isAudio = clip.type === "media" && clip.stream === "audio";
   const pxPerSecond = useTimelineView((s) => s.pxPerSecond);
   const selected = useUi((s) => s.selectedClips.includes(clip.id));
-  const preview = useClipPreview((s) => (s.preview?.ids.includes(clip.id) ? s.preview : null));
+  const dragKind = useClipPreview((s) =>
+    s.preview?.ids.includes(clip.id) ? s.preview.kind : null,
+  );
+  // Beim Verschieben gleiten die Nachbarn; beim Trimmen folgen alle direkt der Maus.
+  const still = useClipPreview((s) => s.preview !== null && s.preview.kind !== "move");
   const rootRef = useRef<HTMLDivElement>(null);
-  const blade = useUi((s) => s.tool === "blade");
+  const tool = useUi((s) => s.tool);
+  const blade = tool === "blade";
   const bladeHoverAt = useTimelineView((s) =>
     s.bladeHover?.clipId === clip.id ? s.bladeHover.at : null,
   );
-  useSlideOnMove(rootRef, clip.start, pxPerSecond, preview !== null);
+  useSlideOnMove(rootRef, clip.start, pxPerSecond, floating || dragKind !== null || still);
 
-  // Vorschau während des Ziehens: verschoben bzw. getrimmt anzeigen, Modell bleibt unverändert.
-  let start = clip.start;
-  let duration = clip.duration;
-  const trimStart = preview?.kind === "trim" && preview.edge === "start" ? preview.delta : 0;
-  if (preview?.kind === "move") start += preview.delta;
-  if (preview?.kind === "trim" && preview.edge === "end") duration += preview.delta;
-  start += trimStart;
-  duration -= trimStart;
+  // Während einer Geste ist `clip` schon der Clip aus dem gerechneten Ergebnis (`ClipPreview.result`).
+  const { start, duration } = clip;
 
   const speed = averageSpeed(clip);
   const isCurve = clip.type === "media" && clip.timeMap.kind === "curve";
@@ -102,8 +107,7 @@ export function ClipView({
         : undefined,
     [clip],
   );
-  const stripStart = (sourceIn: number) =>
-    mapTime ? trimStart / FLICKS_PER_SECOND : (sourceIn + trimStart * speed) / FLICKS_PER_SECOND;
+  const stripStart = (sourceIn: number) => (mapTime ? 0 : sourceIn / FLICKS_PER_SECOND);
   const stripSpeed = mapTime ? 1 : speed;
   const gainOf = (c: MediaClip) =>
     Number(c.effects.find((e) => e.effectId === "core.volume")?.params.gainDb?.value ?? 0);
@@ -146,7 +150,11 @@ export function ClipView({
       return;
     }
     if (!blade) {
-      beginClipPointer(e.nativeEvent, clip, trackKind, e.currentTarget);
+      const el = e.currentTarget;
+      if (tool !== "trim") beginMove(e.nativeEvent, clip, trackKind, el);
+      else if ((e.target as HTMLElement).closest(".clip__head"))
+        beginSlide(e.nativeEvent, clip, el);
+      else beginSlip(e.nativeEvent, clip, el);
       return;
     }
     if (e.button !== 0) return;
@@ -181,6 +189,7 @@ export function ClipView({
       commandEntry("edit.cut", t),
       commandEntry("edit.copy", t),
       commandEntry("edit.paste", t),
+      commandEntry("clip.duplicate", t),
       { kind: "separator" },
       commandEntry("timeline.split", t, { label: t("timeline.splitShort") }),
       commandEntry("clip.freezeFrame", t),
@@ -231,7 +240,9 @@ export function ClipView({
         motion ? "clip--motion" : "",
         !isAudio && embeddedAudio ? "has-audio" : "",
         selected ? "is-selected" : "",
-        preview ? "is-dragging" : "",
+        floating ? "is-floating" : "",
+        !floating && (dragKind === "move" || clip.id === DROP_GHOST_ID) ? "is-landing" : "",
+        dragKind !== null && dragKind !== "move" ? "is-editing" : "",
         clip.enabled ? "" : "is-disabled",
         blade ? "is-blade" : "",
       ]
@@ -254,7 +265,7 @@ export function ClipView({
           useTimelineView.setState({ bladeHover: null });
         }
       }}
-      data-clip-id={clip.id}
+      data-clip-id={floating ? undefined : clip.id}
       onContextMenu={onContextMenu}
       // 1 px Fuge zum Nachbarclip (Vorlage): Breite um 1 px kürzer.
       style={{ left: toX(start), width: Math.max(2, toX(duration) - 1) }}
@@ -284,7 +295,7 @@ export function ClipView({
               </span>
             )}
             <span className="clip__chip">{name}</span>
-            <span className="clip__chip">{formatClipDuration(duration, rate)}</span>
+            <span className="clip__chip clip__duration">{formatClipDuration(duration, rate)}</span>
             {adjustment && <Layers size={11} strokeWidth={2} aria-hidden className="clip__icon" />}
             {text && <Type size={11} strokeWidth={2} aria-hidden className="clip__icon" />}
             {(fx || clip.effects.some((e) => e.effectId.startsWith("fx."))) && (
@@ -342,4 +353,4 @@ export function ClipView({
       )}
     </div>
   );
-}
+});

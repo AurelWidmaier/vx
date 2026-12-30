@@ -93,7 +93,7 @@ function screenCard(args: Parameters<AiTool["run"]>[0], ctx: ToolContext) {
   const main = mainTrack(seq);
   if (!main || trackIndex <= seq.tracks.indexOf(main)) {
     throw new ToolError(
-      "Put the screen recording on a track above the main track first (vx_add_clip with newTrack).",
+      "Put the screen recording on a track above the main track first (vx_add_clip with overlay: true).",
     );
   }
   const mode = optStr(args, "mode") ?? "card";

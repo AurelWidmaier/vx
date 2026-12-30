@@ -4,7 +4,7 @@ import {
   isSourceless,
   isStickerClip,
 } from "../../editor/commands/timeline";
-import type { Clip, Marker, Track } from "@vx/shared-types";
+import type { Marker, Track } from "@vx/shared-types";
 import {
   Shapes,
   Ellipsis,
@@ -22,6 +22,7 @@ import {
   Smile,
 } from "lucide-react";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -36,9 +37,9 @@ import { useTranslation } from "react-i18next";
 import { isMotionClip } from "../../editor/motion";
 import { commandEntry } from "../../app/commands/menu";
 import { useUi } from "../../app/ui-store";
-import { magneticInsertPoint, mainTrack, sequenceDuration } from "../../editor/commands/timeline";
+import { mainTrack, sequenceDuration } from "../../editor/commands/timeline";
 import { renameTrack } from "../../editor/commands/tracks";
-import { useMediaDrag } from "../../editor/media-drag";
+import { GHOST_IDS, useMediaDrag } from "../../editor/media-drag";
 import { selectRootSequence, useEditor } from "../../editor/store";
 import { FLICKS_PER_SECOND, formatClipDuration, snapToFrame } from "../../editor/time";
 import { markerMenuEntries, openMarkerList } from "../../editor/marker-actions";
@@ -51,9 +52,10 @@ import { startMarquee } from "../../ui/marquee";
 import { withLinked } from "../../editor/commands/clips";
 import { IconButton } from "../../ui/IconButton";
 import { useClipPreview } from "./clip-drag";
-import { ClipView } from "./ClipView";
+import { isEmbedded } from "../../editor/commands/clips";
+import { FloatingClips, TrackContent } from "./TrackContent";
+import { lockCursor } from "../../ui/drag-cursor";
 import { CoverField } from "./CoverField";
-import { TransitionMarks } from "./TransitionMarks";
 import { TimelineToolbar } from "./TimelineToolbar";
 import {
   MAX_ZOOM,
@@ -70,11 +72,11 @@ import {
 } from "./view-store";
 
 /**
- * Spaltenaufbau links (gemessen an der Vorlage): Spurkopf 124 px + 1 px Linie + 50 px Vorlauf
+ * Spaltenaufbau links (gemessen an der Vorlage): Spurkopf 136 px + 1 px Linie + 50 px Vorlauf
  * (dort sitzt das Cover-Feld der Hauptspur). Zeit 0 liegt am Beginn der Spurfläche danach.
  * Muss zu `--track-header-width` und `.track-head` in theme.css passen.
  */
-const HEADER_WIDTH = 124;
+const HEADER_WIDTH = 136;
 const LEAD_WIDTH = 50;
 const LEFT = HEADER_WIDTH + 1 + LEAD_WIDTH;
 /** Beim Öffnen belegt der Inhalt so viel der Breite – das Lineal läuft weit darüber hinaus. */
@@ -82,9 +84,6 @@ const OPEN_SHARE = 0.35;
 const FIT_SHARE = 0.9;
 /** Seitenwechsel: so weit rechts vom linken Rand steht der Kopf danach (und so früh wird geblättert). */
 const PAGE_MARGIN_PX = 40;
-
-type EmbeddedAudio = Extract<Clip, { type: "media" }>;
-const isEmbedded = (c: Clip): c is EmbeddedAudio => c.type === "media" && c.embedded === true;
 
 export function TimelinePanel() {
   const { t } = useTranslation();
@@ -105,19 +104,19 @@ export function TimelinePanel() {
   ].filter(
     (tr) => tr.id === main?.id || tr.clips.length === 0 || tr.clips.some((c) => !isEmbedded(c)),
   );
-  // Eingebetteter Ton wird im Videoclip seiner Verknüpfung gezeichnet, nicht auf seiner Spur.
-  const embeddedByGroup = new Map<string, EmbeddedAudio>();
-  for (const tr of sequence.tracks) {
-    if (tr.kind !== "audio") continue;
-    for (const c of tr.clips) if (isEmbedded(c) && c.linkGroup) embeddedByGroup.set(c.linkGroup, c);
-  }
+  const audioRows = visible.filter((tr) => tr.kind === "audio");
+  const videoTracks = sequence.tracks.filter((tr) => tr.kind === "video");
+  const trackLabel = (tr: Track) =>
+    tr.kind === "video" ? `V${videoTracks.indexOf(tr) + 1}` : `A${audioRows.indexOf(tr) + 1}`;
   const durationSec = sequenceDuration(sequence) / FLICKS_PER_SECOND;
   const contentWidth = Math.max(viewport - LEFT, (durationSec * 3 + 30) * pxPerSecond);
-  const toX = (flicks: number) => (flicks / FLICKS_PER_SECOND) * pxPerSecond;
-  const isEmpty = durationSec === 0;
-  const moveTarget = useClipPreview((s) =>
-    s.preview?.kind === "move" ? s.preview.targetTrackId : null,
+  const toX = useCallback(
+    (flicks: number) => (flicks / FLICKS_PER_SECOND) * pxPerSecond,
+    [pxPerSecond],
   );
+  const isEmpty = durationSec === 0;
+  const tool = useUi((s) => s.tool);
+  const trackSize = useUi((s) => s.trackSize);
 
   /**
    * Zoom mit fester Zeit unter einem Ankerpunkt (Maus bzw. Abspielkopf). Zoom und neue
@@ -325,6 +324,7 @@ export function TimelinePanel() {
   const onRulerPointer = (e: ReactPointerEvent<HTMLDivElement>) => {
     const ruler = e.currentTarget;
     if (e.type === "pointerdown") {
+      if (e.button !== 0) return;
       ruler.setPointerCapture(e.pointerId);
       const el = scrollRef.current;
       rulerScroll.current?.stop();
@@ -396,7 +396,16 @@ export function TimelinePanel() {
 
   /** Hand: mit gedrückter Mitteltaste die Ansicht verschieben (waagerecht und senkrecht). */
   const onPanStart = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 1) return;
+    const target = e.target as HTMLElement;
+    const onLanes = target.closest(".timeline__rows") && !target.closest(".track-head");
+    if (e.button === 0 && onLanes && tool === "zoom") {
+      e.preventDefault();
+      e.stopPropagation();
+      zoomTo(zoomTarget() * (e.altKey ? 1 / 1.6 : 1.6), anchorAt(e.clientX), true);
+      return;
+    }
+    if (e.button !== 1 && !(e.button === 0 && onLanes && tool === "hand")) return;
+    e.stopPropagation();
     // Sonst startet Chromium seinen eigenen Autoscroll-Modus.
     e.preventDefault();
     const el = e.currentTarget;
@@ -419,13 +428,14 @@ export function TimelinePanel() {
   };
 
   return (
-    <div className="timeline">
+    <div className="timeline" data-tool={tool} data-track-size={trackSize}>
       <TimelineToolbar onZoom={(pps, smooth) => zoomTo(pps, anchorAt(), smooth)} />
       <div
         className="timeline__scroll"
         ref={scrollRef}
         onWheel={onWheel}
-        onPointerDown={onPanStart}
+        // Vor den Clips: Hand- und Zoom-Werkzeug gelten überall auf den Spuren.
+        onPointerDownCapture={onPanStart}
         // Mittelklick öffnet sonst den Autoscroll-Kreis von Chromium.
         onMouseDown={(e) => e.button === 1 && e.preventDefault()}
         data-timeline-scroll=""
@@ -482,26 +492,11 @@ export function TimelinePanel() {
               <TrackRow
                 key={track.id}
                 track={track}
+                label={trackLabel(track)}
                 isMain={track.id === main?.id}
-                isDropTarget={moveTarget === track.id}
                 width={contentWidth}
               >
-                {track.clips
-                  .filter((clip) => !isEmbedded(clip))
-                  .map((clip) => (
-                    <ClipView
-                      key={clip.id}
-                      clip={clip}
-                      trackKind={track.kind}
-                      toX={toX}
-                      embeddedAudio={
-                        track.kind === "video" && clip.linkGroup
-                          ? embeddedByGroup.get(clip.linkGroup)
-                          : undefined
-                      }
-                    />
-                  ))}
-                {track.kind === "video" && <TransitionMarks track={track} toX={toX} />}
+                <TrackContent track={track} toX={toX} />
                 {track.id === main?.id && isEmpty && (
                   <span className="track-lane__hint">
                     <Film size={14} strokeWidth={1.5} />
@@ -514,6 +509,9 @@ export function TimelinePanel() {
               className="timeline__space timeline__space--bottom"
               width={contentWidth}
             />
+            <PlayheadGrip toX={toX} scrollRef={scrollRef} />
+            <FloatingClips left={LEFT} toX={toX} />
+            <NewTrackLine />
           </div>
 
           <DropIndicator toX={toX} />
@@ -522,7 +520,7 @@ export function TimelinePanel() {
           <PlayheadLine toX={toX} />
         </div>
       </div>
-      <TrimTooltip />
+      <GestureTooltip />
     </div>
   );
 }
@@ -545,7 +543,7 @@ function NewTrackZone({ className, width }: { className: string; width: number }
   return (
     <div className={className}>
       <div className="track-head track-head--empty" />
-      <div className="track-lane track-lane--new" data-track-id="" style={{ width }} />
+      <div className="track-lane track-lane--new" style={{ width }} />
     </div>
   );
 }
@@ -583,7 +581,17 @@ function timelineMenu(t: TFunction): MenuEntry[] {
     { kind: "separator" },
     commandEntry("track.addVideo", t),
     commandEntry("track.addAudio", t),
+    {
+      kind: "submenu",
+      label: t("timeline.trackSize"),
+      items: [
+        commandEntry("timeline.trackSmall", t),
+        commandEntry("timeline.trackMedium", t),
+        commandEntry("timeline.trackLarge", t),
+      ],
+    },
     { kind: "separator" },
+    commandEntry("timeline.selectAll", t),
     commandEntry("timeline.fit", t),
   ];
 }
@@ -623,14 +631,15 @@ function TrackNameField({ track }: { track: Track }) {
 
 function TrackRow({
   track,
+  label,
   isMain,
-  isDropTarget,
   width,
   children,
 }: {
   track: Track;
+  /** Kurzzeichen im Spurkopf: V1, V2 … von unten, A1, A2 … von oben. */
+  label: string;
   isMain: boolean;
-  isDropTarget: boolean;
   width: number;
   children: React.ReactNode;
 }) {
@@ -655,8 +664,11 @@ function TrackRow({
     <div
       className={[
         "track-row",
-        isMain ? "track-row--main" : isAudio ? "track-row--audio" : "track-row--overlay",
-        // Spur nur mit Anpassungsclips: schmal (24 px), wie Text-/Effektspuren.
+        isAudio ? "track-row--audio" : "track-row--video",
+        // Hauptspur und Spuren mit Ton im Clip brauchen Platz für das Tonband, Spuren nur mit Text,
+        // Effekten usw. sind schmal.
+        isMain || track.clips.some((c) => c.linkGroup && !isSourceless(c)) ? "has-sound" : "",
+        isMain ? "track-row--main" : "",
         !isMain && !isAudio && track.clips.length > 0 && track.clips.every(isSourceless)
           ? "track-row--compact"
           : "",
@@ -666,8 +678,13 @@ function TrackRow({
     >
       <div className="track-head" onContextMenu={(e) => openContextMenu(e, trackMenu(track.id, t))}>
         <div className="track-head__icons">
-          <span className="track-head__type" aria-label={track.name} title={track.name}>
-            <TypeIcon size={12} strokeWidth={1.5} />
+          <span
+            className="track-head__label"
+            aria-label={track.name}
+            title={track.name}
+            onDoubleClick={() => runOnTrack("track.rename", track.id)}
+          >
+            {label}
           </span>
           <IconButton
             icon={LockIcon}
@@ -699,6 +716,14 @@ function TrackRow({
             aria-haspopup="menu"
             onClick={(e) => openMenuAt(e.currentTarget, trackMenu(track.id, t))}
           />
+          <span
+            className="track-head__name"
+            title={track.name}
+            onDoubleClick={() => runOnTrack("track.rename", track.id)}
+          >
+            <TypeIcon size={12} strokeWidth={1.5} aria-hidden />
+            <span>{track.name}</span>
+          </span>
         </div>
         {renaming && <TrackNameField track={track} />}
         <div className="track-head__divider" />
@@ -707,7 +732,6 @@ function TrackRow({
       <div
         className={[
           "track-lane",
-          isDropTarget ? "is-drop-target" : "",
           track.locked ? "is-locked" : "",
           track.hidden ? "is-hidden" : "",
           track.muted ? "is-muted" : "",
@@ -816,19 +840,83 @@ function Ruler({
 
 const RULER_OVERSCAN_PX = 300;
 
-/** Zeigt beim Ziehen aus dem Medienpool, wo der Clip landen wird. */
+/** Anfang des Clips, der beim Loslassen aus dem Medienpool entsteht. */
 function DropIndicator({ toX }: { toX: (flicks: number) => number }) {
-  const target = useMediaDrag((s) => s.target);
-  const magnetic = useUi((s) => s.magnetic);
-  const sequence = useEditor(selectRootSequence);
-  if (!target) return null;
-  const main = mainTrack(sequence);
-  const onMain =
-    magnetic && main !== undefined && (target.trackId === null || target.trackId === main.id);
-  const at = onMain
-    ? magneticInsertPoint(main, target.at)
-    : snapToFrame(target.at, sequence.format.frameRate);
+  const at = useMediaDrag(
+    (s) =>
+      s.result?.tracks
+        .flatMap((t) => t.clips)
+        .find((c) => c.id === GHOST_IDS.video || c.id === GHOST_IDS.audio)?.start ?? null,
+  );
+  if (at === null) return null;
   return <div className="drop-indicator" style={{ left: LEFT + toX(at) }} />;
+}
+
+/** Einfügelinie: hier entsteht beim Loslassen eine neue Spur. */
+function NewTrackLine() {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLDivElement>(null);
+  const clipY = useClipPreview((s) => s.preview?.newTrackY ?? null);
+  const mediaY = useMediaDrag((s) => s.target?.lineY ?? null);
+  const [origin, setOrigin] = useState(0);
+  useLayoutEffect(() => {
+    const top = ref.current?.parentElement?.getBoundingClientRect().top;
+    if (mediaY !== null && top !== undefined) setOrigin(top);
+  }, [mediaY]);
+  const y = clipY ?? (mediaY === null ? null : mediaY - origin);
+  if (y === null) return null;
+  return (
+    <div ref={ref} className="new-track-line" style={{ left: LEFT, top: y }}>
+      <span>{t("timeline.newTrack")}</span>
+    </div>
+  );
+}
+
+/** Abspielkopf auch zwischen den Clips greifbar (unter ihnen, damit Clips anklickbar bleiben). */
+function PlayheadGrip({
+  toX,
+  scrollRef,
+}: {
+  toX: (flicks: number) => number;
+  scrollRef: RefObject<HTMLElement | null>;
+}) {
+  const playhead = useTransport((s) => s.playhead);
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const el = scrollRef.current;
+    if (e.button !== 0 || !el) return;
+    e.stopPropagation();
+    const unlock = lockCursor("playhead");
+    let x = e.clientX;
+    const seek = () => {
+      const px = x - el.getBoundingClientRect().left - LEFT + el.scrollLeft;
+      const seq = selectRootSequence(useEditor.getState());
+      const t = (px / useTimelineView.getState().pxPerSecond) * FLICKS_PER_SECOND;
+      useTransport.getState().setPlayhead(snapToFrame(Math.max(0, t), seq.format.frameRate));
+    };
+    const auto = startEdgeAutoScroll(el, LEFT, seek);
+    const move = (ev: PointerEvent) => {
+      x = ev.clientX;
+      seek();
+      auto.update(ev.clientX, ev.clientY);
+    };
+    const end = () => {
+      auto.stop();
+      unlock();
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  };
+  return (
+    <div
+      className="playhead-grip"
+      style={{ left: LEFT + toX(playhead) }}
+      onPointerDown={onPointerDown}
+    />
+  );
 }
 
 /** Hilfslinie beim Ziehen: zeigt, woran gerade eingerastet ist (Alt = frei, keine Linie). */
@@ -877,24 +965,25 @@ function SkimLine({ toX }: { toX: (flicks: number) => number }) {
   );
 }
 
-/** Beim Trimmen neben dem Mauszeiger: neue Dauer und Versatz der Kante (bildgenau). */
-function TrimTooltip() {
+/** Neben dem Mauszeiger: Versatz der Geste, beim Trimmen auch die neue Dauer (bildgenau). */
+function GestureTooltip() {
   const { t } = useTranslation();
-  const preview = useClipPreview((s) => (s.preview?.kind === "trim" ? s.preview : null));
+  const preview = useClipPreview((s) => s.preview);
   const rate = useEditor((s) => selectRootSequence(s).format.frameRate);
-  if (!preview) return null;
+  if (!preview || preview.kind === "move") return null;
   const sign = preview.delta < 0 ? "−" : "+";
+  const offset = `${sign}${formatClipDuration(Math.abs(preview.delta), rate)}`;
   return (
     <div
       className="tooltip trim-tooltip"
       style={{ left: preview.pointer.x + 14, top: preview.pointer.y - 34 }}
     >
-      <span>{formatClipDuration(preview.duration, rate)}</span>
-      <span className="trim-tooltip__offset">
-        {t("timeline.trimOffset", {
-          offset: `${sign}${formatClipDuration(Math.abs(preview.delta), rate)}`,
-        })}
+      <span>
+        {preview.duration !== undefined
+          ? formatClipDuration(preview.duration, rate)
+          : t(`timeline.gesture.${preview.kind}`)}
       </span>
+      <span className="trim-tooltip__offset">{t("timeline.trimOffset", { offset })}</span>
     </div>
   );
 }

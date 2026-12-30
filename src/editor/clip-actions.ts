@@ -8,6 +8,7 @@ import {
   freezeFrame,
   freezeTarget,
   hasEmbeddedAudio,
+  moveClips,
   restoreAudio,
   splitAll,
   splitClips,
@@ -17,7 +18,8 @@ import {
 } from "./commands/clips";
 import { clipEnd } from "./commands/timeline";
 import { selectRootSequence, useEditor } from "./store";
-import { snapToFrame } from "./time";
+import { copySelection, pasteAtPlayhead, useClipboard } from "./clipboard";
+import { frameToFlicks, snapToFrame } from "./time";
 import { useTransport } from "./transport";
 
 /** Auswahl ohne IDs, die es (z. B. nach Undo) nicht mehr gibt. */
@@ -156,4 +158,59 @@ export function reverseSelection(): void {
   const { dispatch } = useEditor.getState();
   const seq = selectRootSequence(useEditor.getState());
   dispatch(toggleReverse(seq.id, liveSelection()));
+}
+
+/** Strg+A in der Timeline: alle Clips auf nicht gesperrten Spuren. */
+export function selectAllClips(): void {
+  const seq = selectRootSequence(useEditor.getState());
+  const ids = seq.tracks.filter((t) => !t.locked).flatMap((t) => t.clips.map((c) => c.id));
+  useUi.getState().setSelectedClips(ids);
+}
+
+/** Komma/Punkt: Auswahl bildweise verschieben. */
+export function nudgeSelection(frames: number): void {
+  const ids = liveSelection();
+  if (ids.length === 0) return;
+  const { dispatch } = useEditor.getState();
+  const seq = selectRootSequence(useEditor.getState());
+  const { magnetic } = useUi.getState();
+  const step = frameToFlicks(1, seq.format.frameRate) * frames;
+  dispatch(
+    moveClips({
+      sequenceId: seq.id,
+      clipIds: ids,
+      primaryId: ids[0],
+      delta: step,
+      targetTrackId: null,
+      magnetic,
+    }),
+  );
+}
+
+/** ↑/↓: Kopf zum vorigen bzw. nächsten Schnitt (alle sichtbaren Clipkanten). */
+export function jumpToCut(direction: -1 | 1): void {
+  const seq = selectRootSequence(useEditor.getState());
+  const { playhead, setPlayhead } = useTransport.getState();
+  const edges = seq.tracks.flatMap((t) => t.clips.flatMap((c) => [c.start, clipEnd(c)]));
+  const next =
+    direction > 0
+      ? Math.min(...edges.filter((t) => t > playhead))
+      : Math.max(...edges.filter((t) => t < playhead));
+  if (Number.isFinite(next)) setPlayhead(next);
+}
+
+/** Auswahl direkt dahinter noch einmal einfügen (Zwischenablage bleibt unberührt). */
+export function duplicateSelection(): void {
+  const before = useClipboard.getState();
+  if (!copySelection()) return;
+  const ids = new Set(liveSelection());
+  const seq = selectRootSequence(useEditor.getState());
+  const end = Math.max(
+    ...seq.tracks.flatMap((t) => t.clips.filter((c) => ids.has(c.id)).map(clipEnd)),
+  );
+  const { playhead, setPlayhead } = useTransport.getState();
+  setPlayhead(end);
+  pasteAtPlayhead();
+  setPlayhead(playhead);
+  useClipboard.setState(before, true);
 }

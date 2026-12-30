@@ -4,6 +4,7 @@ import type {
   MediaAsset,
   MediaClip,
   ParamValue,
+  ProjectFile,
   Sequence,
   Track,
   TrackKind,
@@ -12,7 +13,8 @@ import { defaultParams, newEffectInstance } from "../../engine/effects";
 import { current, isDraft } from "immer";
 import type { EditCommand } from "../command";
 import { opacityEffect, transformEffect, volumeEffect } from "../default-effects";
-import { newId } from "../new-project";
+import { newId, settingsFromMedia } from "../new-project";
+import { applyFrameRate } from "./project";
 import { floorToFrame, frameToFlicks, secondsToFlicks, snapToFrame } from "../time";
 
 /** Standbilder haben keine eigene Dauer; so lang werden sie beim Einfügen. */
@@ -51,13 +53,30 @@ function sortClips(track: Track): void {
   track.clips.sort((a, b) => a.start - b.start);
 }
 
-/** Neue Spur: Video über der obersten Videospur, Audio unter der untersten Audiospur. */
-export function addTrack(seq: Sequence, kind: TrackKind): Track {
-  const count = seq.tracks.filter((t) => t.kind === kind).length;
+/** Erster freier Name „Video n“ bzw. „Audio n“ (keine doppelten Namen nach dem Löschen). */
+function trackName(seq: Sequence, kind: TrackKind): string {
+  const prefix = kind === "video" ? "Video" : "Audio";
+  let n = seq.tracks.filter((t) => t.kind === kind).length + 1;
+  while (seq.tracks.some((t) => t.name === `${prefix} ${n}`)) n++;
+  return `${prefix} ${n}`;
+}
+
+/**
+ * Neue Spur an Position `index` in `seq.tracks` (fehlt = Video ganz oben, Audio ganz unten). Der Index
+ * wird auf den Block der eigenen Art begrenzt, Videospuren liegen immer über der Hauptspur – sonst
+ * würde die neue Spur selbst zur Hauptspur.
+ */
+export function addTrack(seq: Sequence, kind: TrackKind, index?: number): Track {
+  const kinds = seq.tracks.map((t) => t.kind);
+  const last = kinds.lastIndexOf(kind);
+  const end = last === -1 ? seq.tracks.length : last + 1;
+  const first = kinds.indexOf(kind);
+  const begin = first === -1 ? end : kind === "video" ? first + 1 : first;
+  const at = index === undefined ? end : Math.min(end, Math.max(begin, index));
   const track: Track = {
     id: newId("t"),
     kind,
-    name: `${kind === "video" ? "Video" : "Audio"} ${count + 1}`,
+    name: trackName(seq, kind),
     muted: false,
     locked: false,
     hidden: false,
@@ -65,26 +84,55 @@ export function addTrack(seq: Sequence, kind: TrackKind): Track {
     transitions: [],
     effects: [],
   };
-  const lastOfKind = seq.tracks.map((t) => t.kind).lastIndexOf(kind);
-  seq.tracks.splice(lastOfKind === -1 ? seq.tracks.length : lastOfKind + 1, 0, track);
-  return track;
+  seq.tracks.splice(at, 0, track);
+  // Den Entwurf aus der Liste zurückgeben (nicht das eingefügte Objekt), damit Immer Änderungen sieht.
+  return seq.tracks[at];
 }
 
-/** Erste freie Spur der Art (bevorzugt `preferred`), sonst eine neue. */
+/**
+ * Freie Spur der Art (bevorzugt `preferred`), sonst eine neue. `exclude`: Spur, die nie gewählt wird
+ * (die magnetische Hauptspur – ein frei abgelegter Clip würde dort eine Lücke reißen).
+ */
 export function freeTrack(
   seq: Sequence,
   kind: TrackKind,
   start: number,
   end: number,
   preferred?: Track,
-) {
-  if (preferred?.kind === kind && !preferred.locked && isFree(preferred, start, end)) {
-    return preferred;
-  }
+  exclude?: Track,
+): Track {
+  const ok = (t: Track) => t !== exclude && !t.locked && isFree(t, start, end);
+  if (preferred?.kind === kind && ok(preferred)) return preferred;
+  const from = preferred?.kind === kind ? seq.tracks.indexOf(preferred) : -1;
+  // Belegt: zuerst die nächste freie Spur dahinter (Video: darüber), dann davor.
+  const after = seq.tracks.slice(from + 1);
+  const before = seq.tracks.slice(0, Math.max(0, from)).reverse();
   return (
-    seq.tracks.find((t) => t.kind === kind && !t.locked && isFree(t, start, end)) ??
-    addTrack(seq, kind)
+    [...after, ...before].find((t) => t.kind === kind && ok(t)) ??
+    addTrack(seq, kind, from === -1 ? undefined : from + 1)
   );
+}
+
+/**
+ * Spur für eine Überlagerung, die in `[start, end)` über allem liegen soll: die unterste, über der in
+ * diesem Bereich nichts mehr liegt – sonst eine neue ganz oben. So bleibt die Timeline flach, statt
+ * mit jedem Text oder B-Roll um eine Spur zu wachsen. Medien und quelllose Clips (Text, Effekte)
+ * teilen sich keine Spur.
+ */
+export function overlayTrack(
+  seq: Sequence,
+  start: number,
+  end: number,
+  content: "media" | "sourceless",
+): Track {
+  const main = mainTrack(seq);
+  let found: Track | undefined;
+  for (const track of seq.tracks.filter((t) => t.kind === "video").reverse()) {
+    if (track === main || !isFree(track, start, end)) break;
+    const matches = track.clips.every((c) => (content === "sourceless") === isSourceless(c));
+    if (!track.locked && !track.hidden && matches) found = track;
+  }
+  return found ?? addTrack(seq, "video");
 }
 
 /** Nächstgelegene Clip-Grenze auf der Hauptspur (0, jedes Clip-Ende). Dort wird eingefügt. */
@@ -101,6 +149,12 @@ export function rippleAll(seq: Sequence, from: number, by: number): void {
   }
 }
 
+/** Liegt schon ein Videoclip in der Sequenz? (Dann steht ihr Format fest.) */
+const hasVideoMedia = (project: ProjectFile, seq: Sequence) =>
+  seq.tracks.some((t) =>
+    t.clips.some((c) => c.type === "media" && project.media[c.mediaId]?.kind === "video"),
+  );
+
 export interface InsertMediaParams {
   sequenceId: string;
   mediaId: string;
@@ -113,8 +167,12 @@ export interface InsertMediaParams {
   /** Quellausschnitt ab `sourceIn` mit Länge `duration` (Flicks); fehlt = ganzes Medium. */
   sourceIn?: number;
   duration?: number;
-  /** Immer eine neue Videospur (Überlagerung), statt Hauptspur bzw. freier Spur. */
-  newTrack?: boolean;
+  /** Überlagerung über allem, was im Zeitbereich liegt (freie Spur dort oben, sonst eine neue). */
+  overlay?: boolean;
+  /** Neue Spur an dieser Stelle in `sequence.tracks` (Ablegen zwischen zwei Spuren). */
+  newTrackAt?: number;
+  /** Noch kein Video in der Sequenz: Größe und Bildrate vom Medium übernehmen (neues Projekt). */
+  matchFormat?: boolean;
   /** Vorgegebene Clip-IDs (die KI-Werkzeuge melden sie zurück). */
   ids?: { video?: string; audio?: string };
 }
@@ -131,6 +189,13 @@ export function insertMediaClip(p: InsertMediaParams): EditCommand {
       const seq = draft.sequences[p.sequenceId];
       const asset = draft.media[p.mediaId] as (typeof draft.media)[string] | undefined;
       if (!seq || !asset) return;
+      const settings =
+        p.matchFormat && !hasVideoMedia(draft, seq) ? settingsFromMedia(asset) : null;
+      if (settings) {
+        applyFrameRate(draft, seq, settings.frameRate);
+        seq.format.width = settings.width;
+        seq.format.height = settings.height;
+      }
       const rate = seq.format.frameRate;
 
       const hasVideo = asset.kind === "image" || asset.info.video !== undefined;
@@ -148,8 +213,10 @@ export function insertMediaClip(p: InsertMediaParams): EditCommand {
       const main = mainTrack(seq);
       const toMain =
         hasVideo &&
-        !p.newTrack &&
+        !p.overlay &&
+        p.newTrackAt === undefined &&
         main !== undefined &&
+        !main.locked &&
         p.magnetic &&
         (target === undefined || target === main);
 
@@ -183,15 +250,20 @@ export function insertMediaClip(p: InsertMediaParams): EditCommand {
         const track =
           toMain && main
             ? main
-            : p.newTrack
-              ? addTrack(seq, "video")
-              : freeTrack(seq, "video", start, end, target);
+            : p.newTrackAt !== undefined
+              ? addTrack(seq, "video", p.newTrackAt)
+              : p.overlay
+                ? overlayTrack(seq, start, end, "media")
+                : freeTrack(seq, "video", start, end, target, p.magnetic ? main : undefined);
         track.clips.push({ type: "media", ...base("video") });
         sortClips(track);
       }
       if (hasAudio) {
         const preferred = target?.kind === "audio" ? target : undefined;
-        const track = freeTrack(seq, "audio", start, end, preferred);
+        const track =
+          !hasVideo && p.newTrackAt !== undefined
+            ? addTrack(seq, "audio", p.newTrackAt)
+            : freeTrack(seq, "audio", start, end, preferred);
         // Ton eines Videos wird im Videoclip angezeigt (ein Clip in der Timeline); reine Audiodateien
         // liegen sichtbar auf ihrer Spur.
         track.clips.push({
@@ -308,7 +380,14 @@ export function pasteClips(p: PasteParams): { command: EditCommand; clipIds: str
         const linked = clip.linkGroup ? delta.get(clip.linkGroup) : undefined;
         clip.start += linked ?? anchor - origin;
         const original = seq.tracks.find((t) => t.id === item.trackId);
-        const track = freeTrack(seq, item.kind, clip.start, clipEnd(clip), original);
+        const track = freeTrack(
+          seq,
+          item.kind,
+          clip.start,
+          clipEnd(clip),
+          original,
+          p.magnetic ? main : undefined,
+        );
         track.clips.push(clip);
         sortClips(track);
       }
@@ -348,12 +427,7 @@ export function insertEffectClip(
       if (!seq) return;
       const start = Math.max(0, snapToFrame(at, seq.format.frameRate));
       const end = start + duration;
-      const main = mainTrack(seq);
-      const top = seq.tracks.filter((t) => t.kind === "video").at(-1);
-      const track =
-        top && top !== main && !top.locked && isFree(top, start, end)
-          ? top
-          : addTrack(seq, "video");
+      const track = overlayTrack(seq, start, end, "sourceless");
       track.clips.push({
         type: "generator",
         id: clipId,
@@ -415,12 +489,7 @@ export function insertStickerClip(
       if (!seq) return;
       const start = Math.max(0, snapToFrame(at, seq.format.frameRate));
       const end = start + duration;
-      const main = mainTrack(seq);
-      const top = seq.tracks.filter((t) => t.kind === "video").at(-1);
-      const track =
-        top && top !== main && !top.locked && isFree(top, start, end)
-          ? top
-          : addTrack(seq, "video");
+      const track = overlayTrack(seq, start, end, "sourceless");
       const values = { ...defaultParams(STICKER_GENERATOR) };
       values.sticker = { value: stickerId };
       track.clips.push({
@@ -469,12 +538,7 @@ export function insertTextClip(
       if (!seq) return;
       const start = Math.max(0, snapToFrame(at, seq.format.frameRate));
       const end = start + duration;
-      const main = mainTrack(seq);
-      const top = seq.tracks.filter((t) => t.kind === "video").at(-1);
-      const track =
-        top && top !== main && !top.locked && isFree(top, start, end)
-          ? top
-          : addTrack(seq, "video");
+      const track = overlayTrack(seq, start, end, "sourceless");
       const values = { ...defaultParams(TEXT_GENERATOR) };
       for (const [k, v] of Object.entries(params)) values[k] = { value: v };
       track.clips.push({
@@ -512,12 +576,7 @@ export function insertMotionClip(
       if (!seq) return;
       const start = Math.max(0, snapToFrame(at, seq.format.frameRate));
       const end = start + duration;
-      const main = mainTrack(seq);
-      const top = seq.tracks.filter((t) => t.kind === "video").at(-1);
-      const track =
-        top && top !== main && !top.locked && isFree(top, start, end)
-          ? top
-          : addTrack(seq, "video");
+      const track = overlayTrack(seq, start, end, "sourceless");
       const params: Record<string, { value: ParamValue }> = { script: { value: script } };
       for (const [k, v] of Object.entries(values)) params[k] = { value: v };
       track.clips.push({
@@ -554,12 +613,7 @@ export function insertAdjustmentClip(
       if (!seq) return;
       const start = Math.max(0, snapToFrame(at, seq.format.frameRate));
       const end = start + duration;
-      const main = mainTrack(seq);
-      const top = seq.tracks.filter((t) => t.kind === "video").at(-1);
-      const track =
-        top && top !== main && !top.locked && isFree(top, start, end)
-          ? top
-          : addTrack(seq, "video");
+      const track = overlayTrack(seq, start, end, "sourceless");
       track.clips.push({
         type: "generator",
         id: clipId,
@@ -605,21 +659,7 @@ export function insertAdjustmentBelow(
         .slice(mainIndex + 1, above)
         .reverse()
         .find((t) => t.kind === "video" && !t.locked && isFree(t, start, end));
-      if (!track) {
-        const count = seq.tracks.filter((t) => t.kind === "video").length;
-        track = {
-          id: newId("t"),
-          kind: "video",
-          name: `Video ${count + 1}`,
-          muted: false,
-          locked: false,
-          hidden: false,
-          clips: [],
-          transitions: [],
-          effects: [],
-        };
-        seq.tracks.splice(above, 0, track);
-      }
+      track ??= addTrack(seq, "video", above);
       track.clips.push({
         type: "generator",
         id: clipId,
